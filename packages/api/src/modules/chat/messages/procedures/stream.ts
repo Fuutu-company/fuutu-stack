@@ -36,9 +36,9 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		method: "POST",
 		path: "/chat/messages/stream",
 		tags: ["Chat"],
-		summary: "Stream AI response",
+		summary: "Stream AI response (text only)",
 		description:
-			"Saves the user message, streams the AI response, and saves the full AI response after streaming completes. Event stream: one `message` event per text chunk (JSON string data), then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user); 402 when the meter blocks.",
+			"Deprecated — use `POST /chat/messages/send` (tools, reasoning, attachments, edit, regenerate). Saves the user message, streams the AI response, and saves the full AI response after streaming completes. Event stream: one `message` event per text chunk (JSON string data), then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user); 402 when the meter blocks.",
 	})
 	.input(streamMessageSchema)
 	.output(eventIterator(z.string()))
