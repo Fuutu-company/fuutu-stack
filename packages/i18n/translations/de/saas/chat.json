@@ -111,6 +111,7 @@
 			"creditsTitle": "Deine KI-Credits sind aufgebraucht",
 			"creditsAction": "Credits aufladen",
 			"conflict": "Diese Unterhaltung kann nicht fortgesetzt werden. Starte eine neue.",
+			"busy": "In diesem Chat wird gerade noch eine Antwort geschrieben. Versuche es gleich noch einmal.",
 			"dismiss": "Schließen"
 		},
 		"scrollToBottom": "Zur neuesten Nachricht",

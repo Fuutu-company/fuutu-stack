@@ -250,7 +250,15 @@ export function ChatThread({
 	}, [clearError, regenerate, sendMessage, body]);
 
 	const creditsExhausted = isAiCreditsExhausted(error);
-	const conflict = error instanceof ORPCError && error.code === "CONFLICT";
+	const conflictReason =
+		error instanceof ORPCError && error.code === "CONFLICT"
+			? (error.data as { reason?: string } | undefined)?.reason
+			: undefined;
+	// Another reply is still running (another tab, a quick stop → edit):
+	// retryable. Any other conflict ends the conversation.
+	const busyConflict = conflictReason === "reply-in-progress";
+	const conflict =
+		error instanceof ORPCError && error.code === "CONFLICT" && !busyConflict;
 	const empty = messages.length === 0 && !pending;
 
 	const composer = (
@@ -432,7 +440,11 @@ export function ChatThread({
 							<Alert variant="destructive">
 								<AlertCircle className="size-4" />
 								<AlertTitle>
-									{conflict ? t("errors.conflict") : t("errors.generic")}
+									{conflict
+										? t("errors.conflict")
+										: busyConflict
+											? t("errors.busy")
+											: t("errors.generic")}
 								</AlertTitle>
 								{!conflict ? (
 									<AlertDescription>

@@ -287,6 +287,33 @@ test.describe("AI chat", () => {
 		await expect(log(page).locator(".is-assistant img")).toHaveCount(0);
 	});
 
+	test("a reply still running elsewhere is retryable and keeps the composer usable", async ({
+		page,
+	}) => {
+		// Wire shape of the API's one-reply-per-conversation lock (409).
+		await page.route("**/api/rpc/chat/messages/send", async (route) => {
+			await route.fulfill({
+				status: 409,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: {
+						defined: false,
+						code: "CONFLICT",
+						status: 409,
+						message: "A reply is still being written in this conversation.",
+						data: { reason: "reply-in-progress" },
+					},
+				}),
+			});
+		});
+		await startChat(page, "Hello twice");
+		await expect(page.getByText(/still being written/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(page.getByRole("button", { name: /^retry$/i })).toBeVisible();
+		await expect(composer(page)).toBeEnabled();
+	});
+
 	test("an exhausted AI credit balance shows a top-up link", async ({
 		page,
 	}) => {
@@ -336,8 +363,9 @@ test.describe("AI chat on a phone-width viewport", () => {
 		await page.getByRole("button", { name: /^conversations$/i }).click();
 		const drawer = page.getByRole("dialog", { name: /conversations/i });
 		await expect(drawer).toBeVisible();
+		// The action on top (an untitled chat in the list has the same name).
 		await expect(
-			drawer.getByRole("button", { name: /new conversation/i }),
+			drawer.getByRole("button", { name: /new conversation/i }).first(),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: /close conversations/i }).click();

@@ -153,6 +153,7 @@ async function claimReply(conversationId: string, userId: string) {
 			throw new ORPCError("CONFLICT", {
 				message:
 					"A reply is still being written in this conversation. Wait for it or stop it, then try again.",
+				data: { reason: "reply-in-progress" },
 			});
 		}
 		await new Promise((resolve) => setTimeout(resolve, REPLY_POLL_MS));
@@ -328,6 +329,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 			});
 			throw new ORPCError("CONFLICT", {
 				message: "This conversation can no longer be continued",
+				data: { reason: "invalid-history" },
 			});
 		}
 		throw error;

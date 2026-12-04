@@ -635,7 +635,9 @@ describe("chat.messages.send — one reply at a time", () => {
 			message: userMessage("me too", "client-msg-2"),
 		});
 		expect(second.status).toBe(409);
-		expect(await second.text()).toMatch(/still being written/);
+		const error = await second.text();
+		expect(error).toMatch(/still being written/);
+		expect(error).toContain("reply-in-progress");
 		expect(mocks.saveChatMessage).toHaveBeenCalledTimes(1);
 		await (first.body as ReadableStream).cancel();
 	}, 15_000);
