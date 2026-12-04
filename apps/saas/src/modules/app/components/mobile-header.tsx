@@ -5,6 +5,7 @@ import { BrandLogo, Button, useSidebar } from "@fuutu/ui";
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { NotificationBell } from "@/modules/app/notifications/components/notification-bell";
 
 export function MobileHeader() {
 	const tNav = useTranslations("navigation");
@@ -22,15 +23,18 @@ export function MobileHeader() {
 					{config.app.name}
 				</span>
 			</Link>
-			<Button
-				variant="ghost"
-				size="icon"
-				className="h-8 w-8"
-				onClick={toggleSidebar}
-				aria-label={tNav("aria.toggleNavigation")}
-			>
-				<Menu className="size-5" />
-			</Button>
+			<div className="flex items-center gap-1">
+				<NotificationBell surface="sheet" />
+				<Button
+					variant="ghost"
+					size="icon"
+					className="h-8 w-8"
+					onClick={toggleSidebar}
+					aria-label={tNav("aria.toggleNavigation")}
+				>
+					<Menu className="size-5" />
+				</Button>
+			</div>
 		</header>
 	);
 }
