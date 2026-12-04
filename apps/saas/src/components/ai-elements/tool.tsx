@@ -98,12 +98,12 @@ export const ToolHeader = ({
 			)}
 			{...props}
 		>
-			<div className="flex items-center gap-2">
-				<WrenchIcon className="size-4 text-muted-foreground" />
+			<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-left">
+				<WrenchIcon className="size-4 shrink-0 text-muted-foreground" />
 				<span className="font-medium text-sm">{title ?? derivedName}</span>
 				<ToolStatusBadge status={state} />
 			</div>
-			<ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+			<ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
 		</CollapsibleTrigger>
 	);
 };
