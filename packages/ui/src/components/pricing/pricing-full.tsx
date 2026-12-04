@@ -338,7 +338,7 @@ function FeatureRow({
 							{val === true ? (
 								<Check
 									aria-hidden="true"
-									className="size-5 text-area-billing-foreground"
+									className="mx-auto size-5 text-area-billing-foreground"
 								/>
 							) : val === false || val === undefined ? (
 								<Minus
