@@ -1,6 +1,6 @@
 "use client";
 
-import { syncOrganizationState } from "@app/organizations/sync-organization-state";
+import { CreateOrganizationForm } from "@app/organizations/create-organization-form";
 import { authClient } from "@fuutu/auth/client";
 import { config } from "@fuutu/config";
 import {
@@ -15,16 +15,13 @@ import {
 	FieldLabel,
 	Input,
 } from "@fuutu/ui";
-import { slugify } from "@fuutu/utils";
 import { ArrowRight, Building2, Check, CircleCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { appOnboardingSteps } from "@/app-onboarding";
-import { isOrganizationLimitError } from "@/lib/api-error";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
-import { orpc } from "@/utils/orpc";
 import { completeOnboardingAction } from "./actions";
 import {
 	nextOnboardingStep,
@@ -121,7 +118,6 @@ export function OnboardingWizard({
 	);
 	const progressKey = `fuutu.onboarding.${userEmail}`;
 	const [name, setName] = useState(initialName);
-	const [orgName, setOrgName] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	// Created in this flow — navigating back or forward (or reloading)
@@ -178,35 +174,6 @@ export function OnboardingWizard({
 			goNext("profile");
 		} catch {
 			setError(t("failed"));
-		} finally {
-			setIsLoading(false);
-		}
-	}
-
-	async function createOrgAndContinue(skip = false) {
-		if (skip || !orgName.trim()) {
-			// Forced mode never allows skipping the org step.
-			if (forcedOrgs) return;
-			goNext("organization");
-			return;
-		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			const slug = slugify(orgName);
-			const created = await orpc.organizations.create.call({
-				name: orgName,
-				slug,
-			});
-			setOrgCreated(true);
-			setOrgSlug(created?.slug ?? slug);
-			// Switcher and session pick up the new (active) org right away.
-			await syncOrganizationState();
-			goNext("organization");
-		} catch (err) {
-			setError(
-				t(isOrganizationLimitError(err) ? "org.limitReached" : "failed"),
-			);
 		} finally {
 			setIsLoading(false);
 		}
@@ -349,40 +316,41 @@ export function OnboardingWizard({
 											)}
 								</p>
 							</div>
-							{canCreateOrg && (
-								<Field>
-									<FieldLabel htmlFor="org">{t("org.name")}</FieldLabel>
-									<Input
-										id="org"
-										value={orgName}
-										onChange={(e) => setOrgName(e.target.value)}
-										placeholder={t("org.placeholder")}
-									/>
-								</Field>
-							)}
-							{(canCreateOrg || !forcedOrgs) && (
-								<div className="flex gap-3">
-									{!forcedOrgs && (
+							{canCreateOrg ? (
+								// Same form as the create dialog; stays in the wizard and
+								// lands in the org on "Go to dashboard".
+								<CreateOrganizationForm
+									navigate={false}
+									submitLabel={t("org.create")}
+									onCreated={(org) => {
+										setOrgCreated(true);
+										setOrgSlug(org.slug);
+										goNext("organization");
+									}}
+									secondaryAction={
+										forcedOrgs ? undefined : (
+											<Button
+												type="button"
+												variant="outline"
+												onClick={() => goNext("organization")}
+											>
+												{t("org.skip")}
+											</Button>
+										)
+									}
+								/>
+							) : (
+								!forcedOrgs && (
+									<div className="flex gap-3">
 										<Button
 											variant="outline"
-											onClick={() => createOrgAndContinue(true)}
-											disabled={isLoading}
+											onClick={() => goNext("organization")}
 											className="flex-1"
 										>
 											{t("org.skip")}
 										</Button>
-									)}
-									{canCreateOrg && (
-										<Button
-											onClick={() => createOrgAndContinue(false)}
-											disabled={isLoading || !orgName.trim()}
-											className="flex-1"
-										>
-											{t("org.create")}
-											<ArrowRight className="ml-2 size-4" />
-										</Button>
-									)}
-								</div>
+									</div>
+								)
 							)}
 							{!emailVerified && (
 								<VerifyEmailForInvitations

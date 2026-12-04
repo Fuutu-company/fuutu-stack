@@ -92,6 +92,19 @@
 				"failed": "Logo konnte nicht aktualisiert werden.",
 				"tooLarge": "Datei ist zu groß. Maximum 5 MB."
 			}
+		},
+		"create": {
+			"title": "Organisation erstellen",
+			"description": "Ein gemeinsamer Bereich für dein Team, mit eigenen Mitgliedern, eigenem Plan und eigenen Einstellungen.",
+			"slug": "URL",
+			"slugHint": "Kleinbuchstaben, Ziffern und Bindestriche — /organizations/{slug}",
+			"logo": "Logo (optional)",
+			"uploadLogo": "Logo hochladen",
+			"removeLogo": "Entfernen",
+			"logoHint": "PNG, JPG oder WebP, bis 5 MB. Später unter Einstellungen änderbar.",
+			"logoFailed": "Die Organisation wurde erstellt, aber das Logo konnte nicht hochgeladen werden. Füge es unter Einstellungen > Allgemein hinzu.",
+			"quota": "Das wird Organisation {next} von {limit}, die dir gehören.",
+			"submit": "Erstellen und öffnen"
 		}
 	}
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { authClient } from "@fuutu/auth/client";
-import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
 import type { PlanId } from "@fuutu/payments/config";
 import {
@@ -24,6 +23,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { canCreateOrganization } from "@/modules/app/organizations/can-create-organization";
+import { CreateOrganizationDialog } from "@/modules/app/organizations/create-organization-dialog";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { orpc } from "@/utils/orpc";
 import {
@@ -52,11 +54,10 @@ export function OrgSwitcher() {
 	// Org creation gate — mirrors the server-side Better Auth predicate so
 	// non-eligible users never see a create CTA (they can still reach
 	// /organizations to accept pending invitations).
-	const creation = authConfig.organizations.allowUserToCreateOrganization;
-	const canCreateOrg =
-		creation === "all" ||
-		(creation === "admin" &&
-			(sessionUser as { role?: string } | undefined)?.role === "admin");
+	const canCreateOrg = canCreateOrganization(
+		sessionUser as { role?: string | null } | undefined,
+	);
+	const [creating, setCreating] = useState(false);
 
 	// Forced mode: no personal scope — users always operate inside an org.
 	const forcedOrgs = config.features.organizationsMode === "forced";
@@ -257,19 +258,23 @@ export function OrgSwitcher() {
 							</DropdownMenuItem>
 						)}
 						{canCreateOrg && !orgLimitReached && (
-							<DropdownMenuItem className="gap-2 p-2" asChild>
-								<Link href="/organizations">
-									<div className="flex size-6 items-center justify-center rounded-md border bg-background">
-										<Plus className="size-4" />
-									</div>
-									<div className="font-medium text-muted-foreground">
-										{t("navigation.createOrganization")}
-									</div>
-								</Link>
+							<DropdownMenuItem
+								className="gap-2 p-2"
+								onSelect={() => {
+									if (!inert) setCreating(true);
+								}}
+							>
+								<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+									<Plus className="size-4" />
+								</div>
+								<div className="font-medium text-muted-foreground">
+									{t("navigation.createOrganization")}
+								</div>
 							</DropdownMenuItem>
 						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
+				<CreateOrganizationDialog open={creating} onOpenChange={setCreating} />
 			</SidebarMenuItem>
 		</SidebarMenu>
 	);

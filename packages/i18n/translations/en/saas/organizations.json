@@ -92,6 +92,19 @@
 				"failed": "Could not update logo.",
 				"tooLarge": "File is too large. Maximum 5 MB."
 			}
+		},
+		"create": {
+			"title": "Create organization",
+			"description": "A shared space for your team, with its own members, plan and settings.",
+			"slug": "URL",
+			"slugHint": "Lowercase letters, digits and dashes — /organizations/{slug}",
+			"logo": "Logo (optional)",
+			"uploadLogo": "Upload logo",
+			"removeLogo": "Remove",
+			"logoHint": "PNG, JPG or WebP, up to 5 MB. You can change it later in Settings.",
+			"logoFailed": "The organization was created, but the logo could not be uploaded. Add it in Settings > General.",
+			"quota": "This will be organization {next} of {limit} you own.",
+			"submit": "Create and open"
 		}
 	}
 }

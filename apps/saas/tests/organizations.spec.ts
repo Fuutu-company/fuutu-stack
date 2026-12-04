@@ -494,7 +494,7 @@ test.describe("creating an organization", () => {
 				.click();
 			await page.getByLabel(/organization name/i).fill(slug);
 			await markDocument(page);
-			await page.getByRole("button", { name: /^create$/i }).click();
+			await page.getByRole("button", { name: /create and open/i }).click();
 
 			await expect(page).toHaveURL(
 				new RegExp(`/organizations/${slug}/dashboard$`),
@@ -506,5 +506,163 @@ test.describe("creating an organization", () => {
 		} finally {
 			await user.cleanup();
 		}
+	});
+
+	test("the switcher's + opens the create dialog in place", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		await page.goto("/organizations/acme/dashboard");
+		await page.locator('[data-sidebar="header"]').getByRole("button").click();
+		await page.getByRole("menuitem", { name: /create organization/i }).click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await expect(dialog).toBeVisible();
+		// Regression: "+" was a link to /organizations with the form closed.
+		await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+		await expect(dialog.getByLabel(/organization name/i)).toBeFocused();
+		await dialog.getByRole("button", { name: /cancel/i }).click();
+		await expect(dialog).toBeHidden();
+	});
+
+	test("the dialog takes a custom URL slug and an optional logo", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			// Storage is not part of the E2E stack: answer the presign and the
+			// PUT, keep the real create and logo update.
+			const presigns: unknown[] = [];
+			await page.route("**/api/rpc/storage/upload/createPresigned", (route) => {
+				presigns.push(route.request().postDataJSON());
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({
+						json: { url: `${baseURL}/e2e-logo-put`, headers: {} },
+					}),
+				});
+			});
+			await page.route("**/e2e-logo-put", (route) =>
+				route.fulfill({ status: 200 }),
+			);
+			const logoUpdate = page.waitForRequest(
+				(req) =>
+					req.url().includes("/api/rpc/organizations/update") &&
+					(req.postData() ?? "").includes("/image-proxy/organization-logos/"),
+			);
+
+			const stamp = Date.now();
+			await page.goto("/organizations");
+			await page
+				.getByRole("button", { name: /create organization/i })
+				.first()
+				.click();
+			const dialog = page.getByTestId("create-organization-dialog");
+			await dialog.getByLabel(/organization name/i).fill(`Logo Org ${stamp}`);
+			await expect(dialog.getByLabel(/^url$/i)).toHaveValue(
+				`logo-org-${stamp}`,
+			);
+			await dialog.getByLabel(/^url$/i).fill(`custom-${stamp}`);
+			await dialog.locator('input[type="file"]').setInputFiles({
+				name: "logo.png",
+				mimeType: "image/png",
+				buffer: Buffer.from(
+					"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+					"base64",
+				),
+			});
+			await dialog.getByRole("button", { name: /create and open/i }).click();
+
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/custom-${stamp}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			await logoUpdate;
+			expect(presigns).toHaveLength(1);
+		} finally {
+			await user.cleanup();
+		}
+	});
+
+	test("a taken slug is refused in the dialog without creating anything", async ({
+		page,
+	}) => {
+		let createCalls = 0;
+		page.on("request", (req) => {
+			if (req.url().includes("/api/rpc/organizations/create")) createCalls++;
+		});
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await dialog.getByLabel(/organization name/i).fill("Acme");
+		await expect(dialog.getByLabel(/^url$/i)).toHaveValue("acme");
+		await dialog.getByRole("button", { name: /create and open/i }).click();
+		await expect(dialog.getByRole("alert")).toContainText(/already taken/i);
+		expect(createCalls).toBe(0);
+	});
+
+	test("at the organization cap the dialog says so before any submit", async ({
+		page,
+	}) => {
+		await page.route("**/api/rpc/organizations/quota", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: { owned: 5, limit: 5, canCreate: false },
+				}),
+			}),
+		);
+		let createCalls = 0;
+		page.on("request", (req) => {
+			if (req.url().includes("/api/rpc/organizations/create")) createCalls++;
+		});
+		// The page rendered below the cap (another tab created the last
+		// allowed org since): the dialog re-reads the quota and shows the
+		// cap instead of a form.
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await expect(dialog.getByTestId("org-create-limit")).toBeVisible();
+		await expect(
+			dialog.getByRole("button", { name: /create and open/i }),
+		).toBeHidden();
+		await expect(dialog.getByLabel(/organization name/i)).toBeHidden();
+		expect(createCalls).toBe(0);
+	});
+
+	test("below the cap the dialog shows how many organizations the user will own", async ({
+		page,
+	}) => {
+		await page.route("**/api/rpc/organizations/quota", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: { owned: 1, limit: 5, canCreate: true },
+				}),
+			}),
+		);
+		await page.goto("/organizations/acme/dashboard");
+		await page.locator('[data-sidebar="header"]').getByRole("button").click();
+		await page.getByRole("menuitem", { name: /create organization/i }).click();
+		await expect(page.getByTestId("org-create-quota")).toContainText(/2 of 5/);
 	});
 });

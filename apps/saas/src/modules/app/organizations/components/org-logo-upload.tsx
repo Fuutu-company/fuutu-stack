@@ -9,7 +9,6 @@ import {
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
-import type { StorageBucketAlias } from "@fuutu/storage";
 import { Button, Card, CardContent } from "@fuutu/ui";
 import { Building2, Trash2, Upload } from "lucide-react";
 import Image from "next/image";
@@ -17,13 +16,14 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
 import { orpc } from "@/utils/orpc";
-import { orgLogoKey } from "../org-logo-key";
+import {
+	MAX_ORG_LOGO_SIZE,
+	uploadOrganizationLogo,
+} from "../upload-organization-logo";
 import {
 	useFullOrganization,
 	useInvalidateOrganization,
 } from "../use-full-organization";
-
-const MAX_LOGO_SIZE = 5 * 1024 * 1024;
 
 const log = createLogger({ scope: "org-logo-upload" });
 
@@ -71,38 +71,14 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 	async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
 		const file = e.target.files?.[0];
 		if (!canEdit || !file || !org || uploading) return;
-		if (file.size > MAX_LOGO_SIZE) {
+		if (file.size > MAX_ORG_LOGO_SIZE) {
 			setStatus(t("settings.logo.tooLarge"));
 			return;
 		}
 		setUploading(true);
 		setStatus(null);
 		try {
-			const key = orgLogoKey(file.name);
-			const bucket: StorageBucketAlias = "organization-logos";
-			const presigned = await orpc.storage.upload.createPresigned.call({
-				bucket,
-				key,
-				contentType: file.type,
-				contentLength: file.size,
-				organizationId: org.id,
-			});
-
-			const putRes = await fetch(presigned.url, {
-				method: "PUT",
-				body: file,
-				headers: presigned.headers,
-			});
-			if (!putRes.ok) {
-				throw new Error(`logo upload rejected: ${putRes.status}`);
-			}
-
-			const logoUrl = `/image-proxy/organization-logos/${org.id}/${key}`;
-			await orpc.organizations.update.call({
-				organizationId: org.id,
-				logo: logoUrl,
-			});
-
+			await uploadOrganizationLogo(org.id, file);
 			setStatus(t("settings.logo.saved"));
 			await invalidateOrganization(slug);
 		} catch (e) {

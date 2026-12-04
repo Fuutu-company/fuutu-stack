@@ -276,14 +276,40 @@ describe("organizations.create", () => {
 		});
 	});
 
+	it.each(["ORGANIZATION_ALREADY_EXISTS", "ORGANIZATION_SLUG_ALREADY_TAKEN"])(
+		"surfaces a taken slug (%s) as CONFLICT, not a 500",
+		async (code) => {
+			vi.mocked(auth.api.createOrganization).mockRejectedValue(
+				Object.assign(new Error("Organization already exists"), {
+					name: "APIError",
+					status: "BAD_REQUEST",
+					statusCode: 400,
+					body: { code },
+				}),
+			);
+
+			await expect(
+				call(
+					organizationsRouter.create,
+					{ name: "Acme", slug: "acme" },
+					{ context: authenticatedContext },
+				),
+			).rejects.toMatchObject({
+				code: "CONFLICT",
+				status: 409,
+				message: "Organization slug is taken",
+			});
+		},
+	);
+
 	it("passes other Better Auth errors through unchanged", async () => {
-		const taken = Object.assign(new Error("Organization already exists"), {
+		const failed = Object.assign(new Error("Failed to create organization"), {
 			name: "APIError",
-			status: "BAD_REQUEST",
-			statusCode: 400,
-			body: { code: "ORGANIZATION_ALREADY_EXISTS" },
+			status: "INTERNAL_SERVER_ERROR",
+			statusCode: 500,
+			body: { code: "FAILED_TO_CREATE_ORGANIZATION" },
 		});
-		vi.mocked(auth.api.createOrganization).mockRejectedValue(taken);
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(failed);
 
 		await expect(
 			call(
@@ -291,7 +317,7 @@ describe("organizations.create", () => {
 				{ name: "Acme", slug: "acme" },
 				{ context: authenticatedContext },
 			),
-		).rejects.toBe(taken);
+		).rejects.toBe(failed);
 	});
 
 	it("rejects empty name", async () => {
