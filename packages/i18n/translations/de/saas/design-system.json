@@ -699,6 +699,9 @@
 					"toggle": "Mehr anzeigen",
 					"first": "Passkeys",
 					"second": "Audit-Log, 30 Tage"
+				},
+				"themeToggle": {
+					"caption": "Wechselt die ganze App zwischen hell und dunkel."
 				}
 			},
 			"sidebar": {
