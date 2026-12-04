@@ -180,6 +180,8 @@ describe("route guards in the pages", () => {
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
 		"app/(app)/design/page.tsx":
 			/if \(!config\.features\.designSystem\) notFound\(\);/,
+		"app/(app)/design/motion/page.tsx":
+			/if \(!config\.features\.designSystem\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/webhooks/page.tsx":
 			/if \(!config\.features\.webhooks\) notFound\(\);/,
 		"app/(app)/settings/billing/page.tsx":

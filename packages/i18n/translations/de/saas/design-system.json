@@ -721,6 +721,104 @@
 				"footer": "admin@fuutu.local",
 				"content": "Seiteninhalt"
 			}
-		}
+		},
+		"motion": {
+			"title": "Bewegung",
+			"eyebrow": "Design-System · Bewegung",
+			"intro": "Jeder Klick antwortet sofort, Wartezeit wird von ruhiger Bewegung überbrückt, nichts springt. Jedes Paar unten zeigt dieselbe Interaktion ohne und mit dem Motion-System.",
+			"back": "Zurück zum Design-System",
+			"toggle": {
+				"label": "Bewegung in der ganzen App",
+				"on": "An",
+				"off": "Aus"
+			},
+			"toggleHint": "Aus setzt <code>data-motion=\"off\"</code> auf die Seite: jede Dauer wird null, die App verhält sich wie vorher. Die Systemeinstellung „Bewegung reduzieren“ wirkt genauso.",
+			"before": "Ohne Bewegung",
+			"after": "Mit Bewegung",
+			"tokens": {
+				"title": "Tokens",
+				"description": "Dauern und Kurven liegen in <code>@fuutu/ui/motion.css</code>. Verwende sie als <code>duration-(--duration-base)</code> und <code>ease-spring</code>, nie als feste Zahl.",
+				"durations": "Dauern",
+				"easings": "Kurven",
+				"play": "Abspielen",
+				"notes": {
+					"instant": "Drücken, Hover, Fokus",
+					"fast": "Ausblenden, kleine Zustandswechsel",
+					"base": "Einblenden, Overlays, Überblendungen",
+					"slow": "Seiteninhalt",
+					"spring": "Indikatoren, Zeilen (weiche Feder)",
+					"springBouncy": "Schalter, Erfolgshaken",
+					"count": "Zählende Zahlen"
+				},
+				"curves": {
+					"standard": "standard: Zustandswechsel",
+					"enter": "enter: ankommen, bremst ab",
+					"exit": "exit: gehen, beschleunigt",
+					"spring": "spring: weich, ohne Überschwingen",
+					"springBouncy": "spring-bouncy: 8 % Überschwingen"
+				},
+				"slowed": "Auf eine Sekunde verlangsamt, damit die Kurve sichtbar wird."
+			},
+			"demos": {
+				"button": {
+					"title": "Button: wartend und erfolgreich",
+					"description": "Die Beschriftung bleibt stehen, während erst ein Spinner und dann ein Haken übernehmen – der Button ändert nie seine Breite. Ein wartender Button behält den Fokus und ignoriert einen zweiten Klick.",
+					"action": "Einladen",
+					"pendingOld": "Lade ein…"
+				},
+				"list": {
+					"title": "Optimistische Liste",
+					"description": "Die Zeile erscheint im selben Frame wie der Klick und wird im Hintergrund bestätigt. Lehnt der Server ab, gleitet die Zeile wieder hinaus und ein Toast nennt, was zurückgenommen wurde.",
+					"invite": "Einladen",
+					"inviteFail": "Einladen (schlägt fehl)",
+					"remove": "{email} entfernen",
+					"pending": "Wird gesendet…",
+					"confirmed": "Eingeladen",
+					"failed": "Einladung an {email} wurde nicht gesendet.",
+					"empty": "Noch keine Einladungen."
+				},
+				"counter": {
+					"title": "Zählende Zahlen",
+					"description": "Eine geänderte Zahl zählt zum neuen Wert, statt zu springen. Screenreader hören nur den Endwert.",
+					"randomize": "Neuer Wert",
+					"label": "Aktive Mitglieder"
+				},
+				"tabs": {
+					"title": "Tab-Indikator",
+					"description": "Die aktive Pille gleitet auf der weichen Feder zum neuen Tab.",
+					"overview": "Übersicht",
+					"activity": "Aktivität",
+					"settingsTab": "Einstellungen",
+					"panel": "Inhalt von {tab}"
+				},
+				"switch": {
+					"title": "Schalter",
+					"description": "Der Knopf läuft auf der federnden Kurve und schwingt leicht über, wie ein echter Schalter.",
+					"label": "E-Mail-Benachrichtigungen"
+				},
+				"reveal": {
+					"title": "Skeleton zu Inhalt",
+					"description": "Inhalt blendet ein und steigt 6px in dieselbe Box, die sein Skeleton hielt – darunter bewegt sich nichts.",
+					"reload": "Erneut laden",
+					"heading": "Quartalsbericht",
+					"body": "Der Umsatz wuchs in allen drei Regionen, die Abwanderung blieb gleich."
+				},
+				"route": {
+					"title": "Seitenübergänge und Navigations-Feedback",
+					"description": "Seiten mit <code>PageTransition</code> blenden bei Navigation schnell aus und steigen ein (React <code>ViewTransition</code>, ohne Konfiguration). Sidebar-Links lassen ihr Label pulsieren, wenn die nächste Seite länger als 120ms braucht.",
+					"dashboard": "Dashboard öffnen",
+					"hint": "Probier: Dashboard → Kachel Mitglieder → jemanden einladen. Schalte oben die Bewegung aus, um zu vergleichen.",
+					"pageTitle": "Seite {page}",
+					"pageBody": "Mit kurzem Aufsteigen angekommen.",
+					"next": "Nächste Seite"
+				},
+				"check": {
+					"title": "Erfolgshaken",
+					"description": "Der Kreis springt auf der federnden Kurve auf, dann zeichnet sich der Haken. Bestätigt eine fertige Aktion dort, wo sie passiert ist.",
+					"replay": "Nochmal abspielen"
+				}
+			}
+		},
+		"motionLink": "Bewegung"
 	}
 }

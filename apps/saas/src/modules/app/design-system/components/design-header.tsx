@@ -1,5 +1,6 @@
 import { ThemeToggle } from "@app/components/theme-toggle";
-import { AreaBackdrop, Card, PageHeader } from "@fuutu/ui";
+import { AreaBackdrop, Button, Card, PageHeader } from "@fuutu/ui";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DESIGN_SECTIONS } from "../sections";
 import { DesignNav } from "./design-nav";
@@ -20,11 +21,16 @@ export async function DesignHeader() {
 						title={t("title")}
 						description={t("intro")}
 						actions={
-							<div className="flex items-center gap-1 rounded-full bg-card py-1 pr-1 pl-4 shadow-xs ring-1 ring-foreground/5">
-								<span className="text-muted-foreground text-sm">
-									{t("mode")}
-								</span>
-								<ThemeToggle />
+							<div className="flex flex-wrap items-center gap-3">
+								<Button asChild variant="outline">
+									<Link href="/design/motion">{t("motionLink")}</Link>
+								</Button>
+								<div className="flex items-center gap-1 rounded-full bg-card py-1 pr-1 pl-4 shadow-xs ring-1 ring-foreground/5">
+									<span className="text-muted-foreground text-sm">
+										{t("mode")}
+									</span>
+									<ThemeToggle />
+								</div>
 							</div>
 						}
 					/>

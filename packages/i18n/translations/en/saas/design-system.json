@@ -721,6 +721,104 @@
 				"footer": "admin@fuutu.local",
 				"content": "Page content"
 			}
-		}
+		},
+		"motion": {
+			"title": "Motion",
+			"eyebrow": "Design system · Motion",
+			"intro": "Every click answers at once, waiting is bridged by calm movement, nothing jumps. Each pair below shows the same interaction without and with the motion system.",
+			"back": "Back to the design system",
+			"toggle": {
+				"label": "Motion in the whole app",
+				"on": "On",
+				"off": "Off"
+			},
+			"toggleHint": "Off sets <code>data-motion=\"off\"</code> on the page: every duration becomes zero, the app behaves exactly as before. Your system's reduced-motion setting does the same.",
+			"before": "Without motion",
+			"after": "With motion",
+			"tokens": {
+				"title": "Tokens",
+				"description": "Durations and curves live in <code>@fuutu/ui/motion.css</code>. Use them as <code>duration-(--duration-base)</code> and <code>ease-spring</code>; never a raw number.",
+				"durations": "Durations",
+				"easings": "Curves",
+				"play": "Play",
+				"notes": {
+					"instant": "Press, hover, focus",
+					"fast": "Exits, small state changes",
+					"base": "Enters, overlays, crossfades",
+					"slow": "Route content",
+					"spring": "Indicators, rows (soft spring)",
+					"springBouncy": "Toggles, success check",
+					"count": "Counting numbers"
+				},
+				"curves": {
+					"standard": "standard: state changes",
+					"enter": "enter: arriving, decelerates",
+					"exit": "exit: leaving, accelerates",
+					"spring": "spring: soft, no overshoot",
+					"springBouncy": "spring-bouncy: 8% overshoot"
+				},
+				"slowed": "Slowed to one second so the curve is visible."
+			},
+			"demos": {
+				"button": {
+					"title": "Button: pending and success",
+					"description": "The label stays in place while a spinner and then a check take over, so the button never changes width. A pending button keeps focus and ignores a second click.",
+					"action": "Invite",
+					"pendingOld": "Inviting…"
+				},
+				"list": {
+					"title": "Optimistic list",
+					"description": "The row appears in the same frame as the click and is confirmed in the background. When the server refuses, the row slides out again and a toast names what was undone.",
+					"invite": "Invite",
+					"inviteFail": "Invite (fails)",
+					"remove": "Remove {email}",
+					"pending": "Sending…",
+					"confirmed": "Invited",
+					"failed": "Invitation to {email} was not sent.",
+					"empty": "No invitations yet."
+				},
+				"counter": {
+					"title": "Counting numbers",
+					"description": "A changed number counts to its new value instead of jumping. Screen readers only hear the final value.",
+					"randomize": "New value",
+					"label": "Active members"
+				},
+				"tabs": {
+					"title": "Tab indicator",
+					"description": "The active pill slides to the new tab on the soft spring.",
+					"overview": "Overview",
+					"activity": "Activity",
+					"settingsTab": "Settings",
+					"panel": "Content of {tab}"
+				},
+				"switch": {
+					"title": "Switch",
+					"description": "The thumb travels on the bouncy spring and overshoots a little, like a physical toggle.",
+					"label": "Email notifications"
+				},
+				"reveal": {
+					"title": "Skeleton to content",
+					"description": "Content fades in and rises 6px into the same box its skeleton held, so nothing below moves.",
+					"reload": "Load again",
+					"heading": "Quarterly report",
+					"body": "Revenue grew in all three regions; churn stayed flat."
+				},
+				"route": {
+					"title": "Route transitions and navigation feedback",
+					"description": "Pages that use <code>PageTransition</code> fade out fast and rise in on navigation (React <code>ViewTransition</code>, no config needed). Sidebar links pulse their label when the next page takes longer than 120ms.",
+					"dashboard": "Open the dashboard",
+					"hint": "Try: dashboard → Members tile → invite someone. Turn motion off above to compare.",
+					"pageTitle": "Page {page}",
+					"pageBody": "Arrived with a short rise.",
+					"next": "Next page"
+				},
+				"check": {
+					"title": "Success check",
+					"description": "The circle pops on the bouncy spring, then the tick draws itself. Confirms a finished action where it happened.",
+					"replay": "Play again"
+				}
+			}
+		},
+		"motionLink": "Motion"
 	}
 }
