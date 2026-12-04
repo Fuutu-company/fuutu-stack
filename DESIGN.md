@@ -255,7 +255,16 @@ Don't:
 
 ## Motion
 
-Short and functional: 150 to 250ms for state changes and overlay enter/exit, using the `tw-animate-css` utilities the components already carry. Buttons press to `scale-[0.97]`; the hero and cards enter with a short fade and rise. Motion confirms a change; it is never decoration in product screens. The mesh gradient used on marketing surfaces drifts slowly and stops when its speed is set to zero. `prefers-reduced-motion` turns the press scale and entrance animations off, and anything new must respect it too.
+Motion is feedback, not decoration: every click answers inside 100ms, waiting is bridged by calm movement, and nothing jumps. One system, in `@fuutu/ui/motion.css` (imported once per app after `tw-animate-css`), with live examples on `/design/motion`.
+
+- **Tokens, never raw numbers.** Durations: `--duration-instant` 100ms (press, hover, focus), `--duration-fast` 150ms (exits, small state changes), `--duration-base` 220ms (enters, overlays, crossfades), `--duration-slow` 320ms (route content), `--duration-spring` 380ms and `--duration-spring-bouncy` 480ms (paired with their spring), `--duration-count` 700ms (counting numbers). Use them as `duration-(--duration-base)`. Curves: `ease-standard`, `ease-enter` (decelerates), `ease-exit` (accelerates), `ease-spring` (soft, no overshoot: indicators, rows) and `ease-spring-bouncy` (8% overshoot: small toggles and the success check only). Springs are CSS `linear()` curves sampled from a damped spring.
+- **Exits are faster than enters.** What leaves must not compete with what arrives.
+- **Only `transform`, `opacity` and `filter` animate**, so the compositor does the work. List rows collapse with a one-row grid (`motion-row`), never by measuring heights in JS.
+- **Instant feedback.** Buttons press to `scale-[0.97]`. A button that starts work takes `status="pending" | "success"`: spinner, then a drawn check, at the same width, keeping focus. A sidebar link's label pulses (`PendingLabel`, `useLinkStatus`) only when the next page takes longer than 120ms; nav items keep the label only, no marker dots.
+- **Optimistic, with an honest rollback.** Changes the server almost always accepts (invite, remove, rename, toggle) apply in the same frame through `optimisticUpdate` (`apps/saas/src/lib/optimistic.ts`); a refusal restores the snapshot and a toast names what was undone. Never optimistic for payments or irreversible deletes.
+- **Continuity.** Lists enter and leave through `usePresence` + `motion-row`; content replaces its skeleton with `motion-reveal` in the same box (CLS 0); numbers count with `AnimatedNumber`; the tab pill slides; routes fade and rise with `PageTransition` (React `<ViewTransition>`, wrap the page, not the layout) and `SkeletonExit` in `loading.tsx`.
+- **Interruptible.** A new value or click takes over from where the motion is; nothing queues.
+- **Off switch.** `prefers-reduced-motion: reduce` and `data-motion="off"` (on `<html>`, or any subtree) set every duration to zero: state still changes, nothing moves. Visual tests freeze animations (`animations: "disabled"`); an E2E test that asserts mid-flow state emulates `reducedMotion: "reduce"`. The mesh gradient used on marketing surfaces drifts slowly and stops when its speed is set to zero.
 
 ## Iconography
 
