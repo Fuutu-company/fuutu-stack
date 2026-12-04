@@ -79,6 +79,11 @@
 		},
 		"groupAccount": "Konto",
 		"accountSettings": "Kontoeinstellungen",
-		"credits": "Guthaben"
+		"credits": "Guthaben",
+		"createFirstOrganization": "Erste Organisation erstellen",
+		"createFirstOrganizationHint": "Arbeite an einem Ort mit deinem Team",
+		"joinOrganization": "Einer Organisation beitreten",
+		"joinOrganizationHint": "Nimm eine Einladung an",
+		"yourRole": "Du · {role}"
 	}
 }

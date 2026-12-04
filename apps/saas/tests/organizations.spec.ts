@@ -1,3 +1,4 @@
+import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
 import {
@@ -664,5 +665,68 @@ test.describe("creating an organization", () => {
 		await page.locator('[data-sidebar="header"]').getByRole("button").click();
 		await page.getByRole("menuitem", { name: /create organization/i }).click();
 		await expect(page.getByTestId("org-create-quota")).toContainText(/2 of 5/);
+	});
+});
+
+test.describe("switcher context", () => {
+	test("an org route shows the org, your role and its plan; personal shows Personal", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		await page.goto("/organizations/acme/dashboard");
+		const trigger = page.getByTestId("org-switcher-trigger");
+		await expect(trigger).toHaveAttribute("data-context", "organization");
+		await expect(trigger).toContainText(/acme/i);
+		await expect(trigger).toContainText(/you · (owner|admin|member)/i);
+		await expect(page.getByTestId("org-switcher-plan")).toBeVisible();
+
+		await page.goto("/dashboard");
+		await expect(trigger).toHaveAttribute("data-context", "personal");
+		await expect(trigger).toContainText(/personal account/i);
+	});
+
+	test("the mobile top bar names the context without opening the sheet", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto("/organizations/acme/dashboard");
+		const context = page.getByTestId("mobile-context");
+		await expect(context).toHaveAttribute("data-context", "organization");
+		await expect(context).toContainText(/acme/i);
+		await page.goto("/dashboard");
+		await expect(context).toHaveAttribute("data-context", "personal");
+	});
+
+	test("without organizations the switcher offers to create the first one", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(
+			authConfig.organizations.allowUserToCreateOrganization !== "all",
+			"Only users who may create get the create call to action",
+		);
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			// Regression: a bare "Organizations" link with no explanation.
+			const cta = page.getByTestId("org-switcher-create-first");
+			await expect(cta).toContainText(/create your first organization/i);
+			await cta.click();
+			await expect(
+				page.getByTestId("create-organization-dialog"),
+			).toBeVisible();
+			await expect(page).toHaveURL(/\/dashboard$/);
+		} finally {
+			await user.cleanup();
+		}
 	});
 });
