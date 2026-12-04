@@ -3,6 +3,9 @@
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	AreaIcon,
 	Button,
 	Card,
@@ -14,12 +17,12 @@ import {
 	PageHeader,
 } from "@fuutu/ui";
 import { slugify } from "@fuutu/utils";
-import { Building2, Plus } from "lucide-react";
+import { Building2, CircleAlert, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { planGateMessage } from "@/lib/api-error";
+import { isOrganizationLimitError, planGateMessage } from "@/lib/api-error";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 
@@ -41,11 +44,14 @@ type PendingInvitation = {
 export function OrganizationsList({
 	pendingInvitations: invitations,
 	canCreateOrg,
+	orgLimit,
 	emailVerified,
 	userEmail,
 }: {
 	pendingInvitations: PendingInvitation[];
 	canCreateOrg: boolean;
+	/** Set when the user owns as many orgs as their plan allows. */
+	orgLimit?: { owned: number };
 	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	userEmail: string;
@@ -93,6 +99,12 @@ export function OrganizationsList({
 			router.push(`/organizations/${slug}`);
 		} catch (e) {
 			log.error("organization create failed", { err: e });
+			if (isOrganizationLimitError(e)) {
+				// Reached in another tab meanwhile — re-render with the notice.
+				setError(t("organizations.list.limitReachedTitle"));
+				router.refresh();
+				return;
+			}
 			setError(planGateMessage(e, t, "organizations.list.failed"));
 		} finally {
 			setIsLoading(false);
@@ -106,13 +118,27 @@ export function OrganizationsList({
 				title={t("organizations.list.title")}
 				actions={
 					canCreateOrg && (
-						<Button onClick={() => setCreating((v) => !v)}>
+						<Button
+							onClick={() => setCreating((v) => !v)}
+							disabled={Boolean(orgLimit)}
+							aria-describedby={orgLimit ? "org-limit-notice" : undefined}
+						>
 							<Plus className="size-4" />
 							{t("organizations.list.create")}
 						</Button>
 					)
 				}
 			/>
+
+			{canCreateOrg && orgLimit && (
+				<Alert id="org-limit-notice" data-testid="org-limit-notice">
+					<CircleAlert />
+					<AlertTitle>{t("organizations.list.limitReachedTitle")}</AlertTitle>
+					<AlertDescription>
+						{t("organizations.list.limitReached", { owned: orgLimit.owned })}
+					</AlertDescription>
+				</Alert>
+			)}
 
 			{!emailVerified && (
 				<VerifyEmailForInvitations
@@ -149,7 +175,7 @@ export function OrganizationsList({
 				</Card>
 			)}
 
-			{creating && (
+			{creating && !orgLimit && (
 				<Card className="py-0">
 					<CardContent className="p-6">
 						<form onSubmit={create}>

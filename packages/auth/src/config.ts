@@ -126,6 +126,11 @@ export const authConfig = {
 		// count, invitations stay open). Unset = no cap. Applies to every
 		// plan, on top of the per-plan `LIMITS.organizations`
 		// (@fuutu/payments/config); system admins are capped too.
+		// Leave it unset: `LIMITS.<plan>.organizations` is the per-user cap
+		// and counts OWNED orgs only (free: 5). A number here also counts
+		// joined orgs, so it can block a member of other orgs below the plan
+		// cap — set it only as a hard ceiling above every plan's value plus
+		// the orgs a user may join, and the UI does not show it ahead.
 		organizationLimit: undefined as number | undefined,
 		// Seconds an invitation stays valid (Better Auth `invitationExpiresIn`,
 		// default 48 h); a resend — also from the admin area — restarts it.

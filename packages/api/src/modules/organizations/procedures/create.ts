@@ -1,5 +1,5 @@
 import { auth } from "@fuutu/auth";
-import { countOrganizationsForUser } from "@fuutu/db";
+import { countOwnedOrganizationsForUser } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
@@ -17,8 +17,9 @@ const createOrgSchema = z.object({
 });
 
 /**
- * Better Auth's per-user cap (`authConfig.organizations.organizationLimit`)
- * as a typed FORBIDDEN — a raw APIError would flatten to a 500.
+ * Better Auth's per-user cap (`authConfig.organizations.organizationLimit`,
+ * off by default; counts joined orgs too) as a typed FORBIDDEN — a raw
+ * APIError would flatten to a 500.
  */
 function toOrganizationLimitError(
 	err: unknown,
@@ -43,9 +44,13 @@ function toOrganizationLimitError(
 export const createOrganization = authProcedure({
 	systemPermission: PERMISSIONS.ORGANIZATION.CREATE,
 	sessionOnly: true,
+	// Per-user abuse cap: orgs the user OWNS (joined orgs never count)
+	// against the personal plan's LIMITS.organizations — no org context, so
+	// the user entitlement applies. Each new org has its own billing and
+	// starts on free. `organizations.quota` reads the same numbers.
 	limit: {
 		key: "organizations",
-		count: async (ctx) => countOrganizationsForUser(ctx.user.id),
+		count: async (ctx) => countOwnedOrganizationsForUser(ctx.user.id),
 	},
 })
 	.use(createRateLimitMiddleware({ endpoint: "organizationMutation" }))

@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { roleListMatches } from "./role-list";
 
 export const getOrganizationBySlug = (slug: string) =>
 	db.organization.findUnique({ where: { slug } });
@@ -159,8 +160,19 @@ export const listMembershipsForUser = async (
 	return members.map(({ role, organization }) => ({ ...organization, role }));
 };
 
+/** Every org the user belongs to — created and joined. */
 export const countOrganizationsForUser = (userId: string) =>
 	db.organization.count({ where: { members: { some: { userId } } } });
+
+/**
+ * Orgs the user owns (member role includes `owner`) — what the per-user
+ * `LIMITS.<plan>.organizations` cap counts. Orgs the user merely joined
+ * as admin or member do not count.
+ */
+export const countOwnedOrganizationsForUser = (userId: string) =>
+	db.organization.count({
+		where: { members: { some: { userId, ...roleListMatches("owner") } } },
+	});
 
 /**
  * Pending invitations addressed to an email — the no-org landing/onboarding
