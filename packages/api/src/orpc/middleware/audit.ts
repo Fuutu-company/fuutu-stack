@@ -3,14 +3,16 @@
  *
  * - `auditCapture` (in `publicProcedure`, so on every procedure): puts the
  *   authenticated caller on the request's audit context and records
- *   `api.<procedure path>` for every mutation that has no event of its own
- *   — the safety net. A mutation refused as UNAUTHORIZED/FORBIDDEN for a
- *   known caller is recorded with `outcome: "denied"`.
+ *   `api.<procedure path>` for every mutation that did not actually record
+ *   an event of its own during the call — the safety net. Markers never
+ *   switch it off; only a recorded (or config-disabled) event does. A
+ *   mutation refused as UNAUTHORIZED/FORBIDDEN for a known caller is
+ *   recorded with `outcome: "denied"`, throttled per caller.
  * - `audited(id, …)`: the procedure's own catalog event, recorded after the
  *   handler succeeded.
  * - `audited.delegated(id, where)`: the event is recorded elsewhere (a
- *   Better Auth hook, the handler) — marks the procedure so the generic
- *   row is skipped and the router policy test sees it covered.
+ *   Better Auth hook, the handler) — tells the router policy test the
+ *   procedure is covered. If nothing is recorded, the net still writes.
  *
  * Recording only enqueues (`@fuutu/logs` writer) — no request waits for
  * the database.
@@ -19,11 +21,13 @@ import {
 	type AuditEventIdInput,
 	type AuditRecordInput,
 	audit,
+	createLogger,
 	getActiveAuditConfig,
 } from "@fuutu/logs";
-import { setAuditContext } from "@fuutu/logs/server";
+import { setAuditContext, trackAuditEvents } from "@fuutu/logs/server";
+import { defaultRateLimitStore } from "@fuutu/utils/rate-limit";
 import { ORPCError, os } from "@orpc/server";
-import { markPolicy, readPolicy } from "../policy-markers";
+import { markPolicy } from "../policy-markers";
 
 /** What the capture reads from the oRPC context. */
 type CallerContext = {
@@ -72,18 +76,22 @@ export function auditCaller(context: CallerContext): Caller | null {
 	return { userId: user.id, actorType: "user", actorId: user.id };
 }
 
-const ownEvents = new WeakMap<object, string | null>();
+const log = createLogger({ scope: "audit" });
 
-/** The event a procedure records itself (`audited` / `audited.delegated`), cached. */
-function ownEventOf(
-	procedure: object & { "~orpc": { middlewares: readonly unknown[] } },
-) {
-	let own = ownEvents.get(procedure);
-	if (own === undefined) {
-		own = readPolicy(procedure["~orpc"].middlewares).audit ?? null;
-		ownEvents.set(procedure, own);
+/** Denied rows per caller — beyond it refusals are not recorded (log flood). */
+const DENIED_ROWS_PER_CALLER = { maxRequests: 10, windowMs: 60_000 };
+
+/** Whether this refusal may still be recorded for `caller` (per-caller throttle). */
+async function deniedRowAllowed(caller: Caller): Promise<boolean> {
+	try {
+		const { allowed } = await defaultRateLimitStore.check(
+			`audit-denied:${caller.actorType}:${caller.actorId ?? caller.userId}`,
+			DENIED_ROWS_PER_CALLER,
+		);
+		return allowed;
+	} catch {
+		return true;
 	}
-	return own;
 }
 
 const organizationIdOf = (input: unknown): string | null => {
@@ -118,30 +126,41 @@ export const auditCapture = markPolicy(
 			}
 			const config = getActiveAuditConfig();
 			const eventId = `api.${path.join(".")}` as AuditEventIdInput;
-			try {
-				const result = await next();
-				if (config.capture.genericMutations && !ownEventOf(procedure)) {
-					await audit.record(eventId, {
-						...caller,
-						organizationId: organizationIdOf(input),
-						metadata: { inputKeys: inputKeysOf(input) },
-					});
+			return trackAuditEvents(async (tracker) => {
+				try {
+					const result = await next();
+					// Markers (`audited.delegated`, systemAdminProcedure's
+					// `admin.*`) are not enough — only an event actually
+					// recorded during this call replaces the generic row.
+					if (config.capture.genericMutations && tracker.recorded === 0) {
+						await audit.record(eventId, {
+							...caller,
+							organizationId: organizationIdOf(input),
+							metadata: { inputKeys: inputKeysOf(input) },
+						});
+					}
+					return result;
+				} catch (error) {
+					// Anonymous refusals are scanner noise — only known callers,
+					// throttled per caller so nobody can flood the log.
+					if (
+						config.capture.deniedRequests &&
+						caller &&
+						isDenied(error) &&
+						(await deniedRowAllowed(caller))
+					) {
+						// No organization: a refused caller is not proven to belong
+						// to the one they named, and must not write into its log.
+						await audit.record(eventId, {
+							...caller,
+							organizationId: null,
+							outcome: "denied",
+							metadata: { code: error.code, inputKeys: inputKeysOf(input) },
+						});
+					}
+					throw error;
 				}
-				return result;
-			} catch (error) {
-				// Anonymous refusals are scanner noise — only known callers.
-				if (config.capture.deniedRequests && caller && isDenied(error)) {
-					// No organization: a refused caller is not proven to belong
-					// to the one they named, and must not write into its log.
-					await audit.record(eventId, {
-						...caller,
-						organizationId: null,
-						outcome: "denied",
-						metadata: { code: error.code, inputKeys: inputKeysOf(input) },
-					});
-				}
-				throw error;
-			}
+			});
 		}),
 	{ auditCapture: true },
 );
@@ -180,18 +199,39 @@ export function audited<TInput = unknown, TOutput = unknown>(
 				const result = await next();
 				const typedInput = input as TInput;
 				const output = result.output as TOutput;
-				const target = options.target?.(typedInput, output);
+				// The mutation already succeeded: a failing callback costs a
+				// field of the audit row, never the response.
+				const safely = <T>(field: string, fn: () => T): T | undefined => {
+					try {
+						return fn();
+					} catch (error) {
+						log.error("audited() callback failed", {
+							event: id,
+							field,
+							error: error instanceof Error ? error.message : String(error),
+						});
+						return undefined;
+					}
+				};
+				const target = safely("target", () =>
+					options.target?.(typedInput, output),
+				);
+				const organizationId = options.organizationId
+					? safely("organizationId", () =>
+							options.organizationId?.(typedInput, output),
+						)
+					: organizationIdOf(input);
 				await audit.record(id, {
 					...auditCaller(context),
-					organizationId: options.organizationId
-						? options.organizationId(typedInput, output)
-						: organizationIdOf(input),
+					organizationId: organizationId ?? null,
 					...(typeof target === "string"
 						? { targetId: target }
 						: target
 							? { targetType: target.type, targetId: target.id }
 							: {}),
-					metadata: options.metadata?.(typedInput, output),
+					metadata: safely("metadata", () =>
+						options.metadata?.(typedInput, output),
+					),
 				});
 				return result;
 			}),
@@ -201,7 +241,9 @@ export function audited<TInput = unknown, TOutput = unknown>(
 
 /**
  * Marks a procedure whose event `id` is recorded elsewhere — `where` names
- * the place (kept for readers; the marker carries the id only).
+ * the place (kept for readers; the marker carries the id only). The marker
+ * alone never disables the generic net: if nothing is recorded during the
+ * call, `api.<path>` is written anyway.
  */
 audited.delegated = (id: string, _where: string) =>
 	markPolicy(

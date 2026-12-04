@@ -14,6 +14,7 @@ import {
 	logAccountDeleted,
 	logApiKeysRevoked,
 	logSessionCreated,
+	logSignOut,
 	organizationAuditHooks,
 	recordAuthRequest,
 } from "../hooks/audit";
@@ -265,7 +266,65 @@ describe("recordAuthRequest", () => {
 	});
 });
 
+/**
+ * Regression (#7): signing out of an impersonation session recorded the
+ * support agent's IP and user agent on the customer's row, without the
+ * impersonating admin.
+ */
+describe("logSignOut", () => {
+	it("takes impersonatedBy from the session and keeps the agent's IP out", async () => {
+		await runWithAuditContext(
+			{ ip: "198.51.100.7", userAgent: "Support UA" },
+			() => logSignOut({ userId: "user-2", impersonatedBy: "admin-1" }),
+		);
+		expect((await events())[0]).toMatchObject({
+			eventId: "auth.sign_out",
+			userId: "user-2",
+			impersonatorId: "admin-1",
+			organizationId: null,
+			ip: null,
+			userAgent: null,
+			metadata: { impersonatedBy: "admin-1" },
+		});
+	});
+
+	it("keeps the user's own IP on a normal sign-out", async () => {
+		await runWithAuditContext({ ip: "203.0.113.5", userAgent: "UA" }, () =>
+			logSignOut({ userId: "user-2" }),
+		);
+		expect((await events())[0]).toMatchObject({
+			userId: "user-2",
+			impersonatorId: null,
+			ip: "203.0.113.5",
+			userAgent: "UA",
+		});
+	});
+});
+
 describe("organizationAuditHooks", () => {
+	/**
+	 * Regression (#1): rejecting an invitation wrote the rejecting person's
+	 * IP and user agent into the inviting org's log — they are not a
+	 * member, and org admins must only see IPs of their own members.
+	 */
+	it("keeps a non-member's IP and user agent out of the org's log (rejected invitation)", async () => {
+		await runWithAuditContext(
+			{ userId: "invitee-1", ip: "203.0.113.50", userAgent: "Invitee UA" },
+			() =>
+				organizationAuditHooks.afterRejectInvitation({
+					invitation: { id: "inv-1", organizationId: "org-1" },
+					user: { id: "invitee-1" },
+				}),
+		);
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.invitation.rejected",
+			organizationId: "org-1",
+			userId: "invitee-1",
+			ip: null,
+			userAgent: null,
+		});
+	});
+
 	it("takes the actor from the request when Better Auth passes the affected member", async () => {
 		await runWithAuditContext({ userId: "owner-1", ip: "203.0.113.9" }, () =>
 			organizationAuditHooks.afterRemoveMember({

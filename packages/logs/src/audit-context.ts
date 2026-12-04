@@ -7,7 +7,11 @@
  * the event is about. Explicit input fields always win.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type AuditRecordInput, setAuditContextProvider } from "./audit-writer";
+import {
+	type AuditRecordInput,
+	setAuditContextProvider,
+	setAuditRecordObserver,
+} from "./audit-writer";
 
 /** What a request contributes to each event recorded inside it. */
 export type AuditRequestContext = Pick<
@@ -59,4 +63,44 @@ export function getAuditContext(): AuditRequestContext | undefined {
 	return storage().getStore();
 }
 
+/** Events recorded inside one `trackAuditEvents` scope (and its nested ones). */
+export type AuditEventTracker = {
+	/** Calls to `audit.record()` / `recordStrict()`, including ones the config disables. */
+	recorded: number;
+	readonly parent: AuditEventTracker | undefined;
+};
+
+const TRACKER_KEY = Symbol.for("fuutu.audit.tracker");
+
+function trackers(): AsyncLocalStorage<AuditEventTracker> {
+	const scope = globalThis as typeof globalThis & {
+		[TRACKER_KEY]?: AsyncLocalStorage<AuditEventTracker>;
+	};
+	scope[TRACKER_KEY] ??= new AsyncLocalStorage<AuditEventTracker>();
+	return scope[TRACKER_KEY];
+}
+
+function observe() {
+	// Counts up the chain: a nested scope's event also belongs to its parent.
+	for (let t = trackers().getStore(); t; t = t.parent) t.recorded += 1;
+}
+
+/**
+ * Runs `fn` with a fresh tracker and hands it over, so the caller can see
+ * afterwards whether anything inside recorded an audit event — e.g. the
+ * API's generic net writes `api.<path>` only when the procedure did not
+ * record its own event, whatever markers it carries.
+ */
+export function trackAuditEvents<T>(
+	fn: (tracker: AuditEventTracker) => Promise<T>,
+): Promise<T> {
+	setAuditRecordObserver(observe);
+	const tracker: AuditEventTracker = {
+		recorded: 0,
+		parent: trackers().getStore(),
+	};
+	return trackers().run(tracker, () => fn(tracker));
+}
+
 setAuditContextProvider(provide);
+setAuditRecordObserver(observe);

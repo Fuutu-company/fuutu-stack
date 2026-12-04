@@ -91,9 +91,11 @@ export function initLogs(options?: {
 }
 
 export {
+	type AuditEventTracker,
 	type AuditRequestContext,
 	getAuditContext,
 	runWithAuditContext,
 	setAuditContext,
+	trackAuditEvents,
 } from "./audit-context";
 export { combineDrains, resetDrains, resolveDrains } from "./drains";

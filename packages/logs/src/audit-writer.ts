@@ -55,6 +55,14 @@ export type AuditRecordInput = {
  */
 export type AuditContextProvider = () => Partial<AuditRecordInput> | undefined;
 
+/**
+ * Told synchronously, inside the caller's async context, about every
+ * `record()` / `recordStrict()` call — recorded or disabled by config.
+ * `@fuutu/logs/server` uses it to know whether a request wrote its own
+ * event (`trackAuditEvents`).
+ */
+export type AuditRecordObserver = (eventId: string) => void;
+
 export type AuditStats = {
 	/** Events waiting in the queue. */
 	queued: number;
@@ -75,6 +83,7 @@ type WriterState = {
 	flushing: Promise<void> | null;
 	stats: Omit<AuditStats, "queued">;
 	contextProvider: AuditContextProvider | null;
+	recordObserver: AuditRecordObserver | null;
 	exitHook: boolean;
 	warned: Set<string>;
 	lastDropReport: number;
@@ -92,6 +101,7 @@ function state(): WriterState {
 		flushing: null,
 		stats: { written: 0, dropped: 0, failed: 0, disabled: 0 },
 		contextProvider: null,
+		recordObserver: null,
 		exitHook: false,
 		warned: new Set(),
 		lastDropReport: 0,
@@ -110,6 +120,13 @@ export function getActiveAuditConfig(): AuditConfig {
 /** Tests only: run the writer with another config (`null` restores `auditConfig`). */
 export function setAuditConfigForTesting(next: AuditConfig | null): void {
 	configOverride = next;
+}
+
+/** Registers the record observer (`@fuutu/logs/server`). */
+export function setAuditRecordObserver(
+	observer: AuditRecordObserver | null,
+): void {
+	state().recordObserver = observer;
 }
 
 /** Registers the request-context provider (`@fuutu/logs/server`). */
@@ -153,6 +170,12 @@ async function prepare(
 ): Promise<AuditEvent | null> {
 	const cfg = config();
 	const eventId = canonicalAuditEventId(requestedId);
+	// Synchronous, before any await: still in the caller's async context.
+	try {
+		state().recordObserver?.(eventId);
+	} catch {
+		// An observer must never break recording.
+	}
 	if (!isAuditEventEnabled(eventId, cfg)) {
 		state().stats.disabled += 1;
 		return null;

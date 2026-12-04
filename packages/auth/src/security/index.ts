@@ -120,7 +120,14 @@ export const securityHooks = {
 		// The session is gone once the endpoint ran — record it first.
 		if (ctx.path === "/sign-out") {
 			const session = await getSessionFromCtx(ctx).catch(() => null);
-			if (session) await logSignOut(session.user.id);
+			if (session) {
+				await logSignOut({
+					userId: session.user.id,
+					impersonatedBy: (
+						session.session as { impersonatedBy?: string | null }
+					).impersonatedBy,
+				});
+			}
 		}
 		assertPasswordPolicy(ctx.path, ctx.body);
 		await assertNotImpersonating({
