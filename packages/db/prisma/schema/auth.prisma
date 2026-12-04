@@ -42,7 +42,8 @@ model User {
   chatConversations  ChatConversation[]
   creditBalances     CreditBalance[]
   creditPackages     CreditPackage[]
-  creditEvents       CreditEvent[]
+  creditEvents       CreditEvent[]       @relation("CreditEventOwner")
+  creditEventsActed  CreditEvent[]       @relation("CreditEventActor")
   oauthClients       OauthClient[]
   oauthRefreshTokens OauthRefreshToken[]
   oauthAccessTokens  OauthAccessToken[]

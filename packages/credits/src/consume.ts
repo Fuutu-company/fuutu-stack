@@ -31,6 +31,7 @@ export const ConsumeCreditsSchema = ownerXorCheck(
 		allowOverage: z.boolean().optional(),
 		unlimited: z.boolean().optional(),
 		recurringGraceMs: z.number().int().nonnegative().optional(),
+		actorUserId: z.string().min(1).optional(),
 	}),
 );
 
@@ -60,6 +61,12 @@ export interface ConsumeCreditsParams {
 	 * (`ensureCreditsBeforeConsume` in @fuutu/payments decides). Default 0.
 	 */
 	recurringGraceMs?: number;
+	/**
+	 * The user who spent the credits — stored as `CreditEvent.actorUserId`
+	 * so org admins can see usage per member. Pass the acting user on
+	 * every consume, also on org-owned ones.
+	 */
+	actorUserId?: string;
 }
 
 export interface ConsumeCreditsResult {
@@ -77,7 +84,8 @@ export interface ConsumeCreditsResult {
  *
  * Consumption order:
  * 1. Recurring (monthly) balance — until exhausted
- * 2. Top-up packages — oldest/lowest-priority first, until exhausted
+ * 2. Packages (top-ups, manual grants) — lowest `priority` first, then
+ *    the one expiring soonest (never-expiring last), then the oldest
  * 3. Overage — only if meter.allowOverage and params.allowOverage are true
  * 4. If none of the above: return { ok: false, error: "credits_exceeded" }
  *
@@ -98,6 +106,7 @@ export async function consumeCredits(
 		allowOverage,
 		unlimited,
 		recurringGraceMs,
+		actorUserId,
 	} = ConsumeCreditsSchema.parse(params);
 
 	const meter = getMeter(meterKey);
@@ -116,6 +125,7 @@ export async function consumeCredits(
 		allowOverage: overageAllowed(meter, allowOverage),
 		unlimited: unlimited === true,
 		recurringGraceMs: recurringGraceMs ?? 0,
+		...(actorUserId !== undefined && { actorUserId }),
 	});
 
 	if (result.ok) {

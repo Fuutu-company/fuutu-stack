@@ -311,9 +311,14 @@ model CreditPackage {
 model CreditEvent {
   id             String         @id @default(cuid())
   userId         String?
-  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?          @relation("CreditEventOwner", fields: [userId], references: [id], onDelete: SetNull)
   organizationId String?
   organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  // Who triggered the event — the acting member on an org-owned event,
+  // the user on a personal one, null for system events (grants, resets).
+  // Independent of the owner XOR above.
+  actorUserId    String?
+  actorUser      User?          @relation("CreditEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   meterKey       String
   amount         Int // positive = consumption, negative = credit/refund
   source         String // "recurring" | "topup" | "overage" | "refund" | "admin_grant" | "reset"
@@ -333,6 +338,7 @@ model CreditEvent {
   @@index([meterKey])
   @@index([packageId])
   @@index([createdAt])
+  @@index([organizationId, actorUserId, createdAt])
   @@map("credit_event")
   @@schema("app")
 }

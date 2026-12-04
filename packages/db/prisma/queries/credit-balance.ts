@@ -60,6 +60,19 @@ export const getCreditBalancesForOrganization = (organizationId: string) =>
 		orderBy: { meterKey: "asc" },
 	});
 
+/**
+ * Order packages are spent in: explicit `priority` first (lower first),
+ * then the one expiring soonest — a never-expiring package last — then
+ * the oldest. Without a custom priority, credits that would expire are
+ * spent before credits that keep.
+ */
+export const PACKAGE_SPEND_ORDER: Prisma.CreditPackageOrderByWithRelationInput[] =
+	[
+		{ priority: "asc" },
+		{ expiresAt: { sort: "asc", nulls: "last" } },
+		{ createdAt: "asc" },
+	];
+
 // ─── Transactional operations ───────────────────────────────────────────────
 // These wrap multi-step credit operations in db.$transaction() so callers
 // never need direct access to the db client.
@@ -235,6 +248,11 @@ export const consumeCreditsTx = async (params: {
 	allowOverage: boolean;
 	idempotencyKey?: string;
 	/**
+	 * Who spent the credits (`CreditEvent.actorUserId`) — the acting member
+	 * on an org-owned consume. Attribution only; never an owner.
+	 */
+	actorUserId?: string;
+	/**
 	 * The owner's plan grants this meter "unlimited": record the usage as
 	 * one `source: "unlimited"` event and never touch or check a balance.
 	 */
@@ -258,6 +276,7 @@ export const consumeCreditsTx = async (params: {
 		idempotencyKey,
 		unlimited,
 		recurringGraceMs,
+		actorUserId,
 	} = params;
 
 	try {
@@ -292,6 +311,7 @@ export const consumeCreditsTx = async (params: {
 								amount,
 								source: "unlimited",
 								reason,
+								actorUserId: actorUserId ?? null,
 								idempotencyKey: idempotencyKey ?? null,
 								metadata: (idempotencyKey
 									? { ...(metadata ?? {}), [DEDUP_METADATA_KEY]: snapshot }
@@ -337,7 +357,7 @@ export const consumeCreditsTx = async (params: {
 							},
 						],
 					},
-					orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+					orderBy: PACKAGE_SPEND_ORDER,
 				});
 				const activePackages = packages.filter(
 					(p) => p.amount - p.consumed > 0,
@@ -372,7 +392,11 @@ export const consumeCreditsTx = async (params: {
 					const keyForThisEvent = pendingDedupKey;
 					const event = await tx.creditEvent
 						.create({
-							data: { ...data, idempotencyKey: keyForThisEvent },
+							data: {
+								...data,
+								actorUserId: actorUserId ?? null,
+								idempotencyKey: keyForThisEvent,
+							},
 						})
 						.catch((err: unknown) => {
 							if (idempotencyKey && isIdempotencyViolation(err)) {
