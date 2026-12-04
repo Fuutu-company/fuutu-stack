@@ -206,6 +206,32 @@ describe("signed-in hint cookie", () => {
 	});
 });
 
+describe("signed-in hint cookie, remember me off", () => {
+	it("is a browser-session cookie on sign-in and on the get-session backfill", async () => {
+		await signUp();
+		const signIn = await post("/sign-in/email", {
+			email: EMAIL,
+			password: PASSWORD,
+			rememberMe: false,
+		});
+		expect(signIn.status).toBe(200);
+		const hint = setCookie(signIn, HINT);
+		expect(hint).toMatch(new RegExp(`^${HINT}=1;`));
+		expect(hint).not.toMatch(/Max-Age|Expires/i);
+
+		const withoutHint = signIn.headers
+			.getSetCookie()
+			.map((c) => c.split(";")[0])
+			.filter((c) => !c?.startsWith(`${HINT}=`))
+			.join("; ");
+		const session = await get("/get-session", withoutHint);
+		expect(session.status).toBe(200);
+		const backfill = setCookie(session, HINT);
+		expect(backfill).toMatch(new RegExp(`^${HINT}=1;`));
+		expect(backfill).not.toMatch(/Max-Age|Expires/i);
+	});
+});
+
 describe("sessionCookieChange", () => {
 	const name = "__Secure-better-auth.session_token";
 

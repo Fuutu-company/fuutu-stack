@@ -151,6 +151,8 @@ export const authConfig = {
 	// `enabled: false` turns it off. `cookieDomain`: "auto" shares it when
 	// app and marketing URL are subdomains of one domain (app.example.com +
 	// example.com → example.com), else host-only; "host-only"; or a domain.
+	// With a shared parent domain every subdomain — also third-party ones
+	// such as a help desk or blog — can see that the visitor is signed in.
 	signedInHint: {
 		enabled: true as boolean,
 		cookieDomain: "auto" as "auto" | "host-only" | (string & {}),

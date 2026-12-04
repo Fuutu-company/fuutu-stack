@@ -32,6 +32,12 @@ describe("hasSignedInHint", () => {
 });
 
 describe("sharedCookieDomain", () => {
+	it("ignores a trailing dot", () => {
+		expect(
+			sharedCookieDomain("https://app.example.com.", "https://example.com"),
+		).toBe("example.com");
+	});
+
 	it("returns the shared parent of two subdomains", () => {
 		expect(
 			sharedCookieDomain("https://app.example.com", "https://www.example.com"),
@@ -65,6 +71,26 @@ describe("sharedCookieDomain", () => {
 		).toBeUndefined();
 		expect(
 			sharedCookieDomain("https://app.vercel.app", "https://site.vercel.app"),
+		).toBeUndefined();
+		// Fully qualified names (trailing dot) are the same host.
+		expect(
+			sharedCookieDomain("https://a.vercel.app.", "https://b.vercel.app"),
+		).toBeUndefined();
+		// Coolify / wildcard-DNS default hosts.
+		expect(
+			sharedCookieDomain(
+				"http://app.1.2.3.4.sslip.io",
+				"http://www.1.2.3.4.sslip.io",
+			),
+		).toBe("1.2.3.4.sslip.io");
+		expect(
+			sharedCookieDomain("http://app.sslip.io", "http://site.sslip.io"),
+		).toBeUndefined();
+		expect(
+			sharedCookieDomain("http://app.nip.io", "http://site.nip.io"),
+		).toBeUndefined();
+		expect(
+			sharedCookieDomain("http://app.traefik.me", "http://site.traefik.me"),
 		).toBeUndefined();
 		// localhost / IPs: cookies ignore ports, host-only works across slots.
 		expect(

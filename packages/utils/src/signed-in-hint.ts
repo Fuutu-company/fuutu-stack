@@ -60,12 +60,17 @@ const SHARED_HOSTING_SUFFIXES = new Set([
 	"amplifyapp.com",
 	"web.app",
 	"firebaseapp.com",
+	// Wildcard DNS (Coolify's default hosts): `<ip>.sslip.io` is one site.
+	"sslip.io",
+	"nip.io",
+	"traefik.me",
 ]);
 
 function hostnameOf(url: string | undefined): string | undefined {
 	if (!url) return undefined;
 	try {
-		return new URL(url).hostname.toLowerCase();
+		// `example.com.` (fully qualified) is the same host as `example.com`.
+		return new URL(url).hostname.toLowerCase().replace(/\.$/, "");
 	} catch {
 		return undefined;
 	}

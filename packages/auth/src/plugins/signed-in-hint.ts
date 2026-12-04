@@ -112,10 +112,17 @@ export function signedInHint(options: {
 						const returned = ctx.context.returned as SessionResult;
 						const expiresAt = returned?.session?.expiresAt;
 						if (expiresAt && !hasHint) {
+							// "Remember me" off: the session cookie is a browser-session
+							// cookie, so the hint is one too.
+							const dontRemember = await ctx.getSignedCookie(
+								ctx.context.authCookies.dontRememberToken.name,
+								ctx.context.secret,
+							);
 							const seconds = Math.floor(
 								(new Date(expiresAt).getTime() - Date.now()) / 1000,
 							);
-							if (seconds > 0) set(seconds);
+							if (dontRemember) set(undefined);
+							else if (seconds > 0) set(seconds);
 						} else if (!expiresAt && hasHint && returned === null) {
 							clear();
 						}
