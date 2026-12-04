@@ -10,8 +10,19 @@ export type AuditLogInput = {
 	metadata?: JsonValue;
 };
 
-export const createAuditLog = (input: AuditLogInput) =>
+export const createAuditLog = (input: AuditLogInput & { createdAt?: Date }) =>
 	db.auditLog.create({ data: input });
+
+/** Bulk insert — one statement for a batch of audit rows. */
+export const createAuditLogs = (
+	inputs: readonly (AuditLogInput & { createdAt?: Date })[],
+) =>
+	db.auditLog.createMany({
+		data: inputs.map((input) => ({
+			...input,
+			metadata: input.metadata ?? undefined,
+		})) as Prisma.AuditLogCreateManyInput[],
+	});
 
 export const listAuditLogs = (opts: {
 	userId?: string;

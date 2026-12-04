@@ -1,20 +1,10 @@
-import { log as evlogLog } from "evlog";
+import { SENSITIVE_METADATA_KEY } from "./audit-redact";
 import { logsConfig } from "./config";
-import type {
-	AuditEvent,
-	AuditLogger,
-	AuditSink,
-	LoggerOptions,
-} from "./types";
+import type { AuditEvent, AuditSink } from "./types";
 
-// Metadata keys dropped from console output — caller metadata is
-// documented as PII-free, but defence-in-depth keeps obvious secrets
-// out of the log stream. The persisted sink row always keeps the full
-// event.
-const SENSITIVE_METADATA_KEY =
-	/password|secret|token|api[-_]?key|credential|session|cookie|private/i;
-
-/** Copy of audit metadata with sensitive keys removed — for console mirrors. */
+// The writer already redacts every event (audit-redact.ts); the console
+// sink filters again so a direct `consoleAuditSink.record()` is safe too.
+/** Copy of audit metadata with sensitive keys removed — for console output. */
 function safeMetadata(
 	metadata: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
@@ -31,8 +21,7 @@ function safeMetadata(
  * shell see audit events without a database.
  *
  * Uses `console.info` (not evlog) so audit events don't re-enter the log
- * stream. The module only imports evlog's browser-safe `log` object (same
- * as compat.ts) for sink-failure reporting.
+ * stream.
  */
 export const consoleAuditSink: AuditSink = {
 	async record(event) {
@@ -131,58 +120,4 @@ async function writeToSinks(
 	return results
 		.filter((r): r is PromiseRejectedResult => r.status === "rejected")
 		.map((r) => r.reason);
-}
-
-/**
- * Persistent audit-log writer. Each `.record()` call writes the event to
- * every active sink (`LOG_AUDIT_SINK`, default `db,console`).
- *
- * Sink failures never throw — they surface as `error` logs — so auth
- * flows are not blocked by audit infrastructure outages. `.recordStrict()`
- * reports the same failure, then rejects.
- */
-export function createAuditLogger(options: LoggerOptions = {}): AuditLogger {
-	const { scope } = options;
-	const tag = scope ?? "audit";
-
-	function reportSinkFailure(event: AuditEvent, error: unknown): void {
-		const failure = {
-			action: event.action,
-			error: error instanceof Error ? error.message : String(error),
-		};
-		// Through evlog so the failure reaches configured drains;
-		// console.error stays as fallback for the drains-broken case.
-		// Each call is guarded separately — a throwing logger must not
-		// break the other fallback or violate the never-throw contract.
-		try {
-			evlogLog.error({
-				tag,
-				message: "audit sink failure",
-				...failure,
-			});
-		} catch {
-			// evlog itself is broken — fall through to console.
-		}
-		try {
-			console.error(`[${tag}] audit sink failure`, failure);
-		} catch {
-			// Nothing left to report to.
-		}
-	}
-
-	async function write(event: AuditEvent): Promise<unknown[]> {
-		const failures = await writeToSinks(getAuditSinks(), event);
-		for (const failure of failures) reportSinkFailure(event, failure);
-		return failures;
-	}
-
-	return {
-		async record(event: AuditEvent) {
-			await write(event);
-		},
-		async recordStrict(event: AuditEvent) {
-			const failures = await write(event);
-			if (failures.length > 0) throw failures[0];
-		},
-	};
 }

@@ -174,6 +174,16 @@ const EXTENSION_POINTS: {
 		],
 	},
 	{
+		file: "packages/logs/src/app-audit-events.ts",
+		exports: ["appAuditEvents"],
+		wiredInto: [
+			{
+				file: "packages/logs/src/audit-catalog.ts",
+				import: /\{ appAuditEvents \} from "\.\/app-audit-events"/,
+			},
+		],
+	},
+	{
 		file: "packages/mail/src/app-mail.ts",
 		exports: ["appMail"],
 		wiredInto: [

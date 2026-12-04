@@ -41,3 +41,35 @@ describe("registerAuditSinks", () => {
 		expect(getAuditSinks()).toEqual([consoleAuditSink]);
 	});
 });
+
+describe("prismaAuditSink", () => {
+	it("writes a batch with one createMany, keeping event time and catalog id", async () => {
+		const { db } = await import("../../prisma/client");
+		const createMany = vi.fn().mockResolvedValue({ count: 2 });
+		(db.auditLog as unknown as { createMany: typeof createMany }).createMany =
+			createMany;
+		const at = new Date("2026-12-01T10:00:00Z");
+		await prismaAuditSink.recordMany?.([
+			{
+				action: "org.created",
+				eventId: "org.created",
+				organizationId: "o1",
+				createdAt: at,
+			},
+			{
+				action: "org.updated",
+				userId: "u1",
+				metadata: { changedFields: ["name"] },
+			},
+		]);
+		expect(createMany).toHaveBeenCalledTimes(1);
+		const rows = createMany.mock.calls[0]?.[0].data;
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toMatchObject({
+			action: "org.created",
+			organizationId: "o1",
+			createdAt: at,
+		});
+		expect(rows[1]).toMatchObject({ action: "org.updated", userId: "u1" });
+	});
+});

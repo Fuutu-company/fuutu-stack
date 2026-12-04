@@ -2,13 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	consoleAuditSink,
-	createAuditLogger,
 	getAuditSink,
 	getAuditSinks,
 	resetAuditSinks,
 	setAuditSink,
 	setAuditSinks,
 } from "../audit";
+import {
+	createAuditLogger,
+	flushAuditLogs,
+	resetAuditWriterForTesting,
+} from "../audit-writer";
 import type { AuditEvent, AuditSink } from "../types";
 
 const ORIGINAL_SINK_ENV = process.env.LOG_AUDIT_SINK;
@@ -17,6 +21,7 @@ const ORIGINAL_SINK_ENV = process.env.LOG_AUDIT_SINK;
 // sinks must not leak into each other.
 afterEach(() => {
 	resetAuditSinks();
+	resetAuditWriterForTesting();
 	if (ORIGINAL_SINK_ENV === undefined) delete process.env.LOG_AUDIT_SINK;
 	else process.env.LOG_AUDIT_SINK = ORIGINAL_SINK_ENV;
 	vi.restoreAllMocks();
@@ -167,14 +172,26 @@ describe("createAuditLogger", () => {
 			metadata: { method: "password", resetToken: "secret-value" },
 		};
 		await createAuditLogger({ scope: "auth" }).record(event);
-		expect(a.record).toHaveBeenCalledWith(event);
-		expect(b.record).toHaveBeenCalledWith(event);
+		await flushAuditLogs();
+		// Unknown legacy ids land in the `custom` category; metadata is
+		// redacted before any sink sees it (the reset token never arrives).
+		const stored = expect.objectContaining({
+			action: "auth.sign_in",
+			eventId: "auth.sign_in",
+			category: "custom",
+			userId: "u123",
+			ip: "1.2.3.4",
+			metadata: { method: "password" },
+		});
+		expect(a.record).toHaveBeenCalledWith(stored);
+		expect(b.record).toHaveBeenCalledWith(stored);
 	});
 
 	it("prints nothing when the console sink is not active", async () => {
 		const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 		setAuditSinks([okSink()]);
 		await createAuditLogger({ scope: "auth" }).record({ action: "a.b" });
+		await flushAuditLogs();
 		expect(infoSpy).not.toHaveBeenCalled();
 	});
 
@@ -182,6 +199,7 @@ describe("createAuditLogger", () => {
 		const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 		process.env.LOG_AUDIT_SINK = "none";
 		await createAuditLogger().record({ action: "a.b" });
+		await flushAuditLogs();
 		expect(infoSpy).not.toHaveBeenCalled();
 	});
 
@@ -190,6 +208,7 @@ describe("createAuditLogger", () => {
 		const ok = okSink();
 		setAuditSinks([failingSink(), ok]);
 		await createAuditLogger({ scope: "auth" }).record({ action: "a.b" });
+		await flushAuditLogs();
 		expect(ok.record).toHaveBeenCalled();
 	});
 
@@ -201,9 +220,11 @@ describe("createAuditLogger", () => {
 		await expect(
 			audit.record({ action: "test.action", userId: "u1" }),
 		).resolves.toBeUndefined();
+		await flushAuditLogs();
 
+		// Batched writes report under the writer's tag.
 		expect(errorSpy).toHaveBeenCalledWith(
-			"[auth] audit sink failure",
+			"[audit] audit sink failure",
 			expect.objectContaining({ action: "test.action", error: "DB down" }),
 		);
 	});
@@ -218,6 +239,7 @@ describe("createAuditLogger", () => {
 		await expect(
 			createAuditLogger({ scope: "auth" }).record({ action: "test.action" }),
 		).resolves.toBeUndefined();
+		await expect(flushAuditLogs()).resolves.toBeUndefined();
 	});
 
 	it("still resolves when console.error also throws", async () => {
@@ -232,6 +254,7 @@ describe("createAuditLogger", () => {
 		await expect(
 			createAuditLogger({ scope: "auth" }).record({ action: "test.action" }),
 		).resolves.toBeUndefined();
+		await expect(flushAuditLogs()).resolves.toBeUndefined();
 	});
 
 	it("also reports sink failures through evlog so drains see them", async () => {
@@ -244,10 +267,11 @@ describe("createAuditLogger", () => {
 			action: "test.action",
 			userId: "u1",
 		});
+		await flushAuditLogs();
 
 		expect(evlogSpy).toHaveBeenCalledWith(
 			expect.objectContaining({
-				tag: "auth",
+				tag: "audit",
 				action: "test.action",
 				error: "DB down",
 			}),
@@ -268,10 +292,14 @@ describe("createAuditLogger().recordStrict", () => {
 			action: "admin.user.impersonate_start",
 			userId: "admin-1",
 		});
-		expect(sink.record).toHaveBeenCalledWith({
-			action: "admin.user.impersonate_start",
-			userId: "admin-1",
-		});
+		expect(sink.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "admin.user.impersonate_start",
+				category: "impersonation",
+				scope: "system",
+				userId: "admin-1",
+			}),
+		);
 	});
 
 	it("rejects when any sink fails", async () => {

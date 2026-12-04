@@ -7,8 +7,11 @@ import {
 
 const retention = {
 	systemDays: 365,
+	userDays: 365,
 	orgFallbackDays: 30,
 	unlimitedCapDays: 730,
+	shortDays: 30,
+	piiDays: null,
 };
 
 describe("orgAuditRetentionDays", () => {

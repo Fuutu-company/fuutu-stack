@@ -8,26 +8,38 @@
  * `createAuditLogger(...).record(...)` call across the monorepo.
  */
 import {
+	type AuditEvent,
 	type AuditSink,
 	type AuditSinkId,
+	auditConfigWarnings,
 	consoleAuditSink,
+	createLogger,
 	logsConfig,
 	setAuditSinks,
 } from "@fuutu/logs";
-import { createAuditLog } from "../queries/audit-log";
+import { createAuditLog, createAuditLogs } from "../queries/audit-log";
+
+type AuditLogRow = Parameters<typeof createAuditLog>[0];
+
+function toRow(event: AuditEvent): AuditLogRow & { createdAt?: Date } {
+	return {
+		userId: event.userId ?? null,
+		organizationId: event.organizationId ?? null,
+		action: event.eventId ?? event.action,
+		ip: event.ip ?? null,
+		userAgent: event.userAgent ?? null,
+		metadata: event.metadata as AuditLogRow["metadata"],
+		...(event.createdAt ? { createdAt: event.createdAt } : {}),
+	};
+}
 
 export const prismaAuditSink: AuditSink = {
 	async record(event) {
-		await createAuditLog({
-			userId: event.userId ?? null,
-			organizationId: event.organizationId ?? null,
-			action: event.action,
-			ip: event.ip ?? null,
-			userAgent: event.userAgent ?? null,
-			metadata: event.metadata as Parameters<
-				typeof createAuditLog
-			>[0]["metadata"],
-		});
+		await createAuditLog(toRow(event));
+	},
+	/** One INSERT for a whole batch (the writer flushes in bulk). */
+	async recordMany(events) {
+		await createAuditLogs(events.map(toRow));
 	},
 };
 
@@ -46,5 +58,11 @@ export function registerAuditSinks(
 		console: consoleAuditSink,
 	};
 	setAuditSinks(active.map((id) => sinks[id]));
+	// Config choices that weaken the trail are said once, at boot.
+	const warnings = auditConfigWarnings();
+	if (warnings.length > 0) {
+		const log = createLogger({ scope: "audit" });
+		for (const warning of warnings) log.warn(warning);
+	}
 	return [...active];
 }

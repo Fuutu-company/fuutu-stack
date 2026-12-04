@@ -5,6 +5,7 @@ import type { Context } from "../context";
 import { buildActivitySeries } from "../modules/dashboard/activity-series";
 import {
 	areaForAuditAction,
+	auditFeedItem,
 	type FeedItem,
 	mergeFeed,
 } from "../modules/dashboard/feed";
@@ -767,8 +768,22 @@ describe("feed", () => {
 		]);
 	});
 
+	it("maps catalog ids and legacy ids to the same feed kind", () => {
+		const row = (action: string) =>
+			auditFeedItem({ id: "r", action, createdAt: new Date(), user: null })
+				.kind;
+		expect(row("auth.session.created")).toBe("auth.session_created");
+		expect(row("auth.session_created")).toBe("auth.session_created");
+		expect(row("org.created")).toBe("org.create");
+		expect(row("org.invitation.created")).toBe("org.invite");
+		expect(row("org.invitation.accepted")).toBe("org.invite.accept");
+		expect(row("org.member.removed")).toBe("audit.other");
+	});
+
 	it("maps audit actions to areas", () => {
 		expect(areaForAuditAction("auth.session_created")).toBe("users");
+		expect(areaForAuditAction("security.passkey.added")).toBe("users");
+		expect(areaForAuditAction("billing.subscription.created")).toBe("billing");
 		expect(areaForAuditAction("org.invite.accept")).toBe("users");
 		expect(areaForAuditAction("user.update")).toBe("users");
 		expect(areaForAuditAction("role.change")).toBe("users");

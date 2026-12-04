@@ -29,7 +29,6 @@
 // Audit (separate from ephemeral log stream)
 export {
 	consoleAuditSink,
-	createAuditLogger,
 	getAuditSink,
 	getAuditSinks,
 	resetAuditSinks,
@@ -37,24 +36,62 @@ export {
 	setAuditSinks,
 } from "./audit";
 export type {
+	AuditCategory,
+	AuditEventDefinition,
+	AuditEventId,
+	AuditEventIdInput,
+} from "./audit-catalog";
+export {
+	AUDIT_CATEGORIES,
+	allAuditEvents,
+	canonicalAuditEventId,
+	defineAuditEvent,
+	isKnownAuditEvent,
+	KIT_AUDIT_EVENTS,
+	resolveAuditEvent,
+} from "./audit-catalog";
+export type {
+	AuditAnonymizeConfig,
 	AuditConfig,
 	AuditLogDaysLimit,
 	AuditRetentionConfig,
 } from "./audit-config";
 export {
 	auditConfig,
+	auditConfigWarnings,
+	isAuditEventEnabled,
 	orgAuditRetentionDays,
 	orgAuditVisibleDays,
 } from "./audit-config";
+export { hashAuditIdentifier, truncateIp } from "./audit-redact";
+export type {
+	AuditContextProvider,
+	AuditRecordInput,
+	AuditStats,
+} from "./audit-writer";
+export {
+	audit,
+	createAuditLogger,
+	flushAuditLogs,
+	getAuditStats,
+	resetAuditWriterForTesting,
+	setAuditConfigForTesting,
+	setAuditContextProvider,
+} from "./audit-writer";
 // Backward-compat facade — imports only evlog's `log` object (browser-safe)
 export { createLogger } from "./compat";
 export type { AuditSinkId, DrainId } from "./config";
 // Config
 export { DEFAULT_AUDIT_SINKS, logsConfig } from "./config";
 export type {
+	AuditActorType,
 	AuditEvent,
 	AuditLogger,
+	AuditOutcome,
+	AuditScope,
+	AuditSeverity,
 	AuditSink,
+	AuditSource,
 	Logger,
 	LoggerOptions,
 	LogLevel,
