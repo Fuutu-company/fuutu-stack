@@ -473,6 +473,34 @@ test.describe("organization audit log", () => {
 		await expect(page.getByTestId("audit-log-upgrade")).toHaveCount(0);
 	});
 
+	test("filters the log by category and exports what it shows", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/settings/audit-log");
+		const table = page.getByTestId("audit-log-table");
+		await expect(table.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		await page.getByRole("combobox", { name: "Category" }).click();
+		await page.getByRole("option", { name: "Invitations" }).click();
+		// Seeded invitations, written before the catalog (legacy ids) included.
+		await expect(
+			table.getByRole("cell", { name: /Invitation (sent|accepted)/ }).first(),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(table.getByRole("cell", { name: /Signed in/ })).toHaveCount(0);
+
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByTestId("audit-log-export").click(),
+		]);
+		const csv = await (await download.createReadStream()).toArray();
+		const text = Buffer.concat(csv).toString("utf8");
+		expect(text.split("\r\n")[0]).toContain("eventId");
+		expect(text).toMatch(/org\.invit/);
+		expect(text).not.toMatch(/auth\.session/);
+		await expect(page.getByText(/entr(y|ies) exported/)).toBeVisible();
+	});
+
 	test("a free org gets the upgrade notice instead of the log", async ({
 		page,
 		browser,

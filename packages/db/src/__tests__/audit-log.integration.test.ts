@@ -49,6 +49,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		expect(seen).toEqual(rows.map((row) => row.id));
 	});
 
+	it("filters by category, rows from before the catalog included, and leaves out impersonation", async () => {
+		const legacyOrg = `${orgId}_cat`;
+		await createAuditLogs([
+			{
+				eventId: "org.member.removed",
+				category: "members",
+				scope: "org",
+				organizationId: legacyOrg,
+			},
+			// Written before the catalog columns existed: legacy id, no category.
+			{ eventId: "org.invite", organizationId: legacyOrg },
+			{ eventId: "auth.session_created", organizationId: legacyOrg },
+			{
+				eventId: "org.updated",
+				category: "organizations",
+				scope: "org",
+				organizationId: legacyOrg,
+				impersonatorId: "admin-1",
+			},
+		]);
+		const ids = async (filters: Parameters<typeof listAuditLogsPage>[0]) =>
+			(await listAuditLogsPage({ organizationId: legacyOrg, ...filters })).items
+				.map((item) => item.eventId)
+				.sort();
+		expect(await ids({ categories: ["members", "invitations"] })).toEqual([
+			"org.invite",
+			"org.member.removed",
+		]);
+		expect(await ids({ categories: ["auth"] })).toEqual([
+			"auth.session_created",
+		]);
+		expect(await ids({ withoutImpersonation: true })).not.toContain(
+			"org.updated",
+		);
+		await db.auditLog.deleteMany({ where: { organizationId: legacyOrg } });
+	});
+
 	it("keeps rows of an organization id that does not exist (no foreign key)", async () => {
 		const count = await db.auditLog.count({ where: { organizationId: orgId } });
 		expect(count).toBe(25);

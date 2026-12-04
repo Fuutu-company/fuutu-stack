@@ -1,6 +1,8 @@
 "use client";
 
 import {
+	Input,
+	Label,
 	Select,
 	SelectContent,
 	SelectItem,
@@ -8,46 +10,89 @@ import {
 	SelectValue,
 } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 
-export type AuditLogActionFilter =
-	| "all"
-	| "member"
-	| "billing"
-	| "settings"
-	| "auth";
+const ALL = "all";
 
-export function AuditLogFilters({
+/** A labelled select with an "all" entry; `""` means no filter. */
+export function AuditSelectFilter({
+	label,
+	allLabel,
+	value,
+	options,
+	onChange,
+}: {
+	label: string;
+	allLabel: string;
+	value: string;
+	options: readonly { value: string; label: string }[];
+	onChange: (value: string) => void;
+}) {
+	const id = useId();
+	return (
+		<div className="space-y-2">
+			<Label htmlFor={id}>{label}</Label>
+			<Select
+				value={value || ALL}
+				onValueChange={(next) => onChange(next === ALL ? "" : next)}
+			>
+				<SelectTrigger id={id} className="w-full">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value={ALL}>{allLabel}</SelectItem>
+					{options.map((option) => (
+						<SelectItem key={option.value} value={option.value}>
+							{option.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+		</div>
+	);
+}
+
+export function AuditDateFilter({
+	label,
 	value,
 	onChange,
 }: {
-	value: AuditLogActionFilter;
-	onChange: (value: AuditLogActionFilter) => void;
+	label: string;
+	value: string;
+	onChange: (value: string) => void;
 }) {
-	const t = useTranslations("organizations");
-
+	const id = useId();
 	return (
-		<Select
-			value={value}
-			onValueChange={(v) => onChange(v as AuditLogActionFilter)}
-		>
-			<SelectTrigger className="w-48">
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent>
-				<SelectItem value="all">{t("settings.auditLog.filterAll")}</SelectItem>
-				<SelectItem value="member">
-					{t("settings.auditLog.filterMember")}
-				</SelectItem>
-				<SelectItem value="billing">
-					{t("settings.auditLog.filterBilling")}
-				</SelectItem>
-				<SelectItem value="settings">
-					{t("settings.auditLog.filterSettings")}
-				</SelectItem>
-				<SelectItem value="auth">
-					{t("settings.auditLog.filterAuth")}
-				</SelectItem>
-			</SelectContent>
-		</Select>
+		<div className="space-y-2">
+			<Label htmlFor={id}>{label}</Label>
+			<Input
+				id={id}
+				type="date"
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
+			/>
+		</div>
 	);
+}
+
+/** `YYYY-MM-DD` → the start (or end) of that local day; undefined otherwise. */
+export function parseDay(value: string, endOfDay: boolean): Date | undefined {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+	const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
+	return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** Category options for a filter, labelled from `audit.categories`. */
+export function useCategoryOptions(categories: readonly string[]) {
+	const t = useTranslations("audit.categories");
+	return categories.map((value) => ({ value, label: t(value) }));
+}
+
+/** Outcome options, labelled from `audit.outcomes`. */
+export function useOutcomeOptions() {
+	const t = useTranslations("audit.outcomes");
+	return (["success", "failure", "denied"] as const).map((value) => ({
+		value,
+		label: t(value),
+	}));
 }

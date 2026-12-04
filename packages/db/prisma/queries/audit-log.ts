@@ -1,4 +1,4 @@
-import { auditEventIdVariants } from "@fuutu/logs";
+import { allAuditEvents, auditEventIdVariants } from "@fuutu/logs";
 import { db, type JsonValue } from "../client";
 import type { Prisma } from "../generated/client";
 
@@ -352,6 +352,8 @@ export type AuditLogFilters = {
 	timelineOrganizationId?: string;
 	/** Leave these event ids out (e.g. member sessions hidden from org admins). */
 	excludeEventIds?: string[];
+	/** Leave out what support did while impersonating (`impersonatorId` set). */
+	withoutImpersonation?: boolean;
 	from?: Date;
 	to?: Date;
 };
@@ -372,6 +374,33 @@ const targetEquals = (
 	],
 });
 
+/**
+ * Rows in `categories`. Rows from before the catalog have no `category`:
+ * they match by their event id (current and legacy ids of the
+ * categories' events, prefix events by prefix).
+ */
+function categoryFilter(categories: string[]): Prisma.AuditLogWhereInput {
+	const events = allAuditEvents().filter((event) =>
+		categories.includes(event.category),
+	);
+	const exact = events
+		.filter((event) => !event.id.endsWith("*"))
+		.flatMap((event) => [event.id, ...(event.legacyIds ?? [])]);
+	const prefixes = events
+		.filter((event) => event.id.endsWith("*"))
+		.map((event) => event.id.slice(0, -1));
+	const legacy: Prisma.AuditLogWhereInput[] = [
+		...(exact.length > 0 ? [{ eventId: { in: exact } }] : []),
+		...prefixes.map((prefix) => ({ eventId: { startsWith: prefix } })),
+	];
+	return {
+		OR: [
+			{ category: { in: categories } },
+			...(legacy.length > 0 ? [{ category: null, OR: legacy }] : []),
+		],
+	};
+}
+
 export const auditLogWhere = (
 	filters: AuditLogFilters,
 ): Prisma.AuditLogWhereInput => {
@@ -381,11 +410,9 @@ export const auditLogWhere = (
 			? { organizationId: filters.organizationId }
 			: {}),
 		...(filters.outcome ? { outcome: filters.outcome } : {}),
-		...(filters.categories?.length
-			? { category: { in: filters.categories } }
-			: {}),
 	};
 	const and: Prisma.AuditLogWhereInput[] = [];
+	if (filters.categories?.length) and.push(categoryFilter(filters.categories));
 	if (filters.action) and.push(eventIdFilter(filters.action));
 	if (filters.actorUserId) and.push({ userId: filters.actorUserId });
 	if (filters.actionPrefix) {
@@ -400,6 +427,7 @@ export const auditLogWhere = (
 			],
 		});
 	}
+	if (filters.withoutImpersonation) and.push({ impersonatorId: null });
 	if (filters.excludeEventIds?.length) {
 		and.push({
 			eventId: {

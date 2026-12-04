@@ -692,8 +692,16 @@ describe("listFilteredAuditLogs / countFilteredAuditLogs", () => {
 		expect(db.auditLog.count).toHaveBeenCalledWith({
 			where: {
 				outcome: "denied",
-				category: { in: ["members"] },
-				AND: [{ OR: [{ scope: { in: ["org"] } }, { scope: null }] }],
+				AND: [
+					// Rows from before the catalog match by their (legacy) ids.
+					{
+						OR: [
+							{ category: { in: ["members"] } },
+							expect.objectContaining({ category: null }),
+						],
+					},
+					{ OR: [{ scope: { in: ["org"] } }, { scope: null }] },
+				],
 			},
 		});
 	});

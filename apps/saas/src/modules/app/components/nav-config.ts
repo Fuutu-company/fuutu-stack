@@ -54,6 +54,7 @@ export type AccountNavKey =
 	| "profile"
 	| "security"
 	| "sessions"
+	| "activity"
 	| "billing"
 	| "credits"
 	| "apiKeys"
@@ -366,6 +367,7 @@ export function getAccountItems(): NavSubItem[] {
 		},
 		{ titleKey: "security", href: `${ACCOUNT_SETTINGS_PATH}?tab=security` },
 		{ titleKey: "sessions", href: `${ACCOUNT_SETTINGS_PATH}?tab=sessions` },
+		{ titleKey: "activity", href: `${ACCOUNT_SETTINGS_PATH}?tab=activity` },
 	];
 	if (paymentsConfig.billingAttachedTo === "user") {
 		items.push({

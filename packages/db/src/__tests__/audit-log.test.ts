@@ -313,6 +313,18 @@ describe("listAuditLogsPage (keyset cursor)", () => {
 		});
 	});
 
+	it("filters categories by column, and rows without one by their (legacy) event ids", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+		await listAuditLogsPage({ categories: ["invitations"] });
+		const where = vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0]?.where;
+		const [filter] = (where as { AND: [{ OR: unknown[] }] }).AND;
+		expect(filter.OR[0]).toEqual({ category: { in: ["invitations"] } });
+		expect(filter.OR[1]).toMatchObject({ category: null });
+		const legacyIds = JSON.stringify(filter.OR[1]);
+		expect(legacyIds).toContain('"org.invite"');
+		expect(legacyIds).toContain('"org.invitation.created"');
+	});
+
 	it("matches legacy ids for an exact event filter and hides excluded events", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 		await listAuditLogsPage({

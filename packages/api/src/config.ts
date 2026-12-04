@@ -98,6 +98,11 @@ export const apiConfig = {
 				maxRequests: 30,
 				windowMs: 60 * 1000,
 			},
+			// Audit-log exports (CSV, up to 10,000 rows each) — strict
+			auditExport: {
+				maxRequests: 5,
+				windowMs: 60 * 1000,
+			},
 			// Search queries — moderate (DB scan cost per query)
 			search: {
 				maxRequests: 60,

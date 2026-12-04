@@ -60,11 +60,6 @@
 			"credits": "Guthaben",
 			"auditLog": {
 				"title": "Audit-Log",
-				"filterAll": "Alle Ereignisse",
-				"filterMember": "Mitgliederänderungen",
-				"filterBilling": "Abrechnung",
-				"filterSettings": "Einstellungen",
-				"filterAuth": "Authentifizierung",
 				"retentionNote": "Ereignisse der letzten {days, plural, one {# Tag} other {# Tage}} – die Audit-Log-Aufbewahrung deines Plans.",
 				"upgrade": {
 					"title": "Das Audit-Log ist Teil eines bezahlten Plans",

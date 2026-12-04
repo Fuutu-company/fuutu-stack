@@ -15,6 +15,7 @@ import { ConnectedAppsBlock } from "@/modules/app/settings/components/connected-
 import { DeleteAccountBlock } from "@/modules/app/settings/components/delete-account-block";
 import { EmailChangeForm } from "@/modules/app/settings/components/email-change-form";
 import { PasskeysBlock } from "@/modules/app/settings/components/passkeys-block";
+import { SecurityActivityBlock } from "@/modules/app/settings/components/security-activity-block";
 import { SessionsBlock } from "@/modules/app/settings/components/sessions-block";
 import { TwoFactorBlock } from "@/modules/app/settings/components/two-factor-block";
 import { UserSettingsBilling } from "@/modules/app/settings/components/user-billing";
@@ -23,6 +24,7 @@ const BASE_TABS: readonly string[] = [
 	"profile",
 	"security",
 	"sessions",
+	"activity",
 	"danger",
 ];
 const ALL_TABS: readonly string[] = [...BASE_TABS, "billing", "credits"];
@@ -93,6 +95,12 @@ export default async function SettingsPage({
 							</Card>
 						)}
 					</div>
+				)}
+
+				{activeTab === "activity" && (
+					<Card className="p-6 md:p-8">
+						<SecurityActivityBlock />
+					</Card>
 				)}
 
 				{activeTab === "danger" && <DeleteAccountBlock />}

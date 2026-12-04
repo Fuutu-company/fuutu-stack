@@ -456,11 +456,14 @@ test.describe("admin audit logs", () => {
 
 		await page.getByLabel("Action starts with").fill("org.created");
 		await expect(page).toHaveURL(/action=org\.created/);
+		// The event cell shows the label and the id below it.
 		await expect(
-			page.getByRole("cell", { name: "org.created", exact: true }).first(),
+			page
+				.getByRole("cell", { name: /Organization created org\.created/ })
+				.first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
-			page.getByRole("cell", { name: "auth.session.created" }),
+			page.getByRole("cell", { name: /auth\.session\.created/ }),
 		).toHaveCount(0);
 		await expect(
 			page.getByRole("link", { name: /^[0-9a-z-]{8}$/ }).first(),
@@ -473,6 +476,38 @@ test.describe("admin audit logs", () => {
 
 		await page.getByRole("button", { name: /clear filters/i }).click();
 		await expect(page).not.toHaveURL(/action=/);
+	});
+
+	test("finds a failed sign-in by category and outcome, and exports the view", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		// A failed sign-in from another client (no session).
+		const anonymous = await playwright.request.newContext({ baseURL });
+		await anonymous.post("/api/auth/sign-in/email", {
+			data: { email: "admin@fuutu.local", password: "not-the-password-1" },
+			headers: { origin: baseURL ?? "" },
+		});
+		await anonymous.dispose();
+
+		await page.goto("/admin/audit-logs");
+		await page.getByRole("combobox", { name: "Category" }).click();
+		await page.getByRole("option", { name: "Sign-in" }).click();
+		await page.getByRole("combobox", { name: "Outcome" }).click();
+		await page.getByRole("option", { name: "Failed" }).click();
+		await expect(page).toHaveURL(/category=auth/);
+		await expect(page).toHaveURL(/outcome=failure/);
+		const row = page.getByRole("row", { name: /Sign-in failed/ }).first();
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		// The email is never stored — only a keyed hash of it.
+		await expect(row).not.toContainText("admin@fuutu.local");
+
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByTestId("audit-log-export").click(),
+		]);
+		expect(download.suggestedFilename()).toMatch(/^audit-log-.*\.csv$/);
 	});
 });
 
