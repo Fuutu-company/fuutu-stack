@@ -28,8 +28,8 @@ export interface CreditBalanceSummary {
 
 /**
  * What is left of a recurring balance right now — 0 once its period has
- * ended plus `graceMs` (the next renewal or plan grant starts a new one;
- * nothing carries over). Same rule as the consume transaction.
+ * ended (the next renewal or plan grant starts a new one; nothing carries
+ * over, no grace). Same rule as the consume transaction.
  */
 export function recurringRemainingOf(
 	balance: {
@@ -38,12 +38,11 @@ export function recurringRemainingOf(
 		recurringPeriodEnd: Date | null;
 	} | null,
 	now: Date = new Date(),
-	graceMs = 0,
 ): number {
 	if (!balance) return 0;
 	if (
 		balance.recurringPeriodEnd &&
-		balance.recurringPeriodEnd.getTime() + graceMs <= now.getTime()
+		balance.recurringPeriodEnd.getTime() <= now.getTime()
 	) {
 		return 0;
 	}
@@ -54,17 +53,14 @@ export const GetCreditBalanceSummarySchema = ownerXorCheck(
 	z.object({
 		userId: z.string().optional(),
 		organizationId: z.string().optional(),
-		recurringGraceMs: z.number().int().nonnegative().optional(),
 	}),
 );
 
 export async function getCreditBalanceSummary(params: {
 	userId?: string;
 	organizationId?: string;
-	/** Same grace as consume — see `recurringRemainingOf`. */
-	recurringGraceMs?: number;
 }): Promise<CreditBalanceSummary[]> {
-	const { userId, organizationId, recurringGraceMs } =
+	const { userId, organizationId } =
 		GetCreditBalanceSummarySchema.parse(params);
 	const balances = userId
 		? await getCreditBalancesForUser(userId)
@@ -90,11 +86,7 @@ export async function getCreditBalanceSummary(params: {
 
 		const recurringGranted = balance?.recurringGranted ?? 0;
 		const recurringConsumed = balance?.recurringConsumed ?? 0;
-		const recurringRemaining = recurringRemainingOf(
-			balance ?? null,
-			new Date(),
-			recurringGraceMs,
-		);
+		const recurringRemaining = recurringRemainingOf(balance ?? null);
 
 		summaries.push({
 			meterKey: meter.key,

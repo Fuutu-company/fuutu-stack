@@ -12,9 +12,9 @@
  *
  * Owners with a live subscription (incl. dunning: PAST_DUE, PAUSED) are
  * never treated as free. Their ended balance self-heals to the
- * subscription's current period when the provider row already shows it,
- * and they keep a grace window (`paymentsConfig.creditGraceDays`) on the
- * previous allowance until the renewal webhook lands.
+ * subscription's current period when the provider row already shows it.
+ * There is no grace: an ended period without a new provider period is
+ * over — consumption stops until the renewal arrives.
  *
  * Organizations on a free plan are capped per creator: at most
  * `LIMITS[creatorPlan].organizations` organizations of one owner receive a
@@ -48,8 +48,6 @@ import { getOrgEntitlement, getUserEntitlement } from "./entitlements";
 
 const log = createLogger({ scope: "payments:plan-credits" });
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export type PlanCreditsOwner = PurchaseOwner;
 
 export type PlanCreditsState = {
@@ -61,12 +59,6 @@ export type PlanCreditsState = {
 	 * manages the credits — no lazy plan grant.
 	 */
 	managedBySubscription: boolean;
-	/**
-	 * How long an ended recurring period stays spendable for this owner —
-	 * `creditGraceDays` with a live subscription, else 0. Pass it on to
-	 * `consumeCredits` / `checkCredits` / `getCreditBalanceSummary`.
-	 */
-	recurringGraceMs: number;
 	/** Meters this call granted a fresh period for (plan grant or self-heal). */
 	granted: string[];
 	/** Meters whose free organization grant the per-creator cap refused. */
@@ -177,7 +169,7 @@ async function selfHealSubscriptionPeriod(
  * Make sure the owner's recurring balances reflect its effective plan:
  * - live subscription (ACTIVE, TRIALING, PAST_DUE, PAUSED, SCHEDULED_CANCEL
  *   in period): the provider sync manages the credits — no plan grant;
- *   self-heals a missed renewal and reports the grace window;
+ *   self-heals a missed renewal (no grace for an ended period);
  * - otherwise grants `CREDITS[planId]` for a new period when the current
  *   one is missing, ended, or not a grant of this plan (a running manual
  *   grant stays); free organizations are capped per creator.
@@ -197,7 +189,6 @@ export async function ensurePlanCredits(
 		planId,
 		unlimitedMeters: keys.filter((key) => planCredits[key] === "unlimited"),
 		managedBySubscription: false,
-		recurringGraceMs: 0,
 		granted: [],
 		capped: [],
 	};
@@ -209,8 +200,6 @@ export async function ensurePlanCredits(
 	).filter((sub) => !isAddonPlan(planIdOfPurchase(sub)));
 	if (managing.length > 0) {
 		state.managedBySubscription = true;
-		state.recurringGraceMs =
-			Math.max(0, paymentsConfig.creditGraceDays) * DAY_MS;
 		state.granted = await selfHealSubscriptionPeriod(owner, keys, now);
 		return state;
 	}
@@ -272,18 +261,17 @@ export async function ensurePlanCredits(
 
 /**
  * The one helper every meter consumer calls before `consumeCredits` /
- * `checkCredits`: grants a due plan period and returns what to pass on —
- * `unlimited` and `recurringGraceMs`.
+ * `checkCredits`: grants a due plan period and tells whether the meter is
+ * unlimited for this owner (pass it on as `unlimited`).
  */
 export async function ensureCreditsBeforeConsume(
 	owner: PlanCreditsOwner,
 	meterKey: string,
-): Promise<{ unlimited: boolean; planId: PlanId; recurringGraceMs: number }> {
+): Promise<{ unlimited: boolean; planId: PlanId }> {
 	const state = await ensurePlanCredits(owner, { meterKeys: [meterKey] });
 	return {
 		unlimited: state.unlimitedMeters.includes(meterKey),
 		planId: state.planId,
-		recurringGraceMs: state.recurringGraceMs,
 	};
 }
 
@@ -294,17 +282,14 @@ export type PlanCreditBalanceSummary = CreditBalanceSummary & {
 
 /**
  * Balance summary for display: runs `ensurePlanCredits` first so a free
- * owner sees the granted plan credits, not an empty balance, applies the
- * same grace as consume and marks the plan's unlimited meters.
+ * owner sees the granted plan credits, not an empty balance, and marks
+ * the plan's unlimited meters.
  */
 export async function getPlanCreditBalanceSummary(
 	owner: PlanCreditsOwner,
 ): Promise<PlanCreditBalanceSummary[]> {
-	const { unlimitedMeters, recurringGraceMs } = await ensurePlanCredits(owner);
-	const summary = await getCreditBalanceSummary({
-		...ownerParams(owner),
-		...(recurringGraceMs > 0 && { recurringGraceMs }),
-	});
+	const { unlimitedMeters } = await ensurePlanCredits(owner);
+	const summary = await getCreditBalanceSummary(ownerParams(owner));
 	return summary.map((meter) => ({
 		...meter,
 		unlimited: unlimitedMeters.includes(meter.meterKey),

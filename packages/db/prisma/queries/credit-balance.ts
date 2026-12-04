@@ -227,16 +227,14 @@ export const getRecurringGrantOrigin = async (
 };
 
 /**
- * Whether a recurring balance is spendable at `now`: inside its period,
- * or within `graceMs` after it (an owner whose live subscription renewal
- * has not been synced yet keeps the previous allowance meanwhile).
+ * Whether a recurring balance is spendable at `now`: strictly inside its
+ * period. An ended period is over — it waits for its renewal (subscription
+ * webhook, self-heal or ensurePlanCredits); there is no grace.
  */
 export const isRecurringPeriodLive = (
 	periodEnd: Date | null,
 	now: Date,
-	graceMs = 0,
-): boolean =>
-	periodEnd === null || periodEnd.getTime() + graceMs > now.getTime();
+): boolean => periodEnd === null || periodEnd.getTime() > now.getTime();
 
 export const consumeCreditsTx = async (params: {
 	userId?: string;
@@ -257,12 +255,6 @@ export const consumeCreditsTx = async (params: {
 	 * one `source: "unlimited"` event and never touch or check a balance.
 	 */
 	unlimited?: boolean;
-	/**
-	 * Keep spending an ended recurring period for this long — set by the
-	 * caller for owners with a live subscription whose renewal is not
-	 * synced yet. Default 0 (strict cutoff at `recurringPeriodEnd`).
-	 */
-	recurringGraceMs?: number;
 }): Promise<ConsumeCreditsTxResult> => {
 	assertSingleOwner(params);
 	const {
@@ -275,7 +267,6 @@ export const consumeCreditsTx = async (params: {
 		allowOverage,
 		idempotencyKey,
 		unlimited,
-		recurringGraceMs,
 		actorUserId,
 	} = params;
 
@@ -363,14 +354,13 @@ export const consumeCreditsTx = async (params: {
 					(p) => p.amount - p.consumed > 0,
 				);
 
-				// A recurring balance is spendable only inside its period (plus
-				// the caller's grace) — an ended period waits for its renewal
-				// (subscription webhook or ensurePlanCredits).
+				// A recurring balance is spendable only inside its period — an
+				// ended period is over until its renewal (subscription webhook,
+				// self-heal or ensurePlanCredits).
 				const now = new Date();
 				const recurringRemaining = isRecurringPeriodLive(
 					balance.recurringPeriodEnd,
 					now,
-					recurringGraceMs,
 				)
 					? Math.max(0, balance.recurringGranted - balance.recurringConsumed)
 					: 0;
