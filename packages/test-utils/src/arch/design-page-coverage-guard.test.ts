@@ -3,9 +3,10 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: every component exported from `@fuutu/ui` is imported on the
- * `/design` page, so the live style guide cannot silently fall behind the
- * component library.
+ * Guard test: every component exported from `@fuutu/ui` is on the `/design`
+ * page — imported by the page itself, or by a real app component the page
+ * renders (the app shell, the auth forms) — so the live style guide cannot
+ * silently fall behind the component library.
  *
  * TypeScript 7 ships no JavaScript compiler API, so exports are collected by
  * following the `export * from` chain of the barrel and parsing the export
@@ -14,10 +15,22 @@ import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const UI_INDEX = join(REPO_ROOT, "packages/ui/src/index.ts");
-const DESIGN_DIR = join(REPO_ROOT, "apps/saas/src/modules/app/design-system");
+const SAAS_SRC = join(REPO_ROOT, "apps/saas/src");
+const DESIGN_DIR = join(SAAS_SRC, "modules/app/design-system");
+
+/** `apps/saas/tsconfig.json` paths. */
+const APP_ALIASES: [prefix: string, dir: string][] = [
+	["@/", SAAS_SRC],
+	["@app/", join(SAAS_SRC, "modules/app")],
+	["@auth/", join(SAAS_SRC, "modules/auth")],
+	["@shared/", join(SAAS_SRC, "modules/shared")],
+];
 
 function resolveModule(from: string, specifier: string): string | null {
-	const base = join(dirname(from), specifier);
+	return resolveBase(join(dirname(from), specifier));
+}
+
+function resolveBase(base: string): string | null {
 	for (const candidate of [
 		`${base}.ts`,
 		`${base}.tsx`,
@@ -78,11 +91,11 @@ const COMPOSED_INTERNALLY: Record<string, string> = {
 };
 
 /**
- * Parts the page deliberately does not demo because they only work in the
- * real app shell, mapped to the app file that renders them. `SidebarRail`
- * toggles the sidebar it borders; inside the boxed `/design` demo it showed a
- * "Toggle sidebar" hover line that could do nothing. The far-left app sidebar
- * shows the working rail.
+ * Parts the page deliberately does not demo on their own because they only
+ * work in the real app shell, mapped to the app file that renders them.
+ * `SidebarRail` toggles the sidebar it borders: a standalone demo showed a
+ * "Toggle sidebar" hover line that could do nothing. The real app sidebar
+ * (far left, and the shell preview on `/design`) shows the working rail.
  */
 const SHOWN_IN_APP_SHELL: Record<string, string> = {
 	SidebarRail: "apps/saas/src/modules/app/components/sidebar.tsx",
@@ -123,6 +136,41 @@ function collectUiImports(files: string[]): Set<string> {
 	return imported;
 }
 
+/** An app-source import of `file` (relative or tsconfig alias), resolved. */
+function resolveAppImport(file: string, specifier: string): string | null {
+	if (specifier.startsWith(".")) return resolveModule(file, specifier);
+	for (const [prefix, dir] of APP_ALIASES) {
+		if (specifier.startsWith(prefix)) {
+			return resolveBase(join(dir, specifier.slice(prefix.length)));
+		}
+	}
+	return null;
+}
+
+/**
+ * The real app modules the `/design` page renders (app shell, auth forms),
+ * with everything they import from the app in turn.
+ */
+function collectRenderedAppFiles(designFiles: string[]): string[] {
+	const seen = new Set<string>();
+	const queue = [...designFiles];
+	while (queue.length > 0) {
+		const file = queue.pop() as string;
+		const source = readFileSync(file, "utf8");
+		for (const m of source.matchAll(
+			/^import\s+(?!type\s)[^;]*?from\s*["']([^"']+)["']/gm,
+		)) {
+			const target = m[1] ? resolveAppImport(file, m[1]) : null;
+			if (!target || target.startsWith(DESIGN_DIR) || seen.has(target)) {
+				continue;
+			}
+			seen.add(target);
+			queue.push(target);
+		}
+	}
+	return [...seen];
+}
+
 /** The `/design` module is optional: a buyer who deletes it should not get a red suite. */
 describe.skipIf(!existsSync(DESIGN_DIR))("/design page coverage", () => {
 	const exported = [...new Set(collectValueExports(UI_INDEX))]
@@ -161,8 +209,21 @@ describe.skipIf(!existsSync(DESIGN_DIR))("/design page coverage", () => {
 		}
 	});
 
+	it("counts the real app components the page renders", () => {
+		const rendered = collectRenderedAppFiles(walk(DESIGN_DIR)).map((file) =>
+			file.slice(SAAS_SRC.length + 1),
+		);
+		expect(rendered).toContain("modules/app/components/sidebar.tsx");
+		expect(rendered).toContain("modules/app/components/org-switcher.tsx");
+		expect(rendered).toContain("modules/auth/components/auth-sign-in.tsx");
+	});
+
 	it("imports every exported @fuutu/ui component", () => {
-		const imported = collectUiImports(walk(DESIGN_DIR));
+		const designFiles = walk(DESIGN_DIR);
+		const imported = collectUiImports([
+			...designFiles,
+			...collectRenderedAppFiles(designFiles),
+		]);
 		const missing = exported.filter(
 			(name) =>
 				!imported.has(name) &&

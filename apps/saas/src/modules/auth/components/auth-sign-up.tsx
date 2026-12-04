@@ -13,6 +13,7 @@ import { config } from "@fuutu/config";
 import { env } from "@fuutu/env/saas";
 import {
 	AuthCard,
+	type AuthCardProps,
 	Button,
 	Field,
 	FieldDescription,
@@ -28,6 +29,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { usePasswordPolicyTranslator } from "@/lib/password-policy";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 const MARKETING_URL = env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3001";
 
@@ -36,11 +38,18 @@ const PASSWORD_POLICY = authConfig.passwordPolicy;
 export function AuthSignUp({
 	methods,
 	className,
+	titleAs,
 	...props
-}: React.ComponentProps<"div"> & { methods: AuthMethods }) {
+}: React.ComponentProps<"div"> & {
+	methods: AuthMethods;
+	/** Heading level of the card title — lower inside a page that has its h1. */
+	titleAs?: AuthCardProps["titleAs"];
+}) {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const t = useTranslations("auth");
+	// `/design` preview: the frame blocks submits; social buttons stay inert.
+	const inert = useIsPreview();
 	const translatePolicy = usePasswordPolicyTranslator();
 	const requirements = [
 		t("passwordPolicy.minLength", { min: PASSWORD_POLICY.minLength }),
@@ -134,6 +143,7 @@ export function AuthSignUp({
 	}
 
 	async function handleSocialSignIn(provider: "google" | "github") {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -153,6 +163,7 @@ export function AuthSignUp({
 			title={t("signUpForm.title")}
 			description={t("signUpForm.subtitle", { appName: config.app.name })}
 			className={className}
+			titleAs={titleAs}
 			footer={
 				<>
 					{t("signUpForm.termsAgreement")}{" "}

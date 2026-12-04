@@ -21,7 +21,6 @@ import {
 import { LocaleSwitcher } from "@shared/components/locale-switcher";
 import { Palette, Shield } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { ADMIN_PATH, getAdminItems } from "./nav-config";
@@ -29,19 +28,23 @@ import { NavGroup } from "./nav-group";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 import { OrgSwitcher } from "./org-switcher";
+import { useShellPathname, useShellPreview } from "./shell-preview";
 import { ThemeToggle } from "./theme-toggle";
 
 const ac = new SystemAccessControl(SYSTEM_POLICY);
 
 export function AppSidebar() {
 	const t = useTranslations();
+	const preview = useShellPreview();
 	const { data: session } = authClient.useSession();
-	const user = session?.user as UserWithRole | undefined;
+	const user = preview
+		? preview.user
+		: (session?.user as UserWithRole | undefined);
 	const userIsAdmin = user
 		? userHasPermission(ac, user, PERMISSIONS.VIEW_ADMIN)
 		: false;
 	const { isMobile, setOpenMobile } = useSidebar();
-	const pathname = usePathname();
+	const pathname = useShellPathname();
 
 	// Auto-close the mobile sidebar after every navigation.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger
