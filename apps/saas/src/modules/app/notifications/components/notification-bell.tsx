@@ -13,14 +13,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useShellPreview } from "@/modules/app/components/shell-preview";
 import { orpc } from "@/utils/orpc";
 
 export function NotificationBell() {
 	const t = useTranslations("notifications");
+	// A shell preview shows its demo count and loads nothing.
+	const preview = useShellPreview();
 
 	const unreadQuery = useQuery(
 		orpc.notifications.unreadCount.queryOptions({
 			input: {},
+			enabled: !preview,
 			refetchInterval: 30000,
 		}),
 	);
@@ -28,11 +32,14 @@ export function NotificationBell() {
 	const listQuery = useQuery(
 		orpc.notifications.list.queryOptions({
 			input: { page: 1, limit: 5 },
+			enabled: !preview,
 			refetchInterval: 30000,
 		}),
 	);
 
-	const unreadCount = unreadQuery.data?.count ?? 0;
+	const unreadCount = preview
+		? (preview.unreadNotifications ?? 0)
+		: (unreadQuery.data?.count ?? 0);
 	const recentNotifications = listQuery.data?.items ?? [];
 
 	return (

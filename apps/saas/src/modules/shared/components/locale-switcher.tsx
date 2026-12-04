@@ -17,6 +17,7 @@ import { Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { setUserLocale } from "../actions/locale";
+import { useIsPreview } from "./preview-frame";
 
 // `Record<Locale, …>` forces a flag for every enabled locale; the `Partial`
 // intersection keeps flags of dormant locales so re-enabling is config-only.
@@ -30,8 +31,10 @@ export function LocaleSwitcher() {
 	const locale = useLocale() as Locale;
 	const t = useTranslations("navigation");
 	const [isPending, startTransition] = useTransition();
+	const inert = useIsPreview();
 
 	const handleLocaleChange = (newLocale: Locale) => {
+		if (inert) return;
 		startTransition(async () => {
 			await setUserLocale(newLocale);
 			window.location.reload();

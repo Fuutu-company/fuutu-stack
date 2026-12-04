@@ -22,25 +22,32 @@ import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronsUpDown, Plus, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { orpc } from "@/utils/orpc";
+import {
+	orgSlugOf,
+	type ShellOrganization,
+	useShellPathname,
+	useShellPreview,
+} from "./shell-preview";
 
-type Org = {
-	id: string;
-	name: string;
-	slug: string;
-	logo?: string | null;
-};
+type Org = ShellOrganization;
 
 export function OrgSwitcher() {
 	const t = useTranslations();
 	const { isMobile } = useSidebar();
 	const router = useRouter();
-	const pathname = usePathname();
-	const { data: organizations, isPending: orgsLoading } =
+	const pathname = useShellPathname();
+	const preview = useShellPreview();
+	const inert = useIsPreview();
+	const { data: liveOrganizations, isPending: liveOrgsLoading } =
 		authClient.useListOrganizations();
-	const { data: session } = authClient.useSession();
+	const { data: liveSession } = authClient.useSession();
+	const organizations = preview ? preview.organizations : liveOrganizations;
+	const orgsLoading = preview ? false : liveOrgsLoading;
+	const sessionUser = preview ? preview.user : liveSession?.user;
 
 	// Org creation gate — mirrors the server-side Better Auth predicate so
 	// non-eligible users never see a create CTA (they can still reach
@@ -49,7 +56,7 @@ export function OrgSwitcher() {
 	const canCreateOrg =
 		creation === "all" ||
 		(creation === "admin" &&
-			(session?.user as { role?: string } | undefined)?.role === "admin");
+			(sessionUser as { role?: string } | undefined)?.role === "admin");
 
 	// Forced mode: no personal scope — users always operate inside an org.
 	const forcedOrgs = config.features.organizationsMode === "forced";
@@ -59,7 +66,7 @@ export function OrgSwitcher() {
 
 	// The org shown is the one in the URL, not the session's active org —
 	// deep links and a stale active-org cookie must not show another org.
-	const routeSlug = pathname.match(/^\/organizations\/([^/]+)/)?.[1] ?? null;
+	const routeSlug = orgSlugOf(pathname);
 	const inOrgRoute = routeSlug !== null;
 	const active = orgs.find((org) => org.slug === routeSlug) ?? null;
 
@@ -68,7 +75,7 @@ export function OrgSwitcher() {
 	const { data: orgPlans } = useQuery(
 		orpc.payments.orgPlans.list.queryOptions({
 			input: {},
-			enabled: orgs.length > 0,
+			enabled: !preview && orgs.length > 0,
 		}),
 	);
 	// Owned orgs vs the personal plan cap — the "+" entry says so up front
@@ -82,7 +89,12 @@ export function OrgSwitcher() {
 	const orgLimitReached = quota?.canCreate === false;
 
 	const planByOrg = new Map<string, PlanId>(
-		(orgPlans?.items ?? []).map((item) => [item.organizationId, item.planId]),
+		preview
+			? Object.entries(preview.orgPlans ?? {})
+			: (orgPlans?.items ?? []).map((item) => [
+					item.organizationId,
+					item.planId,
+				]),
 	);
 
 	function getPlanLabel(org: Org | null): string {
@@ -144,11 +156,13 @@ export function OrgSwitcher() {
 	}
 
 	async function selectOrg(org: Org) {
+		if (inert) return;
 		await authClient.organization.setActive({ organizationId: org.id });
 		router.push(`/organizations/${org.slug}/dashboard`);
 	}
 
 	async function selectPersonal() {
+		if (inert) return;
 		await authClient.organization.setActive({ organizationId: null });
 		router.push("/dashboard");
 	}

@@ -19,10 +19,10 @@ import {
 } from "@fuutu/ui";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { isNavItemActive, isPathWithin, type NavSubItem } from "./nav-config";
+import { useShellPathname, useShellTab } from "./shell-preview";
 
 /** Expanded groups mark the active leaf with the ink pill; the trigger stays soft. */
 const SOFT_ACTIVE =
@@ -51,8 +51,8 @@ export function NavGroup({
 	items,
 }: NavGroupProps) {
 	const t = useTranslations("navigation");
-	const pathname = usePathname();
-	const tab = useSearchParams().get("tab");
+	const pathname = useShellPathname();
+	const tab = useShellTab();
 	const { isMobile, state: sidebarState } = useSidebar();
 	const isIconMode = !isMobile && sidebarState === "collapsed";
 
