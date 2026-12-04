@@ -51,7 +51,8 @@ function makeBalance(overrides: Record<string, unknown> = {}) {
 		meterKey: "ai_tokens",
 		recurringGranted: 100,
 		recurringConsumed: 0,
-		recurringPeriodEnd: new Date("2026-02-01"),
+		// A live period — an ended one is not spendable.
+		recurringPeriodEnd: new Date("2099-02-01"),
 		...overrides,
 	};
 }

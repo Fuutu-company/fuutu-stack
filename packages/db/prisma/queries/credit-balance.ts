@@ -68,7 +68,7 @@ export type ConsumeCreditsTxResult = {
 	ok: boolean;
 	consumed: number;
 	remaining: number;
-	source: "recurring" | "topup" | "overage";
+	source: "recurring" | "topup" | "overage" | "unlimited";
 	error?: "credits_exceeded";
 	deduplicated?: boolean;
 };
@@ -132,7 +132,7 @@ const DEDUP_METADATA_KEY = "__dedup";
 const DedupSnapshotSchema = z.object({
 	consumed: z.number(),
 	remaining: z.number(),
-	source: z.enum(["recurring", "topup", "overage"]),
+	source: z.enum(["recurring", "topup", "overage", "unlimited"]),
 });
 type DedupSnapshot = z.infer<typeof DedupSnapshotSchema>;
 
@@ -168,6 +168,11 @@ export const consumeCreditsTx = async (params: {
 	metadata?: Record<string, unknown>;
 	allowOverage: boolean;
 	idempotencyKey?: string;
+	/**
+	 * The owner's plan grants this meter "unlimited": record the usage as
+	 * one `source: "unlimited"` event and never touch or check a balance.
+	 */
+	unlimited?: boolean;
 }): Promise<ConsumeCreditsTxResult> => {
 	assertSingleOwner(params);
 	const {
@@ -179,6 +184,7 @@ export const consumeCreditsTx = async (params: {
 		metadata,
 		allowOverage,
 		idempotencyKey,
+		unlimited,
 	} = params;
 
 	try {
@@ -195,6 +201,37 @@ export const consumeCreditsTx = async (params: {
 						where: { ...owner, meterKey, idempotencyKey },
 					});
 					if (keyedEvent) return toDeduplicatedResult(keyedEvent);
+				}
+
+				if (unlimited) {
+					// `remaining` carries no meaning for an unlimited meter.
+					const snapshot: DedupSnapshot = {
+						consumed: amount,
+						remaining: 0,
+						source: "unlimited",
+					};
+					await tx.creditEvent
+						.create({
+							data: {
+								userId: userId ?? null,
+								organizationId: organizationId ?? null,
+								meterKey,
+								amount,
+								source: "unlimited",
+								reason,
+								idempotencyKey: idempotencyKey ?? null,
+								metadata: (idempotencyKey
+									? { ...(metadata ?? {}), [DEDUP_METADATA_KEY]: snapshot }
+									: (metadata ?? null)) as Prisma.InputJsonValue,
+							},
+						})
+						.catch((err: unknown) => {
+							if (idempotencyKey && isIdempotencyViolation(err)) {
+								throw new CreditEventDedupSignal();
+							}
+							throw err;
+						});
+					return { ok: true, ...snapshot };
 				}
 
 				let balance = await tx.creditBalance.findFirst({
@@ -233,10 +270,14 @@ export const consumeCreditsTx = async (params: {
 					(p) => p.amount - p.consumed > 0,
 				);
 
-				const recurringRemaining = Math.max(
-					0,
-					balance.recurringGranted - balance.recurringConsumed,
-				);
+				// A recurring balance is spendable only inside its period — an
+				// ended period waits for its renewal (subscription webhook or
+				// ensurePlanCredits), it never carries over.
+				const now = new Date();
+				const recurringRemaining =
+					balance.recurringPeriodEnd > now
+						? Math.max(0, balance.recurringGranted - balance.recurringConsumed)
+						: 0;
 				const topupRemaining = activePackages.reduce(
 					(sum, p) => sum + (p.amount - p.consumed),
 					0,
@@ -515,6 +556,107 @@ export const grantRecurringCreditsTx = async (params: {
 			});
 		}),
 	);
+};
+
+/** `CreditEvent.reason` of a recurring grant written by ensurePlanRecurringCreditsTx. */
+export const PLAN_GRANT_REASON = "plan_grant";
+
+/**
+ * Lazily grant the recurring credits of a plan that no subscription
+ * renews (the free plan, a lifetime plan): the balance gets `amount` for
+ * a fresh period ending at `periodEnd` unless the current period is
+ * already such a grant — the row exists, its period has not ended, it
+ * carries `amount`, and the newest recurring lifecycle event (grant,
+ * reset, revoke) is a `plan_grant`. Anything else — no row, an ended
+ * period, a zero row from an earlier first-touch consume, the remains of
+ * an ended or revoked subscription — is replaced.
+ *
+ * Concurrency-safe: a missing row is inserted under the per-owner unique
+ * index (the loser of a race gets P2002 and grants nothing), an existing
+ * row is replaced with a compare-and-swap on its observed period and
+ * grant (the loser's update matches no row). Exactly one grant event per
+ * period. Returns whether this call granted.
+ */
+export const ensurePlanRecurringCreditsTx = async (params: {
+	userId?: string;
+	organizationId?: string;
+	meterKey: string;
+	amount: number;
+	periodEnd: Date;
+	now?: Date;
+}): Promise<boolean> => {
+	assertSingleOwner(params);
+	const { userId, organizationId, meterKey, amount, periodEnd } = params;
+	const now = params.now ?? new Date();
+	const owner = ownerWhere(userId, organizationId);
+
+	const balance = await db.creditBalance.findFirst({
+		where: { ...owner, meterKey },
+	});
+	if (
+		balance &&
+		balance.recurringPeriodEnd > now &&
+		balance.recurringGranted === amount
+	) {
+		const lastLifecycleEvent = await db.creditEvent.findFirst({
+			where: {
+				...owner,
+				meterKey,
+				packageId: null,
+				source: { in: ["admin_grant", "reset"] },
+				reason: { not: "topup_purchase" },
+			},
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			select: { reason: true },
+		});
+		if (lastLifecycleEvent?.reason === PLAN_GRANT_REASON) return false;
+	}
+
+	try {
+		return await db.$transaction(async (tx) => {
+			if (balance) {
+				const result = await tx.creditBalance.updateMany({
+					where: {
+						id: balance.id,
+						recurringPeriodEnd: balance.recurringPeriodEnd,
+						recurringGranted: balance.recurringGranted,
+					},
+					data: {
+						recurringGranted: amount,
+						recurringConsumed: 0,
+						recurringPeriodEnd: periodEnd,
+					},
+				});
+				if (result.count === 0) return false;
+			} else {
+				await tx.creditBalance.create({
+					data: {
+						userId: userId ?? null,
+						organizationId: organizationId ?? null,
+						meterKey,
+						recurringGranted: amount,
+						recurringConsumed: 0,
+						recurringPeriodEnd: periodEnd,
+					},
+				});
+			}
+			await tx.creditEvent.create({
+				data: {
+					userId: userId ?? null,
+					organizationId: organizationId ?? null,
+					meterKey,
+					amount,
+					source: "admin_grant",
+					reason: PLAN_GRANT_REASON,
+				},
+			});
+			return true;
+		});
+	} catch (err) {
+		// A concurrent call inserted the row first and granted this period.
+		if (!balance && isUniqueViolation(err)) return false;
+		throw err;
+	}
 };
 
 export const grantTopUpCreditsTx = async (params: {

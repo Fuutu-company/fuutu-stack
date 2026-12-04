@@ -72,6 +72,8 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForOrganization: vi.fn(),
 	getCreditEventsForUser: vi.fn(),
 	getOrganizationWithMembers: vi.fn(),
+	// ensurePlanCredits (free-plan grant) — nothing due in these tests.
+	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("@fuutu/credits", () => ({

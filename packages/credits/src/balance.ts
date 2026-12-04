@@ -26,6 +26,26 @@ export interface CreditBalanceSummary {
 	total: number;
 }
 
+/**
+ * What is left of a recurring balance right now — 0 once its period has
+ * ended (the next renewal or plan grant starts a new one; nothing carries
+ * over). Same rule as the consume transaction.
+ */
+export function recurringRemainingOf(
+	balance: {
+		recurringGranted: number;
+		recurringConsumed: number;
+		recurringPeriodEnd: Date | null;
+	} | null,
+	now: Date = new Date(),
+): number {
+	if (!balance) return 0;
+	if (balance.recurringPeriodEnd && balance.recurringPeriodEnd <= now) {
+		return 0;
+	}
+	return Math.max(0, balance.recurringGranted - balance.recurringConsumed);
+}
+
 export const GetCreditBalanceSummarySchema = ownerXorCheck(
 	z.object({
 		userId: z.string().optional(),
@@ -63,10 +83,7 @@ export async function getCreditBalanceSummary(params: {
 
 		const recurringGranted = balance?.recurringGranted ?? 0;
 		const recurringConsumed = balance?.recurringConsumed ?? 0;
-		const recurringRemaining = Math.max(
-			0,
-			recurringGranted - recurringConsumed,
-		);
+		const recurringRemaining = recurringRemainingOf(balance ?? null);
 
 		summaries.push({
 			meterKey: meter.key,

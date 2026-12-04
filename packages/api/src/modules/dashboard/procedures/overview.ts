@@ -1,5 +1,4 @@
 import { config } from "@fuutu/config";
-import { getCreditBalanceSummary } from "@fuutu/credits";
 import {
 	countApiKeys,
 	countOrgApiKeys,
@@ -18,6 +17,7 @@ import {
 } from "@fuutu/db";
 import {
 	getOrgEntitlement,
+	getPlanCreditBalanceSummary,
 	getPlanSubscription,
 	getUserEntitlement,
 } from "@fuutu/payments";
@@ -153,7 +153,9 @@ export const dashboardOverviewProcedure = authProcedure({
 						org ? { organizationId: org.id } : { userId: user.id },
 					)
 				: null,
-			canCredits ? getCreditBalanceSummary(owner) : null,
+			// Grants a due free/lifetime plan period first, so `remaining`
+			// matches `included`.
+			canCredits ? getPlanCreditBalanceSummary(owner) : null,
 			canApi
 				? org
 					? countOrgApiKeys(org.id)

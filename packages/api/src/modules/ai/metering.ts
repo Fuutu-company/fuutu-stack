@@ -1,6 +1,9 @@
 import { checkCredits, consumeCredits, getMeter } from "@fuutu/credits";
 import { createLogger } from "@fuutu/logs";
-import { getPlanSubscription } from "@fuutu/payments";
+import {
+	ensureCreditsBeforeConsume,
+	getPlanSubscription,
+} from "@fuutu/payments";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { ORPCError } from "@orpc/server";
 
@@ -29,8 +32,11 @@ const ownerParams = (owner: AiCreditOwner) =>
 		? { userId: undefined, organizationId: owner.organizationId }
 		: { userId: owner.userId, organizationId: undefined };
 
-/** What `assertAiCredits` granted — pass it on to `recordAiUsage`. */
-export type AiSpend = { allowOverage: boolean };
+/**
+ * What `assertAiCredits` granted — pass it on to `recordAiUsage`.
+ * `unlimited`: the owner's plan grants the AI meter "unlimited".
+ */
+export type AiSpend = { allowOverage: boolean; unlimited?: boolean };
 
 /**
  * Overage on the AI meter needs an active paid plan subscription of the
@@ -47,13 +53,20 @@ async function ownerMayOverage(owner: AiCreditOwner): Promise<boolean> {
  * spend `promptTokens` on the AI meter. A meter with `allowOverage` (the
  * kit's `ai_tokens`) lets an owner with an active paid plan go past the
  * balance — recorded as overage; everyone else is blocked at the balance.
- * No-op when credits are disabled.
+ * Grants a due plan period first (`ensureCreditsBeforeConsume`: free and
+ * lifetime plans have no webhook that would); an "unlimited" plan meter
+ * never blocks. No-op when credits are disabled.
  */
 export async function assertAiCredits(
 	owner: AiCreditOwner,
 	promptTokens: number,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
+	const { unlimited } = await ensureCreditsBeforeConsume(
+		owner,
+		AI_TOKENS_METER,
+	);
+	if (unlimited) return { allowOverage: false, unlimited: true };
 	const allowOverage = await ownerMayOverage(owner);
 	const { allowed } = await checkCredits({
 		...ownerParams(owner),
@@ -98,6 +111,7 @@ export async function recordAiUsage(
 			reason: usage.reason,
 			idempotencyKey: usage.idempotencyKey,
 			allowOverage: usage.spend.allowOverage,
+			unlimited: usage.spend.unlimited === true,
 		});
 	try {
 		const result = await consume(amount);

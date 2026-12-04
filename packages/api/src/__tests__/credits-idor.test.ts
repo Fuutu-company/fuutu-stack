@@ -10,6 +10,12 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForUser: vi.fn(),
 	getCreditPackagesForOrganization: vi.fn(),
 	getCreditPackagesForUser: vi.fn(),
+	// ensurePlanCredits runs before the balance read — free owner, no grant due.
+	getActiveSubscriptionForUser: vi.fn().mockResolvedValue(null),
+	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
+	getActiveSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
+	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
+	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("@fuutu/credits", () => ({

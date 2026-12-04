@@ -18,13 +18,15 @@
 		"packages": "aus {count} Paketen",
 		"loadError": "Fehler beim Laden der Credits",
 		"noBalances": "Keine Credit-Guthaben konfiguriert.",
+		"unlimited": "Unbegrenzt",
 		"source": {
 			"recurring": "Monatlich",
 			"topup": "Aufladung",
 			"overage": "Mehrverbrauch",
 			"refund": "Rückerstattung",
 			"admin_grant": "Gewährt",
-			"reset": "Zurückgesetzt"
+			"reset": "Zurückgesetzt",
+			"unlimited": "Unbegrenzt"
 		},
 		"meters": {
 			"ai_tokens": "KI-Tokens",

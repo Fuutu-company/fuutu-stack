@@ -90,6 +90,15 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	ensureCreditsBeforeConsume,
+	ensurePlanCredits,
+	getPlanCreditBalanceSummary,
+	type PlanCreditBalanceSummary,
+	type PlanCreditsOwner,
+	type PlanCreditsState,
+	planPeriodEnd,
+} from "./plan-credits";
+export {
 	checkLimit,
 	getPlanLimit,
 	type LimitCheckResult,

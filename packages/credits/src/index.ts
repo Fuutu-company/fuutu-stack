@@ -2,6 +2,7 @@ export {
 	type CreditBalanceSummary,
 	GetCreditBalanceSummarySchema,
 	getCreditBalanceSummary,
+	recurringRemainingOf,
 } from "./balance";
 export {
 	CheckCreditsSchema,
