@@ -90,6 +90,10 @@
 					"nonText": {
 						"title": "Fokus, Formularränder und Diagramme",
 						"description": "Nicht-Text-Elemente brauchen 3:1 gegenüber ihrer Fläche."
+					},
+					"toastTint": {
+						"title": "Status-Toasts",
+						"description": "Toast-Text auf Popover mit 12 % Tönung seiner Statusfarbe (success, destructive, warning, info). Gemessen wie dargestellt."
 					}
 				}
 			},

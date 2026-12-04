@@ -90,6 +90,10 @@
 					"nonText": {
 						"title": "Focus, form edges and charts",
 						"description": "Non-text elements need 3:1 against the surface they sit on."
+					},
+					"toastTint": {
+						"title": "Status toasts",
+						"description": "Toast text on popover with a 12% tint of its status color (success, destructive, warning, info). Measured as rendered."
 					}
 				}
 			},

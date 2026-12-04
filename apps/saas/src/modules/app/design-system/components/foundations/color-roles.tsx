@@ -1,7 +1,11 @@
 "use client";
 
 import { Badge } from "@fuutu/ui";
-import { CONTRAST_PAIRS, type ContrastPair } from "@fuutu/ui/color";
+import {
+	CONTRAST_PAIRS,
+	type ContrastPair,
+	TOAST_TINT_PERCENT,
+} from "@fuutu/ui/color";
 import { cn } from "@fuutu/utils/cn";
 import { Check, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -25,6 +29,10 @@ const PRIMARY_BAND_SURFACE =
 /** The focus-ring pair is measured on what `ring-ring/50` renders over the page. */
 const FOCUS_RING_SAMPLE = "color-mix(in oklch, var(--ring) 50%, transparent)";
 
+/** A status toast: the status token mixed into popover, as `Toaster` renders it. */
+const toastTintSurface = (status: string) =>
+	`color-mix(in srgb, var(--${status}) ${TOAST_TINT_PERCENT}%, var(--popover))`;
+
 type SampleKind = "text" | "outline" | "fill";
 
 function sampleKindOf(pair: ContrastPair): SampleKind {
@@ -45,6 +53,7 @@ function PairTile({ pair }: { pair: ContrastPair }) {
 	const isPrimaryHover = pair.effective === "primary-hover-blend";
 	const isFocusRing = pair.effective === "focus-ring";
 	const isPrimaryBand = pair.effective === "primary-band-tile";
+	const isToastTint = pair.effective === "toast-tint";
 	const isEffective = isDestructiveFill || isPrimaryHover || isPrimaryBand;
 	const kind = sampleKindOf(pair);
 
@@ -59,7 +68,13 @@ function PairTile({ pair }: { pair: ContrastPair }) {
 					isPrimaryBand && PRIMARY_BAND_SURFACE,
 				)}
 				style={
-					isEffective ? undefined : { backgroundColor: `var(--${pair.bg})` }
+					isEffective
+						? undefined
+						: {
+								backgroundColor: isToastTint
+									? toastTintSurface(pair.bg)
+									: `var(--${pair.bg})`,
+							}
 				}
 			>
 				<span
