@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { legalLinks, legalPageUrl } from "../legal-links";
+import { legalLinks, legalPageUrl, marketingHomeUrl } from "../legal-links";
 
 const base = {
 	marketingUrl: "https://site.test",
@@ -60,6 +60,36 @@ describe("legalLinks", () => {
 				locale: "en",
 				enabled: true,
 			}),
+		).toBeNull();
+	});
+});
+
+describe("marketingHomeUrl", () => {
+	it("is the bare base URL for the default locale", () => {
+		expect(marketingHomeUrl({ ...base, locale: "en" })).toBe(
+			"https://site.test/",
+		);
+	});
+
+	it("prefixes every other locale", () => {
+		expect(marketingHomeUrl({ ...base, locale: "de" })).toBe(
+			"https://site.test/de",
+		);
+	});
+
+	it("drops a trailing slash of the base URL", () => {
+		expect(
+			marketingHomeUrl({
+				...base,
+				marketingUrl: "https://site.test/",
+				locale: "de",
+			}),
+		).toBe("https://site.test/de");
+	});
+
+	it("is null without a marketing URL", () => {
+		expect(
+			marketingHomeUrl({ ...base, marketingUrl: undefined, locale: "en" }),
 		).toBeNull();
 	});
 });
