@@ -10,8 +10,11 @@ vi.mock("@fuutu/webhooks", () => ({
 }));
 
 vi.mock("@fuutu/db", () => ({
-	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 5 }),
+	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 0 }),
+	deleteExpiredAuditLogs: vi.fn().mockResolvedValue({ count: 5 }),
+	clearAuditLogPiiBefore: vi.fn().mockResolvedValue({ count: 0 }),
 	listAuditLogOrganizationIdsBefore: vi.fn().mockResolvedValue([]),
+	listExistingOrganizationIds: vi.fn().mockResolvedValue(new Set()),
 	getTrialingSubscriptions: vi.fn().mockResolvedValue([]),
 	notificationExists: vi.fn().mockResolvedValue(false),
 	getCronJobRun: vi.fn().mockResolvedValue(null),

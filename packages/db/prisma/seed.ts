@@ -38,6 +38,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "@better-auth/utils/password";
 import { env } from "@fuutu/env/saas";
+import { resolveAuditEvent } from "@fuutu/logs";
 import { sha256 } from "@fuutu/utils/hash";
 import { appSeed, appSeedConfig } from "./app-seed";
 import { db } from "./client";
@@ -58,41 +59,54 @@ const DAY_MS = 1000 * 60 * 60 * 24;
 // `appSeedConfig.invoiceCurrency`; seed-currency-guard keeps them aligned.
 const INVOICE_CURRENCY = seedInvoiceCurrency(appSeedConfig);
 
-// [days ago, minutes before the seed time, actor, kit-emitted action]
+/** Catalog fields of a seeded audit row (`@fuutu/logs` KIT_AUDIT_EVENTS). */
+function seedAuditEvent(eventId: string, scope: "org" | "user" | "system") {
+	const definition = resolveAuditEvent(eventId);
+	return {
+		eventId,
+		category: definition.category,
+		severity: definition.severity,
+		scope,
+		actorType: "user",
+		source: "app",
+	};
+}
+
+// [days ago, minutes before the seed time, actor, kit-emitted event id]
 const DEMO_AUDIT_ACTIVITY: [number, number, "admin" | "member", string][] = [
-	[0, 20, "admin", "auth.session_created"],
-	[0, 95, "member", "auth.session_created"],
-	[1, 30, "admin", "auth.session_created"],
-	[1, 240, "member", "auth.session_created"],
-	[2, 60, "admin", "auth.session_created"],
-	[3, 45, "admin", "auth.session_created"],
-	[3, 300, "member", "auth.session_created"],
-	[4, 120, "admin", "org.invite"],
-	[4, 90, "member", "org.invite.accept"],
-	[5, 15, "admin", "auth.session_created"],
-	[6, 200, "member", "auth.session_created"],
-	[7, 50, "admin", "auth.session_created"],
-	[8, 10, "admin", "auth.session_created"],
-	[8, 360, "member", "auth.session_created"],
-	[9, 80, "admin", "auth.session_created"],
-	[10, 140, "admin", "auth.session_created"],
-	[11, 25, "member", "auth.session_created"],
-	[12, 70, "admin", "auth.session_created"],
-	[13, 180, "admin", "org.invite"],
-	[13, 150, "member", "auth.session_created"],
-	[14, 40, "admin", "auth.session_created"],
-	[15, 260, "member", "auth.session_created"],
-	[16, 35, "admin", "auth.session_created"],
-	[17, 110, "admin", "auth.session_created"],
-	[18, 55, "member", "auth.session_created"],
-	[19, 15, "admin", "auth.session_created"],
-	[20, 320, "admin", "auth.session_created"],
-	[21, 90, "member", "auth.session_created"],
-	[22, 45, "admin", "auth.session_created"],
-	[23, 130, "admin", "auth.session_created"],
-	[24, 75, "member", "auth.session_created"],
-	[25, 20, "admin", "auth.session_created"],
-	[26, 210, "admin", "auth.session_created"],
+	[0, 20, "admin", "auth.session.created"],
+	[0, 95, "member", "auth.session.created"],
+	[1, 30, "admin", "auth.session.created"],
+	[1, 240, "member", "auth.session.created"],
+	[2, 60, "admin", "auth.session.created"],
+	[3, 45, "admin", "auth.session.created"],
+	[3, 300, "member", "auth.session.created"],
+	[4, 120, "admin", "org.invitation.created"],
+	[4, 90, "member", "org.invitation.accepted"],
+	[5, 15, "admin", "auth.session.created"],
+	[6, 200, "member", "auth.session.created"],
+	[7, 50, "admin", "auth.session.created"],
+	[8, 10, "admin", "auth.session.created"],
+	[8, 360, "member", "auth.session.created"],
+	[9, 80, "admin", "auth.session.created"],
+	[10, 140, "admin", "auth.session.created"],
+	[11, 25, "member", "auth.session.created"],
+	[12, 70, "admin", "auth.session.created"],
+	[13, 180, "admin", "org.invitation.created"],
+	[13, 150, "member", "auth.session.created"],
+	[14, 40, "admin", "auth.session.created"],
+	[15, 260, "member", "auth.session.created"],
+	[16, 35, "admin", "auth.session.created"],
+	[17, 110, "admin", "auth.session.created"],
+	[18, 55, "member", "auth.session.created"],
+	[19, 15, "admin", "auth.session.created"],
+	[20, 320, "admin", "auth.session.created"],
+	[21, 90, "member", "auth.session.created"],
+	[22, 45, "admin", "auth.session.created"],
+	[23, 130, "admin", "auth.session.created"],
+	[24, 75, "member", "auth.session.created"],
+	[25, 20, "admin", "auth.session.created"],
+	[26, 210, "admin", "auth.session.created"],
 	[27, 60, "admin", "org.create"],
 	[28, 300, "member", "auth.sign_up"],
 	[28, 360, "admin", "auth.sign_up"],
@@ -290,37 +304,39 @@ async function main() {
 		await db.auditLog.createMany({
 			data: [
 				{
+					...seedAuditEvent("auth.session.created", "org"),
 					userId: admin.id,
 					organizationId: acme.id,
 					createdAt: at(11),
-					action: "auth.session_created",
 					ip: "127.0.0.1",
 				},
 				{
+					...seedAuditEvent("auth.session.created", "org"),
 					userId: member.id,
 					organizationId: acme.id,
 					createdAt: at(12),
-					action: "auth.session_created",
 					ip: "127.0.0.1",
 				},
 				{
+					...seedAuditEvent("org.created", "org"),
 					userId: admin.id,
 					organizationId: acme.id,
+					targetType: "organization",
+					targetId: acme.id,
 					createdAt: at(13),
-					action: "org.create",
 				},
 				{
+					...seedAuditEvent("org.invitation.created", "org"),
 					userId: admin.id,
 					organizationId: acme.id,
 					createdAt: at(14),
-					action: "org.invite",
-					metadata: { email: "member@fuutu.local" },
+					metadata: { role: "member" },
 				},
 				{
+					...seedAuditEvent("org.invitation.accepted", "org"),
 					userId: member.id,
 					organizationId: acme.id,
 					createdAt: at(15),
-					action: "org.invite.accept",
 				},
 			],
 		});
@@ -333,10 +349,10 @@ async function main() {
 	});
 	if (demoActivity === 0) {
 		await db.auditLog.createMany({
-			data: DEMO_AUDIT_ACTIVITY.map(([daysAgo, minutes, actor, action]) => ({
+			data: DEMO_AUDIT_ACTIVITY.map(([daysAgo, minutes, actor, eventId]) => ({
+				...seedAuditEvent(eventId, "org"),
 				userId: actor === "admin" ? admin.id : member.id,
 				organizationId: acme.id,
-				action,
 				createdAt: new Date(seedStart - daysAgo * DAY_MS - minutes * 60_000),
 				metadata: { seed: DEMO_ACTIVITY_MARKER },
 			})),

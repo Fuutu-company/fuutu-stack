@@ -1,9 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@fuutu/db", () => ({
+	deleteAuditLogsBefore: vi.fn(),
+	deleteExpiredAuditLogs: vi.fn(),
+	clearAuditLogPiiBefore: vi.fn(),
+	listAuditLogOrganizationIdsBefore: vi.fn(),
+	listExistingOrganizationIds: vi.fn(),
+}));
+
+const planOf = vi.hoisted(
+	() => new Map<string, number | false | "unlimited">(),
+);
+vi.mock("@fuutu/payments", () => ({
+	getOrgEntitlement: vi.fn(async (organizationId: string) => {
+		if (!planOf.has(organizationId)) throw new Error("resolver failed");
+		return { limits: { auditLogDays: planOf.get(organizationId) } };
+	}),
+}));
+
+const retention = vi.hoisted(() => ({
+	systemDays: 365 as number | null,
+	userDays: 180 as number | null,
+	orgFallbackDays: 30 as number | null,
+	unlimitedCapDays: 730 as number | null,
+	shortDays: 30,
+	piiDays: null as number | null,
+}));
 vi.mock("@fuutu/logs", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/logs")>();
 	return {
 		...actual,
+		auditConfig: { ...actual.auditConfig, retention },
+		orgAuditRetentionDays: (limit: number | false | "unlimited") =>
+			actual.orgAuditRetentionDays(limit, retention),
 		createLogger: () => ({
 			info: vi.fn(),
 			warn: vi.fn(),
@@ -13,35 +42,27 @@ vi.mock("@fuutu/logs", async (importOriginal) => {
 	};
 });
 
-vi.mock("@fuutu/db", () => ({
-	deleteAuditLogsBefore: vi.fn(),
-	listAuditLogOrganizationIdsBefore: vi.fn(),
-}));
-
-const planOf = vi.hoisted(
-	() => new Map<string, number | false | "unlimited">(),
-);
-vi.mock("@fuutu/payments", () => ({
-	getOrgEntitlement: vi.fn(async (organizationId: string) => {
-		if (!planOf.has(organizationId)) throw new Error("org gone");
-		return { limits: { auditLogDays: planOf.get(organizationId) } };
-	}),
-}));
-
 import {
+	clearAuditLogPiiBefore,
 	deleteAuditLogsBefore,
+	deleteExpiredAuditLogs,
 	listAuditLogOrganizationIdsBefore,
+	listExistingOrganizationIds,
 } from "@fuutu/db";
 import { auditLogCleanupJob } from "../jobs/audit-log-cleanup";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function cutoffFor(organizationId: string | null): Date | undefined {
-	const call = vi
+type DeleteScope = Parameters<typeof deleteAuditLogsBefore>[1];
+function cutoffWhere(match: (scope: DeleteScope) => boolean): Date | undefined {
+	return vi
 		.mocked(deleteAuditLogsBefore)
-		.mock.calls.find(([, scope]) => scope?.organizationId === organizationId);
-	return call?.[0];
+		.mock.calls.find(([, scope]) => match(scope))?.[0];
 }
+const cutoffFor = (organizationId: string | null) =>
+	cutoffWhere(
+		(scope) => scope?.organizationId === organizationId && !scope?.scopes,
+	);
 
 function expectDaysAgo(cutoff: Date | undefined, days: number) {
 	if (!(cutoff instanceof Date)) throw new Error("expected a cutoff date");
@@ -49,13 +70,52 @@ function expectDaysAgo(cutoff: Date | undefined, days: number) {
 }
 
 beforeEach(() => {
-	vi.mocked(deleteAuditLogsBefore).mockReset();
-	vi.mocked(deleteAuditLogsBefore).mockResolvedValue({ count: 1 });
-	vi.mocked(listAuditLogOrganizationIdsBefore).mockReset();
+	vi.mocked(deleteAuditLogsBefore).mockReset().mockResolvedValue({ count: 1 });
+	vi.mocked(deleteExpiredAuditLogs).mockReset().mockResolvedValue({ count: 4 });
+	vi.mocked(clearAuditLogPiiBefore).mockReset().mockResolvedValue({ count: 0 });
+	vi.mocked(listAuditLogOrganizationIdsBefore)
+		.mockReset()
+		.mockResolvedValue([]);
+	vi.mocked(listExistingOrganizationIds)
+		.mockReset()
+		.mockImplementation(
+			async (ids) => new Set(ids.filter((id) => planOf.has(id))),
+		);
 	planOf.clear();
+	retention.piiDays = null;
 });
 
 describe("auditLogCleanupJob", () => {
+	it("deletes rows whose stored expiry has passed", async () => {
+		const result = await auditLogCleanupJob.run();
+		expect(deleteExpiredAuditLogs).toHaveBeenCalledTimes(1);
+		expect(result.success).toBe(true);
+	});
+
+	it("applies systemDays and userDays to rows without an organization and without expiry", async () => {
+		await auditLogCleanupJob.run();
+		const system = cutoffWhere(
+			(scope) =>
+				scope?.organizationId === null && !!scope?.scopes?.includes("system"),
+		);
+		const user = cutoffWhere(
+			(scope) =>
+				scope?.organizationId === null && !!scope?.scopes?.includes("user"),
+		);
+		expectDaysAgo(system, 365);
+		expectDaysAgo(user, 180);
+		// Rows from before the catalog (scope NULL) count as system rows.
+		expect(
+			vi
+				.mocked(deleteAuditLogsBefore)
+				.mock.calls.find(([, s]) => s?.scopes?.includes("system"))?.[1],
+		).toEqual({
+			organizationId: null,
+			scopes: ["system", null],
+			withoutExpiry: true,
+		});
+	});
+
 	/**
 	 * Regression: the job used the maximum retention across all plans and
 	 * deleted nothing at all as soon as one plan (Enterprise) was
@@ -68,15 +128,11 @@ describe("auditLogCleanupJob", () => {
 			"org-pro",
 			"org-ent",
 		]);
-
 		const result = await auditLogCleanupJob.run();
-
 		expect(result.success).toBe(true);
-		expectDaysAgo(cutoffFor(null), 365);
 		expectDaysAgo(cutoffFor("org-pro"), 30);
-		// "unlimited" is capped at 730 days (auditConfig.retention.unlimitedCapDays).
+		// "unlimited" is capped at retention.unlimitedCapDays.
 		expectDaysAgo(cutoffFor("org-ent"), 730);
-		expect(result.processed).toBe(3);
 	});
 
 	it("keeps rows of plans without audit logs for the fallback window", async () => {
@@ -88,31 +144,59 @@ describe("auditLogCleanupJob", () => {
 		expectDaysAgo(cutoffFor("org-free"), 30);
 	});
 
-	it("only looks at orgs whose rows are older than the shortest retention", async () => {
-		planOf.set("org-pro", 30);
-		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue([]);
+	it("expires rows of deleted organizations after systemDays", async () => {
+		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue([
+			"org-gone",
+		]);
+		const result = await auditLogCleanupJob.run();
+		expect(result.success).toBe(true);
+		expectDaysAgo(cutoffFor("org-gone"), 365);
+	});
+
+	it("keeps an org forever only when its window is null", async () => {
+		retention.unlimitedCapDays = null;
+		planOf.set("org-ent", "unlimited");
+		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue(["org-ent"]);
+		await auditLogCleanupJob.run();
+		expect(cutoffFor("org-ent")).toBeUndefined();
+		retention.unlimitedCapDays = 730;
+	});
+
+	it("only looks at orgs whose rows are older than the shortest plan window", async () => {
 		await auditLogCleanupJob.run();
 		const cutoff = vi.mocked(listAuditLogOrganizationIdsBefore).mock
 			.calls[0]?.[0];
-		// The shortest possible window: orgFallbackDays (30).
 		expectDaysAgo(cutoff, 30);
 	});
 
 	it("reports an org it cannot resolve and continues with the rest", async () => {
 		planOf.set("org-ok", 30);
+		vi.mocked(listExistingOrganizationIds).mockResolvedValue(
+			new Set(["org-broken", "org-ok"]),
+		);
 		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue([
-			"org-missing",
+			"org-broken",
 			"org-ok",
 		]);
 		const result = await auditLogCleanupJob.run();
 		expect(result.success).toBe(false);
-		expect(result.errors).toEqual([expect.stringContaining("org-missing")]);
+		expect(result.errors).toEqual([expect.stringContaining("org-broken")]);
 		expectDaysAgo(cutoffFor("org-ok"), 30);
 	});
 
+	it("clears IP and user agent after piiDays when set", async () => {
+		retention.piiDays = 90;
+		await auditLogCleanupJob.run();
+		expectDaysAgo(vi.mocked(clearAuditLogPiiBefore).mock.calls[0]?.[0], 90);
+	});
+
+	it("leaves IP and user agent alone by default", async () => {
+		await auditLogCleanupJob.run();
+		expect(clearAuditLogPiiBefore).not.toHaveBeenCalled();
+	});
+
 	it("returns failure when the delete fails", async () => {
-		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue([]);
-		vi.mocked(deleteAuditLogsBefore).mockRejectedValue(
+		vi.mocked(deleteExpiredAuditLogs).mockRejectedValue(
 			new Error("permission denied"),
 		);
 		const result = await auditLogCleanupJob.run();

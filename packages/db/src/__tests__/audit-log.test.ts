@@ -20,9 +20,12 @@ import {
 	countAuditLogsByOrg,
 	createAuditLog,
 	deleteAuditLogsBefore,
+	deleteExpiredAuditLogs,
+	encodeAuditCursor,
 	findAuditLogsByOrg,
 	listAuditLogDates,
 	listAuditLogOrganizationIdsBefore,
+	listAuditLogsPage,
 	searchAuditLogs,
 } from "../../prisma/queries/audit-log";
 import { prismaAuditSink } from "../../prisma/sinks/audit";
@@ -70,7 +73,7 @@ describe("findAuditLogsByOrg", () => {
 			expect.objectContaining({
 				where: {
 					organizationId: "org1",
-					action: { startsWith: "member." },
+					eventId: { startsWith: "member." },
 				},
 			}),
 		);
@@ -102,7 +105,7 @@ describe("searchAuditLogs", () => {
 			expect.objectContaining({
 				where: {
 					organizationId: "org1",
-					action: { contains: "Invite", mode: "insensitive" },
+					eventId: { contains: "Invite", mode: "insensitive" },
 				},
 			}),
 		);
@@ -117,7 +120,7 @@ describe("searchAuditLogs", () => {
 			expect.objectContaining({
 				where: {
 					userId: "u1",
-					action: {
+					eventId: {
 						contains: "sign",
 						startsWith: "auth.",
 						mode: "insensitive",
@@ -131,15 +134,15 @@ describe("searchAuditLogs", () => {
 describe("listAuditLogDates", () => {
 	const since = new Date("2026-10-15T00:00:00Z");
 
-	it("selects only action + createdAt for an org since the cutoff", async () => {
+	it("selects only eventId + createdAt for an org since the cutoff", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 
 		await listAuditLogDates({ organizationId: "org1", since });
 
 		expect(db.auditLog.findMany).toHaveBeenCalledWith({
 			where: { organizationId: "org1", createdAt: { gte: since } },
-			select: { action: true, createdAt: true },
-			orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+			select: { eventId: true, createdAt: true },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 			take: 5000,
 		});
 	});
@@ -184,25 +187,59 @@ describe("prismaAuditSink", () => {
 describe("deleteAuditLogsBefore", () => {
 	const cutoff = new Date("2026-01-01T00:00:00Z");
 
-	it("deletes every row older than the cutoff without a scope", async () => {
-		await deleteAuditLogsBefore(cutoff);
+	const selectWhere = () =>
+		vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0]?.where;
+
+	beforeEach(() => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([
+			{ id: "a" },
+			{ id: "b" },
+		] as never);
+		vi.mocked(db.auditLog.deleteMany).mockResolvedValue({ count: 2 } as never);
+	});
+
+	it("deletes in id batches, never one unbounded statement", async () => {
+		await expect(deleteAuditLogsBefore(cutoff)).resolves.toEqual({ count: 2 });
+		expect(selectWhere()).toEqual({ createdAt: { lt: cutoff } });
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ select: { id: true }, take: 5000 }),
+		);
 		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
-			where: { createdAt: { lt: cutoff } },
+			where: { id: { in: ["a", "b"] } },
 		});
 	});
 
 	it("limits the delete to one organization", async () => {
 		await deleteAuditLogsBefore(cutoff, { organizationId: "org1" });
-		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
-			where: { createdAt: { lt: cutoff }, organizationId: "org1" },
+		expect(selectWhere()).toEqual({
+			createdAt: { lt: cutoff },
+			organizationId: "org1",
 		});
 	});
 
-	it("limits the delete to rows without an organization", async () => {
-		await deleteAuditLogsBefore(cutoff, { organizationId: null });
-		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
-			where: { createdAt: { lt: cutoff }, organizationId: null },
+	it("limits the delete to rows without an organization, by scope and without expiry", async () => {
+		await deleteAuditLogsBefore(cutoff, {
+			organizationId: null,
+			scopes: ["system", null],
+			withoutExpiry: true,
 		});
+		expect(selectWhere()).toEqual({
+			createdAt: { lt: cutoff },
+			organizationId: null,
+			expiresAt: null,
+			OR: [{ scope: { in: ["system"] } }, { scope: null }],
+		});
+	});
+});
+
+describe("deleteExpiredAuditLogs", () => {
+	it("deletes rows whose stored expiry has passed", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+		const now = new Date("2026-06-01T00:00:00Z");
+		await deleteExpiredAuditLogs(now);
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { expiresAt: { lt: now } } }),
+		);
 	});
 });
 
@@ -219,7 +256,81 @@ describe("listAuditLogOrganizationIdsBefore", () => {
 		]);
 		expect(db.auditLog.groupBy).toHaveBeenCalledWith({
 			by: ["organizationId"],
-			where: { organizationId: { not: null }, createdAt: { lt: cutoff } },
+			where: {
+				organizationId: { not: null },
+				expiresAt: null,
+				createdAt: { lt: cutoff },
+			},
+		});
+	});
+});
+
+describe("listAuditLogsPage (keyset cursor)", () => {
+	const row = (id: string, at: string) => ({
+		id,
+		eventId: "org.updated",
+		createdAt: new Date(at),
+	});
+
+	it("returns a page plus a cursor when there are more rows", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([
+			row("c", "2026-03-03T00:00:00Z"),
+			row("b", "2026-03-02T00:00:00Z"),
+			row("a", "2026-03-01T00:00:00Z"),
+		] as never);
+		const page = await listAuditLogsPage({ organizationId: "org1", take: 2 });
+		expect(page.items.map((item) => item.id)).toEqual(["c", "b"]);
+		expect(page.items[0]?.action).toBe("org.updated");
+		expect(page.nextCursor).toEqual(expect.any(String));
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				take: 3,
+				orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+				include: { user: { select: { id: true, email: true, name: true } } },
+			}),
+		);
+	});
+
+	it("continues strictly after the cursor row", async () => {
+		const cursor = encodeAuditCursor(row("b", "2026-03-02T00:00:00Z"));
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+		const page = await listAuditLogsPage({ organizationId: "org1", cursor });
+		expect(page.nextCursor).toBeNull();
+		const where = vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0]?.where;
+		expect(where).toEqual({
+			AND: [
+				{ organizationId: "org1" },
+				{
+					OR: [
+						{ createdAt: { lt: new Date("2026-03-02T00:00:00Z") } },
+						{
+							createdAt: new Date("2026-03-02T00:00:00Z"),
+							id: { lt: "b" },
+						},
+					],
+				},
+			],
+		});
+	});
+
+	it("matches legacy ids for an exact event filter and hides excluded events", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+		await listAuditLogsPage({
+			organizationId: "org1",
+			action: "org.created",
+			excludeEventIds: ["auth.session.created"],
+		});
+		const where = vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0]?.where;
+		expect(where).toEqual({
+			organizationId: "org1",
+			AND: [
+				{ eventId: { in: ["org.created", "org.create"] } },
+				{
+					eventId: {
+						notIn: ["auth.session.created", "auth.session_created"],
+					},
+				},
+			],
 		});
 	});
 });
@@ -228,6 +339,7 @@ describe("org audit window (since)", () => {
 	const since = new Date("2026-01-01T00:00:00Z");
 
 	it("findAuditLogsByOrg only returns rows inside the window", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 		await findAuditLogsByOrg("org1", { since });
 		expect(db.auditLog.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -241,7 +353,7 @@ describe("org audit window (since)", () => {
 		expect(db.auditLog.count).toHaveBeenCalledWith({
 			where: {
 				organizationId: "org1",
-				action: { startsWith: "member." },
+				eventId: { startsWith: "member." },
 				createdAt: { gte: since },
 			},
 		});

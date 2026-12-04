@@ -62,7 +62,7 @@ export type PurchaseScalarFieldEnum = z.infer<typeof PurchaseScalarFieldEnumSche
 
 // File: AuditLogScalarFieldEnum.schema.ts
 
-export const AuditLogScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'action', 'ip', 'userAgent', 'metadata', 'createdAt'])
+export const AuditLogScalarFieldEnumSchema = z.enum(['id', 'eventId', 'category', 'severity', 'scope', 'outcome', 'actorType', 'actorId', 'userId', 'impersonatorId', 'organizationId', 'targetType', 'targetId', 'source', 'requestId', 'ip', 'userAgent', 'metadata', 'createdAt', 'expiresAt'])
 
 export type AuditLogScalarFieldEnum = z.infer<typeof AuditLogScalarFieldEnumSchema>;
 
@@ -422,15 +422,26 @@ const auditlogwhereinputSchema = z.object({
   OR: z.lazy(() => AuditLogWhereInputObjectSchema).array().optional(),
   NOT: z.union([z.lazy(() => AuditLogWhereInputObjectSchema), z.lazy(() => AuditLogWhereInputObjectSchema).array()]).optional(),
   id: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  eventId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  category: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  severity: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  scope: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  outcome: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  actorType: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  actorId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   userId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  impersonatorId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   organizationId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
-  action: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  targetType: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  targetId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  source: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  requestId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   ip: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   userAgent: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   metadata: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
-  user: z.union([z.lazy(() => UserNullableScalarRelationFilterObjectSchema), z.lazy(() => UserWhereInputObjectSchema)]).optional(),
-  organization: z.union([z.lazy(() => OrganizationNullableScalarRelationFilterObjectSchema), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional()
+  expiresAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
+  user: z.union([z.lazy(() => UserNullableScalarRelationFilterObjectSchema), z.lazy(() => UserWhereInputObjectSchema)]).optional()
 }).strict();
 export const AuditLogWhereInputObjectSchema: z.ZodType<Prisma.AuditLogWhereInput> = auditlogwhereinputSchema as unknown as z.ZodType<Prisma.AuditLogWhereInput>;
 export const AuditLogWhereInputObjectZodSchema = auditlogwhereinputSchema;
@@ -439,15 +450,26 @@ export const AuditLogWhereInputObjectZodSchema = auditlogwhereinputSchema;
 // File: AuditLogOrderByWithRelationInput.schema.ts
 const __makeSchema_AuditLogOrderByWithRelationInput_schema = () => z.object({
   id: SortOrderSchema.optional(),
+  eventId: SortOrderSchema.optional(),
+  category: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  severity: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  scope: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  outcome: SortOrderSchema.optional(),
+  actorType: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  actorId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   userId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  impersonatorId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   organizationId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
-  action: SortOrderSchema.optional(),
+  targetType: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  targetId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  source: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  requestId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   ip: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   userAgent: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   metadata: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
-  user: z.lazy(() => UserOrderByWithRelationInputObjectSchema).optional(),
-  organization: z.lazy(() => OrganizationOrderByWithRelationInputObjectSchema).optional()
+  expiresAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  user: z.lazy(() => UserOrderByWithRelationInputObjectSchema).optional()
 }).strict();
 export const AuditLogOrderByWithRelationInputObjectSchema: z.ZodType<Prisma.AuditLogOrderByWithRelationInput> = __makeSchema_AuditLogOrderByWithRelationInput_schema() as unknown as z.ZodType<Prisma.AuditLogOrderByWithRelationInput>;
 export const AuditLogOrderByWithRelationInputObjectZodSchema = __makeSchema_AuditLogOrderByWithRelationInput_schema();
@@ -464,13 +486,25 @@ export const AuditLogWhereUniqueInputObjectZodSchema = __makeSchema_AuditLogWher
 // File: AuditLogOrderByWithAggregationInput.schema.ts
 const __makeSchema_AuditLogOrderByWithAggregationInput_schema = () => z.object({
   id: SortOrderSchema.optional(),
+  eventId: SortOrderSchema.optional(),
+  category: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  severity: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  scope: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  outcome: SortOrderSchema.optional(),
+  actorType: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  actorId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   userId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  impersonatorId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   organizationId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
-  action: SortOrderSchema.optional(),
+  targetType: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  targetId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  source: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  requestId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   ip: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   userAgent: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   metadata: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
+  expiresAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   _count: z.lazy(() => AuditLogCountOrderByAggregateInputObjectSchema).optional(),
   _max: z.lazy(() => AuditLogMaxOrderByAggregateInputObjectSchema).optional(),
   _min: z.lazy(() => AuditLogMinOrderByAggregateInputObjectSchema).optional()
@@ -486,13 +520,25 @@ const auditlogscalarwherewithaggregatesinputSchema = z.object({
   OR: z.lazy(() => AuditLogScalarWhereWithAggregatesInputObjectSchema).array().optional(),
   NOT: z.union([z.lazy(() => AuditLogScalarWhereWithAggregatesInputObjectSchema), z.lazy(() => AuditLogScalarWhereWithAggregatesInputObjectSchema).array()]).optional(),
   id: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  eventId: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  category: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  severity: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  scope: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  outcome: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  actorType: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  actorId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   userId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  impersonatorId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   organizationId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
-  action: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  targetType: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  targetId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  source: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  requestId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   ip: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   userAgent: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   metadata: z.lazy(() => JsonNullableWithAggregatesFilterObjectSchema).optional(),
-  createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional()
+  createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional(),
+  expiresAt: z.union([z.lazy(() => DateTimeNullableWithAggregatesFilterObjectSchema), z.coerce.date()]).optional().nullable()
 }).strict();
 export const AuditLogScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma.AuditLogScalarWhereWithAggregatesInput> = auditlogscalarwherewithaggregatesinputSchema as unknown as z.ZodType<Prisma.AuditLogScalarWhereWithAggregatesInput>;
 export const AuditLogScalarWhereWithAggregatesInputObjectZodSchema = auditlogscalarwherewithaggregatesinputSchema;
@@ -2027,8 +2073,7 @@ const organizationwhereinputSchema = z.object({
   contacts: z.lazy(() => ContactListRelationFilterObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceListRelationFilterObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageListRelationFilterObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventListRelationFilterObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogListRelationFilterObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventListRelationFilterObjectSchema).optional()
 }).strict();
 export const OrganizationWhereInputObjectSchema: z.ZodType<Prisma.OrganizationWhereInput> = organizationwhereinputSchema as unknown as z.ZodType<Prisma.OrganizationWhereInput>;
 export const OrganizationWhereInputObjectZodSchema = organizationwhereinputSchema;
@@ -2053,8 +2098,7 @@ const __makeSchema_OrganizationOrderByWithRelationInput_schema = () => z.object(
   contacts: z.lazy(() => ContactOrderByRelationAggregateInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceOrderByRelationAggregateInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageOrderByRelationAggregateInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventOrderByRelationAggregateInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogOrderByRelationAggregateInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventOrderByRelationAggregateInputObjectSchema).optional()
 }).strict();
 export const OrganizationOrderByWithRelationInputObjectSchema: z.ZodType<Prisma.OrganizationOrderByWithRelationInput> = __makeSchema_OrganizationOrderByWithRelationInput_schema() as unknown as z.ZodType<Prisma.OrganizationOrderByWithRelationInput>;
 export const OrganizationOrderByWithRelationInputObjectZodSchema = __makeSchema_OrganizationOrderByWithRelationInput_schema();
@@ -3509,13 +3553,25 @@ export const PurchaseUncheckedUpdateManyInputObjectZodSchema = __makeSchema_Purc
 // File: AuditLogCreateInput.schema.ts
 const __makeSchema_AuditLogCreateInput_schema = () => z.object({
   id: z.string().optional(),
-  action: z.string(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
+  organizationId: z.string().optional().nullable(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional(),
-  user: z.lazy(() => UserCreateNestedOneWithoutAuditLogsInputObjectSchema).optional(),
-  organization: z.lazy(() => OrganizationCreateNestedOneWithoutAuditLogsInputObjectSchema).optional()
+  expiresAt: z.coerce.date().optional().nullable(),
+  user: z.lazy(() => UserCreateNestedOneWithoutAuditLogsInputObjectSchema).optional()
 }).strict();
 export const AuditLogCreateInputObjectSchema: z.ZodType<Prisma.AuditLogCreateInput> = __makeSchema_AuditLogCreateInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateInput>;
 export const AuditLogCreateInputObjectZodSchema = __makeSchema_AuditLogCreateInput_schema();
@@ -3524,13 +3580,25 @@ export const AuditLogCreateInputObjectZodSchema = __makeSchema_AuditLogCreateInp
 // File: AuditLogUncheckedCreateInput.schema.ts
 const __makeSchema_AuditLogUncheckedCreateInput_schema = () => z.object({
   id: z.string().optional(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
   userId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
   organizationId: z.string().optional().nullable(),
-  action: z.string(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
+  createdAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().optional().nullable()
 }).strict();
 export const AuditLogUncheckedCreateInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedCreateInput> = __makeSchema_AuditLogUncheckedCreateInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedCreateInput>;
 export const AuditLogUncheckedCreateInputObjectZodSchema = __makeSchema_AuditLogUncheckedCreateInput_schema();
@@ -3539,13 +3607,25 @@ export const AuditLogUncheckedCreateInputObjectZodSchema = __makeSchema_AuditLog
 // File: AuditLogUpdateInput.schema.ts
 const __makeSchema_AuditLogUpdateInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  user: z.lazy(() => UserUpdateOneWithoutAuditLogsNestedInputObjectSchema).optional(),
-  organization: z.lazy(() => OrganizationUpdateOneWithoutAuditLogsNestedInputObjectSchema).optional()
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  user: z.lazy(() => UserUpdateOneWithoutAuditLogsNestedInputObjectSchema).optional()
 }).strict();
 export const AuditLogUpdateInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateInput> = __makeSchema_AuditLogUpdateInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateInput>;
 export const AuditLogUpdateInputObjectZodSchema = __makeSchema_AuditLogUpdateInput_schema();
@@ -3554,13 +3634,25 @@ export const AuditLogUpdateInputObjectZodSchema = __makeSchema_AuditLogUpdateInp
 // File: AuditLogUncheckedUpdateInput.schema.ts
 const __makeSchema_AuditLogUncheckedUpdateInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUncheckedUpdateInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateInput> = __makeSchema_AuditLogUncheckedUpdateInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateInput>;
 export const AuditLogUncheckedUpdateInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateInput_schema();
@@ -3569,13 +3661,25 @@ export const AuditLogUncheckedUpdateInputObjectZodSchema = __makeSchema_AuditLog
 // File: AuditLogCreateManyInput.schema.ts
 const __makeSchema_AuditLogCreateManyInput_schema = () => z.object({
   id: z.string().optional(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
   userId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
   organizationId: z.string().optional().nullable(),
-  action: z.string(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
+  createdAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().optional().nullable()
 }).strict();
 export const AuditLogCreateManyInputObjectSchema: z.ZodType<Prisma.AuditLogCreateManyInput> = __makeSchema_AuditLogCreateManyInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateManyInput>;
 export const AuditLogCreateManyInputObjectZodSchema = __makeSchema_AuditLogCreateManyInput_schema();
@@ -3584,11 +3688,24 @@ export const AuditLogCreateManyInputObjectZodSchema = __makeSchema_AuditLogCreat
 // File: AuditLogUpdateManyMutationInput.schema.ts
 const __makeSchema_AuditLogUpdateManyMutationInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUpdateManyMutationInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateManyMutationInput> = __makeSchema_AuditLogUpdateManyMutationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateManyMutationInput>;
 export const AuditLogUpdateManyMutationInputObjectZodSchema = __makeSchema_AuditLogUpdateManyMutationInput_schema();
@@ -3597,13 +3714,25 @@ export const AuditLogUpdateManyMutationInputObjectZodSchema = __makeSchema_Audit
 // File: AuditLogUncheckedUpdateManyInput.schema.ts
 const __makeSchema_AuditLogUncheckedUpdateManyInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateManyInput> = __makeSchema_AuditLogUncheckedUpdateManyInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateManyInput>;
 export const AuditLogUncheckedUpdateManyInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateManyInput_schema();
@@ -5624,8 +5753,7 @@ const __makeSchema_OrganizationCreateInput_schema = () => z.object({
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateInputObjectSchema: z.ZodType<Prisma.OrganizationCreateInput> = __makeSchema_OrganizationCreateInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateInput>;
 export const OrganizationCreateInputObjectZodSchema = __makeSchema_OrganizationCreateInput_schema();
@@ -5650,8 +5778,7 @@ const __makeSchema_OrganizationUncheckedCreateInput_schema = () => z.object({
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateInput> = __makeSchema_OrganizationUncheckedCreateInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateInput>;
 export const OrganizationUncheckedCreateInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateInput_schema();
@@ -5676,8 +5803,7 @@ const __makeSchema_OrganizationUpdateInput_schema = () => z.object({
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateInput> = __makeSchema_OrganizationUpdateInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateInput>;
 export const OrganizationUpdateInputObjectZodSchema = __makeSchema_OrganizationUpdateInput_schema();
@@ -5702,8 +5828,7 @@ const __makeSchema_OrganizationUncheckedUpdateInput_schema = () => z.object({
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateInput> = __makeSchema_OrganizationUncheckedUpdateInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateInput>;
 export const OrganizationUncheckedUpdateInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateInput_schema();
@@ -7815,13 +7940,25 @@ export const DateTimeWithAggregatesFilterObjectZodSchema = __makeSchema_DateTime
 // File: AuditLogCountOrderByAggregateInput.schema.ts
 const __makeSchema_AuditLogCountOrderByAggregateInput_schema = () => z.object({
   id: SortOrderSchema.optional(),
+  eventId: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  severity: SortOrderSchema.optional(),
+  scope: SortOrderSchema.optional(),
+  outcome: SortOrderSchema.optional(),
+  actorType: SortOrderSchema.optional(),
+  actorId: SortOrderSchema.optional(),
   userId: SortOrderSchema.optional(),
+  impersonatorId: SortOrderSchema.optional(),
   organizationId: SortOrderSchema.optional(),
-  action: SortOrderSchema.optional(),
+  targetType: SortOrderSchema.optional(),
+  targetId: SortOrderSchema.optional(),
+  source: SortOrderSchema.optional(),
+  requestId: SortOrderSchema.optional(),
   ip: SortOrderSchema.optional(),
   userAgent: SortOrderSchema.optional(),
   metadata: SortOrderSchema.optional(),
-  createdAt: SortOrderSchema.optional()
+  createdAt: SortOrderSchema.optional(),
+  expiresAt: SortOrderSchema.optional()
 }).strict();
 export const AuditLogCountOrderByAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogCountOrderByAggregateInput> = __makeSchema_AuditLogCountOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogCountOrderByAggregateInput>;
 export const AuditLogCountOrderByAggregateInputObjectZodSchema = __makeSchema_AuditLogCountOrderByAggregateInput_schema();
@@ -7830,12 +7967,24 @@ export const AuditLogCountOrderByAggregateInputObjectZodSchema = __makeSchema_Au
 // File: AuditLogMaxOrderByAggregateInput.schema.ts
 const __makeSchema_AuditLogMaxOrderByAggregateInput_schema = () => z.object({
   id: SortOrderSchema.optional(),
+  eventId: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  severity: SortOrderSchema.optional(),
+  scope: SortOrderSchema.optional(),
+  outcome: SortOrderSchema.optional(),
+  actorType: SortOrderSchema.optional(),
+  actorId: SortOrderSchema.optional(),
   userId: SortOrderSchema.optional(),
+  impersonatorId: SortOrderSchema.optional(),
   organizationId: SortOrderSchema.optional(),
-  action: SortOrderSchema.optional(),
+  targetType: SortOrderSchema.optional(),
+  targetId: SortOrderSchema.optional(),
+  source: SortOrderSchema.optional(),
+  requestId: SortOrderSchema.optional(),
   ip: SortOrderSchema.optional(),
   userAgent: SortOrderSchema.optional(),
-  createdAt: SortOrderSchema.optional()
+  createdAt: SortOrderSchema.optional(),
+  expiresAt: SortOrderSchema.optional()
 }).strict();
 export const AuditLogMaxOrderByAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogMaxOrderByAggregateInput> = __makeSchema_AuditLogMaxOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogMaxOrderByAggregateInput>;
 export const AuditLogMaxOrderByAggregateInputObjectZodSchema = __makeSchema_AuditLogMaxOrderByAggregateInput_schema();
@@ -7844,12 +7993,24 @@ export const AuditLogMaxOrderByAggregateInputObjectZodSchema = __makeSchema_Audi
 // File: AuditLogMinOrderByAggregateInput.schema.ts
 const __makeSchema_AuditLogMinOrderByAggregateInput_schema = () => z.object({
   id: SortOrderSchema.optional(),
+  eventId: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  severity: SortOrderSchema.optional(),
+  scope: SortOrderSchema.optional(),
+  outcome: SortOrderSchema.optional(),
+  actorType: SortOrderSchema.optional(),
+  actorId: SortOrderSchema.optional(),
   userId: SortOrderSchema.optional(),
+  impersonatorId: SortOrderSchema.optional(),
   organizationId: SortOrderSchema.optional(),
-  action: SortOrderSchema.optional(),
+  targetType: SortOrderSchema.optional(),
+  targetId: SortOrderSchema.optional(),
+  source: SortOrderSchema.optional(),
+  requestId: SortOrderSchema.optional(),
   ip: SortOrderSchema.optional(),
   userAgent: SortOrderSchema.optional(),
-  createdAt: SortOrderSchema.optional()
+  createdAt: SortOrderSchema.optional(),
+  expiresAt: SortOrderSchema.optional()
 }).strict();
 export const AuditLogMinOrderByAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogMinOrderByAggregateInput> = __makeSchema_AuditLogMinOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogMinOrderByAggregateInput>;
 export const AuditLogMinOrderByAggregateInputObjectZodSchema = __makeSchema_AuditLogMinOrderByAggregateInput_schema();
@@ -10585,16 +10746,6 @@ export const UserCreateNestedOneWithoutAuditLogsInputObjectSchema: z.ZodType<Pri
 export const UserCreateNestedOneWithoutAuditLogsInputObjectZodSchema = __makeSchema_UserCreateNestedOneWithoutAuditLogsInput_schema();
 
 
-// File: OrganizationCreateNestedOneWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationCreateNestedOneWithoutAuditLogsInput_schema = () => z.object({
-  create: z.union([z.lazy(() => OrganizationCreateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutAuditLogsInputObjectSchema)]).optional(),
-  connectOrCreate: z.lazy(() => OrganizationCreateOrConnectWithoutAuditLogsInputObjectSchema).optional(),
-  connect: z.lazy(() => OrganizationWhereUniqueInputObjectSchema).optional()
-}).strict();
-export const OrganizationCreateNestedOneWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateNestedOneWithoutAuditLogsInput> = __makeSchema_OrganizationCreateNestedOneWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateNestedOneWithoutAuditLogsInput>;
-export const OrganizationCreateNestedOneWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationCreateNestedOneWithoutAuditLogsInput_schema();
-
-
 // File: UserUpdateOneWithoutAuditLogsNestedInput.schema.ts
 const __makeSchema_UserUpdateOneWithoutAuditLogsNestedInput_schema = () => z.object({
   create: z.union([z.lazy(() => UserCreateWithoutAuditLogsInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutAuditLogsInputObjectSchema)]).optional(),
@@ -10607,20 +10758,6 @@ const __makeSchema_UserUpdateOneWithoutAuditLogsNestedInput_schema = () => z.obj
 }).strict();
 export const UserUpdateOneWithoutAuditLogsNestedInputObjectSchema: z.ZodType<Prisma.UserUpdateOneWithoutAuditLogsNestedInput> = __makeSchema_UserUpdateOneWithoutAuditLogsNestedInput_schema() as unknown as z.ZodType<Prisma.UserUpdateOneWithoutAuditLogsNestedInput>;
 export const UserUpdateOneWithoutAuditLogsNestedInputObjectZodSchema = __makeSchema_UserUpdateOneWithoutAuditLogsNestedInput_schema();
-
-
-// File: OrganizationUpdateOneWithoutAuditLogsNestedInput.schema.ts
-const __makeSchema_OrganizationUpdateOneWithoutAuditLogsNestedInput_schema = () => z.object({
-  create: z.union([z.lazy(() => OrganizationCreateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutAuditLogsInputObjectSchema)]).optional(),
-  connectOrCreate: z.lazy(() => OrganizationCreateOrConnectWithoutAuditLogsInputObjectSchema).optional(),
-  upsert: z.lazy(() => OrganizationUpsertWithoutAuditLogsInputObjectSchema).optional(),
-  disconnect: z.union([z.boolean(), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional(),
-  delete: z.union([z.boolean(), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional(),
-  connect: z.lazy(() => OrganizationWhereUniqueInputObjectSchema).optional(),
-  update: z.union([z.lazy(() => OrganizationUpdateToOneWithWhereWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUpdateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutAuditLogsInputObjectSchema)]).optional()
-}).strict();
-export const OrganizationUpdateOneWithoutAuditLogsNestedInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateOneWithoutAuditLogsNestedInput> = __makeSchema_OrganizationUpdateOneWithoutAuditLogsNestedInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateOneWithoutAuditLogsNestedInput>;
-export const OrganizationUpdateOneWithoutAuditLogsNestedInputObjectZodSchema = __makeSchema_OrganizationUpdateOneWithoutAuditLogsNestedInput_schema();
 
 
 // File: ApiKeyCreatescopesInput.schema.ts
@@ -12735,17 +12872,6 @@ export const CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema: z.
 export const CreditEventCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditEventCreateNestedManyWithoutOrganizationInput_schema();
 
 
-// File: AuditLogCreateNestedManyWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
-  connectOrCreate: z.union([z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
-  createMany: z.lazy(() => AuditLogCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
-  connect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional()
-}).strict();
-export const AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogCreateNestedManyWithoutOrganizationInput> = __makeSchema_AuditLogCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateNestedManyWithoutOrganizationInput>;
-export const AuditLogCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogCreateNestedManyWithoutOrganizationInput_schema();
-
-
 // File: MemberUncheckedCreateNestedManyWithoutOrganizationInput.schema.ts
 const __makeSchema_MemberUncheckedCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
   create: z.union([z.lazy(() => MemberCreateWithoutOrganizationInputObjectSchema), z.lazy(() => MemberCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => MemberUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => MemberUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
@@ -12865,17 +12991,6 @@ const __makeSchema_CreditEventUncheckedCreateNestedManyWithoutOrganizationInput_
 }).strict();
 export const CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditEventUncheckedCreateNestedManyWithoutOrganizationInput> = __makeSchema_CreditEventUncheckedCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditEventUncheckedCreateNestedManyWithoutOrganizationInput>;
 export const CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditEventUncheckedCreateNestedManyWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUncheckedCreateNestedManyWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUncheckedCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
-  connectOrCreate: z.union([z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
-  createMany: z.lazy(() => AuditLogCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
-  connect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional()
-}).strict();
-export const AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedCreateNestedManyWithoutOrganizationInput> = __makeSchema_AuditLogUncheckedCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedCreateNestedManyWithoutOrganizationInput>;
-export const AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUncheckedCreateNestedManyWithoutOrganizationInput_schema();
 
 
 // File: MemberUpdateManyWithoutOrganizationNestedInput.schema.ts
@@ -13076,24 +13191,6 @@ export const CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema: z.
 export const CreditEventUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditEventUpdateManyWithoutOrganizationNestedInput_schema();
 
 
-// File: AuditLogUpdateManyWithoutOrganizationNestedInput.schema.ts
-const __makeSchema_AuditLogUpdateManyWithoutOrganizationNestedInput_schema = () => z.object({
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
-  connectOrCreate: z.union([z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
-  upsert: z.union([z.lazy(() => AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
-  createMany: z.lazy(() => AuditLogCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
-  set: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  disconnect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  delete: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  connect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  update: z.union([z.lazy(() => AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
-  updateMany: z.union([z.lazy(() => AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectSchema).array()]).optional(),
-  deleteMany: z.union([z.lazy(() => AuditLogScalarWhereInputObjectSchema), z.lazy(() => AuditLogScalarWhereInputObjectSchema).array()]).optional()
-}).strict();
-export const AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateManyWithoutOrganizationNestedInput> = __makeSchema_AuditLogUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateManyWithoutOrganizationNestedInput>;
-export const AuditLogUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_AuditLogUpdateManyWithoutOrganizationNestedInput_schema();
-
-
 // File: MemberUncheckedUpdateManyWithoutOrganizationNestedInput.schema.ts
 const __makeSchema_MemberUncheckedUpdateManyWithoutOrganizationNestedInput_schema = () => z.object({
   create: z.union([z.lazy(() => MemberCreateWithoutOrganizationInputObjectSchema), z.lazy(() => MemberCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => MemberUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => MemberUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
@@ -13290,24 +13387,6 @@ const __makeSchema_CreditEventUncheckedUpdateManyWithoutOrganizationNestedInput_
 }).strict();
 export const CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.CreditEventUncheckedUpdateManyWithoutOrganizationNestedInput> = __makeSchema_CreditEventUncheckedUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.CreditEventUncheckedUpdateManyWithoutOrganizationNestedInput>;
 export const CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditEventUncheckedUpdateManyWithoutOrganizationNestedInput_schema();
-
-
-// File: AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput.schema.ts
-const __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput_schema = () => z.object({
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
-  connectOrCreate: z.union([z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
-  upsert: z.union([z.lazy(() => AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
-  createMany: z.lazy(() => AuditLogCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
-  set: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  disconnect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  delete: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  connect: z.union([z.lazy(() => AuditLogWhereUniqueInputObjectSchema), z.lazy(() => AuditLogWhereUniqueInputObjectSchema).array()]).optional(),
-  update: z.union([z.lazy(() => AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
-  updateMany: z.union([z.lazy(() => AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectSchema).array()]).optional(),
-  deleteMany: z.union([z.lazy(() => AuditLogScalarWhereInputObjectSchema), z.lazy(() => AuditLogScalarWhereInputObjectSchema).array()]).optional()
-}).strict();
-export const AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput> = __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput>;
-export const AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationNestedInput_schema();
 
 
 // File: OrganizationCreateNestedOneWithoutMembersInput.schema.ts
@@ -15098,8 +15177,7 @@ const __makeSchema_OrganizationCreateWithoutPurchasesInput_schema = () => z.obje
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutPurchasesInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutPurchasesInput> = __makeSchema_OrganizationCreateWithoutPurchasesInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutPurchasesInput>;
 export const OrganizationCreateWithoutPurchasesInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutPurchasesInput_schema();
@@ -15123,8 +15201,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutPurchasesInput_schema = () 
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutPurchasesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutPurchasesInput> = __makeSchema_OrganizationUncheckedCreateWithoutPurchasesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutPurchasesInput>;
 export const OrganizationUncheckedCreateWithoutPurchasesInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutPurchasesInput_schema();
@@ -15335,8 +15412,7 @@ const __makeSchema_OrganizationUpdateWithoutPurchasesInput_schema = () => z.obje
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutPurchasesInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutPurchasesInput> = __makeSchema_OrganizationUpdateWithoutPurchasesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutPurchasesInput>;
 export const OrganizationUpdateWithoutPurchasesInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutPurchasesInput_schema();
@@ -15360,8 +15436,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutPurchasesInput_schema = () 
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutPurchasesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutPurchasesInput> = __makeSchema_OrganizationUncheckedUpdateWithoutPurchasesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutPurchasesInput>;
 export const OrganizationUncheckedUpdateWithoutPurchasesInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutPurchasesInput_schema();
@@ -15513,65 +15588,6 @@ export const UserCreateOrConnectWithoutAuditLogsInputObjectSchema: z.ZodType<Pri
 export const UserCreateOrConnectWithoutAuditLogsInputObjectZodSchema = __makeSchema_UserCreateOrConnectWithoutAuditLogsInput_schema();
 
 
-// File: OrganizationCreateWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationCreateWithoutAuditLogsInput_schema = () => z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  logo: z.string().optional().nullable(),
-  createdAt: z.coerce.date(),
-  metadata: z.string().optional().nullable(),
-  paymentsCustomerId: z.string().optional().nullable(),
-  members: z.lazy(() => MemberCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  invitations: z.lazy(() => InvitationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  purchases: z.lazy(() => PurchaseCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  apiKeys: z.lazy(() => ApiKeyCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  invoices: z.lazy(() => InvoiceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  webhooks: z.lazy(() => WebhookCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
-}).strict();
-export const OrganizationCreateWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutAuditLogsInput> = __makeSchema_OrganizationCreateWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutAuditLogsInput>;
-export const OrganizationCreateWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationUncheckedCreateWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationUncheckedCreateWithoutAuditLogsInput_schema = () => z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  logo: z.string().optional().nullable(),
-  createdAt: z.coerce.date(),
-  metadata: z.string().optional().nullable(),
-  paymentsCustomerId: z.string().optional().nullable(),
-  members: z.lazy(() => MemberUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  invitations: z.lazy(() => InvitationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  purchases: z.lazy(() => PurchaseUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  apiKeys: z.lazy(() => ApiKeyUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  webhooks: z.lazy(() => WebhookUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
-}).strict();
-export const OrganizationUncheckedCreateWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutAuditLogsInput> = __makeSchema_OrganizationUncheckedCreateWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutAuditLogsInput>;
-export const OrganizationUncheckedCreateWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationCreateOrConnectWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationCreateOrConnectWithoutAuditLogsInput_schema = () => z.object({
-  where: z.lazy(() => OrganizationWhereUniqueInputObjectSchema),
-  create: z.union([z.lazy(() => OrganizationCreateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutAuditLogsInputObjectSchema)])
-}).strict();
-export const OrganizationCreateOrConnectWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateOrConnectWithoutAuditLogsInput> = __makeSchema_OrganizationCreateOrConnectWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateOrConnectWithoutAuditLogsInput>;
-export const OrganizationCreateOrConnectWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationCreateOrConnectWithoutAuditLogsInput_schema();
-
-
 // File: UserUpsertWithoutAuditLogsInput.schema.ts
 const __makeSchema_UserUpsertWithoutAuditLogsInput_schema = () => z.object({
   update: z.union([z.lazy(() => UserUpdateWithoutAuditLogsInputObjectSchema), z.lazy(() => UserUncheckedUpdateWithoutAuditLogsInputObjectSchema)]),
@@ -15677,75 +15693,6 @@ const __makeSchema_UserUncheckedUpdateWithoutAuditLogsInput_schema = () => z.obj
 }).strict();
 export const UserUncheckedUpdateWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutAuditLogsInput> = __makeSchema_UserUncheckedUpdateWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.UserUncheckedUpdateWithoutAuditLogsInput>;
 export const UserUncheckedUpdateWithoutAuditLogsInputObjectZodSchema = __makeSchema_UserUncheckedUpdateWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationUpsertWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationUpsertWithoutAuditLogsInput_schema = () => z.object({
-  update: z.union([z.lazy(() => OrganizationUpdateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutAuditLogsInputObjectSchema)]),
-  create: z.union([z.lazy(() => OrganizationCreateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutAuditLogsInputObjectSchema)]),
-  where: z.lazy(() => OrganizationWhereInputObjectSchema).optional()
-}).strict();
-export const OrganizationUpsertWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationUpsertWithoutAuditLogsInput> = __makeSchema_OrganizationUpsertWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpsertWithoutAuditLogsInput>;
-export const OrganizationUpsertWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationUpsertWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationUpdateToOneWithWhereWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationUpdateToOneWithWhereWithoutAuditLogsInput_schema = () => z.object({
-  where: z.lazy(() => OrganizationWhereInputObjectSchema).optional(),
-  data: z.union([z.lazy(() => OrganizationUpdateWithoutAuditLogsInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutAuditLogsInputObjectSchema)])
-}).strict();
-export const OrganizationUpdateToOneWithWhereWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateToOneWithWhereWithoutAuditLogsInput> = __makeSchema_OrganizationUpdateToOneWithWhereWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateToOneWithWhereWithoutAuditLogsInput>;
-export const OrganizationUpdateToOneWithWhereWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationUpdateToOneWithWhereWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationUpdateWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationUpdateWithoutAuditLogsInput_schema = () => z.object({
-  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  slug: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  logo: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  metadata: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  members: z.lazy(() => MemberUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  invitations: z.lazy(() => InvitationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  purchases: z.lazy(() => PurchaseUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  apiKeys: z.lazy(() => ApiKeyUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  invoices: z.lazy(() => InvoiceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  webhooks: z.lazy(() => WebhookUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
-}).strict();
-export const OrganizationUpdateWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutAuditLogsInput> = __makeSchema_OrganizationUpdateWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutAuditLogsInput>;
-export const OrganizationUpdateWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutAuditLogsInput_schema();
-
-
-// File: OrganizationUncheckedUpdateWithoutAuditLogsInput.schema.ts
-const __makeSchema_OrganizationUncheckedUpdateWithoutAuditLogsInput_schema = () => z.object({
-  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  slug: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  logo: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  metadata: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  members: z.lazy(() => MemberUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  invitations: z.lazy(() => InvitationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  purchases: z.lazy(() => PurchaseUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  apiKeys: z.lazy(() => ApiKeyUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  webhooks: z.lazy(() => WebhookUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
-}).strict();
-export const OrganizationUncheckedUpdateWithoutAuditLogsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutAuditLogsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutAuditLogsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutAuditLogsInput>;
-export const OrganizationUncheckedUpdateWithoutAuditLogsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutAuditLogsInput_schema();
 
 
 // File: UserCreateWithoutApiKeysInput.schema.ts
@@ -15863,8 +15810,7 @@ const __makeSchema_OrganizationCreateWithoutApiKeysInput_schema = () => z.object
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutApiKeysInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutApiKeysInput> = __makeSchema_OrganizationCreateWithoutApiKeysInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutApiKeysInput>;
 export const OrganizationCreateWithoutApiKeysInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutApiKeysInput_schema();
@@ -15888,8 +15834,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutApiKeysInput_schema = () =>
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutApiKeysInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutApiKeysInput> = __makeSchema_OrganizationUncheckedCreateWithoutApiKeysInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutApiKeysInput>;
 export const OrganizationUncheckedCreateWithoutApiKeysInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutApiKeysInput_schema();
@@ -16048,8 +15993,7 @@ const __makeSchema_OrganizationUpdateWithoutApiKeysInput_schema = () => z.object
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutApiKeysInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutApiKeysInput> = __makeSchema_OrganizationUpdateWithoutApiKeysInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutApiKeysInput>;
 export const OrganizationUpdateWithoutApiKeysInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutApiKeysInput_schema();
@@ -16073,8 +16017,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutApiKeysInput_schema = () =>
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutApiKeysInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutApiKeysInput> = __makeSchema_OrganizationUncheckedUpdateWithoutApiKeysInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutApiKeysInput>;
 export const OrganizationUncheckedUpdateWithoutApiKeysInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutApiKeysInput_schema();
@@ -16098,8 +16041,7 @@ const __makeSchema_OrganizationCreateWithoutInvoicesInput_schema = () => z.objec
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutInvoicesInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutInvoicesInput> = __makeSchema_OrganizationCreateWithoutInvoicesInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutInvoicesInput>;
 export const OrganizationCreateWithoutInvoicesInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutInvoicesInput_schema();
@@ -16123,8 +16065,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutInvoicesInput_schema = () =
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutInvoicesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutInvoicesInput> = __makeSchema_OrganizationUncheckedCreateWithoutInvoicesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutInvoicesInput>;
 export const OrganizationUncheckedCreateWithoutInvoicesInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutInvoicesInput_schema();
@@ -16273,8 +16214,7 @@ const __makeSchema_OrganizationUpdateWithoutInvoicesInput_schema = () => z.objec
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutInvoicesInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutInvoicesInput> = __makeSchema_OrganizationUpdateWithoutInvoicesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutInvoicesInput>;
 export const OrganizationUpdateWithoutInvoicesInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutInvoicesInput_schema();
@@ -16298,8 +16238,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutInvoicesInput_schema = () =
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutInvoicesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutInvoicesInput> = __makeSchema_OrganizationUncheckedUpdateWithoutInvoicesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutInvoicesInput>;
 export const OrganizationUncheckedUpdateWithoutInvoicesInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutInvoicesInput_schema();
@@ -16430,8 +16369,7 @@ const __makeSchema_OrganizationCreateWithoutWebhooksInput_schema = () => z.objec
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutWebhooksInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutWebhooksInput> = __makeSchema_OrganizationCreateWithoutWebhooksInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutWebhooksInput>;
 export const OrganizationCreateWithoutWebhooksInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutWebhooksInput_schema();
@@ -16455,8 +16393,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutWebhooksInput_schema = () =
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutWebhooksInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutWebhooksInput> = __makeSchema_OrganizationUncheckedCreateWithoutWebhooksInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutWebhooksInput>;
 export const OrganizationUncheckedCreateWithoutWebhooksInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutWebhooksInput_schema();
@@ -16560,8 +16497,7 @@ const __makeSchema_OrganizationUpdateWithoutWebhooksInput_schema = () => z.objec
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutWebhooksInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutWebhooksInput> = __makeSchema_OrganizationUpdateWithoutWebhooksInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutWebhooksInput>;
 export const OrganizationUpdateWithoutWebhooksInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutWebhooksInput_schema();
@@ -16585,8 +16521,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutWebhooksInput_schema = () =
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutWebhooksInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutWebhooksInput> = __makeSchema_OrganizationUncheckedUpdateWithoutWebhooksInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutWebhooksInput>;
 export const OrganizationUncheckedUpdateWithoutWebhooksInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutWebhooksInput_schema();
@@ -17049,8 +16984,7 @@ const __makeSchema_OrganizationCreateWithoutChatConversationsInput_schema = () =
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutChatConversationsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutChatConversationsInput> = __makeSchema_OrganizationCreateWithoutChatConversationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutChatConversationsInput>;
 export const OrganizationCreateWithoutChatConversationsInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutChatConversationsInput_schema();
@@ -17074,8 +17008,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutChatConversationsInput_sche
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutChatConversationsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutChatConversationsInput> = __makeSchema_OrganizationUncheckedCreateWithoutChatConversationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutChatConversationsInput>;
 export const OrganizationUncheckedCreateWithoutChatConversationsInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutChatConversationsInput_schema();
@@ -17274,8 +17207,7 @@ const __makeSchema_OrganizationUpdateWithoutChatConversationsInput_schema = () =
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutChatConversationsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutChatConversationsInput> = __makeSchema_OrganizationUpdateWithoutChatConversationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutChatConversationsInput>;
 export const OrganizationUpdateWithoutChatConversationsInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutChatConversationsInput_schema();
@@ -17299,8 +17231,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutChatConversationsInput_sche
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutChatConversationsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutChatConversationsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutChatConversationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutChatConversationsInput>;
 export const OrganizationUncheckedUpdateWithoutChatConversationsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutChatConversationsInput_schema();
@@ -17448,8 +17379,7 @@ const __makeSchema_OrganizationCreateWithoutContactsInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutContactsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutContactsInput> = __makeSchema_OrganizationCreateWithoutContactsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutContactsInput>;
 export const OrganizationCreateWithoutContactsInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutContactsInput_schema();
@@ -17473,8 +17403,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutContactsInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutContactsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutContactsInput> = __makeSchema_OrganizationUncheckedCreateWithoutContactsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutContactsInput>;
 export const OrganizationUncheckedCreateWithoutContactsInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutContactsInput_schema();
@@ -17526,8 +17455,7 @@ const __makeSchema_OrganizationUpdateWithoutContactsInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutContactsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutContactsInput> = __makeSchema_OrganizationUpdateWithoutContactsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutContactsInput>;
 export const OrganizationUpdateWithoutContactsInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutContactsInput_schema();
@@ -17551,8 +17479,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutContactsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutContactsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutContactsInput>;
 export const OrganizationUncheckedUpdateWithoutContactsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema();
@@ -17673,8 +17600,7 @@ const __makeSchema_OrganizationCreateWithoutCreditBalancesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutCreditBalancesInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutCreditBalancesInput> = __makeSchema_OrganizationCreateWithoutCreditBalancesInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutCreditBalancesInput>;
 export const OrganizationCreateWithoutCreditBalancesInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutCreditBalancesInput_schema();
@@ -17698,8 +17624,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditBalancesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutCreditBalancesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditBalancesInput> = __makeSchema_OrganizationUncheckedCreateWithoutCreditBalancesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditBalancesInput>;
 export const OrganizationUncheckedCreateWithoutCreditBalancesInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutCreditBalancesInput_schema();
@@ -17858,8 +17783,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditBalancesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutCreditBalancesInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutCreditBalancesInput> = __makeSchema_OrganizationUpdateWithoutCreditBalancesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutCreditBalancesInput>;
 export const OrganizationUpdateWithoutCreditBalancesInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutCreditBalancesInput_schema();
@@ -17883,8 +17807,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditBalancesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutCreditBalancesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditBalancesInput> = __makeSchema_OrganizationUncheckedUpdateWithoutCreditBalancesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditBalancesInput>;
 export const OrganizationUncheckedUpdateWithoutCreditBalancesInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutCreditBalancesInput_schema();
@@ -18005,8 +17928,7 @@ const __makeSchema_OrganizationCreateWithoutCreditPackagesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutCreditPackagesInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutCreditPackagesInput> = __makeSchema_OrganizationCreateWithoutCreditPackagesInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutCreditPackagesInput>;
 export const OrganizationCreateWithoutCreditPackagesInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutCreditPackagesInput_schema();
@@ -18030,8 +17952,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditPackagesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutCreditPackagesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditPackagesInput> = __makeSchema_OrganizationUncheckedCreateWithoutCreditPackagesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditPackagesInput>;
 export const OrganizationUncheckedCreateWithoutCreditPackagesInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutCreditPackagesInput_schema();
@@ -18297,8 +18218,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditPackagesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutCreditPackagesInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutCreditPackagesInput> = __makeSchema_OrganizationUpdateWithoutCreditPackagesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutCreditPackagesInput>;
 export const OrganizationUpdateWithoutCreditPackagesInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutCreditPackagesInput_schema();
@@ -18322,8 +18242,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditPackagesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutCreditPackagesInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditPackagesInput> = __makeSchema_OrganizationUncheckedUpdateWithoutCreditPackagesInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditPackagesInput>;
 export const OrganizationUncheckedUpdateWithoutCreditPackagesInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutCreditPackagesInput_schema();
@@ -18559,8 +18478,7 @@ const __makeSchema_OrganizationCreateWithoutCreditEventsInput_schema = () => z.o
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutCreditEventsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutCreditEventsInput> = __makeSchema_OrganizationCreateWithoutCreditEventsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutCreditEventsInput>;
 export const OrganizationCreateWithoutCreditEventsInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutCreditEventsInput_schema();
@@ -18584,8 +18502,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditEventsInput_schema = 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutCreditEventsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditEventsInput> = __makeSchema_OrganizationUncheckedCreateWithoutCreditEventsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditEventsInput>;
 export const OrganizationUncheckedCreateWithoutCreditEventsInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutCreditEventsInput_schema();
@@ -18787,8 +18704,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditEventsInput_schema = () => z.o
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutCreditEventsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutCreditEventsInput> = __makeSchema_OrganizationUpdateWithoutCreditEventsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutCreditEventsInput>;
 export const OrganizationUpdateWithoutCreditEventsInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutCreditEventsInput_schema();
@@ -18812,8 +18728,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditEventsInput_schema = 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutCreditEventsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditEventsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutCreditEventsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditEventsInput>;
 export const OrganizationUncheckedUpdateWithoutCreditEventsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutCreditEventsInput_schema();
@@ -19231,12 +19146,24 @@ export const PurchaseCreateManyUserInputEnvelopeObjectZodSchema = __makeSchema_P
 // File: AuditLogCreateWithoutUserInput.schema.ts
 const __makeSchema_AuditLogCreateWithoutUserInput_schema = () => z.object({
   id: z.string().optional(),
-  action: z.string(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
+  organizationId: z.string().optional().nullable(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional(),
-  organization: z.lazy(() => OrganizationCreateNestedOneWithoutAuditLogsInputObjectSchema).optional()
+  expiresAt: z.coerce.date().optional().nullable()
 }).strict();
 export const AuditLogCreateWithoutUserInputObjectSchema: z.ZodType<Prisma.AuditLogCreateWithoutUserInput> = __makeSchema_AuditLogCreateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateWithoutUserInput>;
 export const AuditLogCreateWithoutUserInputObjectZodSchema = __makeSchema_AuditLogCreateWithoutUserInput_schema();
@@ -19245,12 +19172,24 @@ export const AuditLogCreateWithoutUserInputObjectZodSchema = __makeSchema_AuditL
 // File: AuditLogUncheckedCreateWithoutUserInput.schema.ts
 const __makeSchema_AuditLogUncheckedCreateWithoutUserInput_schema = () => z.object({
   id: z.string().optional(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
   organizationId: z.string().optional().nullable(),
-  action: z.string(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
+  createdAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().optional().nullable()
 }).strict();
 export const AuditLogUncheckedCreateWithoutUserInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedCreateWithoutUserInput> = __makeSchema_AuditLogUncheckedCreateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedCreateWithoutUserInput>;
 export const AuditLogUncheckedCreateWithoutUserInputObjectZodSchema = __makeSchema_AuditLogUncheckedCreateWithoutUserInput_schema();
@@ -20304,13 +20243,25 @@ const auditlogscalarwhereinputSchema = z.object({
   OR: z.lazy(() => AuditLogScalarWhereInputObjectSchema).array().optional(),
   NOT: z.union([z.lazy(() => AuditLogScalarWhereInputObjectSchema), z.lazy(() => AuditLogScalarWhereInputObjectSchema).array()]).optional(),
   id: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  eventId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  category: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  severity: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  scope: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  outcome: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  actorType: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  actorId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   userId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  impersonatorId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   organizationId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
-  action: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  targetType: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  targetId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  source: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  requestId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   ip: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   userAgent: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   metadata: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
-  createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional()
+  createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  expiresAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable()
 }).strict();
 export const AuditLogScalarWhereInputObjectSchema: z.ZodType<Prisma.AuditLogScalarWhereInput> = auditlogscalarwhereinputSchema as unknown as z.ZodType<Prisma.AuditLogScalarWhereInput>;
 export const AuditLogScalarWhereInputObjectZodSchema = auditlogscalarwhereinputSchema;
@@ -22016,52 +21967,6 @@ export const CreditEventCreateManyOrganizationInputEnvelopeObjectSchema: z.ZodTy
 export const CreditEventCreateManyOrganizationInputEnvelopeObjectZodSchema = __makeSchema_CreditEventCreateManyOrganizationInputEnvelope_schema();
 
 
-// File: AuditLogCreateWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogCreateWithoutOrganizationInput_schema = () => z.object({
-  id: z.string().optional(),
-  action: z.string(),
-  ip: z.string().optional().nullable(),
-  userAgent: z.string().optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional(),
-  user: z.lazy(() => UserCreateNestedOneWithoutAuditLogsInputObjectSchema).optional()
-}).strict();
-export const AuditLogCreateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogCreateWithoutOrganizationInput> = __makeSchema_AuditLogCreateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateWithoutOrganizationInput>;
-export const AuditLogCreateWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogCreateWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUncheckedCreateWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUncheckedCreateWithoutOrganizationInput_schema = () => z.object({
-  id: z.string().optional(),
-  userId: z.string().optional().nullable(),
-  action: z.string(),
-  ip: z.string().optional().nullable(),
-  userAgent: z.string().optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
-}).strict();
-export const AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedCreateWithoutOrganizationInput> = __makeSchema_AuditLogUncheckedCreateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedCreateWithoutOrganizationInput>;
-export const AuditLogUncheckedCreateWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUncheckedCreateWithoutOrganizationInput_schema();
-
-
-// File: AuditLogCreateOrConnectWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogCreateOrConnectWithoutOrganizationInput_schema = () => z.object({
-  where: z.lazy(() => AuditLogWhereUniqueInputObjectSchema),
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema)])
-}).strict();
-export const AuditLogCreateOrConnectWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogCreateOrConnectWithoutOrganizationInput> = __makeSchema_AuditLogCreateOrConnectWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateOrConnectWithoutOrganizationInput>;
-export const AuditLogCreateOrConnectWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogCreateOrConnectWithoutOrganizationInput_schema();
-
-
-// File: AuditLogCreateManyOrganizationInputEnvelope.schema.ts
-const __makeSchema_AuditLogCreateManyOrganizationInputEnvelope_schema = () => z.object({
-  data: z.union([z.lazy(() => AuditLogCreateManyOrganizationInputObjectSchema), z.lazy(() => AuditLogCreateManyOrganizationInputObjectSchema).array()]),
-  skipDuplicates: z.boolean().optional()
-}).strict();
-export const AuditLogCreateManyOrganizationInputEnvelopeObjectSchema: z.ZodType<Prisma.AuditLogCreateManyOrganizationInputEnvelope> = __makeSchema_AuditLogCreateManyOrganizationInputEnvelope_schema() as unknown as z.ZodType<Prisma.AuditLogCreateManyOrganizationInputEnvelope>;
-export const AuditLogCreateManyOrganizationInputEnvelopeObjectZodSchema = __makeSchema_AuditLogCreateManyOrganizationInputEnvelope_schema();
-
-
 // File: MemberUpsertWithWhereUniqueWithoutOrganizationInput.schema.ts
 const __makeSchema_MemberUpsertWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
   where: z.lazy(() => MemberWhereUniqueInputObjectSchema),
@@ -22410,34 +22315,6 @@ export const CreditEventUpdateManyWithWhereWithoutOrganizationInputObjectSchema:
 export const CreditEventUpdateManyWithWhereWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditEventUpdateManyWithWhereWithoutOrganizationInput_schema();
 
 
-// File: AuditLogUpsertWithWhereUniqueWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUpsertWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
-  where: z.lazy(() => AuditLogWhereUniqueInputObjectSchema),
-  update: z.union([z.lazy(() => AuditLogUpdateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedUpdateWithoutOrganizationInputObjectSchema)]),
-  create: z.union([z.lazy(() => AuditLogCreateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedCreateWithoutOrganizationInputObjectSchema)])
-}).strict();
-export const AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUpsertWithWhereUniqueWithoutOrganizationInput> = __makeSchema_AuditLogUpsertWithWhereUniqueWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpsertWithWhereUniqueWithoutOrganizationInput>;
-export const AuditLogUpsertWithWhereUniqueWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUpsertWithWhereUniqueWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUpdateWithWhereUniqueWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUpdateWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
-  where: z.lazy(() => AuditLogWhereUniqueInputObjectSchema),
-  data: z.union([z.lazy(() => AuditLogUpdateWithoutOrganizationInputObjectSchema), z.lazy(() => AuditLogUncheckedUpdateWithoutOrganizationInputObjectSchema)])
-}).strict();
-export const AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateWithWhereUniqueWithoutOrganizationInput> = __makeSchema_AuditLogUpdateWithWhereUniqueWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateWithWhereUniqueWithoutOrganizationInput>;
-export const AuditLogUpdateWithWhereUniqueWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUpdateWithWhereUniqueWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUpdateManyWithWhereWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUpdateManyWithWhereWithoutOrganizationInput_schema = () => z.object({
-  where: z.lazy(() => AuditLogScalarWhereInputObjectSchema),
-  data: z.union([z.lazy(() => AuditLogUpdateManyMutationInputObjectSchema), z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationInputObjectSchema)])
-}).strict();
-export const AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateManyWithWhereWithoutOrganizationInput> = __makeSchema_AuditLogUpdateManyWithWhereWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateManyWithWhereWithoutOrganizationInput>;
-export const AuditLogUpdateManyWithWhereWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUpdateManyWithWhereWithoutOrganizationInput_schema();
-
-
 // File: OrganizationCreateWithoutMembersInput.schema.ts
 const __makeSchema_OrganizationCreateWithoutMembersInput_schema = () => z.object({
   id: z.string(),
@@ -22456,8 +22333,7 @@ const __makeSchema_OrganizationCreateWithoutMembersInput_schema = () => z.object
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutMembersInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutMembersInput> = __makeSchema_OrganizationCreateWithoutMembersInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutMembersInput>;
 export const OrganizationCreateWithoutMembersInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutMembersInput_schema();
@@ -22481,8 +22357,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutMembersInput_schema = () =>
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutMembersInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutMembersInput> = __makeSchema_OrganizationUncheckedCreateWithoutMembersInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutMembersInput>;
 export const OrganizationUncheckedCreateWithoutMembersInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutMembersInput_schema();
@@ -22631,8 +22506,7 @@ const __makeSchema_OrganizationUpdateWithoutMembersInput_schema = () => z.object
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutMembersInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutMembersInput> = __makeSchema_OrganizationUpdateWithoutMembersInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutMembersInput>;
 export const OrganizationUpdateWithoutMembersInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutMembersInput_schema();
@@ -22656,8 +22530,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutMembersInput_schema = () =>
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutMembersInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutMembersInput> = __makeSchema_OrganizationUncheckedUpdateWithoutMembersInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutMembersInput>;
 export const OrganizationUncheckedUpdateWithoutMembersInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutMembersInput_schema();
@@ -22788,8 +22661,7 @@ const __makeSchema_OrganizationCreateWithoutInvitationsInput_schema = () => z.ob
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationCreateWithoutInvitationsInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutInvitationsInput> = __makeSchema_OrganizationCreateWithoutInvitationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutInvitationsInput>;
 export const OrganizationCreateWithoutInvitationsInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutInvitationsInput_schema();
@@ -22813,8 +22685,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutInvitationsInput_schema = (
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedCreateWithoutInvitationsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutInvitationsInput> = __makeSchema_OrganizationUncheckedCreateWithoutInvitationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutInvitationsInput>;
 export const OrganizationUncheckedCreateWithoutInvitationsInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutInvitationsInput_schema();
@@ -22963,8 +22834,7 @@ const __makeSchema_OrganizationUpdateWithoutInvitationsInput_schema = () => z.ob
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUpdateWithoutInvitationsInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutInvitationsInput> = __makeSchema_OrganizationUpdateWithoutInvitationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutInvitationsInput>;
 export const OrganizationUpdateWithoutInvitationsInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutInvitationsInput_schema();
@@ -22988,8 +22858,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutInvitationsInput_schema = (
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
-  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutInvitationsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutInvitationsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutInvitationsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutInvitationsInput>;
 export const OrganizationUncheckedUpdateWithoutInvitationsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutInvitationsInput_schema();
@@ -26479,12 +26348,24 @@ export const PurchaseCreateManyUserInputObjectZodSchema = __makeSchema_PurchaseC
 // File: AuditLogCreateManyUserInput.schema.ts
 const __makeSchema_AuditLogCreateManyUserInput_schema = () => z.object({
   id: z.string().optional(),
+  eventId: z.string(),
+  category: z.string().optional().nullable(),
+  severity: z.string().optional().nullable(),
+  scope: z.string().optional().nullable(),
+  outcome: z.string().optional(),
+  actorType: z.string().optional().nullable(),
+  actorId: z.string().optional().nullable(),
+  impersonatorId: z.string().optional().nullable(),
   organizationId: z.string().optional().nullable(),
-  action: z.string(),
+  targetType: z.string().optional().nullable(),
+  targetId: z.string().optional().nullable(),
+  source: z.string().optional().nullable(),
+  requestId: z.string().optional().nullable(),
   ip: z.string().optional().nullable(),
   userAgent: z.string().optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
+  createdAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().optional().nullable()
 }).strict();
 export const AuditLogCreateManyUserInputObjectSchema: z.ZodType<Prisma.AuditLogCreateManyUserInput> = __makeSchema_AuditLogCreateManyUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateManyUserInput>;
 export const AuditLogCreateManyUserInputObjectZodSchema = __makeSchema_AuditLogCreateManyUserInput_schema();
@@ -27055,12 +26936,24 @@ export const PurchaseUncheckedUpdateManyWithoutUserInputObjectZodSchema = __make
 // File: AuditLogUpdateWithoutUserInput.schema.ts
 const __makeSchema_AuditLogUpdateWithoutUserInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  organization: z.lazy(() => OrganizationUpdateOneWithoutAuditLogsNestedInputObjectSchema).optional()
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUpdateWithoutUserInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateWithoutUserInput> = __makeSchema_AuditLogUpdateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateWithoutUserInput>;
 export const AuditLogUpdateWithoutUserInputObjectZodSchema = __makeSchema_AuditLogUpdateWithoutUserInput_schema();
@@ -27069,12 +26962,24 @@ export const AuditLogUpdateWithoutUserInputObjectZodSchema = __makeSchema_AuditL
 // File: AuditLogUncheckedUpdateWithoutUserInput.schema.ts
 const __makeSchema_AuditLogUncheckedUpdateWithoutUserInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUncheckedUpdateWithoutUserInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateWithoutUserInput> = __makeSchema_AuditLogUncheckedUpdateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateWithoutUserInput>;
 export const AuditLogUncheckedUpdateWithoutUserInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateWithoutUserInput_schema();
@@ -27083,12 +26988,24 @@ export const AuditLogUncheckedUpdateWithoutUserInputObjectZodSchema = __makeSche
 // File: AuditLogUncheckedUpdateManyWithoutUserInput.schema.ts
 const __makeSchema_AuditLogUncheckedUpdateManyWithoutUserInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  eventId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  severity: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  scope: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  outcome: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  actorType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  actorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  impersonatorId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  targetType: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  targetId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  source: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  requestId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const AuditLogUncheckedUpdateManyWithoutUserInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutUserInput> = __makeSchema_AuditLogUncheckedUpdateManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutUserInput>;
 export const AuditLogUncheckedUpdateManyWithoutUserInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateManyWithoutUserInput_schema();
@@ -28131,20 +28048,6 @@ export const CreditEventCreateManyOrganizationInputObjectSchema: z.ZodType<Prism
 export const CreditEventCreateManyOrganizationInputObjectZodSchema = __makeSchema_CreditEventCreateManyOrganizationInput_schema();
 
 
-// File: AuditLogCreateManyOrganizationInput.schema.ts
-const __makeSchema_AuditLogCreateManyOrganizationInput_schema = () => z.object({
-  id: z.string().optional(),
-  userId: z.string().optional().nullable(),
-  action: z.string(),
-  ip: z.string().optional().nullable(),
-  userAgent: z.string().optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.coerce.date().optional()
-}).strict();
-export const AuditLogCreateManyOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogCreateManyOrganizationInput> = __makeSchema_AuditLogCreateManyOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogCreateManyOrganizationInput>;
-export const AuditLogCreateManyOrganizationInputObjectZodSchema = __makeSchema_AuditLogCreateManyOrganizationInput_schema();
-
-
 // File: MemberUpdateWithoutOrganizationInput.schema.ts
 const __makeSchema_MemberUpdateWithoutOrganizationInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
@@ -28696,48 +28599,6 @@ export const CreditEventUncheckedUpdateManyWithoutOrganizationInputObjectSchema:
 export const CreditEventUncheckedUpdateManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditEventUncheckedUpdateManyWithoutOrganizationInput_schema();
 
 
-// File: AuditLogUpdateWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUpdateWithoutOrganizationInput_schema = () => z.object({
-  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  user: z.lazy(() => UserUpdateOneWithoutAuditLogsNestedInputObjectSchema).optional()
-}).strict();
-export const AuditLogUpdateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUpdateWithoutOrganizationInput> = __makeSchema_AuditLogUpdateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUpdateWithoutOrganizationInput>;
-export const AuditLogUpdateWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUpdateWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUncheckedUpdateWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUncheckedUpdateWithoutOrganizationInput_schema = () => z.object({
-  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  userId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
-}).strict();
-export const AuditLogUncheckedUpdateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateWithoutOrganizationInput> = __makeSchema_AuditLogUncheckedUpdateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateWithoutOrganizationInput>;
-export const AuditLogUncheckedUpdateWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateWithoutOrganizationInput_schema();
-
-
-// File: AuditLogUncheckedUpdateManyWithoutOrganizationInput.schema.ts
-const __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationInput_schema = () => z.object({
-  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  userId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  action: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
-  ip: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  userAgent: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
-  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
-  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
-}).strict();
-export const AuditLogUncheckedUpdateManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutOrganizationInput> = __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.AuditLogUncheckedUpdateManyWithoutOrganizationInput>;
-export const AuditLogUncheckedUpdateManyWithoutOrganizationInputObjectZodSchema = __makeSchema_AuditLogUncheckedUpdateManyWithoutOrganizationInput_schema();
-
-
 // File: OauthClientResourceCreateManyClientInput.schema.ts
 const __makeSchema_OauthClientResourceCreateManyClientInput_schema = () => z.object({
   id: z.string(),
@@ -29239,13 +29100,25 @@ export const PurchaseMaxAggregateInputObjectZodSchema = __makeSchema_PurchaseMax
 // File: AuditLogCountAggregateInput.schema.ts
 const __makeSchema_AuditLogCountAggregateInput_schema = () => z.object({
   id: z.literal(true).optional(),
+  eventId: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  severity: z.literal(true).optional(),
+  scope: z.literal(true).optional(),
+  outcome: z.literal(true).optional(),
+  actorType: z.literal(true).optional(),
+  actorId: z.literal(true).optional(),
   userId: z.literal(true).optional(),
+  impersonatorId: z.literal(true).optional(),
   organizationId: z.literal(true).optional(),
-  action: z.literal(true).optional(),
+  targetType: z.literal(true).optional(),
+  targetId: z.literal(true).optional(),
+  source: z.literal(true).optional(),
+  requestId: z.literal(true).optional(),
   ip: z.literal(true).optional(),
   userAgent: z.literal(true).optional(),
   metadata: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
+  expiresAt: z.literal(true).optional(),
   _all: z.literal(true).optional()
 }).strict();
 export const AuditLogCountAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogCountAggregateInputType> = __makeSchema_AuditLogCountAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogCountAggregateInputType>;
@@ -29255,12 +29128,24 @@ export const AuditLogCountAggregateInputObjectZodSchema = __makeSchema_AuditLogC
 // File: AuditLogMinAggregateInput.schema.ts
 const __makeSchema_AuditLogMinAggregateInput_schema = () => z.object({
   id: z.literal(true).optional(),
+  eventId: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  severity: z.literal(true).optional(),
+  scope: z.literal(true).optional(),
+  outcome: z.literal(true).optional(),
+  actorType: z.literal(true).optional(),
+  actorId: z.literal(true).optional(),
   userId: z.literal(true).optional(),
+  impersonatorId: z.literal(true).optional(),
   organizationId: z.literal(true).optional(),
-  action: z.literal(true).optional(),
+  targetType: z.literal(true).optional(),
+  targetId: z.literal(true).optional(),
+  source: z.literal(true).optional(),
+  requestId: z.literal(true).optional(),
   ip: z.literal(true).optional(),
   userAgent: z.literal(true).optional(),
-  createdAt: z.literal(true).optional()
+  createdAt: z.literal(true).optional(),
+  expiresAt: z.literal(true).optional()
 }).strict();
 export const AuditLogMinAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogMinAggregateInputType> = __makeSchema_AuditLogMinAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogMinAggregateInputType>;
 export const AuditLogMinAggregateInputObjectZodSchema = __makeSchema_AuditLogMinAggregateInput_schema();
@@ -29269,12 +29154,24 @@ export const AuditLogMinAggregateInputObjectZodSchema = __makeSchema_AuditLogMin
 // File: AuditLogMaxAggregateInput.schema.ts
 const __makeSchema_AuditLogMaxAggregateInput_schema = () => z.object({
   id: z.literal(true).optional(),
+  eventId: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  severity: z.literal(true).optional(),
+  scope: z.literal(true).optional(),
+  outcome: z.literal(true).optional(),
+  actorType: z.literal(true).optional(),
+  actorId: z.literal(true).optional(),
   userId: z.literal(true).optional(),
+  impersonatorId: z.literal(true).optional(),
   organizationId: z.literal(true).optional(),
-  action: z.literal(true).optional(),
+  targetType: z.literal(true).optional(),
+  targetId: z.literal(true).optional(),
+  source: z.literal(true).optional(),
+  requestId: z.literal(true).optional(),
   ip: z.literal(true).optional(),
   userAgent: z.literal(true).optional(),
-  createdAt: z.literal(true).optional()
+  createdAt: z.literal(true).optional(),
+  expiresAt: z.literal(true).optional()
 }).strict();
 export const AuditLogMaxAggregateInputObjectSchema: z.ZodType<Prisma.AuditLogMaxAggregateInputType> = __makeSchema_AuditLogMaxAggregateInput_schema() as unknown as z.ZodType<Prisma.AuditLogMaxAggregateInputType>;
 export const AuditLogMaxAggregateInputObjectZodSchema = __makeSchema_AuditLogMaxAggregateInput_schema();
@@ -31048,8 +30945,7 @@ const __makeSchema_OrganizationCountOutputTypeSelect_schema = () => z.object({
   contacts: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountContactsArgsObjectSchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditBalancesArgsObjectSchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditPackagesArgsObjectSchema)]).optional(),
-  creditEvents: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditEventsArgsObjectSchema)]).optional(),
-  auditLogs: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountAuditLogsArgsObjectSchema)]).optional()
+  creditEvents: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditEventsArgsObjectSchema)]).optional()
 }).strict();
 export const OrganizationCountOutputTypeSelectObjectSchema: z.ZodType<Prisma.OrganizationCountOutputTypeSelect> = __makeSchema_OrganizationCountOutputTypeSelect_schema() as unknown as z.ZodType<Prisma.OrganizationCountOutputTypeSelect>;
 export const OrganizationCountOutputTypeSelectObjectZodSchema = __makeSchema_OrganizationCountOutputTypeSelect_schema();
@@ -31426,14 +31322,6 @@ export const OrganizationCountOutputTypeCountCreditEventsArgsObjectSchema = __ma
 export const OrganizationCountOutputTypeCountCreditEventsArgsObjectZodSchema = __makeSchema_OrganizationCountOutputTypeCountCreditEventsArgs_schema();
 
 
-// File: OrganizationCountOutputTypeCountAuditLogsArgs.schema.ts
-const __makeSchema_OrganizationCountOutputTypeCountAuditLogsArgs_schema = () => z.object({
-  where: z.lazy(() => AuditLogWhereInputObjectSchema).optional()
-}).strict();
-export const OrganizationCountOutputTypeCountAuditLogsArgsObjectSchema = __makeSchema_OrganizationCountOutputTypeCountAuditLogsArgs_schema();
-export const OrganizationCountOutputTypeCountAuditLogsArgsObjectZodSchema = __makeSchema_OrganizationCountOutputTypeCountAuditLogsArgs_schema();
-
-
 // File: OauthClientCountOutputTypeArgs.schema.ts
 const __makeSchema_OauthClientCountOutputTypeArgs_schema = () => z.object({
   select: z.lazy(() => OauthClientCountOutputTypeSelectObjectSchema).optional()
@@ -31536,15 +31424,26 @@ export const PurchaseSelectObjectZodSchema = __makeSchema_PurchaseSelect_schema(
 // File: AuditLogSelect.schema.ts
 const __makeSchema_AuditLogSelect_schema = () => z.object({
   id: z.boolean().optional(),
+  eventId: z.boolean().optional(),
+  category: z.boolean().optional(),
+  severity: z.boolean().optional(),
+  scope: z.boolean().optional(),
+  outcome: z.boolean().optional(),
+  actorType: z.boolean().optional(),
+  actorId: z.boolean().optional(),
   userId: z.boolean().optional(),
   user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+  impersonatorId: z.boolean().optional(),
   organizationId: z.boolean().optional(),
-  organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-  action: z.boolean().optional(),
+  targetType: z.boolean().optional(),
+  targetId: z.boolean().optional(),
+  source: z.boolean().optional(),
+  requestId: z.boolean().optional(),
   ip: z.boolean().optional(),
   userAgent: z.boolean().optional(),
   metadata: z.boolean().optional(),
-  createdAt: z.boolean().optional()
+  createdAt: z.boolean().optional(),
+  expiresAt: z.boolean().optional()
 }).strict();
 export const AuditLogSelectObjectSchema: z.ZodType<Prisma.AuditLogSelect> = __makeSchema_AuditLogSelect_schema() as unknown as z.ZodType<Prisma.AuditLogSelect>;
 export const AuditLogSelectObjectZodSchema = __makeSchema_AuditLogSelect_schema();
@@ -31888,7 +31787,6 @@ const __makeSchema_OrganizationSelect_schema = () => z.object({
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-  auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
   _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
 }).strict();
 export const OrganizationSelectObjectSchema: z.ZodType<Prisma.OrganizationSelect> = __makeSchema_OrganizationSelect_schema() as unknown as z.ZodType<Prisma.OrganizationSelect>;
@@ -32451,8 +32349,7 @@ export const PurchaseIncludeObjectZodSchema = __makeSchema_PurchaseInclude_schem
 
 // File: AuditLogInclude.schema.ts
 const __makeSchema_AuditLogInclude_schema = () => z.object({
-  user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
-  organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional()
+  user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional()
 }).strict();
 export const AuditLogIncludeObjectSchema: z.ZodType<Prisma.AuditLogInclude> = __makeSchema_AuditLogInclude_schema() as unknown as z.ZodType<Prisma.AuditLogInclude>;
 export const AuditLogIncludeObjectZodSchema = __makeSchema_AuditLogInclude_schema();
@@ -32619,7 +32516,6 @@ const __makeSchema_OrganizationInclude_schema = () => z.object({
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-  auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
   _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
 }).strict();
 export const OrganizationIncludeObjectSchema: z.ZodType<Prisma.OrganizationInclude> = __makeSchema_OrganizationInclude_schema() as unknown as z.ZodType<Prisma.OrganizationInclude>;
@@ -32991,28 +32887,50 @@ export const AuditLogFindUniqueOrThrowZodSchema = z.object({ select: AuditLogSel
 
 export const AuditLogFindFirstSelectSchema__findFirstAuditLog_schema: z.ZodType<Prisma.AuditLogSelect> = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.AuditLogSelect>;
 
 export const AuditLogFindFirstSelectZodSchema__findFirstAuditLog_schema = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict();
 
 export const AuditLogFindFirstSchema: z.ZodType<Prisma.AuditLogFindFirstArgs> = z.object({ select: AuditLogFindFirstSelectSchema__findFirstAuditLog_schema.optional(), include: z.lazy(() => AuditLogIncludeObjectSchema.optional()), orderBy: z.union([AuditLogOrderByWithRelationInputObjectSchema, AuditLogOrderByWithRelationInputObjectSchema.array()]).optional(), where: AuditLogWhereInputObjectSchema.optional(), cursor: AuditLogWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([AuditLogScalarFieldEnumSchema, AuditLogScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.AuditLogFindFirstArgs>;
@@ -33026,28 +32944,50 @@ export const AuditLogFindFirstZodSchema = z.object({ select: AuditLogFindFirstSe
 
 export const AuditLogFindFirstOrThrowSelectSchema__findFirstOrThrowAuditLog_schema: z.ZodType<Prisma.AuditLogSelect> = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.AuditLogSelect>;
 
 export const AuditLogFindFirstOrThrowSelectZodSchema__findFirstOrThrowAuditLog_schema = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict();
 
 export const AuditLogFindFirstOrThrowSchema: z.ZodType<Prisma.AuditLogFindFirstOrThrowArgs> = z.object({ select: AuditLogFindFirstOrThrowSelectSchema__findFirstOrThrowAuditLog_schema.optional(), include: z.lazy(() => AuditLogIncludeObjectSchema.optional()), orderBy: z.union([AuditLogOrderByWithRelationInputObjectSchema, AuditLogOrderByWithRelationInputObjectSchema.array()]).optional(), where: AuditLogWhereInputObjectSchema.optional(), cursor: AuditLogWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([AuditLogScalarFieldEnumSchema, AuditLogScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.AuditLogFindFirstOrThrowArgs>;
@@ -33061,28 +33001,50 @@ export const AuditLogFindFirstOrThrowZodSchema = z.object({ select: AuditLogFind
 
 export const AuditLogFindManySelectSchema__findManyAuditLog_schema: z.ZodType<Prisma.AuditLogSelect> = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.AuditLogSelect>;
 
 export const AuditLogFindManySelectZodSchema__findManyAuditLog_schema = z.object({
     id: z.boolean().optional(),
+    eventId: z.boolean().optional(),
+    category: z.boolean().optional(),
+    severity: z.boolean().optional(),
+    scope: z.boolean().optional(),
+    outcome: z.boolean().optional(),
+    actorType: z.boolean().optional(),
+    actorId: z.boolean().optional(),
     userId: z.boolean().optional(),
     user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    impersonatorId: z.boolean().optional(),
     organizationId: z.boolean().optional(),
-    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
-    action: z.boolean().optional(),
+    targetType: z.boolean().optional(),
+    targetId: z.boolean().optional(),
+    source: z.boolean().optional(),
+    requestId: z.boolean().optional(),
     ip: z.boolean().optional(),
     userAgent: z.boolean().optional(),
     metadata: z.boolean().optional(),
-    createdAt: z.boolean().optional()
+    createdAt: z.boolean().optional(),
+    expiresAt: z.boolean().optional()
   }).strict();
 
 export const AuditLogFindManySchema: z.ZodType<Prisma.AuditLogFindManyArgs> = z.object({ select: AuditLogFindManySelectSchema__findManyAuditLog_schema.optional(), include: z.lazy(() => AuditLogIncludeObjectSchema.optional()), orderBy: z.union([AuditLogOrderByWithRelationInputObjectSchema, AuditLogOrderByWithRelationInputObjectSchema.array()]).optional(), where: AuditLogWhereInputObjectSchema.optional(), cursor: AuditLogWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([AuditLogScalarFieldEnumSchema, AuditLogScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.AuditLogFindManyArgs>;
@@ -36497,7 +36459,6 @@ export const OrganizationFindFirstSelectSchema__findFirstOrganization_schema: z.
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.OrganizationSelect>;
 
@@ -36520,7 +36481,6 @@ export const OrganizationFindFirstSelectZodSchema__findFirstOrganization_schema 
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
 
@@ -36552,7 +36512,6 @@ export const OrganizationFindFirstOrThrowSelectSchema__findFirstOrThrowOrganizat
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.OrganizationSelect>;
 
@@ -36575,7 +36534,6 @@ export const OrganizationFindFirstOrThrowSelectZodSchema__findFirstOrThrowOrgani
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
 
@@ -36607,7 +36565,6 @@ export const OrganizationFindManySelectSchema__findManyOrganization_schema: z.Zo
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.OrganizationSelect>;
 
@@ -36630,7 +36587,6 @@ export const OrganizationFindManySelectZodSchema__findManyOrganization_schema = 
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
-    auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
 
@@ -39431,13 +39387,25 @@ export type PurchaseModel = z.infer<typeof PurchaseSchema>;
 
 export const AuditLogSchema = z.object({
   id: z.string(),
+  eventId: z.string(),
+  category: z.string().nullish(),
+  severity: z.string().nullish(),
+  scope: z.string().nullish(),
+  outcome: z.string().default("success"),
+  actorType: z.string().nullish(),
+  actorId: z.string().nullish(),
   userId: z.string().nullish(),
+  impersonatorId: z.string().nullish(),
   organizationId: z.string().nullish(),
-  action: z.string(),
+  targetType: z.string().nullish(),
+  targetId: z.string().nullish(),
+  source: z.string().nullish(),
+  requestId: z.string().nullish(),
   ip: z.string().nullish(),
   userAgent: z.string().nullish(),
   metadata: z.unknown().refine((val) => { const getDepth = (obj: unknown, depth: number = 0): number => { if (depth > 10) return depth; if (obj === null || typeof obj !== 'object') return depth; const values = Object.values(obj as Record<string, unknown>); if (values.length === 0) return depth; return Math.max(...values.map(v => getDepth(v, depth + 1))); }; return getDepth(val) <= 10; }, "JSON nesting depth exceeds maximum of 10").nullish(),
   createdAt: z.date(),
+  expiresAt: z.date().nullish(),
 });
 
 export type AuditLogType = z.infer<typeof AuditLogSchema>;

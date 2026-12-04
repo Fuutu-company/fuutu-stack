@@ -34,13 +34,26 @@ const notificationRow = {
 
 const auditLogRow = {
 	id: "a1",
+	eventId: "user.login",
 	action: "user.login",
+	category: null,
+	severity: null,
+	scope: null,
+	outcome: "success",
+	actorType: null,
+	actorId: null,
 	userId: "u1",
+	impersonatorId: null,
 	organizationId: null,
+	targetType: null,
+	targetId: null,
+	source: null,
+	requestId: null,
 	ip: null,
 	userAgent: null,
 	metadata: null,
 	createdAt: new Date(),
+	expiresAt: null,
 };
 
 describe("PostgresProvider", () => {

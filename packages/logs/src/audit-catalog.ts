@@ -495,3 +495,13 @@ export function resolveAuditEvent(id: string): AuditEventDefinition {
 export function isKnownAuditEvent(id: string): boolean {
 	return resolveAuditEvent(id) !== CUSTOM_EVENT;
 }
+
+/**
+ * Every id a stored row of `id` can carry: its catalog id plus the legacy
+ * ids written before the catalog — for exact-match filters over old rows.
+ */
+export function auditEventIdVariants(id: string): string[] {
+	const canonical = canonicalAuditEventId(id);
+	const definition = allAuditEvents().find((event) => event.id === canonical);
+	return [canonical, ...(definition?.legacyIds ?? [])];
+}

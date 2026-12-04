@@ -1,30 +1,79 @@
+import { auditEventIdVariants } from "@fuutu/logs";
 import { db, type JsonValue } from "../client";
 import type { Prisma } from "../generated/client";
 
+/** One audit row as the writer stores it (`prismaAuditSink`). */
 export type AuditLogInput = {
+	/** Catalog id (`eventId`); `action` is accepted for older callers. */
+	eventId?: string;
+	/** @deprecated Use `eventId`. */
+	action?: string;
+	category?: string | null;
+	severity?: string | null;
+	scope?: string | null;
+	outcome?: string;
+	actorType?: string | null;
+	actorId?: string | null;
 	userId?: string | null;
+	impersonatorId?: string | null;
 	organizationId?: string | null;
-	action: string;
+	targetType?: string | null;
+	targetId?: string | null;
+	source?: string | null;
+	requestId?: string | null;
 	ip?: string | null;
 	userAgent?: string | null;
 	metadata?: JsonValue;
+	createdAt?: Date;
+	expiresAt?: Date | null;
 };
 
-export const createAuditLog = (input: AuditLogInput & { createdAt?: Date }) =>
-	db.auditLog.create({ data: input });
+function toData(input: AuditLogInput): Prisma.AuditLogUncheckedCreateInput {
+	const { action, eventId, metadata, ...rest } = input;
+	return {
+		...rest,
+		eventId: eventId ?? action ?? "custom.unknown",
+		...(metadata === null || metadata === undefined
+			? {}
+			: { metadata: metadata as Prisma.InputJsonValue }),
+	};
+}
+
+/** Rows keep `action` (= `eventId`) for API compatibility. */
+function withAction<T extends { eventId: string }>(
+	row: T,
+): T & { action: string } {
+	return { ...row, action: row.eventId };
+}
+
+export const createAuditLog = (input: AuditLogInput) =>
+	db.auditLog.create({ data: toData(input) });
 
 /** Bulk insert — one statement for a batch of audit rows. */
-export const createAuditLogs = (
-	inputs: readonly (AuditLogInput & { createdAt?: Date })[],
-) =>
+export const createAuditLogs = (inputs: readonly AuditLogInput[]) =>
 	db.auditLog.createMany({
-		data: inputs.map((input) => ({
-			...input,
-			metadata: input.metadata ?? undefined,
-		})) as Prisma.AuditLogCreateManyInput[],
+		data: inputs.map(
+			(input) => toData(input) as Prisma.AuditLogCreateManyInput,
+		),
 	});
 
-export const listAuditLogs = (opts: {
+const userSelect = { select: { id: true, email: true, name: true } } as const;
+
+/**
+ * Exact id (old rows with a legacy id included) or, for a bare domain
+ * without a dot, every id under it (`"member"` → `member.*`).
+ */
+function eventIdFilter(action: string): Prisma.AuditLogWhereInput {
+	if (!action.includes(".")) {
+		return { eventId: { startsWith: `${action}.` } };
+	}
+	const variants = auditEventIdVariants(action);
+	return variants.length === 1
+		? { eventId: action }
+		: { eventId: { in: variants } };
+}
+
+export const listAuditLogs = async (opts: {
 	userId?: string;
 	/** With `userId`: only that user's rows inside this organization. */
 	organizationId?: string;
@@ -33,26 +82,25 @@ export const listAuditLogs = (opts: {
 	skip?: number;
 }) => {
 	const { userId, organizationId, action, take = 50, skip = 0 } = opts;
-	return db.auditLog.findMany({
+	const rows = await db.auditLog.findMany({
 		where: {
 			...(userId ? { userId } : {}),
 			...(organizationId ? { organizationId } : {}),
-			...(action ? { action } : {}),
+			...(action ? eventIdFilter(action) : {}),
 		},
-		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 		take,
 		skip,
-		include: {
-			user: { select: { id: true, email: true, name: true } },
-		},
+		include: { user: userSelect },
 	});
+	return rows.map(withAction);
 };
 
 export const countAuditLogs = (opts: { userId?: string; action?: string }) =>
 	db.auditLog.count({
 		where: {
 			...(opts.userId ? { userId: opts.userId } : {}),
-			...(opts.action ? { action: opts.action } : {}),
+			...(opts.action ? eventIdFilter(opts.action) : {}),
 		},
 	});
 
@@ -61,7 +109,7 @@ export const countAuditLogs = (opts: { userId?: string; action?: string }) =>
  * Rows recorded before the `organizationId` column existed carry NULL here —
  * only events written via org-scoped call sites appear.
  */
-export const findAuditLogsByOrg = (
+export const findAuditLogsByOrg = async (
 	organizationId: string,
 	opts: {
 		action?: string;
@@ -72,24 +120,18 @@ export const findAuditLogsByOrg = (
 	} = {},
 ) => {
 	const { action, since, take = 50, skip = 0 } = opts;
-	const actionFilter = action
-		? action.includes(".")
-			? { action }
-			: { action: { startsWith: `${action}.` } }
-		: undefined;
-	return db.auditLog.findMany({
+	const rows = await db.auditLog.findMany({
 		where: {
 			organizationId,
-			...(actionFilter ? actionFilter : {}),
+			...(action ? eventIdFilter(action) : {}),
 			...(since ? { createdAt: { gte: since } } : {}),
 		},
-		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 		take,
 		skip,
-		include: {
-			user: { select: { id: true, email: true, name: true } },
-		},
+		include: { user: userSelect },
 	});
+	return rows.map(withAction);
 };
 
 /**
@@ -112,45 +154,121 @@ export const listAuditLogDates = (
 	if (!organizationId && !userId) {
 		throw new Error("listAuditLogDates requires userId or organizationId");
 	}
-	return db.auditLog.findMany({
-		where: {
-			...(organizationId ? { organizationId } : {}),
-			...(userId ? { userId } : {}),
-			createdAt: { gte: since },
-		},
-		select: { action: true, createdAt: true },
-		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-		take,
-	});
+	return db.auditLog
+		.findMany({
+			where: {
+				...(organizationId ? { organizationId } : {}),
+				...(userId ? { userId } : {}),
+				createdAt: { gte: since },
+			},
+			select: { eventId: true, createdAt: true },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take,
+		})
+		.then((rows) => rows.map(withAction));
 };
 
-/**
- * Delete audit rows older than `cutoff`. With `scope`, only the rows of
- * one organization (`organizationId: string`) or the rows without one
- * (`organizationId: null` — system and user rows).
- */
+/** What a scoped delete may touch (`deleteAuditLogsBefore`). */
+export type AuditLogDeleteScope = {
+	/** One organization, or `null` for rows without one. */
+	organizationId?: string | null;
+	/** Only rows with one of these scopes (`null` = rows from before the catalog). */
+	scopes?: (string | null)[];
+	/** Only rows without a stored `expiresAt` (the job decides their retention). */
+	withoutExpiry?: boolean;
+};
+
+function deleteScopeWhere(
+	scope: AuditLogDeleteScope | undefined,
+): Prisma.AuditLogWhereInput {
+	if (!scope) return {};
+	const where: Prisma.AuditLogWhereInput = {};
+	if (scope.organizationId !== undefined) {
+		where.organizationId = scope.organizationId;
+	}
+	if (scope.withoutExpiry) where.expiresAt = null;
+	if (scope.scopes) {
+		const named = scope.scopes.filter((s): s is string => s !== null);
+		const orNull = scope.scopes.includes(null);
+		where.OR = [
+			...(named.length > 0 ? [{ scope: { in: named } }] : []),
+			...(orNull ? [{ scope: null }] : []),
+		];
+	}
+	return where;
+}
+
+/** Rows per delete statement — keeps locks and WAL bursts small. */
+const DELETE_BATCH = 5000;
+
+async function deleteInBatches(where: Prisma.AuditLogWhereInput) {
+	let count = 0;
+	for (;;) {
+		const ids = await db.auditLog.findMany({
+			where,
+			select: { id: true },
+			take: DELETE_BATCH,
+		});
+		if (ids.length === 0) break;
+		const result = await db.auditLog.deleteMany({
+			where: { id: { in: ids.map((row) => row.id) } },
+		});
+		count += result.count;
+		if (ids.length < DELETE_BATCH) break;
+	}
+	return { count };
+}
+
+/** Delete audit rows older than `cutoff`, optionally limited by `scope`. */
 export const deleteAuditLogsBefore = (
 	cutoff: Date,
-	scope?: { organizationId: string | null },
-) =>
-	db.auditLog.deleteMany({
+	scope?: AuditLogDeleteScope,
+) => deleteInBatches({ createdAt: { lt: cutoff }, ...deleteScopeWhere(scope) });
+
+/** Delete every row whose stored `expiresAt` has passed. */
+export const deleteExpiredAuditLogs = (now: Date = new Date()) =>
+	deleteInBatches({ expiresAt: { lt: now } });
+
+/** Clear IP and user agent on rows older than `cutoff` (`retention.piiDays`). */
+export const clearAuditLogPiiBefore = (cutoff: Date) =>
+	db.auditLog.updateMany({
 		where: {
 			createdAt: { lt: cutoff },
-			...(scope ? { organizationId: scope.organizationId } : {}),
+			OR: [{ ip: { not: null } }, { userAgent: { not: null } }],
 		},
+		data: { ip: null, userAgent: null },
 	});
 
-/** Organizations that have audit rows older than `cutoff` (GROUP BY, no row fetch). */
+/**
+ * Organizations that have rows without a stored expiry older than
+ * `cutoff` (GROUP BY, no row fetch).
+ */
 export const listAuditLogOrganizationIdsBefore = async (
 	cutoff: Date,
 ): Promise<string[]> => {
 	const groups = await db.auditLog.groupBy({
 		by: ["organizationId"],
-		where: { organizationId: { not: null }, createdAt: { lt: cutoff } },
+		where: {
+			organizationId: { not: null },
+			expiresAt: null,
+			createdAt: { lt: cutoff },
+		},
 	});
 	return groups
 		.map((group) => group.organizationId)
 		.filter((id): id is string => id !== null);
+};
+
+/** Which of `ids` still exist as organizations. */
+export const listExistingOrganizationIds = async (
+	ids: readonly string[],
+): Promise<Set<string>> => {
+	if (ids.length === 0) return new Set();
+	const rows = await db.organization.findMany({
+		where: { id: { in: [...ids] } },
+		select: { id: true },
+	});
+	return new Set(rows.map((row) => row.id));
 };
 
 export type AuditLogSearchScope =
@@ -161,7 +279,7 @@ export type AuditLogSearchScope =
  * Full-text search over audit logs.
  * `scope` is required — audit logs must never be searched across tenants.
  */
-export const searchAuditLogs = (
+export const searchAuditLogs = async (
 	text: string,
 	scope: AuditLogSearchScope,
 	opts: { action?: string; take?: number; skip?: number } = {},
@@ -182,15 +300,16 @@ export const searchAuditLogs = (
 		}
 	}
 
-	return db.auditLog.findMany({
+	const rows = await db.auditLog.findMany({
 		where: {
-			action: actionFilter,
+			eventId: actionFilter,
 			...scope,
 		},
 		take,
 		skip,
-		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 	});
+	return rows.map(withAction);
 };
 
 export const countAuditLogsByOrg = (
@@ -198,15 +317,10 @@ export const countAuditLogsByOrg = (
 	opts: { action?: string; since?: Date } = {},
 ) => {
 	const { action, since } = opts;
-	const actionFilter = action
-		? action.includes(".")
-			? { action }
-			: { action: { startsWith: `${action}.` } }
-		: undefined;
 	return db.auditLog.count({
 		where: {
 			organizationId,
-			...(actionFilter ? actionFilter : {}),
+			...(action ? eventIdFilter(action) : {}),
 			...(since ? { createdAt: { gte: since } } : {}),
 		},
 	});
@@ -215,8 +329,8 @@ export const countAuditLogsByOrg = (
 /**
  * Audit-log filters. `userId`, `organizationId` and `action` match the
  * columns exactly. Support actions (`admin.*`) store the acting admin in
- * `userId` and their targets in `metadata.targetUserId` /
- * `metadata.targetOrganizationId`.
+ * `userId` and their target in `targetType`/`targetId` (older rows: in
+ * `metadata.targetUserId` / `metadata.targetOrganizationId`).
  */
 export type AuditLogFilters = {
 	userId?: string;
@@ -224,51 +338,86 @@ export type AuditLogFilters = {
 	actorUserId?: string;
 	organizationId?: string;
 	action?: string;
-	/** Raw prefix match on `action`, e.g. `"admin."`. */
+	/** Raw prefix match on the event id, e.g. `"admin."`. */
 	actionPrefix?: string;
+	/** Rows a reader with these scopes may see (`null` = rows from before the catalog). */
+	scopes?: (string | null)[];
+	categories?: string[];
+	outcome?: string;
 	targetUserId?: string;
 	targetOrganizationId?: string;
 	/** Rows by the user plus rows targeting the user. */
 	timelineUserId?: string;
 	/** Rows of the organization plus support actions targeting it. */
 	timelineOrganizationId?: string;
+	/** Leave these event ids out (e.g. member sessions hidden from org admins). */
+	excludeEventIds?: string[];
 	from?: Date;
 	to?: Date;
 };
 
-const metadataEquals = (
-	key: "targetUserId" | "targetOrganizationId",
+/** Target column match, plus the metadata key older rows used. */
+const targetEquals = (
+	type: "user" | "organization",
 	value: string,
 ): Prisma.AuditLogWhereInput => ({
-	metadata: { path: [key], equals: value },
+	OR: [
+		{ targetType: type, targetId: value },
+		{
+			metadata: {
+				path: [type === "user" ? "targetUserId" : "targetOrganizationId"],
+				equals: value,
+			},
+		},
+	],
 });
 
-const auditLogWhere = (filters: AuditLogFilters): Prisma.AuditLogWhereInput => {
+export const auditLogWhere = (
+	filters: AuditLogFilters,
+): Prisma.AuditLogWhereInput => {
 	const where: Prisma.AuditLogWhereInput = {
 		...(filters.userId ? { userId: filters.userId } : {}),
 		...(filters.organizationId
 			? { organizationId: filters.organizationId }
 			: {}),
-		...(filters.action ? { action: filters.action } : {}),
+		...(filters.outcome ? { outcome: filters.outcome } : {}),
+		...(filters.categories?.length
+			? { category: { in: filters.categories } }
+			: {}),
 	};
 	const and: Prisma.AuditLogWhereInput[] = [];
+	if (filters.action) and.push(eventIdFilter(filters.action));
 	if (filters.actorUserId) and.push({ userId: filters.actorUserId });
 	if (filters.actionPrefix) {
-		and.push({ action: { startsWith: filters.actionPrefix } });
+		and.push({ eventId: { startsWith: filters.actionPrefix } });
+	}
+	if (filters.scopes) {
+		const named = filters.scopes.filter((s): s is string => s !== null);
+		and.push({
+			OR: [
+				...(named.length > 0 ? [{ scope: { in: named } }] : []),
+				...(filters.scopes.includes(null) ? [{ scope: null }] : []),
+			],
+		});
+	}
+	if (filters.excludeEventIds?.length) {
+		and.push({
+			eventId: {
+				notIn: filters.excludeEventIds.flatMap(auditEventIdVariants),
+			},
+		});
 	}
 	if (filters.targetUserId) {
-		and.push(metadataEquals("targetUserId", filters.targetUserId));
+		and.push(targetEquals("user", filters.targetUserId));
 	}
 	if (filters.targetOrganizationId) {
-		and.push(
-			metadataEquals("targetOrganizationId", filters.targetOrganizationId),
-		);
+		and.push(targetEquals("organization", filters.targetOrganizationId));
 	}
 	if (filters.timelineUserId) {
 		and.push({
 			OR: [
 				{ userId: filters.timelineUserId },
-				metadataEquals("targetUserId", filters.timelineUserId),
+				targetEquals("user", filters.timelineUserId),
 			],
 		});
 	}
@@ -276,7 +425,7 @@ const auditLogWhere = (filters: AuditLogFilters): Prisma.AuditLogWhereInput => {
 		and.push({
 			OR: [
 				{ organizationId: filters.timelineOrganizationId },
-				metadataEquals("targetOrganizationId", filters.timelineOrganizationId),
+				targetEquals("organization", filters.timelineOrganizationId),
 			],
 		});
 	}
@@ -292,20 +441,75 @@ const auditLogWhere = (filters: AuditLogFilters): Prisma.AuditLogWhereInput => {
 };
 
 /** `listAuditLogs` with the support filters (`AuditLogFilters`). */
-export const listFilteredAuditLogs = (
+export const listFilteredAuditLogs = async (
 	opts: AuditLogFilters & { take?: number; skip?: number },
 ) => {
 	const { take = 50, skip = 0, ...filters } = opts;
-	return db.auditLog.findMany({
+	const rows = await db.auditLog.findMany({
 		where: auditLogWhere(filters),
-		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 		take,
 		skip,
-		include: {
-			user: { select: { id: true, email: true, name: true } },
-		},
+		include: { user: userSelect },
 	});
+	return rows.map(withAction);
 };
 
 export const countFilteredAuditLogs = (opts: AuditLogFilters) =>
 	db.auditLog.count({ where: auditLogWhere(opts) });
+
+/** Opaque keyset cursor: the last row's time and id. */
+export function encodeAuditCursor(row: {
+	createdAt: Date;
+	id: string;
+}): string {
+	return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString(
+		"base64url",
+	);
+}
+
+function decodeAuditCursor(
+	cursor: string,
+): { createdAt: Date; id: string } | null {
+	const [at, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
+	const createdAt = at ? new Date(at) : null;
+	if (!createdAt || Number.isNaN(createdAt.getTime()) || !id) return null;
+	return { createdAt, id };
+}
+
+/**
+ * One page of audit rows, newest first, by keyset cursor — constant cost
+ * on any page (no OFFSET, no COUNT). Pass the returned `nextCursor` for
+ * the next page; `null` = last page. The actor is joined in the same query.
+ */
+export const listAuditLogsPage = async (
+	opts: AuditLogFilters & { cursor?: string | null; take?: number },
+) => {
+	const { cursor, take = 50, ...filters } = opts;
+	const after = cursor ? decodeAuditCursor(cursor) : null;
+	const where = auditLogWhere(filters);
+	const rows = await db.auditLog.findMany({
+		where: after
+			? {
+					AND: [
+						where,
+						{
+							OR: [
+								{ createdAt: { lt: after.createdAt } },
+								{ createdAt: after.createdAt, id: { lt: after.id } },
+							],
+						},
+					],
+				}
+			: where,
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+		take: take + 1,
+		include: { user: userSelect },
+	});
+	const items = rows.slice(0, take).map(withAction);
+	const last = items.at(-1);
+	return {
+		items,
+		nextCursor: rows.length > take && last ? encodeAuditCursor(last) : null,
+	};
+};

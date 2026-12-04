@@ -44,6 +44,7 @@ export type {
 export {
 	AUDIT_CATEGORIES,
 	allAuditEvents,
+	auditEventIdVariants,
 	canonicalAuditEventId,
 	defineAuditEvent,
 	isKnownAuditEvent,
@@ -59,6 +60,7 @@ export type {
 export {
 	auditConfig,
 	auditConfigWarnings,
+	auditExpiresAt,
 	isAuditEventEnabled,
 	orgAuditRetentionDays,
 	orgAuditVisibleDays,

@@ -66,10 +66,32 @@ describe("prismaAuditSink", () => {
 		const rows = createMany.mock.calls[0]?.[0].data;
 		expect(rows).toHaveLength(2);
 		expect(rows[0]).toMatchObject({
-			action: "org.created",
+			eventId: "org.created",
 			organizationId: "o1",
 			createdAt: at,
 		});
-		expect(rows[1]).toMatchObject({ action: "org.updated", userId: "u1" });
+		expect(rows[1]).toMatchObject({ eventId: "org.updated", userId: "u1" });
+	});
+});
+
+describe("prismaAuditSink expiry", () => {
+	it("stores expiresAt for system, user and short rows; leaves org rows to the job", async () => {
+		const { db } = await import("../../prisma/client");
+		const createMany = vi.fn().mockResolvedValue({ count: 4 });
+		(db.auditLog as unknown as { createMany: typeof createMany }).createMany =
+			createMany;
+		const at = new Date("2026-01-01T00:00:00Z");
+		await prismaAuditSink.recordMany?.([
+			{ action: "admin.user.ban", scope: "system", createdAt: at },
+			{ action: "auth.sign_up", scope: "user", createdAt: at },
+			{ action: "api.crm.create", scope: "org", createdAt: at },
+			{ action: "org.created", scope: "org", createdAt: at },
+		]);
+		const rows = createMany.mock.calls[0]?.[0].data;
+		const days = (d: Date | null) =>
+			d ? Math.round((d.getTime() - at.getTime()) / 86_400_000) : null;
+		expect(
+			rows.map((r: { expiresAt: Date | null }) => days(r.expiresAt)),
+		).toEqual([365, 365, 30, null]);
 	});
 });

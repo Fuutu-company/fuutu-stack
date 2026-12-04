@@ -1,6 +1,9 @@
 import {
+	clearAuditLogPiiBefore,
 	deleteAuditLogsBefore,
+	deleteExpiredAuditLogs,
 	listAuditLogOrganizationIdsBefore,
+	listExistingOrganizationIds,
 } from "@fuutu/db";
 import { auditConfig, createLogger, orgAuditRetentionDays } from "@fuutu/logs";
 import { LIMITS } from "@fuutu/payments/config";
@@ -13,18 +16,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 /**
- * Delete expired audit rows, per scope:
- * - rows without an organization (sign-ups, support actions, user events):
- *   `auditConfig.retention.systemDays`;
- * - organization rows: the org's own plan (`auditLogDays` of its
- *   entitlement, so custom entitlement resolvers apply) — `"unlimited"`
- *   capped at `retention.unlimitedCapDays`, `false` kept for
- *   `retention.orgFallbackDays`.
+ * Delete expired audit rows (`auditConfig.retention`), in batches:
+ * 1. rows whose `expiresAt` (set at write time) has passed;
+ * 2. rows without an organization and without `expiresAt`: `userDays` for
+ *    user rows, `systemDays` for system rows and rows from before the
+ *    catalog;
+ * 3. organization rows without `expiresAt`: the org's own plan
+ *    (`auditLogDays` of its entitlement, so custom resolvers apply) —
+ *    `"unlimited"` capped at `unlimitedCapDays`, `false` kept for
+ *    `orgFallbackDays`; rows of deleted organizations after `systemDays`;
+ * 4. with `piiDays` set: IP and user agent cleared on older rows.
  *
- * `null` in a retention setting means "keep forever" for that scope. Only
- * organizations with rows older than the shortest possible window are
- * resolved (one GROUP BY), so idle orgs cost nothing. An org that cannot
- * be resolved is reported and skipped — its rows stay until the next run.
+ * `null` in a retention setting means "keep forever". Only organizations
+ * with rows older than the shortest plan window are resolved (one GROUP
+ * BY). An org that cannot be resolved is reported and skipped.
  */
 export const auditLogCleanupJob: CronJob = {
 	name: "audit-log-cleanup",
@@ -38,38 +43,35 @@ export const auditLogCleanupJob: CronJob = {
 		const { retention } = auditConfig;
 
 		try {
+			processed += (await deleteExpiredAuditLogs()).count;
+
 			if (retention.systemDays !== null) {
 				const result = await deleteAuditLogsBefore(
 					daysAgo(retention.systemDays),
-					{ organizationId: null },
+					{
+						organizationId: null,
+						scopes: ["system", null],
+						withoutExpiry: true,
+					},
+				);
+				processed += result.count;
+			}
+			if (retention.userDays !== null) {
+				const result = await deleteAuditLogsBefore(
+					daysAgo(retention.userDays),
+					{
+						organizationId: null,
+						scopes: ["user"],
+						withoutExpiry: true,
+					},
 				);
 				processed += result.count;
 			}
 
-			const shortest = shortestOrgRetentionDays();
-			const organizationIds =
-				shortest === null
-					? []
-					: await listAuditLogOrganizationIdsBefore(daysAgo(shortest));
+			processed += await deleteOrganizationRows(errors);
 
-			// Loaded on use: the entitlement resolver pulls the billing stack,
-			// which no other job (or the job registry's importers) needs.
-			const payments =
-				organizationIds.length > 0 ? await import("@fuutu/payments") : null;
-			for (const organizationId of organizationIds) {
-				if (!payments) break;
-				try {
-					const { limits } = await payments.getOrgEntitlement(organizationId);
-					const days = orgAuditRetentionDays(limits.auditLogDays);
-					if (days === null) continue;
-					const result = await deleteAuditLogsBefore(daysAgo(days), {
-						organizationId,
-					});
-					processed += result.count;
-				} catch (err) {
-					const message = err instanceof Error ? err.message : String(err);
-					errors.push(`${organizationId}: ${message}`);
-				}
+			if (retention.piiDays !== null) {
+				await clearAuditLogPiiBefore(daysAgo(retention.piiDays));
 			}
 		} catch (err) {
 			errors.push(err instanceof Error ? err.message : String(err));
@@ -85,14 +87,51 @@ export const auditLogCleanupJob: CronJob = {
 	},
 };
 
+async function deleteOrganizationRows(errors: string[]): Promise<number> {
+	const shortest = shortestOrgRetentionDays();
+	if (shortest === null) return 0;
+	const organizationIds = await listAuditLogOrganizationIdsBefore(
+		daysAgo(shortest),
+	);
+	if (organizationIds.length === 0) return 0;
+
+	const existing = await listExistingOrganizationIds(organizationIds);
+	// Loaded on use: the entitlement resolver pulls the billing stack, which
+	// no other job (or the job registry's importers) needs.
+	const { getOrgEntitlement } = await import("@fuutu/payments");
+	let processed = 0;
+	for (const organizationId of organizationIds) {
+		try {
+			const days = existing.has(organizationId)
+				? orgAuditRetentionDays(
+						(await getOrgEntitlement(organizationId)).limits.auditLogDays,
+					)
+				: auditConfig.retention.systemDays;
+			if (days === null) continue;
+			const result = await deleteAuditLogsBefore(daysAgo(days), {
+				organizationId,
+				withoutExpiry: true,
+			});
+			processed += result.count;
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			errors.push(`${organizationId}: ${message}`);
+		}
+	}
+	return processed;
+}
+
 /**
  * The shortest window any organization row can have across the plan
  * catalog (`LIMITS`) — rows younger than this are never deleted, so their
  * orgs need no entitlement lookup. `null` when every plan keeps forever.
  */
 function shortestOrgRetentionDays(): number | null {
-	const windows = Object.values(LIMITS)
-		.map((limits) => orgAuditRetentionDays(limits.auditLogDays))
-		.filter((days): days is number => days !== null);
+	const windows = [
+		...Object.values(LIMITS).map((limits) =>
+			orgAuditRetentionDays(limits.auditLogDays),
+		),
+		auditConfig.retention.systemDays,
+	].filter((days): days is number => days !== null);
 	return windows.length > 0 ? Math.min(...windows) : null;
 }

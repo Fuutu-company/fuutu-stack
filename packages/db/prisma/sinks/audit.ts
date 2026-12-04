@@ -12,24 +12,39 @@ import {
 	type AuditSink,
 	type AuditSinkId,
 	auditConfigWarnings,
+	auditExpiresAt,
 	consoleAuditSink,
 	createLogger,
 	logsConfig,
 	setAuditSinks,
 } from "@fuutu/logs";
-import { createAuditLog, createAuditLogs } from "../queries/audit-log";
+import {
+	type AuditLogInput,
+	createAuditLog,
+	createAuditLogs,
+} from "../queries/audit-log";
 
-type AuditLogRow = Parameters<typeof createAuditLog>[0];
-
-function toRow(event: AuditEvent): AuditLogRow & { createdAt?: Date } {
+function toRow(event: AuditEvent): AuditLogInput {
 	return {
+		eventId: event.eventId ?? event.action,
+		category: event.category ?? null,
+		severity: event.severity ?? null,
+		scope: event.scope ?? null,
+		outcome: event.outcome ?? "success",
+		actorType: event.actorType ?? null,
+		actorId: event.actorId ?? null,
 		userId: event.userId ?? null,
+		impersonatorId: event.impersonatorId ?? null,
 		organizationId: event.organizationId ?? null,
-		action: event.eventId ?? event.action,
+		targetType: event.targetType ?? null,
+		targetId: event.targetId ?? null,
+		source: event.source ?? null,
+		requestId: event.requestId ?? null,
 		ip: event.ip ?? null,
 		userAgent: event.userAgent ?? null,
-		metadata: event.metadata as AuditLogRow["metadata"],
+		metadata: event.metadata as AuditLogInput["metadata"],
 		...(event.createdAt ? { createdAt: event.createdAt } : {}),
+		expiresAt: auditExpiresAt(event),
 	};
 }
 

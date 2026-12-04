@@ -211,3 +211,35 @@ export function orgAuditVisibleDays(
 	if (limit === false) return false;
 	return orgAuditRetentionDays(limit, retention);
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When a row may be deleted, if that is known at write time: short-lived
+ * events after `retention.shortDays`, system rows after `systemDays`,
+ * user rows after `userDays`. Organization rows return `null` — their
+ * plan decides, so the cleanup job resolves them. `null` also for "keep
+ * forever".
+ */
+export function auditExpiresAt(
+	event: {
+		scope?: string | null;
+		eventId?: string;
+		action: string;
+		createdAt?: Date;
+	},
+	config: AuditConfig = auditConfig,
+): Date | null {
+	const id = event.eventId ?? event.action;
+	const from = (event.createdAt ?? new Date()).getTime();
+	const { retention } = config;
+	const days =
+		resolveAuditEvent(id).retention === "short"
+			? retention.shortDays
+			: event.scope === "system"
+				? retention.systemDays
+				: event.scope === "user"
+					? retention.userDays
+					: null;
+	return days === null ? null : new Date(from + days * DAY_MS);
+}

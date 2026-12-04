@@ -454,13 +454,13 @@ test.describe("admin audit logs", () => {
 			timeout: 10_000,
 		});
 
-		await page.getByLabel("Action starts with").fill("org.create");
-		await expect(page).toHaveURL(/action=org\.create/);
+		await page.getByLabel("Action starts with").fill("org.created");
+		await expect(page).toHaveURL(/action=org\.created/);
 		await expect(
-			page.getByRole("cell", { name: "org.create", exact: true }).first(),
+			page.getByRole("cell", { name: "org.created", exact: true }).first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
-			page.getByRole("cell", { name: "auth.session_created" }),
+			page.getByRole("cell", { name: "auth.session.created" }),
 		).toHaveCount(0);
 		await expect(
 			page.getByRole("link", { name: /^[0-9a-z-]{8}$/ }).first(),

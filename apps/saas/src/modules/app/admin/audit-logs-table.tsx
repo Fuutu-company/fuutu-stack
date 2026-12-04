@@ -219,10 +219,9 @@ export function AuditLogsTable() {
 								<tbody className="divide-y">
 									{data.items.map((log) => {
 										const reason = auditReason(log.metadata);
-										const targetUserId = auditTargetUserId(log.metadata);
+										const targetUserId = auditTargetUserId(log);
 										const targetOrgId =
-											auditTargetOrganizationId(log.metadata) ??
-											log.organizationId;
+											auditTargetOrganizationId(log) ?? log.organizationId;
 										return (
 											<tr key={log.id}>
 												<td
