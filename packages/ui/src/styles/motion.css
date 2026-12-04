@@ -1,0 +1,270 @@
+/**
+ * Fuutu Stack — motion.css (@fuutu/ui)
+ *
+ * One motion system for every app: duration and easing tokens, the
+ * keyframes the components use, and the View Transition classes for route
+ * changes. Import it once per app after `tw-animate-css`:
+ *
+ *   @import "@fuutu/ui/motion.css";
+ *
+ * Rules (DESIGN.md §Motion):
+ * - Feedback inside 100ms (`--duration-instant`), state changes 150–250ms,
+ *   springs settle in under 500ms. Nothing longer in product screens.
+ * - Exits are faster than enters: what leaves must not compete with what
+ *   arrives.
+ * - Only `transform`, `opacity` and `filter` animate (compositor-only, no
+ *   layout work per frame). The one exception is the list row height
+ *   collapse, which uses `grid-template-rows` on a single row.
+ * - `prefers-reduced-motion: reduce` and `[data-motion="off"]` (the
+ *   /design/motion toggle, E2E runs, any subtree) set every duration to
+ *   zero, so state still changes but nothing moves.
+ */
+
+/* Tailwind theme tokens → `ease-spring`, `ease-enter`, … utilities. */
+@theme {
+	/* Standard curves. `enter` decelerates (things arrive and settle),
+	 * `exit` accelerates (things leave and get out of the way). */
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+
+	/* Springs sampled from a damped harmonic oscillator into CSS linear().
+	 * soft:   stiffness 320, damping 34 — critically damped, no overshoot,
+	 *         settles in ~380ms. For layout: indicators, rows, panels.
+	 * bouncy: stiffness 380, damping 24 — 8% overshoot, settles in ~480ms.
+	 *         For small toggles only: switch thumb, success check. */
+	--ease-spring: linear(
+		0,
+		0.032,
+		0.108,
+		0.206,
+		0.311,
+		0.413,
+		0.509,
+		0.594,
+		0.669,
+		0.732,
+		0.786,
+		0.83,
+		0.866,
+		0.895,
+		0.919,
+		0.938,
+		0.952,
+		0.964,
+		0.973,
+		0.98,
+		0.985,
+		0.989,
+		0.992,
+		0.994,
+		1
+	);
+	--ease-spring-bouncy: linear(
+		0,
+		0.063,
+		0.211,
+		0.396,
+		0.581,
+		0.745,
+		0.877,
+		0.973,
+		1.037,
+		1.072,
+		1.085,
+		1.084,
+		1.073,
+		1.058,
+		1.042,
+		1.027,
+		1.014,
+		1.005,
+		0.998,
+		0.995,
+		0.993,
+		0.993,
+		0.993,
+		0.995,
+		1
+	);
+}
+
+/* Durations are plain custom properties (Tailwind v4 has no duration
+ * namespace): use them as `duration-(--duration-base)`. */
+:root {
+	--duration-instant: 100ms; /* press, hover, focus: feedback < 100ms */
+	--duration-fast: 150ms; /* exits, small state changes */
+	--duration-base: 220ms; /* enters, overlays, crossfades */
+	--duration-slow: 320ms; /* route content, larger surfaces */
+	--duration-spring: 380ms; /* pairs with --ease-spring */
+	--duration-spring-bouncy: 480ms; /* pairs with --ease-spring-bouncy */
+	--duration-count: 700ms; /* counting numbers */
+}
+
+/* Zero motion — the system's single off switch. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-instant: 0ms;
+		--duration-fast: 0ms;
+		--duration-base: 0ms;
+		--duration-slow: 0ms;
+		--duration-spring: 0ms;
+		--duration-spring-bouncy: 0ms;
+		--duration-count: 0ms;
+	}
+}
+/* Any element: `[data-motion="off"]` on <html> stops all motion, on a
+ * subtree only that subtree (the "before" column on /design/motion). */
+[data-motion="off"] {
+	--duration-instant: 0ms;
+	--duration-fast: 0ms;
+	--duration-base: 0ms;
+	--duration-slow: 0ms;
+	--duration-spring: 0ms;
+	--duration-spring-bouncy: 0ms;
+	--duration-count: 0ms;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────────── */
+
+@keyframes motion-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes motion-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes motion-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@keyframes motion-row-in {
+	from {
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+	to {
+		grid-template-rows: 1fr;
+	}
+}
+@keyframes motion-row-out {
+	from {
+		grid-template-rows: 1fr;
+	}
+	to {
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transform: translateX(12px);
+	}
+}
+@keyframes motion-check-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes motion-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+@keyframes motion-progress {
+	0% {
+		transform: translateX(-100%) scaleX(0.3);
+	}
+	60% {
+		transform: translateX(40%) scaleX(0.6);
+	}
+	100% {
+		transform: translateX(110%) scaleX(0.3);
+	}
+}
+
+/* ── Utilities ─────────────────────────────────────────────────────── */
+
+/* Content replacing its skeleton: a short fade and a 6px rise, so the
+ * swap reads as "arrived", not "popped". Same box as the skeleton, so
+ * nothing below moves (CLS 0). */
+@utility motion-reveal {
+	animation: motion-rise-in var(--duration-base) var(--ease-enter) both;
+}
+
+/* A list row entering / leaving. The row's wrapper is a one-row grid, so
+ * the height animates from 0 without measuring (no JS, no layout thrash
+ * outside the row). The child needs `min-h-0 overflow-hidden`. */
+@utility motion-row {
+	display: grid;
+	grid-template-rows: 1fr;
+	&[data-presence="entering"] {
+		animation: motion-row-in var(--duration-spring) var(--ease-spring) both;
+	}
+	&[data-presence="exiting"] {
+		animation: motion-row-out var(--duration-fast) var(--ease-exit) both;
+		pointer-events: none;
+	}
+}
+
+/* ── Route transitions (React <ViewTransition>, View Transitions API) ── */
+
+/* Clicks during a transition reach the live page, not the snapshot. */
+::view-transition {
+	pointer-events: none;
+}
+
+/* Page content: old fades out fast, new rises in after it. */
+::view-transition-old(.motion-page) {
+	animation: motion-fade-out var(--duration-fast) var(--ease-exit) both;
+}
+::view-transition-new(.motion-page) {
+	animation: motion-rise-in var(--duration-base) var(--ease-enter)
+		var(--duration-fast) both;
+}
+
+/* Skeleton → content inside the same route (Suspense reveal). */
+::view-transition-old(.motion-skeleton) {
+	animation: motion-fade-out var(--duration-fast) var(--ease-exit) both;
+}
+::view-transition-new(.motion-reveal) {
+	animation: motion-rise-in var(--duration-base) var(--ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(*),
+	::view-transition-new(*),
+	::view-transition-group(*) {
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+	}
+}
+:root[data-motion="off"]::view-transition-old(*),
+:root[data-motion="off"]::view-transition-new(*),
+:root[data-motion="off"]::view-transition-group(*) {
+	animation-duration: 0s !important;
+	animation-delay: 0s !important;
+}
+
+/* ── Small pieces used by @fuutu/ui components ─────────────────────── */
+
+@utility motion-fade {
+	animation: motion-fade-in var(--duration-fast) var(--ease-standard) both;
+}
+@utility motion-pop {
+	animation: motion-pop var(--duration-spring-bouncy) var(--ease-spring-bouncy)
+		both;
+}
+/* SVG path with pathLength="1": strokes in after the pop has started. */
+@utility motion-check-draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: motion-check-draw var(--duration-base) var(--ease-enter)
+		calc(var(--duration-fast) / 2) forwards;
+}

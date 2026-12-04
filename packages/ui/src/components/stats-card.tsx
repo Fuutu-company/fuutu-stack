@@ -1,11 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "./card";
 
 interface StatsCardProps {
 	title: string;
-	value: string;
+	/** Text, or `<AnimatedNumber>` to count to new values. */
+	value: ReactNode;
 	description?: string;
 	icon?: LucideIcon;
 	trend?: {
