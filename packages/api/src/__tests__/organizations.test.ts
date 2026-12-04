@@ -708,6 +708,149 @@ describe("organizations.members.invite", () => {
 		});
 	});
 
+	// Better Auth refuses these invitations with an APIError (4xx) — each
+	// must reach the client as a typed 4xx with a stable `data.reason`,
+	// not flatten into a 500. Messages are generic; the UI localizes by reason.
+	it.each([
+		{
+			baCode: "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "CONFLICT",
+			status: 409,
+			reason: "already_invited",
+		},
+		{
+			baCode: "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "CONFLICT",
+			status: 409,
+			reason: "already_member",
+		},
+		{
+			baCode: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "role_not_allowed",
+		},
+		{
+			baCode: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "not_allowed",
+		},
+		{
+			baCode: "INVITATION_LIMIT_REACHED",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "invitation_limit",
+		},
+		{
+			baCode: "INVALID_EMAIL",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "BAD_REQUEST",
+			status: 400,
+			reason: "invalid_email",
+		},
+	])(
+		"maps Better Auth $baCode to $code ($reason)",
+		async ({ baCode, baStatus, baStatusCode, code, status, reason }) => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+				orgFixture as never,
+			);
+			vi.mocked(auth.api.createInvitation).mockRejectedValue(
+				Object.assign(new Error("raw better-auth message"), {
+					name: "APIError",
+					status: baStatus,
+					statusCode: baStatusCode,
+					body: { code: baCode, message: "raw better-auth message" },
+				}),
+			);
+
+			const err = await call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			).catch((e: unknown) => e);
+
+			expect(err).toMatchObject({ code, status, data: { reason } });
+			expect((err as Error).message).not.toContain("raw better-auth message");
+		},
+	);
+
+	it("maps Better Auth's ROLE_NOT_FOUND (code only in the message) to BAD_REQUEST invalid_role", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(
+			Object.assign(new Error("ROLE_NOT_FOUND: billing"), {
+				name: "APIError",
+				status: "BAD_REQUEST",
+				statusCode: 400,
+				body: { message: "ROLE_NOT_FOUND: billing" },
+			}),
+		);
+
+		await expect(
+			call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			status: 400,
+			data: { reason: "invalid_role" },
+		});
+	});
+
+	it("maps any other Better Auth client error to its status with a generic message", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(
+			Object.assign(new Error("Team not found"), {
+				name: "APIError",
+				status: "BAD_REQUEST",
+				statusCode: 400,
+				body: { code: "TEAM_NOT_FOUND", message: "Team not found" },
+			}),
+		);
+
+		const err = await call(
+			organizationsRouter.members.invite,
+			{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+			{ context: authenticatedContext },
+		).catch((e: unknown) => e);
+
+		expect(err).toMatchObject({ code: "BAD_REQUEST", status: 400 });
+		expect((err as Error).message).not.toContain("Team not found");
+	});
+
+	it("lets a non-APIError failure through unchanged", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		const boom = new Error("db down");
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(boom);
+
+		await expect(
+			call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBe(boom);
+	});
+
 	it("leaves the seat cap to the entitlement-based hook (no LIMITS pre-count)", async () => {
 		const { countOrganizationMembers } = await import("@fuutu/db");
 		vi.mocked(countOrganizationMembers).mockResolvedValue(999);
