@@ -261,6 +261,59 @@ describe("createChatStream", () => {
 		);
 	});
 
+	it("bills the finished steps of an aborted multi-step reply", async () => {
+		const controller = new AbortController();
+		const clock = tool({
+			description: "time",
+			inputSchema: z.object({}),
+			execute: async () => ({ iso: "2026-01-01T00:00:00.000Z" }),
+		});
+		let end: ChatStreamEnd | undefined;
+		const stream = await createChatStream({
+			model: createScriptedModel("steps", (prompt) =>
+				JSON.stringify(prompt).includes("tool-result")
+					? {
+							parts: [
+								{ type: "text", text: "one two three four five six seven" },
+							],
+							chunkDelayMs: 40,
+						}
+					: {
+							parts: [
+								{ type: "text", text: "Checking the time first." },
+								{ type: "tool-call", toolName: "clock", input: {} },
+							],
+							chunkDelayMs: 1,
+						},
+			),
+			messages: [userMessage("what time is it")],
+			instructions: "test",
+			tools: { clock },
+			maxSteps: 5,
+			abortSignal: controller.signal,
+			generateMessageId: () => "msg-steps",
+			onEnd: (event) => {
+				end = event;
+			},
+		});
+		const reader = stream.getReader();
+		let steps = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			const type = (value as { type: string }).type;
+			if (type === "start-step") steps += 1;
+			// Abort inside the second step, after the first one finished.
+			if (steps === 2 && type === "text-delta") controller.abort();
+		}
+
+		expect(end?.outcome).toBe("aborted");
+		// Step 1 (prompt + text + tool call) is reported, not lost.
+		expect(end?.usage).not.toBeNull();
+		expect(end?.usage?.inputTokens).toBeGreaterThan(0);
+		expect(end?.usage?.outputTokens).toBeGreaterThan(0);
+	});
+
 	it("rejects a history whose tool part does not match the tool schema", async () => {
 		const broken: ChatUIMessage = {
 			id: "a1",

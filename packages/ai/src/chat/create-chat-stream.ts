@@ -43,7 +43,10 @@ export type ChatStreamEnd = {
 	isContinuation: boolean;
 	/** completed · failed · aborted (stop or disconnect) · unknown. */
 	outcome: UIMessageStreamOutcome["status"];
-	/** Provider-reported usage, or null when the stream ended without it. */
+	/**
+	 * Provider-reported usage of all steps — for a stopped or failed reply
+	 * the sum of the steps that finished; null when none did.
+	 */
 	usage: ChatUsage | null;
 };
 
@@ -84,6 +87,16 @@ function toChatUsage(usage: LanguageModelUsage | undefined): ChatUsage | null {
 	};
 }
 
+function addUsage(sum: ChatUsage | null, step: ChatUsage | null) {
+	if (!step) return sum;
+	if (!sum) return step;
+	return {
+		inputTokens: sum.inputTokens + step.inputTokens,
+		outputTokens: sum.outputTokens + step.outputTokens,
+		reported: true,
+	};
+}
+
 /**
  * Streams one assistant reply as AI SDK UI message chunks — the only place
  * in the kit that calls `streamText`. The caller loads the history from
@@ -120,13 +133,19 @@ export async function createChatStream(
 		abortSignal: options.abortSignal,
 	});
 
-	// The `finish` part carries the usage of all steps; a stopped or failed
-	// stream never sees it and is billed on the estimate instead.
+	// The `finish` part carries the usage of all steps. A stopped or failed
+	// stream never sees it — it is billed with the steps that finished
+	// (`finish-step`), or on the estimate when not even one step did.
 	let usage: LanguageModelUsage | undefined;
+	let stepUsage: ChatUsage | null = null;
 	const tapped = result.stream.pipeThrough(
 		new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
 			transform(part, controller) {
-				if (part.type === "finish") usage = part.totalUsage;
+				if (part.type === "finish-step") {
+					stepUsage = addUsage(stepUsage, toChatUsage(part.usage));
+				} else if (part.type === "finish") {
+					usage = part.totalUsage;
+				}
 				controller.enqueue(part);
 			},
 		}),
@@ -164,7 +183,7 @@ export async function createChatStream(
 						event.isAborted || event.isCancelled
 							? "aborted"
 							: event.outcome.status,
-					usage: toChatUsage(usage),
+					usage: toChatUsage(usage) ?? stepUsage,
 				});
 			} catch (err) {
 				log.error("Chat stream onEnd failed", { err });
