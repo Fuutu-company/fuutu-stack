@@ -65,6 +65,8 @@ describe("visual-local: container never receives host secrets", () => {
 			"DATABASE_URL",
 			"BETTER_AUTH_URL",
 			"EMAIL_PROVIDER",
+			"AI_PROVIDER",
+			"FUUTU_E2E_MOCK_AI",
 			"NEXT_PUBLIC_ANALYTICS_PROVIDER",
 			"NEXT_PUBLIC_MARKETING_URL",
 			"PAYMENTS_PRO_PRICE_ID",

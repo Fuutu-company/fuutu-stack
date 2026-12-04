@@ -40,6 +40,8 @@ cat > .env <<ENV
 DATABASE_URL=${DATABASE_URL:-postgresql://postgres:password@postgres:5432/fuutu-stack}
 BETTER_AUTH_URL=http://localhost:3000
 EMAIL_PROVIDER=console
+AI_PROVIDER=mock
+FUUTU_E2E_MOCK_AI=1
 NEXT_PUBLIC_ANALYTICS_PROVIDER=noop
 NEXT_PUBLIC_MARKETING_URL=http://localhost:3001
 PAYMENTS_PRO_PRICE_ID=ci_pro_month
