@@ -6,6 +6,8 @@ vi.mock("../../prisma/client", () => ({
 			create: vi.fn(),
 			findMany: vi.fn(),
 			count: vi.fn(),
+			deleteMany: vi.fn(),
+			groupBy: vi.fn(),
 		},
 		member: {
 			findMany: vi.fn(),
@@ -17,8 +19,10 @@ import { db } from "../../prisma/client";
 import {
 	countAuditLogsByOrg,
 	createAuditLog,
+	deleteAuditLogsBefore,
 	findAuditLogsByOrg,
 	listAuditLogDates,
+	listAuditLogOrganizationIdsBefore,
 	searchAuditLogs,
 } from "../../prisma/queries/audit-log";
 import { prismaAuditSink } from "../../prisma/sinks/audit";
@@ -173,6 +177,73 @@ describe("prismaAuditSink", () => {
 
 		expect(db.auditLog.create).toHaveBeenCalledWith({
 			data: expect.objectContaining({ organizationId: "org1" }),
+		});
+	});
+});
+
+describe("deleteAuditLogsBefore", () => {
+	const cutoff = new Date("2026-01-01T00:00:00Z");
+
+	it("deletes every row older than the cutoff without a scope", async () => {
+		await deleteAuditLogsBefore(cutoff);
+		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
+			where: { createdAt: { lt: cutoff } },
+		});
+	});
+
+	it("limits the delete to one organization", async () => {
+		await deleteAuditLogsBefore(cutoff, { organizationId: "org1" });
+		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
+			where: { createdAt: { lt: cutoff }, organizationId: "org1" },
+		});
+	});
+
+	it("limits the delete to rows without an organization", async () => {
+		await deleteAuditLogsBefore(cutoff, { organizationId: null });
+		expect(db.auditLog.deleteMany).toHaveBeenCalledWith({
+			where: { createdAt: { lt: cutoff }, organizationId: null },
+		});
+	});
+});
+
+describe("listAuditLogOrganizationIdsBefore", () => {
+	it("groups by organization instead of fetching rows", async () => {
+		const cutoff = new Date("2026-01-01T00:00:00Z");
+		vi.mocked(db.auditLog.groupBy).mockResolvedValue([
+			{ organizationId: "org1" },
+			{ organizationId: "org2" },
+		] as never);
+		await expect(listAuditLogOrganizationIdsBefore(cutoff)).resolves.toEqual([
+			"org1",
+			"org2",
+		]);
+		expect(db.auditLog.groupBy).toHaveBeenCalledWith({
+			by: ["organizationId"],
+			where: { organizationId: { not: null }, createdAt: { lt: cutoff } },
+		});
+	});
+});
+
+describe("org audit window (since)", () => {
+	const since = new Date("2026-01-01T00:00:00Z");
+
+	it("findAuditLogsByOrg only returns rows inside the window", async () => {
+		await findAuditLogsByOrg("org1", { since });
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { organizationId: "org1", createdAt: { gte: since } },
+			}),
+		);
+	});
+
+	it("countAuditLogsByOrg counts the same window", async () => {
+		await countAuditLogsByOrg("org1", { action: "member", since });
+		expect(db.auditLog.count).toHaveBeenCalledWith({
+			where: {
+				organizationId: "org1",
+				action: { startsWith: "member." },
+				createdAt: { gte: since },
+			},
 		});
 	});
 });

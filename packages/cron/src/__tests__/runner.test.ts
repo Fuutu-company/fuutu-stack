@@ -11,6 +11,7 @@ vi.mock("@fuutu/webhooks", () => ({
 
 vi.mock("@fuutu/db", () => ({
 	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 5 }),
+	listAuditLogOrganizationIdsBefore: vi.fn().mockResolvedValue([]),
 	getTrialingSubscriptions: vi.fn().mockResolvedValue([]),
 	notificationExists: vi.fn().mockResolvedValue(false),
 	getCronJobRun: vi.fn().mockResolvedValue(null),
@@ -22,8 +23,7 @@ vi.mock("@fuutu/payments/config", () => ({
 	LIMITS: {
 		free: { auditLogDays: false },
 		pro: { auditLogDays: 30 },
-		// Finite on every plan — "unlimited" makes the job a no-op.
-		enterprise: { auditLogDays: 90 },
+		enterprise: { auditLogDays: "unlimited" },
 	},
 }));
 

@@ -1,4 +1,4 @@
-import { env } from "@fuutu/env/saas";
+import { logsConfig } from "@fuutu/logs";
 import { Alert, AlertDescription, AlertTitle, PageHeader } from "@fuutu/ui";
 import { TriangleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
@@ -10,7 +10,7 @@ export default async function AuditLogsPage() {
 	return (
 		<>
 			<PageHeader variant="compact" title={t("title")} />
-			{env.LOG_AUDIT_SINK !== "db" ? (
+			{!logsConfig.auditSinks.includes("db") ? (
 				<Alert data-testid="audit-sink-notice">
 					<TriangleAlert />
 					<AlertTitle>{t("sinkNotice.title")}</AlertTitle>

@@ -1,4 +1,5 @@
 import { log as evlogLog } from "evlog";
+import { logsConfig } from "./config";
 import type {
 	AuditEvent,
 	AuditLogger,
@@ -25,46 +26,120 @@ function safeMetadata(
 }
 
 /**
- * Default AuditSink for dev/local-only setups. Mirrors into console
- * so tests and the dev shell never need a DB connection. Replace at
- * boot via `setAuditSink(prismaAuditSink)` in production code.
+ * Built-in console sink — `LOG_AUDIT_SINK` contains `console` (default:
+ * `db,console`). Prints one `info` line per event so tests and the dev
+ * shell see audit events without a database.
  *
- * Uses `console.info` for the mirror (not evlog) so audit events don't
- * re-enter the log stream. The module only imports evlog's browser-safe
- * `log` object (same as compat.ts) for sink-failure reporting.
+ * Uses `console.info` (not evlog) so audit events don't re-enter the log
+ * stream. The module only imports evlog's browser-safe `log` object (same
+ * as compat.ts) for sink-failure reporting.
  */
 export const consoleAuditSink: AuditSink = {
 	async record(event) {
-		console.info("[audit]", event.action, {
+		console.info(`[audit] ${event.action}`, {
+			// Metadata first — canonical fields must win on key collisions.
+			...safeMetadata(event.metadata),
 			userId: event.userId ?? null,
 			organizationId: event.organizationId ?? null,
 			ip: event.ip ?? null,
 			userAgent: event.userAgent ?? null,
-			metadata: safeMetadata(event.metadata),
 		});
 	},
 };
 
-// Active sink — mutable so `setAuditSink()` can swap it at boot time.
-let activeAuditSink: AuditSink = consoleAuditSink;
+/**
+ * Active sinks live on `globalThis`, not in module scope: Next.js may
+ * evaluate this module once per bundle (instrumentation, route handlers,
+ * server components), and the sinks registered at boot must be the ones
+ * every bundle writes to. `null` = nothing registered yet.
+ */
+const SINKS_KEY = Symbol.for("fuutu.audit.sinks");
+type SinkState = { sinks: AuditSink[] | null; warnedUnregistered: boolean };
 
-export function setAuditSink(sink: AuditSink): void {
-	activeAuditSink = sink;
-}
-
-export function getAuditSink(): AuditSink {
-	return activeAuditSink;
+function sinkState(): SinkState {
+	const scope = globalThis as typeof globalThis & {
+		[SINKS_KEY]?: SinkState;
+	};
+	scope[SINKS_KEY] ??= { sinks: null, warnedUnregistered: false };
+	return scope[SINKS_KEY];
 }
 
 /**
- * Persistent audit-log writer. Each `.record()` call:
- *  1. persists the event via the active `AuditSink` (source of truth),
- *  2. mirrors an `info` line through console so the event is also visible
- *     in the dev/ops log stream.
+ * Sinks before `registerAuditSinks()` (`@fuutu/db`) ran: only the built-in
+ * console sink can exist here — `@fuutu/logs` never imports the database.
+ * A configured `db` sink that was never registered is reported once, so a
+ * process that forgot the boot call does not silently lose its trail.
+ */
+function unregisteredSinks(): AuditSink[] {
+	const ids = logsConfig.auditSinks;
+	const state = sinkState();
+	if (
+		ids.includes("db") &&
+		!state.warnedUnregistered &&
+		process.env.NODE_ENV !== "test"
+	) {
+		state.warnedUnregistered = true;
+		console.warn(
+			'[audit] LOG_AUDIT_SINK includes "db" but no db sink is registered in this process — call registerAuditSinks() from @fuutu/db at startup. Audit events go to the console only.',
+		);
+	}
+	return ids.includes("console") ? [consoleAuditSink] : [];
+}
+
+/** Replaces every active sink — `registerAuditSinks()` calls this at boot. */
+export function setAuditSinks(sinks: readonly AuditSink[]): void {
+	sinkState().sinks = [...sinks];
+}
+
+/** Replaces every active sink with one sink. */
+export function setAuditSink(sink: AuditSink): void {
+	setAuditSinks([sink]);
+}
+
+/** Forgets registered sinks (tests) — back to the unregistered default. */
+export function resetAuditSinks(): void {
+	const state = sinkState();
+	state.sinks = null;
+	state.warnedUnregistered = false;
+}
+
+/** The sinks every audit event is written to, in order. */
+export function getAuditSinks(): readonly AuditSink[] {
+	return sinkState().sinks ?? unregisteredSinks();
+}
+
+/** One sink that writes to all active sinks; rejects with the first failure. */
+export function getAuditSink(): AuditSink {
+	const sinks = getAuditSinks();
+	if (sinks.length === 1 && sinks[0]) return sinks[0];
+	return {
+		async record(event) {
+			const failure = (await writeToSinks(sinks, event))[0];
+			if (failure) throw failure;
+		},
+	};
+}
+
+/** Writes `event` to every sink in parallel; returns the failures. */
+async function writeToSinks(
+	sinks: readonly AuditSink[],
+	event: AuditEvent,
+): Promise<unknown[]> {
+	const results = await Promise.allSettled(
+		sinks.map((sink) => sink.record(event)),
+	);
+	return results
+		.filter((r): r is PromiseRejectedResult => r.status === "rejected")
+		.map((r) => r.reason);
+}
+
+/**
+ * Persistent audit-log writer. Each `.record()` call writes the event to
+ * every active sink (`LOG_AUDIT_SINK`, default `db,console`).
  *
  * Sink failures never throw — they surface as `error` logs — so auth
  * flows are not blocked by audit infrastructure outages. `.recordStrict()`
- * reports the same failure, then rejects (no mirror line).
+ * reports the same failure, then rejects.
  */
 export function createAuditLogger(options: LoggerOptions = {}): AuditLogger {
 	const { scope } = options;
@@ -95,34 +170,19 @@ export function createAuditLogger(options: LoggerOptions = {}): AuditLogger {
 		}
 	}
 
-	function mirror(event: AuditEvent): void {
-		console.info(`[${tag}] audit: ${event.action}`, {
-			// Metadata first — canonical fields must win on key collisions.
-			...safeMetadata(event.metadata),
-			userId: event.userId ?? null,
-			organizationId: event.organizationId ?? null,
-			ip: event.ip ?? null,
-			userAgent: event.userAgent ?? null,
-		});
+	async function write(event: AuditEvent): Promise<unknown[]> {
+		const failures = await writeToSinks(getAuditSinks(), event);
+		for (const failure of failures) reportSinkFailure(event, failure);
+		return failures;
 	}
 
 	return {
 		async record(event: AuditEvent) {
-			try {
-				await activeAuditSink.record(event);
-			} catch (error) {
-				reportSinkFailure(event, error);
-			}
-			mirror(event);
+			await write(event);
 		},
 		async recordStrict(event: AuditEvent) {
-			try {
-				await activeAuditSink.record(event);
-			} catch (error) {
-				reportSinkFailure(event, error);
-				throw error;
-			}
-			mirror(event);
+			const failures = await write(event);
+			if (failures.length > 0) throw failures[0];
 		},
 	};
 }

@@ -4,6 +4,8 @@ import {
 	findAuditLogsByOrg,
 	getOrganizationBySlug,
 } from "@fuutu/db";
+import { orgAuditVisibleDays } from "@fuutu/logs";
+import { getOrgEntitlement } from "@fuutu/payments";
 import {
 	hasOrgPermission,
 	ORG_POLICY,
@@ -11,7 +13,16 @@ import {
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Button,
+	PageHeader,
+} from "@fuutu/ui";
+import { Lock } from "lucide-react";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getSession } from "@/lib/auth-server";
@@ -69,16 +80,45 @@ export default async function OrgAuditLogPage({ params, searchParams }: Props) {
 			? filterParam
 			: "all";
 
+	// The plan decides whether the org sees its log and how far back
+	// (`LIMITS[plan].auditLogDays`, "unlimited" capped by auditConfig).
+	const { limits } = await getOrgEntitlement(org.id);
+	const visibleDays = orgAuditVisibleDays(limits.auditLogDays);
+	if (visibleDays === false) {
+		return (
+			<div className="mx-auto max-w-4xl space-y-6">
+				<PageHeader variant="compact" title={t("settings.auditLog.title")} />
+				<Alert data-testid="audit-log-upgrade">
+					<Lock />
+					<AlertTitle>{t("settings.auditLog.upgrade.title")}</AlertTitle>
+					<AlertDescription className="space-y-3">
+						<p>{t("settings.auditLog.upgrade.description")}</p>
+						<Button asChild size="sm">
+							<Link href={`/organizations/${slug}/settings/billing`}>
+								{t("settings.auditLog.upgrade.cta")}
+							</Link>
+						</Button>
+					</AlertDescription>
+				</Alert>
+			</div>
+		);
+	}
+	const since =
+		visibleDays === null
+			? undefined
+			: new Date(Date.now() - visibleDays * 24 * 60 * 60 * 1000);
+
 	const page = Math.max(1, Number(pageParam) || 1);
 	const action = filter === "all" ? undefined : filter;
 
 	const [items, total] = await Promise.all([
 		findAuditLogsByOrg(org.id, {
 			action,
+			since,
 			take: PAGE_SIZE,
 			skip: (page - 1) * PAGE_SIZE,
 		}),
-		countAuditLogsByOrg(org.id, { action }),
+		countAuditLogsByOrg(org.id, { action, since }),
 	]);
 
 	return (
@@ -92,6 +132,10 @@ export default async function OrgAuditLogPage({ params, searchParams }: Props) {
 				filter={filter}
 				labels={{
 					title: t("settings.auditLog.title"),
+					retentionNote:
+						visibleDays === null
+							? undefined
+							: t("settings.auditLog.retentionNote", { days: visibleDays }),
 					empty: tAdmin("auditLogs.empty"),
 					colTime: tAdmin("auditLogs.col.time"),
 					colAction: tAdmin("auditLogs.col.action"),

@@ -1,31 +1,30 @@
-import { deleteAuditLogsBefore } from "@fuutu/db";
-import { createLogger } from "@fuutu/logs";
+import {
+	deleteAuditLogsBefore,
+	listAuditLogOrganizationIdsBefore,
+} from "@fuutu/db";
+import { auditConfig, createLogger, orgAuditRetentionDays } from "@fuutu/logs";
 import { LIMITS } from "@fuutu/payments/config";
 import { cronConfig } from "../config";
 import type { CronJob, CronJobResult } from "../types";
 
 const log = createLogger({ scope: "cron:audit-log-cleanup" });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+
 /**
- * Delete audit logs older than the maximum retention across all plans.
+ * Delete expired audit rows, per scope:
+ * - rows without an organization (sign-ups, support actions, user events):
+ *   `auditConfig.retention.systemDays`;
+ * - organization rows: the org's own plan (`auditLogDays` of its
+ *   entitlement, so custom entitlement resolvers apply) — `"unlimited"`
+ *   capped at `retention.unlimitedCapDays`, `false` kept for
+ *   `retention.orgFallbackDays`.
  *
- * `auditLogDays` (LIMITS) is a per-plan retention promise, but audit_log
- * rows carry no tenant/plan scoping (only `userId`), so retention cannot
- * be applied per plan. The global policy therefore satisfies every plan's
- * promise at once:
- * - If ANY plan advertises `"unlimited"`, nothing is deleted — a finite
- *   cutoff would break that plan's promise. True per-plan retention
- *   requires an org/plan column on audit_log (schema does not have one).
- * - If EVERY plan sets `auditLogDays: false`, nothing is deleted either:
- *   `false` means "audit-log feature disabled on this plan", not
- *   "zero-day retention". No plan promises retention, but nothing
- *   mandates purging existing rows — skipping is the fail-safe choice.
- * - Otherwise the highest finite value is used, so data is kept at least
- *   as long as the most generous plan promises (keeping longer is safe;
- *   deleting earlier than promised is not).
- *
- * Both no-op cases report `skipped: true` so the persisted run state
- * records "skipped" rather than a fake success-with-zero-work.
+ * `null` in a retention setting means "keep forever" for that scope. Only
+ * organizations with rows older than the shortest possible window are
+ * resolved (one GROUP BY), so idle orgs cost nothing. An org that cannot
+ * be resolved is reported and skipped — its rows stay until the next run.
  */
 export const auditLogCleanupJob: CronJob = {
 	name: "audit-log-cleanup",
@@ -35,49 +34,65 @@ export const auditLogCleanupJob: CronJob = {
 	},
 	async run(): Promise<CronJobResult> {
 		const errors: string[] = [];
-		const retention = getMaxAuditLogRetentionDays();
-
-		if (retention.kind === "skip") {
-			log.info("nothing to delete", { reason: retention.reason });
-			return { success: true, processed: 0, errors, skipped: true };
-		}
+		let processed = 0;
+		const { retention } = auditConfig;
 
 		try {
-			const cutoff = new Date(
-				Date.now() - retention.days * 24 * 60 * 60 * 1000,
-			);
-			const result = await deleteAuditLogsBefore(cutoff);
-			return {
-				success: true,
-				processed: result.count,
-				errors,
-			};
+			if (retention.systemDays !== null) {
+				const result = await deleteAuditLogsBefore(
+					daysAgo(retention.systemDays),
+					{ organizationId: null },
+				);
+				processed += result.count;
+			}
+
+			const shortest = shortestOrgRetentionDays();
+			const organizationIds =
+				shortest === null
+					? []
+					: await listAuditLogOrganizationIdsBefore(daysAgo(shortest));
+
+			// Loaded on use: the entitlement resolver pulls the billing stack,
+			// which no other job (or the job registry's importers) needs.
+			const payments =
+				organizationIds.length > 0 ? await import("@fuutu/payments") : null;
+			for (const organizationId of organizationIds) {
+				if (!payments) break;
+				try {
+					const { limits } = await payments.getOrgEntitlement(organizationId);
+					const days = orgAuditRetentionDays(limits.auditLogDays);
+					if (days === null) continue;
+					const result = await deleteAuditLogsBefore(daysAgo(days), {
+						organizationId,
+					});
+					processed += result.count;
+				} catch (err) {
+					const message = err instanceof Error ? err.message : String(err);
+					errors.push(`${organizationId}: ${message}`);
+				}
+			}
 		} catch (err) {
 			errors.push(err instanceof Error ? err.message : String(err));
-			return { success: false, processed: 0, errors };
 		}
+
+		if (errors.length > 0) {
+			log.warn("audit-log cleanup finished with errors", {
+				processed,
+				errors: errors.length,
+			});
+		}
+		return { success: errors.length === 0, processed, errors };
 	},
 };
 
-type RetentionPolicy =
-	| { kind: "delete"; days: number }
-	| { kind: "skip"; reason: "unlimited-retention" | "feature-disabled" };
-
-function getMaxAuditLogRetentionDays(): RetentionPolicy {
-	let max: number | null = null;
-	for (const planLimits of Object.values(LIMITS)) {
-		const days = planLimits.auditLogDays;
-		// "unlimited" on any plan means nothing may be deleted globally.
-		if (days === "unlimited") {
-			return { kind: "skip", reason: "unlimited-retention" };
-		}
-		if (typeof days === "number" && (max === null || days > max)) {
-			max = days;
-		}
-	}
-	// `false` on every plan = feature disabled catalog-wide, not a
-	// zero-day retention promise — skip rather than purge.
-	return max === null
-		? { kind: "skip", reason: "feature-disabled" }
-		: { kind: "delete", days: max };
+/**
+ * The shortest window any organization row can have across the plan
+ * catalog (`LIMITS`) — rows younger than this are never deleted, so their
+ * orgs need no entitlement lookup. `null` when every plan keeps forever.
+ */
+function shortestOrgRetentionDays(): number | null {
+	const windows = Object.values(LIMITS)
+		.map((limits) => orgAuditRetentionDays(limits.auditLogDays))
+		.filter((days): days is number => days !== null);
+	return windows.length > 0 ? Math.min(...windows) : null;
 }

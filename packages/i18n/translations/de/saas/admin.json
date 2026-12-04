@@ -466,7 +466,7 @@
 		"auditLogs": {
 			"sinkNotice": {
 				"title": "Audit-Ereignisse werden nicht gespeichert",
-				"description": "Der Audit-Sink ist „console“ (Standard): Audit-Ereignisse, auch Support-Aktionen von Admins, landen nur im Server-Log. Setze LOG_AUDIT_SINK=db, um sie in der Datenbank zu speichern und hier aufzulisten."
+				"description": "LOG_AUDIT_SINK enthält nicht „db“: Audit-Ereignisse, auch Support-Aktionen von Admins, werden nicht in der Datenbank gespeichert. Entferne LOG_AUDIT_SINK (Standard „db,console“) oder setze es auf „db“, um sie zu speichern und hier aufzulisten."
 			},
 			"title": "Audit-Logs",
 			"col": {

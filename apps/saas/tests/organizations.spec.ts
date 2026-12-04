@@ -458,3 +458,46 @@ test.describe("invitations need a verified email", () => {
 		}
 	});
 });
+
+test.describe("organization audit log", () => {
+	test("a paid org reads its log inside the plan's retention window", async ({
+		page,
+	}) => {
+		// Seeded Acme is on Pro (auditLogDays 30).
+		await page.goto("/organizations/acme/settings/audit-log");
+		await expect(page.getByTestId("audit-log-retention-note")).toContainText(
+			/30 days/,
+			{ timeout: 10_000 },
+		);
+		await expect(page.getByRole("row").nth(1)).toBeVisible();
+		await expect(page.getByTestId("audit-log-upgrade")).toHaveCount(0);
+	});
+
+	test("a free org gets the upgrade notice instead of the log", async ({
+		page,
+		browser,
+		baseURL,
+	}) => {
+		const slug = `e2e-audit-${Date.now()}`;
+		const org = await createThrowawayOrg({
+			browser,
+			baseURL: baseURL ?? new URL(page.url()).origin,
+			admin: page.request,
+			name: "Audit Free GmbH",
+			slug,
+			joinAsOwner: true,
+		});
+		try {
+			await page.goto(`/organizations/${slug}/settings/audit-log`);
+			const notice = page.getByTestId("audit-log-upgrade");
+			await expect(notice).toBeVisible({ timeout: 10_000 });
+			await expect(notice.getByRole("link")).toHaveAttribute(
+				"href",
+				`/organizations/${slug}/settings/billing`,
+			);
+			await expect(page.getByRole("table")).toHaveCount(0);
+		} finally {
+			await org.cleanup();
+		}
+	});
+});

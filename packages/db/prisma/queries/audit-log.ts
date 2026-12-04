@@ -54,11 +54,13 @@ export const findAuditLogsByOrg = (
 	organizationId: string,
 	opts: {
 		action?: string;
+		/** Only rows at or after this time (the plan's visible window). */
+		since?: Date;
 		take?: number;
 		skip?: number;
 	} = {},
 ) => {
-	const { action, take = 50, skip = 0 } = opts;
+	const { action, since, take = 50, skip = 0 } = opts;
 	const actionFilter = action
 		? action.includes(".")
 			? { action }
@@ -68,6 +70,7 @@ export const findAuditLogsByOrg = (
 		where: {
 			organizationId,
 			...(actionFilter ? actionFilter : {}),
+			...(since ? { createdAt: { gte: since } } : {}),
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 		take,
@@ -110,8 +113,34 @@ export const listAuditLogDates = (
 	});
 };
 
-export const deleteAuditLogsBefore = (cutoff: Date) =>
-	db.auditLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
+/**
+ * Delete audit rows older than `cutoff`. With `scope`, only the rows of
+ * one organization (`organizationId: string`) or the rows without one
+ * (`organizationId: null` — system and user rows).
+ */
+export const deleteAuditLogsBefore = (
+	cutoff: Date,
+	scope?: { organizationId: string | null },
+) =>
+	db.auditLog.deleteMany({
+		where: {
+			createdAt: { lt: cutoff },
+			...(scope ? { organizationId: scope.organizationId } : {}),
+		},
+	});
+
+/** Organizations that have audit rows older than `cutoff` (GROUP BY, no row fetch). */
+export const listAuditLogOrganizationIdsBefore = async (
+	cutoff: Date,
+): Promise<string[]> => {
+	const groups = await db.auditLog.groupBy({
+		by: ["organizationId"],
+		where: { organizationId: { not: null }, createdAt: { lt: cutoff } },
+	});
+	return groups
+		.map((group) => group.organizationId)
+		.filter((id): id is string => id !== null);
+};
 
 export type AuditLogSearchScope =
 	| { userId: string }
@@ -155,9 +184,9 @@ export const searchAuditLogs = (
 
 export const countAuditLogsByOrg = (
 	organizationId: string,
-	opts: { action?: string } = {},
+	opts: { action?: string; since?: Date } = {},
 ) => {
-	const { action } = opts;
+	const { action, since } = opts;
 	const actionFilter = action
 		? action.includes(".")
 			? { action }
@@ -167,6 +196,7 @@ export const countAuditLogsByOrg = (
 		where: {
 			organizationId,
 			...(actionFilter ? actionFilter : {}),
+			...(since ? { createdAt: { gte: since } } : {}),
 		},
 	});
 };

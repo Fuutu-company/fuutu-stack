@@ -22,6 +22,8 @@ type AuditLog = {
 
 type Labels = {
 	title: string;
+	/** "Events of the last N days" — the plan's visible window. */
+	retentionNote?: string;
 	empty: string;
 	colTime: string;
 	colAction: string;
@@ -82,6 +84,15 @@ export function OrgAuditLogList({
 					/>
 				}
 			/>
+
+			{labels.retentionNote ? (
+				<p
+					className="text-muted-foreground text-sm"
+					data-testid="audit-log-retention-note"
+				>
+					{labels.retentionNote}
+				</p>
+			) : null}
 
 			<Card className="overflow-hidden py-0">
 				<CardContent className="space-y-4 p-6">

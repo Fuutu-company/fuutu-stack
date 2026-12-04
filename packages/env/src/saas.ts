@@ -164,7 +164,23 @@ const kitServerEnv = {
 			},
 		)
 		.optional(),
-	LOG_AUDIT_SINK: z.enum(["console", "db"]).default("console"),
+	// Comma-separated audit sinks: "db,console" (default when unset), "db",
+	// "console" or "none" — read directly by @fuutu/logs (logsConfig.auditSinks).
+	LOG_AUDIT_SINK: z
+		.string()
+		.refine(
+			(v) =>
+				v.trim() === "" ||
+				v.trim().toLowerCase() === "none" ||
+				v
+					.split(",")
+					.every((s) => ["db", "console"].includes(s.trim().toLowerCase())),
+			{
+				message:
+					'LOG_AUDIT_SINK must be "none" or a comma-separated list of: db, console',
+			},
+		)
+		.optional(),
 	LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 	// Service label for log output — read directly by @fuutu/logs
 	// (documented exception, see top of file); optional, default "fuutu".

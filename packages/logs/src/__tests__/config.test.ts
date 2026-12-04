@@ -15,12 +15,13 @@ afterEach(() => {
 });
 
 describe("logsConfig", () => {
-	it("defaults to no extra drains, console audit sink, info level", () => {
+	it("defaults to no extra drains, db + console audit sinks, info level", () => {
 		delete process.env.LOG_DRAIN;
 		delete process.env.LOG_AUDIT_SINK;
 		delete process.env.LOG_LEVEL;
 		expect(logsConfig.drains).toEqual([]);
-		expect(logsConfig.auditSink).toBe("console");
+		expect(logsConfig.auditSinks).toEqual(["db", "console"]);
+		expect(logsConfig.auditSink).toBe("db");
 		expect(logsConfig.level).toBe("info");
 	});
 
@@ -29,7 +30,7 @@ describe("logsConfig", () => {
 		process.env.LOG_LEVEL = "";
 		process.env.LOG_AUDIT_SINK = "";
 		expect(logsConfig.level).toBe("info");
-		expect(logsConfig.auditSink).toBe("console");
+		expect(logsConfig.auditSinks).toEqual(["db", "console"]);
 		expect(warn).not.toHaveBeenCalled();
 		warn.mockRestore();
 	});
@@ -59,9 +60,23 @@ describe("logsConfig", () => {
 		expect(logsConfig.drains).toEqual([]);
 	});
 
-	it("reads auditSink from env", () => {
+	it("reads a single audit sink from env", () => {
 		process.env.LOG_AUDIT_SINK = "db";
+		expect(logsConfig.auditSinks).toEqual(["db"]);
 		expect(logsConfig.auditSink).toBe("db");
+		process.env.LOG_AUDIT_SINK = "console";
+		expect(logsConfig.auditSinks).toEqual(["console"]);
+		expect(logsConfig.auditSink).toBe("console");
+	});
+
+	it("reads several comma-separated audit sinks, deduplicated", () => {
+		process.env.LOG_AUDIT_SINK = " DB , console,db ";
+		expect(logsConfig.auditSinks).toEqual(["db", "console"]);
+	});
+
+	it('turns every audit sink off with "none"', () => {
+		process.env.LOG_AUDIT_SINK = "none";
+		expect(logsConfig.auditSinks).toEqual([]);
 	});
 
 	it("reads level from env", () => {
@@ -69,24 +84,17 @@ describe("logsConfig", () => {
 		expect(logsConfig.level).toBe("debug");
 	});
 
-	it("rejects audit sink values with no implementation", () => {
+	it("ignores audit sink names with no implementation", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-		process.env.LOG_AUDIT_SINK = "axiom";
-		expect(logsConfig.auditSink).toBe("console");
-		process.env.LOG_AUDIT_SINK = "noop";
-		expect(logsConfig.auditSink).toBe("console");
+		process.env.LOG_AUDIT_SINK = "axiom,db";
+		expect(logsConfig.auditSinks).toEqual(["db"]);
 		warn.mockRestore();
 	});
 
-	it("falls back to default on invalid auditSink", () => {
-		process.env.LOG_AUDIT_SINK = "bogus";
-		expect(logsConfig.auditSink).toBe("console");
-	});
-
-	it("warns on invalid LOG_AUDIT_SINK (consistent with parseDrains)", () => {
+	it("falls back to the default when no audit sink name is valid", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		process.env.LOG_AUDIT_SINK = "bogus";
-		expect(logsConfig.auditSink).toBe("console");
+		expect(logsConfig.auditSinks).toEqual(["db", "console"]);
 		expect(warn).toHaveBeenCalledWith(
 			expect.stringContaining("LOG_AUDIT_SINK"),
 		);

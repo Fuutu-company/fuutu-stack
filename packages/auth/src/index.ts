@@ -2,10 +2,10 @@ import { mcp } from "@better-auth/mcp";
 import { DEFAULT_OAUTH_SCOPES } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { config } from "@fuutu/config";
-import { getUserByEmail, prismaAuditSink } from "@fuutu/db";
+import { getUserByEmail } from "@fuutu/db";
 import { db } from "@fuutu/db/internal/client";
 import { env } from "@fuutu/env/saas";
-import { createLogger, logsConfig, setAuditSink } from "@fuutu/logs";
+import { createLogger } from "@fuutu/logs";
 import { createCustomerForUser } from "@fuutu/payments";
 import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
 import { betterAuth } from "better-auth";
@@ -49,17 +49,6 @@ import {
 	securityHooks,
 	securityOrganizationHooks,
 } from "./security";
-
-// Route every `createAuditLogger` call across the monorepo into the canonical
-// Postgres `AuditLog` table — but only when LOG_AUDIT_SINK=db (the default is
-// "console"). Registration lives here because @fuutu/auth owns the @fuutu/db
-// dependency edge; @fuutu/logs stays dependency-free so it can never import
-// the Prisma sink itself (@fuutu/db pulls `pg`, Node-only, and would leak
-// into client bundles). This runs at import time — server contexts that
-// never import @fuutu/auth keep the console sink, which is intentional.
-if (logsConfig.auditSink === "db") {
-	setAuditSink(prismaAuditSink);
-}
 
 const log = createLogger({ scope: "auth" });
 

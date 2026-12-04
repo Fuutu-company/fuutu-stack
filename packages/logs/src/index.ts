@@ -31,13 +31,26 @@ export {
 	consoleAuditSink,
 	createAuditLogger,
 	getAuditSink,
+	getAuditSinks,
+	resetAuditSinks,
 	setAuditSink,
+	setAuditSinks,
 } from "./audit";
+export type {
+	AuditConfig,
+	AuditLogDaysLimit,
+	AuditRetentionConfig,
+} from "./audit-config";
+export {
+	auditConfig,
+	orgAuditRetentionDays,
+	orgAuditVisibleDays,
+} from "./audit-config";
 // Backward-compat facade — imports only evlog's `log` object (browser-safe)
 export { createLogger } from "./compat";
 export type { AuditSinkId, DrainId } from "./config";
 // Config
-export { logsConfig } from "./config";
+export { DEFAULT_AUDIT_SINKS, logsConfig } from "./config";
 export type {
 	AuditEvent,
 	AuditLogger,

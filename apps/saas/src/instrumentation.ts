@@ -36,6 +36,10 @@ export async function register() {
 			err,
 		);
 	}
+	// Audit sinks from LOG_AUDIT_SINK (default "db,console") for every
+	// bundle of this process — explicit here, never an import side-effect.
+	const { registerAuditSinks } = await import("@fuutu/db");
+	registerAuditSinks();
 	// Override the payment provider from env when set — useful for deploys
 	// where the provider differs per environment (e.g. "creem" in staging,
 	// "stripe" in production). When PAYMENTS_PROVIDER is not set, the

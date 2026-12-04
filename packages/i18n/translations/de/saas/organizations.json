@@ -64,7 +64,13 @@
 				"filterMember": "Mitgliederänderungen",
 				"filterBilling": "Abrechnung",
 				"filterSettings": "Einstellungen",
-				"filterAuth": "Authentifizierung"
+				"filterAuth": "Authentifizierung",
+				"retentionNote": "Ereignisse der letzten {days, plural, one {# Tag} other {# Tage}} – die Audit-Log-Aufbewahrung deines Plans.",
+				"upgrade": {
+					"title": "Das Audit-Log ist Teil eines bezahlten Plans",
+					"description": "Führe ein Upgrade durch, um zu sehen, wer in dieser Organisation was geändert hat – Mitglieder, Rollen, Abrechnung und Einstellungen.",
+					"cta": "Pläne ansehen"
+				}
 			},
 			"apiKeys": {
 				"title": "API-Schlüssel",
