@@ -123,7 +123,7 @@ export function DashboardOverview({
 	);
 }
 
-function DashboardLoadError({
+export function DashboardLoadError({
 	retrying,
 	onRetry,
 }: {
@@ -159,7 +159,7 @@ function DashboardLoadError({
 	);
 }
 
-function DashboardSkeleton() {
+export function DashboardSkeleton() {
 	return (
 		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">
 			<div className="grid gap-4 md:grid-cols-2 lg:col-span-12 lg:grid-cols-4">

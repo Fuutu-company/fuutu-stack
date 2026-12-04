@@ -1,4 +1,4 @@
-import { DashboardOverview } from "@app/dashboard";
+import { OrgHome } from "@app/dashboard";
 import { renderSlot } from "@app/slots";
 import { appSlots } from "@/app-slots";
 import { requireAuth } from "@/lib/auth-server";
@@ -17,11 +17,7 @@ export default async function OrgDashboardPage({
 			{renderSlot(
 				appSlots.dashboardMain,
 				{ orgSlug: slug, userId: session.user.id, firstName },
-				<DashboardOverview
-					firstName={firstName}
-					userId={session.user.id}
-					orgSlug={slug}
-				/>,
+				<OrgHome slug={slug} userId={session.user.id} />,
 			)}
 			{renderSlot(appSlots.dashboard, { orgSlug: slug })}
 		</div>
