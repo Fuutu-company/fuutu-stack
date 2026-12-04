@@ -1,5 +1,6 @@
 import {
 	type AuditEvent,
+	audit,
 	auditConfig,
 	flushAuditLogs,
 	resetAuditSinks,
@@ -9,7 +10,7 @@ import {
 } from "@fuutu/logs";
 import { runWithAuditContext } from "@fuutu/logs/server";
 import { call, ORPCError, os } from "@orpc/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { auditCapture, audited, recordAudit } from "../orpc/middleware/audit";
 
@@ -277,5 +278,151 @@ describe("audited", () => {
 		await flushAuditLogs();
 		expect(written.map((e) => e.eventId)).toEqual(["api_key.revoked"]);
 		expect(written[0]).toMatchObject({ targetId: "key_1", userId: "u1" });
+	});
+
+	/**
+	 * Regression (#8): a throwing target/metadata callback turned a
+	 * mutation that had already succeeded into a 500.
+	 */
+	it("never fails a successful mutation when a callback throws", async () => {
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const create = base
+			.route({ method: "POST" })
+			.use(
+				audited<unknown, { id: string }>("webhook.endpoint.created", {
+					target: () => {
+						throw new Error("boom");
+					},
+					metadata: () => {
+						throw new Error("boom");
+					},
+				}),
+			)
+			.handler(() => ({ id: "wh_9" }));
+		await expect(
+			call(create, undefined, { context: user, path: ["webhooks", "create"] }),
+		).resolves.toEqual({ id: "wh_9" });
+		await flushAuditLogs();
+		// The event is still written, without the fields that failed.
+		expect(written.map((e) => e.eventId)).toEqual(["webhook.endpoint.created"]);
+		expect(written[0]?.targetId).toBeNull();
+		errorSpy.mockRestore();
+	});
+});
+
+/**
+ * Regression (#3): `audited.delegated` and systemAdminProcedure's blanket
+ * `audit: "admin.*"` marker switched the generic net off — a procedure
+ * that forgot its own event left no row at all.
+ */
+describe("auditCapture (net behind markers)", () => {
+	it("still writes api.<path> when a delegated event was never recorded", async () => {
+		const forgot = base
+			.route({ method: "POST" })
+			.use(audited.delegated("api_key.revoked", "handler"))
+			.handler(() => ({ success: true }));
+		await call(forgot, undefined, {
+			context: user,
+			path: ["apiKeys", "revoke"],
+		});
+		await flushAuditLogs();
+		expect(written.map((e) => e.eventId)).toEqual(["api.apiKeys.revoke"]);
+	});
+
+	it("skips the net when the event was recorded deeper (a hook, domain code)", async () => {
+		const viaHook = base
+			.route({ method: "POST" })
+			.use(audited.delegated("org.member.removed", "organizationHooks"))
+			.handler(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 1));
+				await audit.record("org.member.removed", { organizationId: "o1" });
+				return { ok: true };
+			});
+		await call(viaHook, undefined, {
+			context: user,
+			path: ["organizations", "removeMember"],
+		});
+		await flushAuditLogs();
+		expect(written.map((e) => e.eventId)).toEqual(["org.member.removed"]);
+	});
+
+	it("counts an event the config disables as handled — no api.* stand-in", async () => {
+		setAuditConfigForTesting({
+			...auditConfig,
+			events: { ...auditConfig.events, "org.member.removed": false },
+		});
+		const viaHook = base
+			.route({ method: "POST" })
+			.use(audited.delegated("org.member.removed", "organizationHooks"))
+			.handler(async () => {
+				await audit.record("org.member.removed", { organizationId: "o1" });
+				return { ok: true };
+			});
+		await call(viaHook, undefined, {
+			context: user,
+			path: ["organizations", "removeMember"],
+		});
+		await flushAuditLogs();
+		expect(written).toEqual([]);
+	});
+
+	it("tracks each call on its own — a parallel call's event does not count", async () => {
+		const recordsSlowly = base
+			.route({ method: "POST" })
+			.use(audited.delegated("org.member.removed", "organizationHooks"))
+			.handler(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				await audit.record("org.member.removed", { organizationId: "o1" });
+				return { ok: true };
+			});
+		const forgets = base
+			.route({ method: "POST" })
+			.use(audited.delegated("api_key.revoked", "handler"))
+			.handler(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				return { ok: true };
+			});
+		await Promise.all([
+			call(recordsSlowly, undefined, {
+				context: user,
+				path: ["organizations", "removeMember"],
+			}),
+			call(forgets, undefined, { context: user, path: ["apiKeys", "revoke"] }),
+		]);
+		await flushAuditLogs();
+		expect(written.map((e) => e.eventId).sort()).toEqual([
+			"api.apiKeys.revoke",
+			"org.member.removed",
+		]);
+	});
+});
+
+/**
+ * Regression (#2): every refused call wrote a row before any rate limit —
+ * one caller could flood the log (and the write queue).
+ */
+describe("auditCapture (denied flood)", () => {
+	const forbidden = base.route({ method: "POST" }).handler(() => {
+		throw new ORPCError("FORBIDDEN");
+	});
+
+	it("throttles denied rows per caller", async () => {
+		const flooder: Ctx = { session: { user: { id: "flooder" } }, apiKey: null };
+		const other: Ctx = { session: { user: { id: "other" } }, apiKey: null };
+		for (let i = 0; i < 25; i++) {
+			await call(forbidden, undefined, {
+				context: flooder,
+				path: ["projects", "delete"],
+			}).catch(() => {});
+		}
+		await call(forbidden, undefined, {
+			context: other,
+			path: ["projects", "delete"],
+		}).catch(() => {});
+		await flushAuditLogs();
+		const byFlooder = written.filter((e) => e.userId === "flooder");
+		expect(byFlooder.length).toBeGreaterThan(0);
+		expect(byFlooder.length).toBeLessThanOrEqual(10);
+		expect(written.filter((e) => e.userId === "other")).toHaveLength(1);
 	});
 });

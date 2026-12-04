@@ -54,7 +54,7 @@ export interface AuditEvent {
 	scope?: AuditScope;
 	outcome?: AuditOutcome;
 	actorType?: AuditActorType;
-	/** Pseudonymous actor id when `anonymize.<scope>.actor` is on; else the actor's id (user or API key). */
+	/** The actor's id (user or API key); a pseudonym or `null` under a `privacy.identity` mode. */
 	actorId?: string | null;
 	/** Support admin acting through an impersonation session. */
 	impersonatorId?: string | null;

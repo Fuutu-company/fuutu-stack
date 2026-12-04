@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	anonymizeEvent,
+	applyIdentityMode,
+	auditHashSecretProblem,
 	hashAuditIdentifier,
 	redactMetadata,
-	truncateIp,
 } from "../audit-redact";
 
 const limits = { maxStringLength: 10, maxMetadataBytes: 200 };
@@ -51,15 +51,6 @@ describe("redactMetadata", () => {
 	});
 });
 
-describe("truncateIp", () => {
-	it("keeps /24 of IPv4 and /48 of IPv6", () => {
-		expect(truncateIp("203.0.113.77")).toBe("203.0.113.0");
-		expect(truncateIp("2001:db8:85a3:8d3:1319:8a2e:370:7348")).toBe(
-			"2001:db8:85a3::",
-		);
-	});
-});
-
 describe("hashAuditIdentifier", () => {
 	it("is stable, keyed and not the input", async () => {
 		const a = await hashAuditIdentifier("user-1");
@@ -69,36 +60,159 @@ describe("hashAuditIdentifier", () => {
 	});
 });
 
-describe("anonymizeEvent", () => {
-	const event = {
-		action: "org.member.removed",
-		userId: "user-1",
-		ip: "203.0.113.77",
-		userAgent: "Mozilla/5.0",
-	};
-
-	it("pseudonymizes the actor and drops ip and user agent", async () => {
-		const out = await anonymizeEvent(event, {
-			actor: true,
-			ip: "none",
-			userAgent: false,
-		});
-		expect(out.userId).toBeNull();
-		expect(out.actorId).toMatch(/^anon_[0-9a-f]{32}$/);
-		expect(out.ip).toBeNull();
-		expect(out.userAgent).toBeNull();
+describe("hash secret", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
 	});
 
-	it("truncates the ip only", async () => {
-		const out = await anonymizeEvent(event, {
-			actor: false,
-			ip: "truncated",
-			userAgent: true,
-		});
+	it("fails in production without AUDIT_HASH_SECRET — no hard-coded or auth-secret fallback", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		vi.stubEnv("BETTER_AUTH_SECRET", "b".repeat(32));
+		await expect(hashAuditIdentifier("user-1")).rejects.toThrow(
+			/AUDIT_HASH_SECRET/,
+		);
+	});
+
+	it("uses a dev fallback with a warning outside production", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.stubEnv("NODE_ENV", "development");
+		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		// Fresh module: the warning is said once per process.
+		vi.resetModules();
+		const fresh = await import("../audit-redact");
+		expect(await fresh.hashAuditIdentifier("user-1")).toMatch(/^[0-9a-f]{32}$/);
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringContaining("AUDIT_HASH_SECRET"),
+		);
+	});
+
+	it("is keyed by AUDIT_HASH_SECRET", async () => {
+		vi.stubEnv("AUDIT_HASH_SECRET", "x".repeat(32));
+		const a = await hashAuditIdentifier("user-1");
+		vi.stubEnv("AUDIT_HASH_SECRET", "y".repeat(32));
+		expect(await hashAuditIdentifier("user-1")).not.toBe(a);
+	});
+
+	it("reports a missing secret at boot only when production needs one", () => {
+		const needs = {
+			capture: { failedSignInIdentifier: "hash" as const },
+			privacy: { identity: { system: "keep" as const, org: "keep" as const } },
+		};
+		const none = {
+			capture: { failedSignInIdentifier: "none" as const },
+			privacy: { identity: { system: "keep" as const, org: "keep" as const } },
+		};
+		const pseudo = {
+			...none,
+			privacy: {
+				identity: { system: "keep" as const, org: "pseudonymize" as const },
+			},
+		};
+		const prod = { NODE_ENV: "production" };
+		expect(auditHashSecretProblem(needs, prod)).toMatch(/AUDIT_HASH_SECRET/);
+		expect(auditHashSecretProblem(pseudo, prod)).toMatch(/AUDIT_HASH_SECRET/);
+		expect(auditHashSecretProblem(none, prod)).toBeNull();
+		expect(
+			auditHashSecretProblem(needs, {
+				...prod,
+				AUDIT_HASH_SECRET: "s".repeat(32),
+			}),
+		).toBeNull();
+		expect(
+			auditHashSecretProblem(needs, { ...prod, AUDIT_HASH_SECRET: "short" }),
+		).toMatch(/32/);
+		expect(
+			auditHashSecretProblem(needs, { NODE_ENV: "development" }),
+		).toBeNull();
+	});
+});
+
+describe("applyIdentityMode", () => {
+	const event = {
+		action: "org.member.removed",
+		eventId: "org.member.removed",
+		actorType: "user" as const,
+		actorId: "user-1",
+		userId: "user-1",
+		impersonatorId: "admin-1",
+		organizationId: "org-1",
+		targetType: "user",
+		targetId: "user-2",
+		ip: "203.0.113.77",
+		userAgent: "Mozilla/5.0",
+		metadata: {
+			role: "member",
+			impersonatedBy: "admin-1",
+			targetUserId: "user-2",
+			identifierHash: "abc",
+		},
+	};
+
+	it("keep leaves the event as it is", async () => {
+		expect(await applyIdentityMode(event, "keep")).toEqual(event);
+	});
+
+	/**
+	 * Regression: the old anonymize switch only hashed the actor and
+	 * impersonator — metadata.impersonatedBy, a user targetId and the actor
+	 * of security.account.deleted stayed in clear.
+	 */
+	it("pseudonymize hashes every user-identifying field, stable per value", async () => {
+		const out = await applyIdentityMode(event, "pseudonymize");
+		const pseudonym = /^anon_[0-9a-f]{32}$/;
+		expect(out.userId).toBeNull();
+		expect(out.actorId).toMatch(pseudonym);
+		expect(out.impersonatorId).toMatch(pseudonym);
+		expect(out.targetId).toMatch(pseudonym);
+		expect(out.ip).toMatch(pseudonym);
+		expect(out.userAgent).toMatch(pseudonym);
+		expect(out.metadata?.impersonatedBy).toBe(out.impersonatorId);
+		expect(out.metadata?.targetUserId).toBe(out.targetId);
+		expect(out.metadata?.role).toBe("member");
+		expect(out.organizationId).toBe("org-1");
+		const again = await applyIdentityMode(event, "pseudonymize");
+		expect(again.actorId).toBe(out.actorId);
+	});
+
+	it("pseudonymize hashes the actor of an event without userId (account deleted)", async () => {
+		const out = await applyIdentityMode(
+			{ ...event, userId: null, actorId: "user-9", targetId: "user-9" },
+			"pseudonymize",
+		);
+		expect(out.actorId).toMatch(/^anon_/);
+		expect(out.actorId).toBe(out.targetId);
+	});
+
+	it("leaves non-user targets and system actors alone", async () => {
+		const out = await applyIdentityMode(
+			{
+				...event,
+				actorType: "provider" as const,
+				actorId: "creem",
+				userId: null,
+				targetType: "subscription",
+				targetId: "sub-1",
+			},
+			"pseudonymize",
+		);
+		expect(out.actorId).toBe("creem");
+		expect(out.targetId).toBe("sub-1");
+	});
+
+	it("anonymize removes every user-identifying field irreversibly", async () => {
+		const out = await applyIdentityMode(event, "anonymize");
 		expect(out).toMatchObject({
-			userId: "user-1",
-			ip: "203.0.113.0",
-			userAgent: "Mozilla/5.0",
+			userId: null,
+			actorId: null,
+			impersonatorId: null,
+			targetId: null,
+			ip: null,
+			userAgent: null,
+			organizationId: "org-1",
+			targetType: "user",
 		});
+		expect(out.metadata).toEqual({ role: "member" });
 	});
 });

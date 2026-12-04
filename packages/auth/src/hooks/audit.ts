@@ -137,9 +137,31 @@ export async function logAccountDeleted(userId: string): Promise<void> {
 	});
 }
 
-/** A sign-out — recorded before Better Auth clears the session. */
-export async function logSignOut(userId: string): Promise<void> {
-	await audit.record("auth.sign_out", { userId, source: "auth" });
+/**
+ * A sign-out — recorded before Better Auth clears the session. Ending an
+ * impersonation session names the admin and, like its start, keeps the
+ * support agent's IP and user agent and the customer's org log out.
+ */
+export async function logSignOut(session: {
+	userId: string;
+	impersonatedBy?: string | null;
+}): Promise<void> {
+	if (session.impersonatedBy) {
+		await audit.record("auth.sign_out", {
+			userId: session.userId,
+			organizationId: null,
+			impersonatorId: session.impersonatedBy,
+			ip: null,
+			userAgent: null,
+			source: "auth",
+			metadata: { impersonatedBy: session.impersonatedBy },
+		});
+		return;
+	}
+	await audit.record("auth.sign_out", {
+		userId: session.userId,
+		source: "auth",
+	});
 }
 
 type AuthRequest = {
@@ -288,11 +310,17 @@ const orgEvent = (
 		targetType?: string;
 		targetId?: string;
 		metadata?: Record<string, unknown>;
+		/**
+		 * The actor is not (yet) a member — keep their IP and user agent out:
+		 * org admins only ever see their own members' client data.
+		 */
+		actorOutsideOrg?: true;
 	},
 ) =>
 	audit
 		.record(id, {
 			...(fields.actorId ? { userId: fields.actorId } : {}),
+			...(fields.actorOutsideOrg ? { ip: null, userAgent: null } : {}),
 			organizationId: fields.organizationId,
 			targetType: fields.targetType,
 			targetId: fields.targetId,
@@ -421,5 +449,6 @@ export const organizationAuditHooks = {
 			organizationId: invitation.organizationId,
 			actorId: user.id,
 			targetId: invitation.id,
+			actorOutsideOrg: true,
 		}),
 };

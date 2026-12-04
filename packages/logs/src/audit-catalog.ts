@@ -103,6 +103,7 @@ export const KIT_AUDIT_EVENTS = [
 		category: "auth",
 		severity: "info",
 		scope: "auto",
+		metadata: ["impersonatedBy"],
 	}),
 	defineAuditEvent({
 		id: "auth.session.revoked",

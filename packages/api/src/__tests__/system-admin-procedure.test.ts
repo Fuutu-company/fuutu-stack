@@ -254,3 +254,43 @@ describe("AuthorizeOptions.denyImpersonation", () => {
 		).resolves.toMatchObject({ user: { id: "user-2" } });
 	});
 });
+
+/**
+ * Regression (#3): systemAdminProcedure's blanket `audit: "admin.*"`
+ * marker switched the generic net off — an admin mutation that forgot
+ * recordAdminAction left no audit row at all.
+ */
+describe("systemAdminProcedure audit net", () => {
+	it("writes api.<path> for an admin mutation without recordAdminAction", async () => {
+		const logs = await import("@fuutu/logs");
+		// Earlier tests in this file queued their own generic rows.
+		logs.resetAuditWriterForTesting();
+		const written: { eventId?: string; userId?: string | null }[] = [];
+		logs.setAuditSinks([
+			{
+				record: async (event) => {
+					written.push(event);
+				},
+			},
+		]);
+		try {
+			const forgetful = systemAdminProcedure(PERMISSIONS.USER.VIEW)
+				.route({ method: "POST" })
+				.handler(() => ({ ok: true }));
+			await call(forgetful, undefined, {
+				context: adminContext,
+				path: ["admin", "users", "forgetful"],
+			});
+			await logs.flushAuditLogs();
+			expect(written).toEqual([
+				expect.objectContaining({
+					eventId: "api.admin.users.forgetful",
+					userId: "admin-1",
+				}),
+			]);
+		} finally {
+			logs.resetAuditSinks();
+			logs.resetAuditWriterForTesting();
+		}
+	});
+});

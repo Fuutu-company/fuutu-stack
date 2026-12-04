@@ -18,7 +18,7 @@ import {
 	auditConfig,
 	isAuditEventEnabled,
 } from "./audit-config";
-import { anonymizeEvent, redactMetadata } from "./audit-redact";
+import { applyIdentityMode, redactMetadata } from "./audit-redact";
 import type {
 	AuditActorType,
 	AuditEvent,
@@ -55,6 +55,14 @@ export type AuditRecordInput = {
  */
 export type AuditContextProvider = () => Partial<AuditRecordInput> | undefined;
 
+/**
+ * Told synchronously, inside the caller's async context, about every
+ * `record()` / `recordStrict()` call — recorded or disabled by config.
+ * `@fuutu/logs/server` uses it to know whether a request wrote its own
+ * event (`trackAuditEvents`).
+ */
+export type AuditRecordObserver = (eventId: string) => void;
+
 export type AuditStats = {
 	/** Events waiting in the queue. */
 	queued: number;
@@ -75,6 +83,7 @@ type WriterState = {
 	flushing: Promise<void> | null;
 	stats: Omit<AuditStats, "queued">;
 	contextProvider: AuditContextProvider | null;
+	recordObserver: AuditRecordObserver | null;
 	exitHook: boolean;
 	warned: Set<string>;
 	lastDropReport: number;
@@ -92,6 +101,7 @@ function state(): WriterState {
 		flushing: null,
 		stats: { written: 0, dropped: 0, failed: 0, disabled: 0 },
 		contextProvider: null,
+		recordObserver: null,
 		exitHook: false,
 		warned: new Set(),
 		lastDropReport: 0,
@@ -110,6 +120,13 @@ export function getActiveAuditConfig(): AuditConfig {
 /** Tests only: run the writer with another config (`null` restores `auditConfig`). */
 export function setAuditConfigForTesting(next: AuditConfig | null): void {
 	configOverride = next;
+}
+
+/** Registers the record observer (`@fuutu/logs/server`). */
+export function setAuditRecordObserver(
+	observer: AuditRecordObserver | null,
+): void {
+	state().recordObserver = observer;
 }
 
 /** Registers the request-context provider (`@fuutu/logs/server`). */
@@ -153,6 +170,12 @@ async function prepare(
 ): Promise<AuditEvent | null> {
 	const cfg = config();
 	const eventId = canonicalAuditEventId(requestedId);
+	// Synchronous, before any await: still in the caller's async context.
+	try {
+		state().recordObserver?.(eventId);
+	} catch {
+		// An observer must never break recording.
+	}
 	if (!isAuditEventEnabled(eventId, cfg)) {
 		state().stats.disabled += 1;
 		return null;
@@ -181,6 +204,13 @@ async function prepare(
 			`[audit] "${eventId}" dropped metadata key "${key}" — add it to the event's \`metadata\` list to keep it.`,
 		);
 	}
+	const max = cfg.limits.maxStringLength;
+	const cap = (value: string | null | undefined): string | null =>
+		value == null
+			? null
+			: value.length > max
+				? `${value.slice(0, max)}…`
+				: value;
 	const userId = merged.userId ?? null;
 	const event: AuditEvent = {
 		action: eventId,
@@ -190,26 +220,31 @@ async function prepare(
 		scope,
 		outcome: merged.outcome ?? "success",
 		actorType: merged.actorType ?? (userId ? "user" : "system"),
-		actorId: merged.actorId ?? userId,
+		actorId: cap(merged.actorId ?? userId),
 		userId,
 		impersonatorId: merged.impersonatorId ?? null,
 		organizationId,
-		targetType:
+		targetType: cap(
 			merged.targetType ??
-			(merged.targetId ? (definition.target ?? null) : null),
-		targetId: merged.targetId ?? null,
-		ip: merged.ip ?? null,
-		userAgent: merged.userAgent ?? null,
+				(merged.targetId ? (definition.target ?? null) : null),
+		),
+		targetId: cap(merged.targetId),
+		ip: cap(merged.ip),
+		userAgent: cap(merged.userAgent),
 		metadata,
 		source: merged.source ?? "app",
-		requestId: merged.requestId ?? null,
+		requestId: cap(merged.requestId),
 		createdAt,
 	};
-	const anonymize =
-		scope === "org" ? cfg.privacy.anonymize.org : cfg.privacy.anonymize.system;
-	const untouched =
-		!anonymize.actor && anonymize.ip === "full" && anonymize.userAgent;
-	return untouched ? event : anonymizeEvent(event, anonymize);
+	const mode =
+		scope === "org" ? cfg.privacy.identity.org : cfg.privacy.identity.system;
+	return applyIdentityMode(event, mode);
+}
+
+/** Events that must never be dropped: `critical` severity or `required`. */
+function isPriority(eventId: string): boolean {
+	const definition = resolveAuditEvent(eventId);
+	return definition.severity === "critical" || definition.required === true;
 }
 
 async function writeBatch(
@@ -274,6 +309,12 @@ function enqueue(event: AuditEvent) {
 	const s = state();
 	const cfg = config();
 	if (s.queue.length >= cfg.write.maxQueue) {
+		if (isPriority(event.eventId ?? event.action)) {
+			// Full queue: write a critical/required event straight through
+			// instead of dropping it — a flood must never hide it.
+			track(writeBatch(getAuditSinks(), [event], "audit"));
+			return;
+		}
 		s.stats.dropped += 1;
 		const now = Date.now();
 		if (now - s.lastDropReport > 10_000) {

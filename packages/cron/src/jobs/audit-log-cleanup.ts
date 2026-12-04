@@ -26,10 +26,12 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
  * 2. rows without an organization and without `expiresAt`: `userDays` for
  *    user rows, `systemDays` for system rows and rows from before the
  *    catalog;
- * 3. organization rows without `expiresAt`: the org's own plan
- *    (`auditLogDays` of its entitlement, so custom resolvers apply) —
- *    `"unlimited"` capped at `unlimitedCapDays`, `false` kept for
- *    `orgFallbackDays`; rows of deleted organizations after `systemDays`;
+ * 3. organization rows without `expiresAt`: max(the org's plan window,
+ *    `systemDays`) — the plan (`auditLogDays` of its entitlement, so
+ *    custom resolvers apply) only limits what the org sees, a downgrade
+ *    or past_due never deletes history earlier; `"unlimited"` capped at
+ *    `unlimitedCapDays`, `false` uses `orgFallbackDays`; rows of deleted
+ *    organizations after `systemDays`;
  * 4. with `piiDays` set: IP and user agent cleared on older rows.
  *
  * `null` in a retention setting means "keep forever". Only organizations
