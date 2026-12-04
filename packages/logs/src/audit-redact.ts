@@ -1,9 +1,9 @@
 /**
- * Redaction and anonymization applied to every audit event before any
+ * Redaction, pseudonymization and anonymization applied to every audit event before any
  * sink sees it. Browser-safe: Web Crypto only.
  */
 import type { AuditEventDefinition } from "./audit-catalog";
-import type { AuditAnonymizeConfig, AuditConfig } from "./audit-config";
+import type { AuditConfig, AuditIdentityMode } from "./audit-config";
 import type { AuditEvent } from "./types";
 
 /** Keys that never reach a sink, whatever the event allows. */
@@ -68,31 +68,70 @@ export function redactMetadata(
 	};
 }
 
-/** IPv4 → /24, IPv6 → /48; anything else unchanged. */
-export function truncateIp(ip: string): string {
-	if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-		return `${ip.split(".").slice(0, 3).join(".")}.0`;
-	}
-	if (ip.includes(":")) {
-		const groups = ip.split("::")[0]?.split(":") ?? [];
-		return `${groups.slice(0, 3).join(":")}::`;
-	}
-	return ip;
-}
-
 let hmacKey: Promise<CryptoKey> | null = null;
 let hmacSecret: string | null = null;
+let devFallbackWarned = false;
+
+const DEV_HASH_SECRET = "fuutu-audit-dev-secret-not-for-production";
+const MIN_SECRET_LENGTH = 32;
+const SECRET_HINT = "generate one with: openssl rand -base64 32";
+
+type HashEnv = Partial<Record<"NODE_ENV" | "AUDIT_HASH_SECRET", string>>;
 
 /**
- * Secret for pseudonyms: `AUDIT_HASH_SECRET`, else `BETTER_AUTH_SECRET`
- * (read directly — @fuutu/logs never imports @fuutu/env, see config.ts).
+ * Whether this process can create pseudonyms the way `config` needs them —
+ * a message for the boot check (`registerAuditSinks`), or `null`. Only
+ * production needs a dedicated `AUDIT_HASH_SECRET` (32+ chars), and only
+ * when something is hashed: failed sign-in identifiers or a
+ * `pseudonymize` identity mode.
+ */
+export function auditHashSecretProblem(
+	config: {
+		capture: Pick<AuditConfig["capture"], "failedSignInIdentifier">;
+		privacy: Pick<AuditConfig["privacy"], "identity">;
+	},
+	env: HashEnv = process.env,
+): string | null {
+	if (env.NODE_ENV !== "production") return null;
+	const needed =
+		config.capture.failedSignInIdentifier === "hash" ||
+		config.privacy.identity.system === "pseudonymize" ||
+		config.privacy.identity.org === "pseudonymize";
+	if (!needed) return null;
+	const secret = env.AUDIT_HASH_SECRET?.trim() ?? "";
+	if (!secret) {
+		return `AUDIT_HASH_SECRET is not set — audit pseudonyms need a dedicated secret in production (${SECRET_HINT}).`;
+	}
+	if (secret.length < MIN_SECRET_LENGTH) {
+		return `AUDIT_HASH_SECRET needs ${MIN_SECRET_LENGTH}+ characters (${SECRET_HINT}).`;
+	}
+	return null;
+}
+
+/**
+ * Secret for pseudonyms: `AUDIT_HASH_SECRET` (read directly — @fuutu/logs
+ * never imports @fuutu/env, see config.ts). Production never falls back:
+ * a missing secret throws. Development uses a fixed dev secret and warns.
  */
 function auditHashSecret(): string {
-	return (
-		process.env.AUDIT_HASH_SECRET ||
-		process.env.BETTER_AUTH_SECRET ||
-		"fuutu-audit-dev-secret"
-	);
+	const secret = process.env.AUDIT_HASH_SECRET?.trim();
+	if (secret) return secret;
+	if (process.env.NODE_ENV === "production") {
+		throw new Error(
+			`AUDIT_HASH_SECRET is not set — audit pseudonyms need a dedicated secret in production (${SECRET_HINT}).`,
+		);
+	}
+	if (!devFallbackWarned) {
+		devFallbackWarned = true;
+		try {
+			console.warn(
+				"[audit] AUDIT_HASH_SECRET is not set — using the development fallback for audit pseudonyms. Set it before going to production.",
+			);
+		} catch {
+			// ignore
+		}
+	}
+	return DEV_HASH_SECRET;
 }
 
 /**
@@ -121,27 +160,69 @@ export async function hashAuditIdentifier(value: string): Promise<string> {
 	).join("");
 }
 
+const pseudonym = async (value: string) =>
+	`anon_${await hashAuditIdentifier(value)}`;
+
+/** Actors whose id leads to a person (a user, or a key/token a user owns). */
+const PERSONAL_ACTOR_TYPES: ReadonlySet<string> = new Set([
+	"user",
+	"api_key",
+	"mcp_token",
+]);
+
+/** Targets whose id leads to a person. */
+const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
+	"user",
+	"member",
+	"invitation",
+	"session",
+]);
+
+/** Metadata keys that hold a person's id, email or an identifier hash. */
+const PERSONAL_METADATA_KEY =
+	/^(impersonatedBy|userId|actorId|memberId|email|identifierHash|.*(UserId|InvitationId|Email))$/;
+
 /**
- * Applies `privacy.anonymize.<scope>` to a stored event: the actor's user
- * id becomes a pseudonym (`actorId`, `userId` cleared), the IP is
- * truncated or dropped, the user agent dropped.
+ * Applies a `privacy.identity` mode to a stored event:
+ * - `keep`: unchanged.
+ * - `pseudonymize`: every user-identifying value — actor, impersonator,
+ *   user/member/invitation targets, personal metadata ids, IP and user
+ *   agent — becomes `anon_<HMAC>` (same value → same pseudonym, so rows
+ *   still correlate; reversible only for whoever holds
+ *   `AUDIT_HASH_SECRET` and the original value). `userId` is cleared
+ *   (it references the user table).
+ * - `anonymize`: the same fields are removed for good — no correlation.
  */
-export async function anonymizeEvent(
-	event: AuditEvent,
-	settings: AuditAnonymizeConfig,
-): Promise<AuditEvent> {
+export async function applyIdentityMode<T extends AuditEvent>(
+	event: T,
+	mode: AuditIdentityMode,
+): Promise<T> {
+	if (mode === "keep") return event;
+	const replace = async (value: string | null | undefined) =>
+		value && mode === "pseudonymize" ? pseudonym(value) : null;
 	const out = { ...event };
-	if (settings.actor && out.userId) {
-		out.actorId = `anon_${await hashAuditIdentifier(out.userId)}`;
-		out.userId = null;
+	const personalActor =
+		!out.actorType || PERSONAL_ACTOR_TYPES.has(out.actorType);
+	if (personalActor) out.actorId = await replace(out.actorId ?? out.userId);
+	out.userId = null;
+	out.impersonatorId = await replace(out.impersonatorId);
+	if (out.targetType && PERSONAL_TARGET_TYPES.has(out.targetType)) {
+		out.targetId = await replace(out.targetId);
 	}
-	if (settings.actor && out.impersonatorId) {
-		out.impersonatorId = `anon_${await hashAuditIdentifier(out.impersonatorId)}`;
+	out.ip = await replace(out.ip);
+	out.userAgent = await replace(out.userAgent);
+	if (out.metadata) {
+		const metadata: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(out.metadata)) {
+			if (!PERSONAL_METADATA_KEY.test(key)) {
+				metadata[key] = value;
+			} else if (mode === "pseudonymize" && typeof value === "string") {
+				// An identifier hash is already keyed — keep it as it is.
+				metadata[key] =
+					key === "identifierHash" ? value : await pseudonym(value);
+			}
+		}
+		out.metadata = Object.keys(metadata).length > 0 ? metadata : undefined;
 	}
-	if (out.ip) {
-		if (settings.ip === "none") out.ip = null;
-		else if (settings.ip === "truncated") out.ip = truncateIp(out.ip);
-	}
-	if (!settings.userAgent) out.userAgent = null;
 	return out;
 }

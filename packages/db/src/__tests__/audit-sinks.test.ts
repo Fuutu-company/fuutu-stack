@@ -40,6 +40,25 @@ describe("registerAuditSinks", () => {
 		registerAuditSinks(["console"]);
 		expect(getAuditSinks()).toEqual([consoleAuditSink]);
 	});
+
+	/**
+	 * Regression: pseudonyms fell back to a hard-coded secret (or the auth
+	 * secret) in production. Production now refuses to boot without a
+	 * dedicated AUDIT_HASH_SECRET while hashing is configured.
+	 */
+	it("fails fast in production without AUDIT_HASH_SECRET", () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		try {
+			expect(() => registerAuditSinks(["console"])).toThrow(
+				/AUDIT_HASH_SECRET/,
+			);
+			vi.stubEnv("AUDIT_HASH_SECRET", "s".repeat(32));
+			expect(() => registerAuditSinks(["console"])).not.toThrow();
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
 });
 
 describe("prismaAuditSink", () => {

@@ -52,8 +52,8 @@ export {
 	resolveAuditEvent,
 } from "./audit-catalog";
 export type {
-	AuditAnonymizeConfig,
 	AuditConfig,
+	AuditIdentityMode,
 	AuditLogDaysLimit,
 	AuditRetentionConfig,
 } from "./audit-config";
@@ -65,7 +65,11 @@ export {
 	orgAuditRetentionDays,
 	orgAuditVisibleDays,
 } from "./audit-config";
-export { hashAuditIdentifier, truncateIp } from "./audit-redact";
+export {
+	applyIdentityMode,
+	auditHashSecretProblem,
+	hashAuditIdentifier,
+} from "./audit-redact";
 export type {
 	AuditContextProvider,
 	AuditRecordInput,

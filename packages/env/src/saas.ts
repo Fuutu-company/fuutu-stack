@@ -164,6 +164,18 @@ const kitServerEnv = {
 			},
 		)
 		.optional(),
+	// Keyed hash for audit pseudonyms (failed sign-in identifiers,
+	// auditConfig.privacy.identity "pseudonymize") — read directly by
+	// @fuutu/logs. Required in production while hashing is configured
+	// (registerAuditSinks fails at boot); its own key, never the auth secret.
+	AUDIT_HASH_SECRET: z
+		.string()
+		.min(32)
+		.refine((v) => v !== process.env.BETTER_AUTH_SECRET, {
+			message:
+				"AUDIT_HASH_SECRET must differ from BETTER_AUTH_SECRET (openssl rand -base64 32)",
+		})
+		.optional(),
 	// Comma-separated audit sinks: "db,console" (default when unset), "db",
 	// "console" or "none" — read directly by @fuutu/logs (logsConfig.auditSinks).
 	LOG_AUDIT_SINK: z
@@ -337,6 +349,7 @@ export const env = createEnv({
 		AXIOM_DATASET: process.env.AXIOM_DATASET,
 		LOG_DRAIN: process.env.LOG_DRAIN,
 		LOG_AUDIT_SINK: process.env.LOG_AUDIT_SINK,
+		AUDIT_HASH_SECRET: process.env.AUDIT_HASH_SECRET,
 		LOG_LEVEL: process.env.LOG_LEVEL,
 		SERVICE_NAME: process.env.SERVICE_NAME,
 		FUUTU_LICENSE_KEY: process.env.FUUTU_LICENSE_KEY,
