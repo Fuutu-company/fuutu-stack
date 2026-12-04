@@ -4,11 +4,26 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-vi.mock("@fuutu/payments/config", async (importOriginal) => ({
+vi.mock("@fuutu/payments/config", async (importOriginal) => {
 	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
-	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
-	...(await import("@fuutu/test-utils")).planCatalogFixture,
-}));
+	const actual = {
+		...(await importOriginal<typeof import("@fuutu/payments/config")>()),
+		...(await import("@fuutu/test-utils")).planCatalogFixture,
+	};
+	// Personal checkouts under the kit's organization billing: these tests
+	// exercise guards and trials, so the plan is opened to both owner
+	// kinds (the audience rule: checkout-audience.test.ts).
+	return {
+		...actual,
+		PLANS: {
+			...actual.PLANS,
+			pro: {
+				...actual.PLANS.pro,
+				audience: { purchase: ["user", "organization"] },
+			},
+		},
+	};
+});
 
 // The plan's no-trial product, per test (`Plan.noTrialPriceIdEnvVars`).
 const noTrialPriceId = vi.hoisted(() => ({

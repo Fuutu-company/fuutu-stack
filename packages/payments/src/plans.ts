@@ -12,11 +12,14 @@
 
 import {
 	type AudienceId,
+	type BillingAttachedTo,
 	type BillingInterval,
 	PLAN_IDS,
 	PLANS,
 	type Plan,
+	type PlanAudience,
 	type PlanId,
+	paymentsConfig,
 } from "./config";
 import { getPricingFeaturesForPlan } from "./features";
 
@@ -38,6 +41,12 @@ export type PlanTranslationResolver = (id: PlanId) => PlanTranslations;
 
 export interface BuildPricingTiersOptions {
 	audience: AudienceId;
+	/**
+	 * Owner kind the tiers are shown to — plans it may not buy
+	 * (`Plan.audience.purchase`) are left out. Default
+	 * `paymentsConfig.billingAttachedTo`.
+	 */
+	owner?: BillingAttachedTo;
 	t: PlanTranslationResolver;
 	/**
 	 * Per-plan CTA click handler (SaaS checkout). Takes precedence over catalog href.
@@ -99,8 +108,11 @@ export function buildPricingTiers(
 		seatCountFor,
 	} = options;
 	const showKey = audience === "saas" ? "showInSaas" : "showInMarketing";
+	const owner = options.owner ?? paymentsConfig.billingAttachedTo;
 
-	return PLAN_IDS.filter((id) => (PLANS[id] as Plan)[showKey]).map((planId) => {
+	return PLAN_IDS.filter(
+		(id) => (PLANS[id] as Plan)[showKey] && isPlanListedFor(id, owner),
+	).map((planId) => {
 		const plan = PLANS[planId] as Plan;
 		const tr = t(planId);
 		const isLoading = loadingId === planId;
@@ -168,6 +180,49 @@ export function getFreePlanId(): PlanId | undefined {
 	return PLAN_IDS.find(
 		(planId) => (PLANS[planId] as Plan).billingType === "free",
 	);
+}
+
+/** `Plan.audience` with its defaults applied. */
+export function getPlanAudience(planId: PlanId): Required<PlanAudience> {
+	const plan = PLANS[planId] as Plan;
+	const checkoutable =
+		plan.billingType === "subscription" || plan.billingType === "one_time";
+	return {
+		purchase:
+			plan.audience?.purchase ??
+			(checkoutable ? [paymentsConfig.billingAttachedTo] : []),
+		assign: plan.audience?.assign ?? ["user", "organization"],
+	};
+}
+
+/** Whether an owner of this kind may buy the plan at checkout. */
+export function isPlanPurchasableBy(
+	planId: PlanId,
+	owner: BillingAttachedTo,
+): boolean {
+	return getPlanAudience(planId).purchase.includes(owner);
+}
+
+/** Whether a system admin may assign the plan to an owner of this kind. */
+export function isPlanAssignableTo(
+	planId: PlanId,
+	owner: BillingAttachedTo,
+): boolean {
+	return getPlanAudience(planId).assign.includes(owner);
+}
+
+/**
+ * Whether the plan appears in pricing for this owner kind: `free` and
+ * `custom` plans always (they have their own CTA), a paid plan only when
+ * that owner kind may buy it — an assign-only plan never shows.
+ */
+export function isPlanListedFor(
+	planId: PlanId,
+	owner: BillingAttachedTo,
+): boolean {
+	const { billingType } = PLANS[planId] as Plan;
+	if (billingType === "free" || billingType === "custom") return true;
+	return isPlanPurchasableBy(planId, owner);
 }
 
 export type { PlanId } from "./config";

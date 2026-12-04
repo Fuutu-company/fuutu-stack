@@ -296,6 +296,22 @@ export interface Plan {
 	 * `getPlanPriceIds`.
 	 */
 	noTrialPriceIdEnvVars?: { month?: string; year?: string };
+	/**
+	 * Who may hold this plan. `purchase`: owner kinds that may buy it at
+	 * checkout — default `[paymentsConfig.billingAttachedTo]` for
+	 * `subscription` / `one_time` plans, `[]` for `free` / `custom`.
+	 * `[]` on a paid plan makes it assign-only (hidden from pricing,
+	 * rejected at checkout). `assign`: owner kinds a system admin may
+	 * assign it to (optional `manualBilling` module) — default both.
+	 * See `getPlanAudience`.
+	 */
+	audience?: PlanAudience;
+}
+
+/** Owner kinds a plan is open to — see `Plan.audience`. */
+export interface PlanAudience {
+	purchase?: readonly BillingAttachedTo[];
+	assign?: readonly BillingAttachedTo[];
 }
 
 export const PLANS = {
