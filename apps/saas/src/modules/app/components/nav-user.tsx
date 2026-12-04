@@ -35,11 +35,13 @@ import {
 	Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { getLegalLinks } from "@/lib/legal-links";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { ACCOUNT_SETTINGS_PATH, orgBillingHref } from "./nav-config";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
 
 function getInitials(name: string, email: string): string {
 	const nameLetter = name?.trim()?.[0] ?? "";
@@ -53,17 +55,21 @@ export function NavUser() {
 	const tLegal = useTranslations("legal");
 	const legal = getLegalLinks(useLocale());
 	const router = useRouter();
-	const pathname = usePathname();
+	const pathname = useShellPathname();
+	const preview = useShellPreview();
+	const inert = useIsPreview();
 	const { isMobile } = useSidebar();
-	const { data: session, isPending } = authClient.useSession();
+	const { data: session, isPending: sessionPending } = authClient.useSession();
 	const [isSigningOut, setIsSigningOut] = useState(false);
 
 	// Better Auth client returns untyped session data — cast to our typed UserWithRole
-	const user = session?.user as UserWithRole | undefined;
+	const user = preview
+		? preview.user
+		: (session?.user as UserWithRole | undefined);
+	const isPending = preview ? false : sessionPending;
 
 	const orgsOn = config.features.organizationsMode !== "off";
-	const orgMatch = pathname.match(/^\/organizations\/([^/]+)/);
-	const orgSlug = orgMatch?.[1] ?? null;
+	const orgSlug = orgSlugOf(pathname);
 	const billingHref = orgsOn
 		? orgSlug
 			? orgBillingHref(orgSlug)
@@ -76,6 +82,7 @@ export function NavUser() {
 			: "/choose-plan";
 
 	async function handleSignOut() {
+		if (inert) return;
 		setIsSigningOut(true);
 		await authClient.signOut({
 			fetchOptions: {
@@ -188,7 +195,9 @@ export function NavUser() {
 								</DropdownMenuItem>
 							)}
 							{consentBannerVisible() && (
-								<DropdownMenuItem onSelect={openConsentBanner}>
+								<DropdownMenuItem
+									onSelect={inert ? undefined : openConsentBanner}
+								>
 									<ShieldCheck />
 									{tConsent("privacySettings")}
 								</DropdownMenuItem>

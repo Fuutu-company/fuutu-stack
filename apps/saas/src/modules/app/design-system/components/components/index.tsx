@@ -2,7 +2,7 @@ import { Controls } from "./controls";
 import { Display } from "./display";
 import { Fields } from "./fields";
 import { Overlays } from "./overlays";
-import { SidebarDemo } from "./sidebar-demo";
+import { SidebarSection } from "./sidebar-section";
 
 export function ComponentMatrix() {
 	return (
@@ -11,7 +11,7 @@ export function ComponentMatrix() {
 			<Fields />
 			<Overlays />
 			<Display />
-			<SidebarDemo />
+			<SidebarSection />
 		</div>
 	);
 }

@@ -18,7 +18,6 @@ import {
 } from "@fuutu/ui";
 import { Settings, UserCog } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOrgRole } from "../organizations/use-org-role";
 import {
@@ -30,21 +29,18 @@ import {
 	orgSettingsBase,
 } from "./nav-config";
 import { NavGroup } from "./nav-group";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
-/** Extract org slug from pathname if inside an org route */
-function useOrgSlug(): string | null {
-	const pathname = usePathname();
-	const match = pathname.match(/^\/organizations\/([^/]+)/);
-	return match?.[1] ?? null;
-}
-
 export function NavMain() {
-	const pathname = usePathname();
+	const preview = useShellPreview();
+	const pathname = useShellPathname();
 	const t = useTranslations();
-	const orgSlug = useOrgSlug();
-	const orgRole = useOrgRole(orgSlug);
+	const orgSlug = orgSlugOf(pathname);
+	// A shell preview never loads a real organization.
+	const liveOrgRole = useOrgRole(preview ? null : orgSlug);
+	const orgRole = preview ? preview.orgRole : liveOrgRole;
 	const inOrg = orgSlug !== null;
 
 	const can = (permission: KnownPermission): boolean =>

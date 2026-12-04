@@ -30,14 +30,22 @@ type Pages = NotificationPages<NotificationView>;
  * Data + actions behind the bell: the unread count (always polled), the
  * paged list (only while the panel is open) and optimistic mark read /
  * unread / all read / dismiss that roll back and toast on failure.
+ * `enabled: false` loads nothing (a shell preview on `/design`).
  */
-export function useNotifications({ open }: { open: boolean }) {
+export function useNotifications({
+	open,
+	enabled = true,
+}: {
+	open: boolean;
+	enabled?: boolean;
+}) {
 	const t = useTranslations("notifications");
 	const queryClient = useQueryClient();
 
 	const unreadQuery = useQuery(
 		orpc.notifications.unreadCount.queryOptions({
 			input: {},
+			enabled,
 			refetchInterval: POLL_MS,
 		}),
 	);
@@ -48,8 +56,8 @@ export function useNotifications({ open }: { open: boolean }) {
 			initialPageParam: 1,
 			getNextPageParam: (last) =>
 				last.page < last.totalPages ? last.page + 1 : undefined,
-			enabled: open,
-			refetchInterval: open ? POLL_MS : false,
+			enabled: open && enabled,
+			refetchInterval: open && enabled ? POLL_MS : false,
 		}),
 	);
 
@@ -156,7 +164,7 @@ export function useNotifications({ open }: { open: boolean }) {
 	return {
 		unreadCount: unreadQuery.data?.count ?? 0,
 		items: flattenNotifications<NotificationView>(listQuery.data),
-		isLoading: listQuery.isPending && open,
+		isLoading: listQuery.isPending && open && enabled,
 		isError: listQuery.isError,
 		retry: () => void listQuery.refetch(),
 		hasMore: listQuery.hasNextPage,

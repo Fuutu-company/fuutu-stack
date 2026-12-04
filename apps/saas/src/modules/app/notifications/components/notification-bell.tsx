@@ -15,6 +15,7 @@ import {
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { useShellPreview } from "@/modules/app/components/shell-preview";
 import { useNotifications } from "../lib/use-notifications";
 import { NotificationPanel } from "./notification-panel";
 
@@ -27,8 +28,10 @@ const MOBILE_QUERY = "(max-width: 767px)";
 function useOpenFromUrl(
 	surface: "menu" | "sheet",
 	setOpen: (open: boolean) => void,
+	enabled = true,
 ) {
 	useEffect(() => {
+		if (!enabled) return;
 		// Both headers mount a bell; only the one visible at this width opens.
 		const mobile = window.matchMedia(MOBILE_QUERY).matches;
 		if ((surface === "sheet") !== mobile) return;
@@ -37,7 +40,7 @@ function useOpenFromUrl(
 		url.searchParams.delete(OPEN_PARAM);
 		window.history.replaceState(window.history.state, "", url);
 		setOpen(true);
-	}, [surface, setOpen]);
+	}, [surface, setOpen, enabled]);
 }
 
 /**
@@ -53,9 +56,22 @@ export function NotificationBell({
 	const t = useTranslations("notifications");
 	const tCommon = useTranslations("common");
 	const [open, setOpen] = useState(false);
-	const notifications = useNotifications({ open });
+	// A shell preview (the `/design` page) shows its demo count, loads
+	// nothing and changes nothing.
+	const preview = useShellPreview();
+	const live = useNotifications({ open, enabled: !preview });
+	const notifications = preview
+		? {
+				...live,
+				unreadCount: preview.unreadNotifications ?? 0,
+				markRead: async () => {},
+				markUnread: async () => {},
+				markAllRead: async () => {},
+				dismiss: async () => {},
+			}
+		: live;
 	const { unreadCount } = notifications;
-	useOpenFromUrl(surface, setOpen);
+	useOpenFromUrl(surface, setOpen, !preview);
 	const close = () => setOpen(false);
 
 	const trigger = (

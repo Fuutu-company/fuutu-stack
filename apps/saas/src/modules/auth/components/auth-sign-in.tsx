@@ -9,6 +9,7 @@ import { env } from "@fuutu/env/saas";
 import {
 	AreaBadge,
 	AuthCard,
+	type AuthCardProps,
 	Button,
 	Field,
 	FieldDescription,
@@ -23,6 +24,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 const MARKETING_URL = env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3001";
 
@@ -54,10 +56,17 @@ function LastUsedChip({ id, label }: { id: string; label: string }) {
 export function AuthSignIn({
 	methods,
 	className,
+	titleAs,
 	...props
-}: React.ComponentProps<"div"> & { methods: AuthMethods }) {
+}: React.ComponentProps<"div"> & {
+	methods: AuthMethods;
+	/** Heading level of the card title — lower inside a page that has its h1. */
+	titleAs?: AuthCardProps["titleAs"];
+}) {
 	const t = useTranslations("auth");
 	const router = useRouter();
+	// `/design` preview: the frame blocks submits; social and passkey stay inert.
+	const inert = useIsPreview();
 	const searchParams = useSearchParams();
 	const redirectParam = searchParams.get("redirect");
 	const redirectTo = getSafeRedirect(redirectParam);
@@ -129,6 +138,7 @@ export function AuthSignIn({
 	}
 
 	async function handleSocialSignIn(provider: "google" | "github") {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -165,6 +175,7 @@ export function AuthSignIn({
 	}
 
 	async function handlePasskeySignIn() {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -323,6 +334,7 @@ export function AuthSignIn({
 			title={t("signInForm.welcome")}
 			description={t("signInForm.subtitle", { appName: config.app.name })}
 			className={className}
+			titleAs={titleAs}
 			footer={
 				<>
 					{t("signInForm.termsAgreement")}{" "}

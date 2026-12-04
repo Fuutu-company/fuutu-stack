@@ -74,12 +74,19 @@ function SidebarProvider({
 	style,
 	children,
 	labels,
+	embedded = false,
 	...props
 }: React.ComponentProps<"div"> & {
 	defaultOpen?: boolean;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	labels?: SidebarLabels;
+	/**
+	 * A contained preview of an app shell (e.g. the style guide): its state
+	 * stays in memory — no `sidebar_state` cookie, no global keyboard shortcut —
+	 * so it never changes the real sidebar.
+	 */
+	embedded?: boolean;
 }) {
 	const isMobile = useIsMobile();
 	const [openMobile, setOpenMobile] = React.useState(false);
@@ -100,12 +107,12 @@ function SidebarProvider({
 			// Persist sidebar state in a cookie so SSR can read it back.
 			// `document.cookie` is the simplest persistence for this UI-only
 			// preference; a full Cookie Store abstraction would be overkill.
-			if (typeof document !== "undefined") {
+			if (!embedded && typeof document !== "undefined") {
 				// biome-ignore lint/suspicious/noDocumentCookie: UI-only preference flag
 				document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
 			}
 		},
-		[setOpenProp, open],
+		[setOpenProp, open, embedded],
 	);
 
 	// Helper to toggle the sidebar.
@@ -115,6 +122,7 @@ function SidebarProvider({
 
 	// Adds a keyboard shortcut to toggle the sidebar.
 	React.useEffect(() => {
+		if (embedded) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (
 				event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
@@ -127,7 +135,7 @@ function SidebarProvider({
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [toggleSidebar]);
+	}, [toggleSidebar, embedded]);
 
 	// We add a state so that we can do data-state="expanded" or "collapsed".
 	// This makes it easier to style the sidebar with Tailwind classes.

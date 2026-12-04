@@ -46,7 +46,7 @@
 			},
 			"example": {
 				"title": "Example screen",
-				"description": "A complete settings screen assembled only from tokens and <code>@fuutu/ui</code>: what your product looks like before you write a line of CSS."
+				"description": "The real app shell — sidebar, org switcher, header and user menu — with demo data instead of your session: exactly what your product's pages sit in. Nothing here navigates or changes anything."
 			}
 		},
 		"foundations": {
@@ -265,18 +265,13 @@
 				"fullToggle": "Full plan comparison"
 			},
 			"auth": {
-				"title": "Auth card",
-				"description": "The shell around every sign-in and sign-up screen. This form does not submit.",
-				"card": {
-					"title": "Welcome back",
-					"description": "Sign in to continue to your workspace.",
-					"email": "Email",
-					"emailPlaceholder": "you@company.com",
-					"password": "Password",
-					"forgot": "Forgot password?",
-					"submit": "Sign in",
-					"footer": "Sessions, OAuth and two-factor ship with the kit."
-				}
+				"title": "Auth forms",
+				"description": "The real sign-in, sign-up and forgot-password forms with the sign-in methods this server serves. Nothing here submits or signs you in.",
+				"tabsLabel": "Auth form",
+				"signIn": "Sign in",
+				"signUp": "Sign up",
+				"forgotPassword": "Forgot password",
+				"frameLabel": "Auth form preview"
 			},
 			"media": {
 				"title": "Media frames",
@@ -408,64 +403,8 @@
 			}
 		},
 		"example": {
-			"orgName": "Acme",
-			"plan": "Pro",
-			"heading": "Organization settings",
-			"subheading": "Manage how your team works in Acme.",
-			"tabs": {
-				"label": "Organization sections",
-				"general": "General",
-				"members": "Members",
-				"billing": "Billing"
-			},
-			"general": {
-				"nameLabel": "Organization name",
-				"nameValue": "Acme",
-				"slugLabel": "URL slug",
-				"slugValue": "acme",
-				"slugHint": "Used in links like /organizations/acme. Changing it breaks existing links.",
-				"roleLabel": "Default role for new members",
-				"rolePlaceholder": "Choose a role",
-				"roles": {
-					"admin": "Admin",
-					"member": "Member",
-					"viewer": "Viewer"
-				},
-				"twoFactorLabel": "Require two-factor authentication",
-				"twoFactorHint": "Members without it are asked to set it up on their next sign-in.",
-				"inviteLabel": "Let members invite teammates",
-				"inviteHint": "Admins can always invite."
-			},
-			"members": {
-				"title": "Members",
-				"owner": "Owner",
-				"admin": "Admin",
-				"member": "Member",
-				"items": {
-					"one": {
-						"name": "Admin User",
-						"email": "admin@fuutu.local",
-						"initials": "AU"
-					},
-					"two": {
-						"name": "Maya Lindqvist",
-						"email": "maya@acme.test",
-						"initials": "ML"
-					},
-					"three": {
-						"name": "Tom Brandt",
-						"email": "tom@acme.test",
-						"initials": "TB"
-					}
-				}
-			},
-			"callout": "All 5 seats on your Pro plan are in use. Add seats in Billing before you invite more people.",
-			"cancel": "Cancel",
-			"save": "Save changes",
-			"billing": {
-				"seats": "Seats in use",
-				"usage": "{used} of {total} seats"
-			}
+			"frameLabel": "App shell preview on the personal dashboard",
+			"placeholder": "Every page of the product renders here, below the header."
 		},
 		"components": {
 			"matrix": {
@@ -724,23 +663,25 @@
 			},
 			"sidebar": {
 				"title": "Sidebar",
-				"description": "Every sidebar part, in an inline copy of the app shell. The toggle and rail are disabled here.",
-				"toggle": "Toggle sidebar",
-				"brand": "Fuutu Stack",
+				"description": "The real app sidebar — org switcher, nav groups, admin links and user menu — fed with demo data on an org route. Links, menus and actions are inert here, and toggling it never touches your own sidebar. The page area shows the sidebar parts the app shell does not use yet.",
+				"frameLabel": "App shell preview on an organization route",
+				"partsTitle": "Parts the app shell does not use yet",
 				"search": "Search",
-				"platform": "Platform",
+				"group": "Group",
 				"add": "Add item",
-				"dashboard": "Dashboard",
 				"notifications": "Notifications",
 				"unread": "3",
-				"organizations": "Organizations",
+				"item": "Item with action",
 				"more": "More actions",
-				"members": "Members",
-				"billing": "Billing",
-				"apiKeys": "API keys",
-				"loading": "Loading",
-				"footer": "admin@fuutu.local",
-				"content": "Page content"
+				"loading": "Loading"
+			}
+		},
+		"shell": {
+			"demo": {
+				"userName": "Ada Lovelace",
+				"userEmail": "ada@example.com",
+				"orgName": "Acme",
+				"secondOrgName": "Globex"
 			}
 		}
 	}
