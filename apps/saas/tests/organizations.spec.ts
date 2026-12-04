@@ -132,6 +132,38 @@ test.describe("organization settings — invite & members", () => {
 		});
 	});
 
+	// Regression: re-inviting a pending email made the API answer 500.
+	test("re-inviting a pending email shows 'already invited', not a generic error", async ({
+		page,
+	}) => {
+		const inviteEmail = `qa-reinvite-${Date.now()}@fuutu.local`;
+
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+		const inviteButton = page.getByRole("button", { name: /^invite$/i });
+
+		await emailInput.fill(inviteEmail);
+		await inviteButton.click();
+		const row = page.getByRole("listitem").filter({ hasText: inviteEmail });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+
+		const response = page.waitForResponse((r) =>
+			r.url().includes("/organizations/members/invite"),
+		);
+		await emailInput.fill(inviteEmail);
+		await inviteButton.click();
+		expect((await response).status()).toBe(409);
+		await expect(
+			page.getByText(/already has a pending invitation/i),
+		).toBeVisible({ timeout: 10_000 });
+
+		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await expect(page.getByText(inviteEmail)).not.toBeVisible({
+			timeout: 10_000,
+		});
+	});
+
 	test("an owner can change a member's role and change it back", async ({
 		page,
 	}) => {
