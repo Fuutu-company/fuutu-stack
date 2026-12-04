@@ -12,11 +12,11 @@ import { type AuditCategory, resolveAuditEvent } from "./audit-catalog";
 export type AuditLogDaysLimit = number | false | "unlimited";
 
 export type AuditRetentionConfig = {
-	/** Rows without an organization that only system admins read (support actions, failed sign-ins). `null` = keep forever. */
+	/** Rows without an organization that only system admins read (support actions, failed sign-ins), and the minimum storage for every organization row whatever its plan shows. `null` = keep forever. */
 	systemDays: number | null;
 	/** A user's own rows without an organization (sign-ups, account security). `null` = keep forever. */
 	userDays: number | null;
-	/** Organization rows on a plan with `auditLogDays: false` — kept for support/security, not shown to the org. `null` = keep forever. */
+	/** Organization rows on a plan with `auditLogDays: false` — kept for support/security, not shown to the org. Never below `systemDays`. `null` = keep forever. */
 	orgFallbackDays: number | null;
 	/** Organization rows on a plan with `auditLogDays: "unlimited"`. `null` = really keep forever. */
 	unlimitedCapDays: number | null;
@@ -26,14 +26,15 @@ export type AuditRetentionConfig = {
 	piiDays: number | null;
 };
 
-/** How identifying data is stored for one scope. */
-export type AuditAnonymizeConfig = {
-	/** Replace the actor's user id with a keyed hash (same user → same hash). */
-	actor: boolean;
-	/** `truncated` keeps /24 (IPv4) or /48 (IPv6). */
-	ip: "full" | "truncated" | "none";
-	userAgent: boolean;
-};
+/**
+ * How user-identifying fields (actor, impersonator, user targets, personal
+ * metadata ids, IP, user agent) are stored for one scope:
+ * - `keep`: as they are;
+ * - `pseudonymize`: replaced by a keyed hash (`AUDIT_HASH_SECRET`) — rows
+ *   of the same person still correlate, the data stays personal data;
+ * - `anonymize`: removed for good — no correlation, no way back.
+ */
+export type AuditIdentityMode = "keep" | "pseudonymize" | "anonymize";
 
 export type AuditConfig = {
 	/** Master switch — `false` records nothing at all. */
@@ -57,8 +58,8 @@ export type AuditConfig = {
 		failedSignInIdentifier: "hash" | "none";
 	};
 	privacy: {
-		/** Stored values per scope: `system` covers rows without an organization, `org` rows with one. */
-		anonymize: { system: AuditAnonymizeConfig; org: AuditAnonymizeConfig };
+		/** Stored identity per scope: `system` covers rows without an organization, `org` rows with one. */
+		identity: { system: AuditIdentityMode; org: AuditIdentityMode };
 		/** What org admins see in their organization's log (storage is unchanged). */
 		org: {
 			showIp: boolean;
@@ -74,21 +75,15 @@ export type AuditConfig = {
 		flushMs: number;
 		/** Events per bulk insert. */
 		batchSize: number;
-		/** Queue bound — beyond it new events are dropped and counted (`getAuditStats().dropped`). */
+		/** Queue bound — beyond it new events are dropped and counted (`getAuditStats().dropped`); `critical` and `required` events are written straight through instead. */
 		maxQueue: number;
 	};
 	limits: {
-		/** Longer strings in metadata are cut. */
+		/** Longer strings (metadata values, user agent, ids) are cut. */
 		maxStringLength: number;
 		/** Larger metadata (JSON bytes) is replaced by `{ truncated: true }`. */
 		maxMetadataBytes: number;
 	};
-};
-
-const FULL: AuditAnonymizeConfig = {
-	actor: false,
-	ip: "full",
-	userAgent: true,
 };
 
 export const auditConfig = {
@@ -125,7 +120,7 @@ export const auditConfig = {
 		failedSignInIdentifier: "hash",
 	},
 	privacy: {
-		anonymize: { system: { ...FULL }, org: { ...FULL } },
+		identity: { system: "keep", org: "keep" },
 		org: { showIp: true, showUserAgent: true, showMemberSessions: true },
 	},
 	retention: {
@@ -185,31 +180,45 @@ export function auditConfigWarnings(
 		);
 }
 
+/** The longer of two windows; `null` ("keep forever") always wins. */
+function longerWindow(a: number | null, b: number | null): number | null {
+	if (a === null || b === null) return null;
+	return Math.max(a, b);
+}
+
 /**
- * How long an organization's audit rows are kept on a plan — days, or
- * `null` for "never delete". `"unlimited"` is capped by
- * `retention.unlimitedCapDays`; `false` (plan without audit logs) uses
- * `retention.orgFallbackDays`.
+ * How long an organization's audit rows are STORED — days, or `null` for
+ * "never delete". Never shorter than `retention.systemDays`: a downgrade,
+ * a cancelled or past_due subscription must not delete the org's history.
+ * The plan only limits what the org can see (`orgAuditVisibleDays`).
+ * `"unlimited"` is capped by `retention.unlimitedCapDays`; `false` (plan
+ * without audit logs) uses `retention.orgFallbackDays`.
  */
 export function orgAuditRetentionDays(
 	limit: AuditLogDaysLimit,
 	retention: AuditRetentionConfig = auditConfig.retention,
 ): number | null {
-	if (limit === "unlimited") return retention.unlimitedCapDays;
-	if (limit === false) return retention.orgFallbackDays;
-	return limit;
+	const planDays =
+		limit === "unlimited"
+			? retention.unlimitedCapDays
+			: limit === false
+				? retention.orgFallbackDays
+				: limit;
+	return longerWindow(planDays, retention.systemDays);
 }
 
 /**
- * How far back an organization may read its own audit log — days, or
- * `null` for no limit. `false` = the plan has no audit log (gate the page).
+ * How far back an organization may read its own audit log — the plan's
+ * window in days, or `null` for no limit. `false` = the plan has no audit
+ * log (gate the page). Visibility only; storage is `orgAuditRetentionDays`.
  */
 export function orgAuditVisibleDays(
 	limit: AuditLogDaysLimit,
 	retention: AuditRetentionConfig = auditConfig.retention,
 ): number | null | false {
 	if (limit === false) return false;
-	return orgAuditRetentionDays(limit, retention);
+	if (limit === "unlimited") return retention.unlimitedCapDays;
+	return limit;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
