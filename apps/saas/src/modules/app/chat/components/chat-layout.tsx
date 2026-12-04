@@ -3,7 +3,6 @@
 import { ChatMessageInput } from "@app/chat/components/chat-message-input";
 import { ChatMessageList } from "@app/chat/components/chat-message-list";
 import { ChatSidebar } from "@app/chat/components/chat-sidebar";
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
 	Button,
@@ -68,22 +67,15 @@ const fullOrgSchema = z.object({
 export function ChatLayout({ slug }: { slug?: string } = {}) {
 	const t = useTranslations("chat");
 	const queryClient = useQueryClient();
-	// Unscoped route: the session's active org. Read from the (shared)
-	// session instead of useActiveOrganization(), which refetches
-	// get-full-organization on every mount — only the id is needed.
-	const { data: session } = authClient.useSession();
-	const activeOrgId = (
-		session?.session as { activeOrganizationId?: string | null } | undefined
-	)?.activeOrganizationId;
+	// Personal route (no `slug`): the user's own chat on personal credits.
+	// Org route: the org in the URL — never the session's active org, so a
+	// stale one cannot turn the personal chat into an org chat.
 	const parsedOrg = fullOrgSchema.safeParse(useFullOrganization(slug).data);
-	const orgBySlug = parsedOrg.success ? parsedOrg.data : null;
-
-	const org: Org | null = slug
-		? orgBySlug
-		: activeOrgId
-			? { id: activeOrgId }
-			: null;
+	const org: Org | null = slug && parsedOrg.success ? parsedOrg.data : null;
 	const organizationId = org?.id ?? null;
+	// Org route: nothing loads or is created until the org has resolved —
+	// otherwise the first requests would run in the personal scope.
+	const scopeReady = !slug || organizationId !== null;
 
 	const [activeConversationId, setActiveConversationId] = useState<
 		string | null
@@ -101,6 +93,7 @@ export function ChatLayout({ slug }: { slug?: string } = {}) {
 	const { data: conversationsData, isPending: conversationsLoading } = useQuery(
 		orpc.chat.conversations.list.queryOptions({
 			input: conversationsInput,
+			enabled: scopeReady,
 		}),
 	);
 
@@ -127,6 +120,7 @@ export function ChatLayout({ slug }: { slug?: string } = {}) {
 
 	const createConversationMutation = useMutation({
 		mutationFn: async () => {
+			if (!scopeReady) throw new Error("organization not loaded");
 			return client.chat.conversations.create(
 				organizationId ? { organizationId } : {},
 			);

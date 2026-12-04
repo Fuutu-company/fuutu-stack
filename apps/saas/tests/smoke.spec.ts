@@ -148,13 +148,13 @@ test.describe("placeholder routes", () => {
 		});
 	});
 
-	test("/crm page loads with title", async ({ page }) => {
+	test("/crm opens an org's CRM (org-only) or the org picker", async ({
+		page,
+	}) => {
 		test.skip(...featureOff("crm"));
 		await page.goto("/crm");
 		expect(page.url()).not.toMatch(/\/auth\/sign-in/);
-		await expect(page.getByRole("heading", { name: /^crm$/i })).toBeVisible({
-			timeout: 10_000,
-		});
+		await expect(page).toHaveURL(/\/organizations(\/[^/]+\/crm)?$/);
 	});
 
 	test("/chat and /crm don't have console errors", async ({ page }) => {
