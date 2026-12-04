@@ -646,7 +646,7 @@ describe("AI metering — plan credits without a subscription", () => {
 		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
 	});
 
-	it("dunning: a PAST_DUE owner is not treated as free (no free plan grant)", async () => {
+	it("dunning: a PAST_DUE owner is not treated as free and its ended paid balance blocks", async () => {
 		if (aiMeter) aiMeter.allowOverage = false;
 		mocks.getActiveSubscriptionForUser.mockImplementation(async () => null);
 		const pastDue = subscription("PAST_DUE");
@@ -658,51 +658,76 @@ describe("AI metering — plan credits without a subscription", () => {
 		mocks.getCreditBalance.mockResolvedValue({
 			recurringGranted: 500_000,
 			recurringConsumed: 0,
-			recurringPeriodEnd: new Date(Date.now() - 86_400_000),
-		});
-		const response = await sendChatFresh();
-		await response.text();
-		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
-		// Inside the grace window the previous paid allowance still works.
-		expect(response.status).toBe(200);
-	});
-
-	it("grace: a live subscription keeps spending an ended period until the renewal is synced", async () => {
-		if (aiMeter) aiMeter.allowOverage = false;
-		mocks.getActiveSubscriptionForUser.mockResolvedValue({
-			...subscription("ACTIVE"),
-			currentPeriodEnd: new Date(Date.now() - 86_400_000),
-		});
-		mocks.getCreditBalance.mockResolvedValue({
-			recurringGranted: 500_000,
-			recurringConsumed: 0,
-			recurringPeriodEnd: new Date(Date.now() - 86_400_000),
-		});
-		const response = await sendChatFresh();
-		expect(response.status).toBe(200);
-		await response.text();
-		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
-			expect.objectContaining({
-				recurringGraceMs: paymentsConfig.creditGraceDays * 86_400_000,
-			}),
-		);
-		expect(mocks.grantRecurringCreditsTx).not.toHaveBeenCalled();
-	});
-
-	it("grace ends: past the grace window a stale paid balance blocks", async () => {
-		if (aiMeter) aiMeter.allowOverage = false;
-		mocks.getActiveSubscriptionForUser.mockResolvedValue({
-			...subscription("ACTIVE"),
-			currentPeriodEnd: null,
-		});
-		mocks.getCreditBalance.mockResolvedValue({
-			recurringGranted: 500_000,
-			recurringConsumed: 0,
-			recurringPeriodEnd: new Date(
-				Date.now() - (paymentsConfig.creditGraceDays + 1) * 86_400_000,
-			),
+			recurringPeriodEnd: new Date(Date.now() - 60_000),
 		});
 		const response = await sendChatFresh();
 		expect(response.status).toBe(402);
+		// No free plan grant, no self-heal (PAST_DUE is not access-gating).
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(mocks.grantRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("no grace: an expired paid balance without a live provider period blocks immediately", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getActiveSubscriptionForUser.mockResolvedValue({
+			...subscription("ACTIVE"),
+			// The provider row still shows the ended period (renewal not synced).
+			currentPeriodEnd: new Date(Date.now() - 60_000),
+		});
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 500_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(Date.now() - 60_000),
+		});
+		const response = await sendChatFresh();
+		expect(response.status).toBe(402);
+		expect(mocks.grantRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("self-heal: grants the provider's current period when the renewal webhook is missing", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		const { env } = await import("@fuutu/env/saas");
+		const writableEnv = env as Record<string, unknown>;
+		const kitProPrice = writableEnv.PAYMENTS_PRO_PRICE_ID;
+		writableEnv.PAYMENTS_PRO_PRICE_ID = "prod-pro";
+		try {
+			const periodEnd = new Date(Date.now() + 20 * 86_400_000);
+			mocks.getActiveSubscriptionForUser.mockResolvedValue({
+				...subscription("ACTIVE"),
+				currentPeriodEnd: periodEnd,
+			});
+			// Our balance ended; the provider already shows the next period.
+			let row: Record<string, unknown> = {
+				recurringGranted: 500_000,
+				recurringConsumed: 500_000,
+				recurringPeriodEnd: new Date(Date.now() - 60_000),
+			};
+			mocks.getCreditBalance.mockImplementation(async () => row);
+			mocks.grantRecurringCreditsTx.mockImplementation(
+				async (params: { amount: number; periodEnd: Date }) => {
+					row = {
+						recurringGranted: params.amount,
+						recurringConsumed: 0,
+						recurringPeriodEnd: params.periodEnd,
+					};
+				},
+			);
+			const response = await sendChatFresh();
+			expect(response.status).toBe(200);
+			await response.text();
+			expect(mocks.grantRecurringCreditsTx).toHaveBeenCalledWith(
+				expect.objectContaining({
+					meterKey: "ai_tokens",
+					amount: CREDITS.pro.ai_tokens,
+					periodEnd,
+				}),
+			);
+			expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+			expect(mocks.consumeCreditsTx).toHaveBeenCalledTimes(1);
+		} finally {
+			writableEnv.PAYMENTS_PRO_PRICE_ID = kitProPrice;
+		}
 	});
 });

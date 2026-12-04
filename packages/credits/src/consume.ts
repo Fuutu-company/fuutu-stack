@@ -30,7 +30,6 @@ export const ConsumeCreditsSchema = ownerXorCheck(
 		idempotencyKey: z.string().min(1).max(255).optional(),
 		allowOverage: z.boolean().optional(),
 		unlimited: z.boolean().optional(),
-		recurringGraceMs: z.number().int().nonnegative().optional(),
 		actorUserId: z.string().min(1).optional(),
 	}),
 );
@@ -55,12 +54,6 @@ export interface ConsumeCreditsParams {
 	 * recorded with `source: "unlimited"` and never blocked. Default false.
 	 */
 	unlimited?: boolean;
-	/**
-	 * Keep spending an ended recurring period for this long (ms) — for
-	 * owners with a live subscription whose renewal is not synced yet
-	 * (`ensureCreditsBeforeConsume` in @fuutu/payments decides). Default 0.
-	 */
-	recurringGraceMs?: number;
 	/**
 	 * The user who spent the credits — stored as `CreditEvent.actorUserId`
 	 * so org admins can see usage per member. Pass the acting user on
@@ -105,7 +98,6 @@ export async function consumeCredits(
 		idempotencyKey,
 		allowOverage,
 		unlimited,
-		recurringGraceMs,
 		actorUserId,
 	} = ConsumeCreditsSchema.parse(params);
 
@@ -124,7 +116,6 @@ export async function consumeCredits(
 		idempotencyKey,
 		allowOverage: overageAllowed(meter, allowOverage),
 		unlimited: unlimited === true,
-		recurringGraceMs: recurringGraceMs ?? 0,
 		...(actorUserId !== undefined && { actorUserId }),
 	});
 
@@ -164,7 +155,6 @@ export const CheckCreditsSchema = ownerXorCheck(
 		meterKey: z.string().min(1),
 		amount: z.number().int().positive().max(2_147_483_647),
 		allowOverage: z.boolean().optional(),
-		recurringGraceMs: z.number().int().nonnegative().optional(),
 	}),
 );
 
@@ -182,23 +172,13 @@ export async function checkCredits(
 	remaining: number;
 	wouldUseTopup: boolean;
 }> {
-	const {
-		userId,
-		organizationId,
-		meterKey,
-		amount,
-		allowOverage,
-		recurringGraceMs,
-	} = CheckCreditsSchema.parse(params);
+	const { userId, organizationId, meterKey, amount, allowOverage } =
+		CheckCreditsSchema.parse(params);
 	const meter = getMeter(meterKey);
 	if (!meter) throw new Error(`checkCredits: unknown meter key "${meterKey}"`);
 
 	const balance = await getBalance({ userId, organizationId, meterKey });
-	const recurringRemaining = recurringRemainingOf(
-		balance,
-		new Date(),
-		recurringGraceMs,
-	);
+	const recurringRemaining = recurringRemainingOf(balance);
 	const packages = await getActiveCreditPackages({
 		userId,
 		organizationId,
