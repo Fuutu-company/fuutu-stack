@@ -1,10 +1,17 @@
 "use client";
 
+import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
+import {
+	hasOrgPermission,
+	ORG_POLICY,
+	OrgAccessControl,
+	PERMISSIONS,
+	toOrgRole,
+} from "@fuutu/rbac";
 import {
 	AreaIcon,
 	Badge,
-	Button,
 	Card,
 	CardContent,
 	PageHeader,
@@ -17,9 +24,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
-import { TopUpSection } from "./topup-section";
+import { TopUpDialog } from "./topup-dialog";
+import { useTopupPackages } from "./use-topup-packages";
+import { useTopupReturn } from "./use-topup-return";
 
 const log = createLogger({ scope: "org-credit-balance-view" });
+
+const ac = new OrgAccessControl(ORG_POLICY);
 
 type BalanceResult = Awaited<ReturnType<typeof orpc.credits.balance.call>>;
 type HistoryResult = Awaited<ReturnType<typeof orpc.credits.history.call>>;
@@ -34,34 +45,58 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 	// The org in the URL, not the session's active org — a deep link or a
 	// stale active-org cookie must not show another org's balance.
 	const { data: org } = useFullOrganization(slug);
+	const { data: session } = authClient.useSession();
+	// Same permission topupCheckout.create checks server-side for an org.
+	const currentUserRole = org?.members?.find(
+		(m) => m.userId === session?.user?.id,
+	)?.role;
+	const canPurchase = currentUserRole
+		? hasOrgPermission(
+				ac,
+				toOrgRole(currentUserRole),
+				PERMISSIONS.PAYMENT.CREATE,
+			)
+		: false;
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			if (!org?.id) return;
+	// `silent`: refresh in place (after a top-up) without the skeleton.
+	const load = useCallback(
+		async (silent = false) => {
+			if (!silent) setLoading(true);
+			setError(null);
+			try {
+				if (!org?.id) return;
 
-			const [balanceRes, historyRes] = await Promise.all([
-				orpc.credits.balance.call({ organizationId: org.id }),
-				orpc.credits.history.call({ organizationId: org.id }),
-			]);
-			setBalances(balanceRes.balances ?? []);
-			setHistory(historyRes.events ?? []);
-		} catch (err) {
-			log.warn("org credits fetch failed", { err });
-			setError(t("loadError"));
-		} finally {
-			setLoading(false);
-		}
-	}, [org?.id, t]);
+				const [balanceRes, historyRes] = await Promise.all([
+					orpc.credits.balance.call({ organizationId: org.id }),
+					orpc.credits.history.call({ organizationId: org.id }),
+				]);
+				setBalances(balanceRes.balances ?? []);
+				setHistory(historyRes.events ?? []);
+			} catch (err) {
+				log.warn("org credits fetch failed", { err });
+				setError(t("loadError"));
+			} finally {
+				setLoading(false);
+			}
+		},
+		[org?.id, t],
+	);
 
 	useEffect(() => {
 		void load();
 	}, [load]);
+
+	const topupPackages = useTopupPackages();
+	useTopupReturn(() => void load(true));
+
+	const meterLabel = (balance: BalanceResult["balances"][number]) =>
+		t.has(`meters.${balance.meterKey}`)
+			? t(`meters.${balance.meterKey}`)
+			: balance.label;
 
 	const header = <PageHeader variant="compact" title={t("title")} />;
 
@@ -104,11 +139,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 											<Coins />
 										</AreaIcon>
 										<div>
-											<p className="font-medium">
-												{t.has(`meters.${balance.meterKey}`)
-													? t(`meters.${balance.meterKey}`)
-													: balance.label}
-											</p>
+											<p className="font-medium">{meterLabel(balance)}</p>
 											<p className="text-muted-foreground text-xs">
 												{balance.unlimited
 													? t("unlimited")
@@ -171,18 +202,18 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 									</div>
 								)}
 
-								<Button asChild className="w-full">
-									<a href={`/organizations/${slug}/settings/billing`}>
-										{t("buyMore")}
-									</a>
-								</Button>
+								<TopUpDialog
+									meterKey={balance.meterKey}
+									meterLabel={meterLabel(balance)}
+									packages={topupPackages}
+									organizationId={org?.id}
+									canPurchase={canPurchase}
+								/>
 							</CardContent>
 						</Card>
 					))}
 				</div>
 			)}
-
-			<TopUpSection organizationId={org?.id} />
 
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">

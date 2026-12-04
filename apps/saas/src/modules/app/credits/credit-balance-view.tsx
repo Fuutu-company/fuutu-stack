@@ -4,7 +4,6 @@ import { createLogger } from "@fuutu/logs";
 import {
 	AreaIcon,
 	Badge,
-	Button,
 	Card,
 	CardContent,
 	PageHeader,
@@ -16,7 +15,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { orpc } from "@/utils/orpc";
-import { TopUpSection } from "./topup-section";
+import { TopUpDialog } from "./topup-dialog";
+import { useTopupPackages } from "./use-topup-packages";
+import { useTopupReturn } from "./use-topup-return";
 
 const log = createLogger({ scope: "credit-balance-view" });
 
@@ -36,27 +37,39 @@ export function CreditBalanceView({
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const [balanceRes, historyRes] = await Promise.all([
-				orpc.credits.balance.call({}),
-				orpc.credits.history.call({}),
-			]);
-			setBalances(balanceRes.balances ?? []);
-			setHistory(historyRes.events ?? []);
-		} catch (err) {
-			log.warn("credits fetch failed", { err });
-			setError(t("loadError"));
-		} finally {
-			setLoading(false);
-		}
-	}, [t]);
+	// `silent`: refresh in place (after a top-up) without the skeleton.
+	const load = useCallback(
+		async (silent = false) => {
+			if (!silent) setLoading(true);
+			setError(null);
+			try {
+				const [balanceRes, historyRes] = await Promise.all([
+					orpc.credits.balance.call({}),
+					orpc.credits.history.call({}),
+				]);
+				setBalances(balanceRes.balances ?? []);
+				setHistory(historyRes.events ?? []);
+			} catch (err) {
+				log.warn("credits fetch failed", { err });
+				setError(t("loadError"));
+			} finally {
+				setLoading(false);
+			}
+		},
+		[t],
+	);
 
 	useEffect(() => {
 		void load();
 	}, [load]);
+
+	const topupPackages = useTopupPackages();
+	useTopupReturn(() => void load(true));
+
+	const meterLabel = (balance: BalanceResult["balances"][number]) =>
+		t.has(`meters.${balance.meterKey}`)
+			? t(`meters.${balance.meterKey}`)
+			: balance.label;
 
 	const header = showHeader && (
 		<PageHeader variant="compact" title={t("title")} />
@@ -101,11 +114,7 @@ export function CreditBalanceView({
 											<Coins />
 										</AreaIcon>
 										<div>
-											<p className="font-medium">
-												{t.has(`meters.${balance.meterKey}`)
-													? t(`meters.${balance.meterKey}`)
-													: balance.label}
-											</p>
+											<p className="font-medium">{meterLabel(balance)}</p>
 											<p className="text-muted-foreground text-xs">
 												{balance.unlimited
 													? t("unlimited")
@@ -168,16 +177,16 @@ export function CreditBalanceView({
 									</div>
 								)}
 
-								<Button asChild className="w-full">
-									<a href="/choose-plan">{t("buyMore")}</a>
-								</Button>
+								<TopUpDialog
+									meterKey={balance.meterKey}
+									meterLabel={meterLabel(balance)}
+									packages={topupPackages}
+								/>
 							</CardContent>
 						</Card>
 					))}
 				</div>
 			)}
-
-			<TopUpSection />
 
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">

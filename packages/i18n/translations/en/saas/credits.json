@@ -35,8 +35,11 @@
 			"documents": "Documents"
 		},
 		"topup": {
-			"title": "Buy more credits",
 			"description": "Top up your credit balance with one-time purchases",
+			"dialogTitle": "Buy {meter}",
+			"askAdmin": "You can't buy credits for this organization. Ask an organization admin to top up this balance.",
+			"devNotConfigured": "Development hint: no top-up package for \"{meter}\" has a price ID. Add a package for this meter to CREDIT_TOPUPS (packages/payments/src/config.ts) and set its price ID env var (see .env.example). In production the button stays hidden.",
+			"success": "Thanks for your purchase! Your credits are added in a moment.",
 			"buy": "Buy",
 			"popular": "Popular",
 			"perPackage": "per package",
