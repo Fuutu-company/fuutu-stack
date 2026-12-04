@@ -77,6 +77,17 @@ const COMPOSED_INTERNALLY: Record<string, string> = {
 	SelectScrollDownButton: "SelectContent",
 };
 
+/**
+ * Parts the page deliberately does not demo because they only work in the
+ * real app shell, mapped to the app file that renders them. `SidebarRail`
+ * toggles the sidebar it borders; inside the boxed `/design` demo it showed a
+ * "Toggle sidebar" hover line that could do nothing. The far-left app sidebar
+ * shows the working rail.
+ */
+const SHOWN_IN_APP_SHELL: Record<string, string> = {
+	SidebarRail: "apps/saas/src/modules/app/components/sidebar.tsx",
+};
+
 /** Components and hooks start uppercase and contain a lowercase letter; UPPER_SNAKE constants are data. */
 function isComponentName(name: string): boolean {
 	return /^[A-Z]/.test(name) && /[a-z]/.test(name);
@@ -136,10 +147,27 @@ describe.skipIf(!existsSync(DESIGN_DIR))("/design page coverage", () => {
 		}
 	});
 
+	it("keeps the app-shell allowlist honest", () => {
+		const imported = collectUiImports(walk(DESIGN_DIR));
+		for (const [name, appFile] of Object.entries(SHOWN_IN_APP_SHELL)) {
+			expect(exported, `${name} is no longer exported`).toContain(name);
+			expect(imported, `${name} must not be demoed on /design`).not.toContain(
+				name,
+			);
+			const shell = readFileSync(join(REPO_ROOT, appFile), "utf8");
+			expect(shell, `${appFile} must render <${name} />`).toMatch(
+				new RegExp(`<${name}[\\s/>]`),
+			);
+		}
+	});
+
 	it("imports every exported @fuutu/ui component", () => {
 		const imported = collectUiImports(walk(DESIGN_DIR));
 		const missing = exported.filter(
-			(name) => !imported.has(name) && !(name in COMPOSED_INTERNALLY),
+			(name) =>
+				!imported.has(name) &&
+				!(name in COMPOSED_INTERNALLY) &&
+				!(name in SHOWN_IN_APP_SHELL),
 		);
 		expect(
 			missing,
