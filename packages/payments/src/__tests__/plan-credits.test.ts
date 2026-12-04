@@ -60,7 +60,6 @@ const DAY = 86_400_000;
 const NOW = new Date("2026-12-04T10:00:00Z");
 const kitCredits = structuredClone(CREDITS);
 const kitCreditsEnabled = paymentsConfig.creditsEnabled;
-const kitGraceDays = paymentsConfig.creditGraceDays;
 
 /** A test grant table on the `free` plan, independent of the app's CREDITS. */
 function setFreeCredits(grants: Record<string, LimitValue>) {
@@ -81,7 +80,6 @@ const sub = (status: string, extra: Record<string, unknown> = {}) => ({
 beforeEach(() => {
 	vi.clearAllMocks();
 	paymentsConfig.creditsEnabled = true;
-	paymentsConfig.creditGraceDays = 3;
 	setFreeCredits({ ai_tokens: 10_000, api_calls: 1_000, documents: 0 });
 	mocks.getUserEntitlement.mockResolvedValue({ planId: "free" });
 	mocks.getOrgEntitlement.mockResolvedValue({ planId: "free" });
@@ -94,7 +92,6 @@ beforeEach(() => {
 afterEach(() => {
 	CREDITS.free = kitCredits.free;
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
-	paymentsConfig.creditGraceDays = kitGraceDays;
 });
 
 describe("ensurePlanCredits — free owners", () => {
@@ -115,7 +112,6 @@ describe("ensurePlanCredits — free owners", () => {
 			planId: "free",
 			unlimitedMeters: [],
 			managedBySubscription: false,
-			recurringGraceMs: 0,
 			granted: ["ai_tokens", "api_calls"],
 			capped: [],
 		});
@@ -210,14 +206,13 @@ describe("ensurePlanCredits — free owners", () => {
 
 describe("ensurePlanCredits — subscription owners", () => {
 	it.each(["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED", "SCHEDULED_CANCEL"])(
-		"a %s subscription manages the credits: no free grant, grace window",
+		"a %s subscription manages the credits: no free grant",
 		async (status) => {
 			mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
 				sub(status),
 			]);
 			const state = await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
 			expect(state.managedBySubscription).toBe(true);
-			expect(state.recurringGraceMs).toBe(3 * DAY);
 			expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
 		},
 	);
@@ -231,15 +226,20 @@ describe("ensurePlanCredits — subscription owners", () => {
 		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalled();
 	});
 
-	it("the grace window follows paymentsConfig.creditGraceDays", async () => {
-		paymentsConfig.creditGraceDays = 7;
-		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
-			sub("ACTIVE"),
-		]);
-		expect(
-			(await ensureCreditsBeforeConsume({ userId: "u-1" }, "ai_tokens"))
-				.recurringGraceMs,
-		).toBe(7 * DAY);
+	it("no grace: an ended paid balance without a future provider period gets nothing", async () => {
+		const ended = sub("ACTIVE", {
+			currentPeriodEnd: new Date(NOW.getTime() - 60_000),
+		});
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([ended]);
+		mocks.getPlanSubscription.mockResolvedValue(ended);
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringPeriodEnd: new Date(NOW.getTime() - 60_000),
+		});
+		const state = await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		expect(state).not.toHaveProperty("recurringGraceMs");
+		expect(state.granted).toEqual([]);
+		expect(mocks.grantRecurringCredits).not.toHaveBeenCalled();
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
 	});
 
 	it("self-heals a missed renewal: grants the subscription's current period", async () => {
@@ -292,7 +292,7 @@ describe("ensureCreditsBeforeConsume", () => {
 	it("works on the consumed meter only and tells whether it is unlimited", async () => {
 		expect(
 			await ensureCreditsBeforeConsume({ userId: "u-1" }, "ai_tokens"),
-		).toEqual({ unlimited: false, planId: "free", recurringGraceMs: 0 });
+		).toEqual({ unlimited: false, planId: "free" });
 		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(1);
 
 		setFreeCredits({ ai_tokens: "unlimited" });
@@ -327,7 +327,7 @@ describe("getPlanCreditBalanceSummary", () => {
 		]);
 	});
 
-	it("shows a live subscription's previous allowance during the grace window", async () => {
+	it("reads a live subscription's balance without any grace", async () => {
 		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
 			sub("ACTIVE"),
 		]);
@@ -335,7 +335,6 @@ describe("getPlanCreditBalanceSummary", () => {
 		await getPlanCreditBalanceSummary({ userId: "u-1" });
 		expect(mocks.getCreditBalanceSummary).toHaveBeenCalledWith({
 			userId: "u-1",
-			recurringGraceMs: 3 * DAY,
 		});
 	});
 });

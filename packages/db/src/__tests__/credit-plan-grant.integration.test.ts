@@ -346,36 +346,64 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			);
 		});
 
-		it("grace: an ended recurring period stays spendable within the caller's grace only", async () => {
+		it("no grace: an expired paid balance blocks immediately", async () => {
 			await grantRecurringCreditsTx({
 				userId,
 				meterKey,
 				amount: 1_000,
 				periodEnd: new Date(Date.now() + DAY),
 			});
-			const consumeWithGrace = (amount: number) =>
-				consumeCreditsTx({
-					userId,
-					meterKey,
-					amount,
-					reason: "it_grace",
-					allowOverage: false,
-					recurringGraceMs: 3 * DAY,
-				});
-			// Ended one day ago — inside a three-day grace.
+			expect((await consume({ userId }, 100)).ok).toBe(true);
+			// The paid period ended a minute ago — nothing left to spend.
 			await db.creditBalance.updateMany({
 				where: { userId, meterKey },
-				data: { recurringPeriodEnd: new Date(Date.now() - DAY) },
+				data: { recurringPeriodEnd: new Date(Date.now() - 60_000) },
 			});
-			expect((await consumeWithGrace(100)).ok).toBe(true);
-			// Without grace (non-subscription owner): strict cutoff.
-			expect((await consume({ userId }, 100)).ok).toBe(false);
-			// Ended four days ago — past the grace.
+			expect(await consume({ userId }, 1)).toMatchObject({
+				ok: false,
+				remaining: 0,
+			});
+		});
+
+		it("self-heal: a subscription grant for the provider's current period reopens an ended balance once", async () => {
+			await grantRecurringCreditsTx({
+				userId,
+				meterKey,
+				amount: 1_000,
+				periodEnd: new Date(Date.now() + DAY),
+			});
+			await consume({ userId }, 900);
 			await db.creditBalance.updateMany({
 				where: { userId, meterKey },
-				data: { recurringPeriodEnd: new Date(Date.now() - 4 * DAY) },
+				data: { recurringPeriodEnd: new Date(Date.now() - 60_000) },
 			});
-			expect((await consumeWithGrace(100)).ok).toBe(false);
+			expect((await consume({ userId }, 1)).ok).toBe(false);
+
+			// The provider row already shows the next period.
+			const providerPeriodEnd = new Date(Date.now() + 30 * DAY);
+			await grantRecurringCreditsTx({
+				userId,
+				meterKey,
+				amount: 1_000,
+				periodEnd: providerPeriodEnd,
+			});
+			expect((await consume({ userId }, 500)).ok).toBe(true);
+
+			// The late renewal webhook for the same period is a no-op — it
+			// must not reset the consumption of the healed period.
+			await resetRecurringBalancesTx({
+				userId,
+				newPeriodEnd: providerPeriodEnd,
+				newGranted: { [meterKey]: 1_000 },
+			});
+			const balance = await db.creditBalance.findFirstOrThrow({
+				where: { userId, meterKey },
+			});
+			expect(balance).toMatchObject({
+				recurringGranted: 1_000,
+				recurringConsumed: 500,
+				recurringPeriodEnd: providerPeriodEnd,
+			});
 		});
 
 		it("never replaces a running manual recurring grant", async () => {

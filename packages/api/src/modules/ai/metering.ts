@@ -39,8 +39,6 @@ const ownerParams = (owner: AiCreditOwner) =>
 export type AiSpend = {
 	allowOverage: boolean;
 	unlimited?: boolean;
-	/** Grace on an ended recurring period (live subscription, renewal not synced). */
-	recurringGraceMs?: number;
 };
 
 /**
@@ -67,7 +65,7 @@ export async function assertAiCredits(
 	promptTokens: number,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
-	const { unlimited, recurringGraceMs } = await ensureCreditsBeforeConsume(
+	const { unlimited } = await ensureCreditsBeforeConsume(
 		owner,
 		AI_TOKENS_METER,
 	);
@@ -78,7 +76,6 @@ export async function assertAiCredits(
 		meterKey: AI_TOKENS_METER,
 		amount: Math.max(1, promptTokens),
 		allowOverage,
-		recurringGraceMs,
 	});
 	if (!allowed) {
 		throw new ORPCError("PAYMENT_REQUIRED", {
@@ -87,7 +84,7 @@ export async function assertAiCredits(
 			data: { meterKey: AI_TOKENS_METER },
 		});
 	}
-	return { allowOverage, recurringGraceMs };
+	return { allowOverage };
 }
 
 /**
@@ -118,7 +115,6 @@ export async function recordAiUsage(
 			idempotencyKey: usage.idempotencyKey,
 			allowOverage: usage.spend.allowOverage,
 			unlimited: usage.spend.unlimited === true,
-			recurringGraceMs: usage.spend.recurringGraceMs ?? 0,
 		});
 	try {
 		const result = await consume(amount);
