@@ -200,11 +200,16 @@ test.describe("navigation", () => {
 			await expect(localeButton).toBeVisible();
 			await localeButton.click();
 
-			// Dropdown opens with one item per enabled locale — pick it by its label
-			const item = page.getByRole("menuitem", {
+			// Dropdown opens with one radio item per enabled locale, the active
+			// one checked — pick the target by its label
+			await expect(
+				page.getByRole("menuitemradio", { checked: true }),
+			).toHaveCount(1);
+			const item = page.getByRole("menuitemradio", {
 				name: new RegExp(localeLabel(locale), "i"),
 			});
 			await expect(item).toBeVisible();
+			await expect(item).toHaveAttribute("aria-checked", "false");
 			await item.click();
 			await page.waitForLoadState("domcontentloaded");
 			await expect(page).toHaveURL(new RegExp(`/${locale}`));
