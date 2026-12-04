@@ -36,6 +36,7 @@ vi.mock("../../prisma/client", () => ({
 			count: vi.fn(),
 			update: vi.fn(),
 			updateMany: vi.fn(),
+			deleteMany: vi.fn(),
 		},
 		webhook: {
 			create: vi.fn(),
@@ -316,6 +317,47 @@ describe("DB query functions - smoke tests", () => {
 
 		it("exports markAllRead function", () => {
 			expect(typeof notificationQueries.markAllRead).toBe("function");
+		});
+
+		it("markUnread clears readAt only on the owner's row", async () => {
+			vi.mocked(db.notification.updateMany).mockResolvedValueOnce({
+				count: 1,
+			} as never);
+
+			expect(await notificationQueries.markUnread("n-1", "user-1")).toBe(true);
+			expect(db.notification.updateMany).toHaveBeenCalledWith({
+				where: { id: "n-1", userId: "user-1" },
+				data: { readAt: null },
+			});
+		});
+
+		it("markUnread returns false when the row is missing or not owned", async () => {
+			vi.mocked(db.notification.updateMany).mockResolvedValueOnce({
+				count: 0,
+			} as never);
+			expect(await notificationQueries.markUnread("n-1", "user-2")).toBe(false);
+		});
+
+		it("deleteNotification removes only the owner's row", async () => {
+			vi.mocked(db.notification.deleteMany).mockResolvedValueOnce({
+				count: 1,
+			} as never);
+
+			expect(
+				await notificationQueries.deleteNotification("n-1", "user-1"),
+			).toBe(true);
+			expect(db.notification.deleteMany).toHaveBeenCalledWith({
+				where: { id: "n-1", userId: "user-1" },
+			});
+		});
+
+		it("deleteNotification returns false when the row is missing or not owned", async () => {
+			vi.mocked(db.notification.deleteMany).mockResolvedValueOnce({
+				count: 0,
+			} as never);
+			expect(
+				await notificationQueries.deleteNotification("n-1", "user-2"),
+			).toBe(false);
 		});
 	});
 

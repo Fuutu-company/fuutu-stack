@@ -127,14 +127,6 @@ test.describe("visual regression — app pages", () => {
 		});
 	});
 
-	test("notifications matches baseline", async ({ page }) => {
-		await page.goto("/notifications");
-		await page.waitForLoadState("domcontentloaded");
-		await expectVisual(page, "core--notifications.png", {
-			fullPage: true,
-		});
-	});
-
 	test("settings matches baseline", async ({ page }) => {
 		await page.goto("/settings");
 		await page.waitForLoadState("domcontentloaded");

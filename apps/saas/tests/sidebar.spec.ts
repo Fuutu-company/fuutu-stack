@@ -258,7 +258,7 @@ test.describe("sidebar navigation", () => {
 		expect(active.pill).toBe(true);
 
 		const inactive = await sidebar
-			.getByRole("link", { name: /^notifications$/i })
+			.getByRole("link", { name: /^crm$/i })
 			.evaluate(inkOf);
 		expect(inactive.background).not.toBe(inactive.primary);
 
@@ -292,7 +292,7 @@ test.describe("sidebar navigation", () => {
 		await expect(sidebar.locator("[data-slot='nav-area-dot']")).toHaveCount(0);
 
 		// Every top-level icon is a direct child of its button, same size and ink.
-		const names = [/^ai chat$/i, /^crm$/i, /^notifications$/i];
+		const names = [/^ai chat$/i, /^crm$/i];
 		const icons = await Promise.all(
 			names.map((name) =>
 				sidebar

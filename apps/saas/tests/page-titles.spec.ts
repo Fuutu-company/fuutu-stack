@@ -13,7 +13,6 @@ const COMPACT_ROUTES = [
 	"/chat",
 	"/organizations/acme/chat",
 	"/organizations/acme/crm",
-	"/notifications",
 	"/settings?tab=profile",
 	"/settings?tab=security",
 	"/settings?tab=sessions",

@@ -3,7 +3,6 @@ import { paymentsConfig } from "@fuutu/payments/config";
 import type { KnownPermission } from "@fuutu/rbac";
 import { insertAfter } from "@fuutu/utils/insert-after";
 import {
-	Bell,
 	LayoutDashboard,
 	type LucideIcon,
 	MessageSquare,
@@ -35,7 +34,12 @@ export interface MainNavItem {
 	exact?: boolean;
 }
 
-/** Kit Platform-group item keys — anchors for `AppMainNavItem.after`. */
+/**
+ * Kit Platform-group item keys — anchors for `AppMainNavItem.after`.
+ * `notifications` is no longer a sidebar item (the inbox lives in the bell
+ * dropdown); it stays in the union so existing anchors still compile and,
+ * like any hidden anchor, append the item.
+ */
 export type MainNavKey = "dashboard" | "aiChat" | "crm" | "notifications";
 
 /** Kit org-settings item keys — anchors for `AppOrgSettingsNavItem.after`. */
@@ -208,7 +212,6 @@ export function getMainItems(
 	if (config.features.crm) {
 		items.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
 	}
-	items.push({ titleKey: "notifications", url: "/notifications", icon: Bell });
 
 	const urlOf = (item: AppMainNavItem): string | null => {
 		if (item.href !== undefined) return item.href;

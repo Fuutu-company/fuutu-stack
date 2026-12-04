@@ -70,19 +70,38 @@ describe("main nav (Platform group)", () => {
 			"dashboard",
 			"aiChat",
 			"crm",
-			"notifications",
 		]);
 		expect(urls(nav.getMainItems(null))).toEqual([
 			"/dashboard",
 			"/chat",
 			"/crm",
-			"/notifications",
 		]);
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
 			"/organizations/acme/crm",
-			"/notifications",
+		]);
+	});
+
+	it("has no notifications item: the inbox lives in the bell dropdown", () => {
+		expect(urls(nav.getMainItems(null))).not.toContain("/notifications");
+		expect(urls(nav.getMainItems("acme"))).not.toContain("/notifications");
+	});
+
+	it("an item anchored on the former notifications key is appended", () => {
+		mainExtras.appMainNavItems = [
+			{
+				titleKey: "agents",
+				icon: Icon,
+				segment: "agents",
+				after: "notifications",
+			},
+		];
+		expect(keys(nav.getMainItems(null))).toEqual([
+			"dashboard",
+			"aiChat",
+			"crm",
+			"agents",
 		]);
 	});
 
@@ -92,11 +111,7 @@ describe("main nav (Platform group)", () => {
 		mainExtras.appMainNavItems = [
 			{ titleKey: "agents", icon: Icon, segment: "agents", after: "crm" },
 		];
-		expect(keys(nav.getMainItems(null))).toEqual([
-			"dashboard",
-			"notifications",
-			"agents",
-		]);
+		expect(keys(nav.getMainItems(null))).toEqual(["dashboard", "agents"]);
 	});
 
 	it("an org-segment item resolves under the current org and is hidden outside org routes", () => {
@@ -124,7 +139,6 @@ describe("main nav (Platform group)", () => {
 			"/chat",
 			"/crm",
 			"/releases",
-			"/notifications",
 			"/reports",
 		]);
 		const inOrg = nav.getMainItems("acme");
@@ -594,7 +608,7 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 	// A colliding key throws while the sidebar renders — every app page
 	// would fail. This catches it in CI instead, incl. gated-off items.
 	const KIT_KEYS = {
-		appMainNavItems: ["dashboard", "aiChat", "crm", "notifications"],
+		appMainNavItems: ["dashboard", "aiChat", "crm"],
 		appOrgSettingsNavItems: [
 			"general",
 			"members",

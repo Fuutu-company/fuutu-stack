@@ -27,7 +27,8 @@
  *   - 3 demo API keys for the admin (org-scoped, user-scoped, expired)
  *   - 4 demo invoices for the acme org (2 paid, 1 open, 1 void)
  *   - 2 demo webhooks for the acme org (active + inactive)
- *   - 4 demo notifications for the admin (read/unread, mixed types)
+ *   - 4 demo notifications for the admin (read/unread, mixed types; three
+ *     carry `data.href`, the in-app link the bell follows)
  *   - your app's demo data: `prisma/app-seed.ts` runs last
  *
  * Safety: the script refuses `NODE_ENV === "production"` and any non-local
@@ -543,7 +544,11 @@ async function main() {
 					type: "billing",
 					title: "Invoice paid",
 					body: "Invoice seed_inv_002 for $49.00 was paid successfully.",
-					data: { invoiceId: "seed_inv_002", amount: 49.0 },
+					data: {
+						invoiceId: "seed_inv_002",
+						amount: 49.0,
+						href: "/organizations/acme/settings/billing",
+					},
 					readAt: mins(120),
 					createdAt: mins(180),
 				},
@@ -552,7 +557,11 @@ async function main() {
 					type: "org",
 					title: "New team member",
 					body: "Member User accepted the invitation to Acme.",
-					data: { orgId: acme.id, email: "member@fuutu.local" },
+					data: {
+						orgId: acme.id,
+						email: "member@fuutu.local",
+						href: "/organizations/acme/settings/members",
+					},
 					readAt: mins(240),
 					createdAt: mins(300),
 				},
@@ -561,7 +570,10 @@ async function main() {
 					type: "system",
 					title: "API key expiring soon",
 					body: 'The API key "Expired Webhook Listener" expired 7 days ago.',
-					data: { keyName: "Expired Webhook Listener" },
+					data: {
+						keyName: "Expired Webhook Listener",
+						href: "/settings/api-keys",
+					},
 					readAt: null,
 					createdAt: mins(15),
 				},
