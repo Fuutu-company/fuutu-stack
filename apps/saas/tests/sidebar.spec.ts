@@ -257,8 +257,10 @@ test.describe("sidebar navigation", () => {
 		expect(active.color).toBe(active.primaryForeground);
 		expect(active.pill).toBe(true);
 
+		// CRM is org-only (hidden on personal routes) and notifications live
+		// in the bell — AI Chat is the inactive personal item.
 		const inactive = await sidebar
-			.getByRole("link", { name: /^crm$/i })
+			.getByRole("link", { name: /^ai chat$/i })
 			.evaluate(inkOf);
 		expect(inactive.background).not.toBe(inactive.primary);
 
