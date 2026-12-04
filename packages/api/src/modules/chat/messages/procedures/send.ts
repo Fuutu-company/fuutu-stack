@@ -33,7 +33,11 @@ import {
 } from "../../../ai/metering";
 import { requireConversationOrgAccess } from "../../conversation-access";
 import { fitHistory, messageChars, rowsToUIMessages } from "../../history";
-import { buildChatTools, chatToolFactories } from "../../tools";
+import {
+	buildChatTools,
+	chatToolFactories,
+	createChatPermissionChecker,
+} from "../../tools";
 
 const log = createLogger({ scope: "chat-send" });
 
@@ -255,6 +259,12 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 			userId,
 			conversationId: conversation.id,
 			organizationId: conversation.organizationId,
+			can: createChatPermissionChecker({
+				userId,
+				organizationId: conversation.organizationId,
+				systemRole: context.role,
+				access: context,
+			}),
 		});
 		const idempotencyKey = `chat-turn:${randomUUID()}`;
 

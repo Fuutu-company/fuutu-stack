@@ -4,7 +4,12 @@ import type { ChatToolContext, ChatToolFactory } from "./define-chat-tool";
 import { kitChatTools } from "./kit-chat-tools";
 
 export type { ChatToolContext } from "./define-chat-tool";
-export { defineChatTool } from "./define-chat-tool";
+export {
+	ChatToolPermissionError,
+	defineChatTool,
+	requireChatPermission,
+} from "./define-chat-tool";
+export { createChatPermissionChecker } from "./permissions";
 
 /** Kit tools merged with the app's (the app wins; `null` removes a tool). */
 export function chatToolFactories(): Record<string, ChatToolFactory> {
@@ -19,7 +24,10 @@ export function chatToolFactories(): Record<string, ChatToolFactory> {
 	);
 }
 
-/** The tool set and approval policy for one chat request. */
+/**
+ * The tool set and approval policy for one chat request. Every tool asks
+ * the user first unless its definition says `approval: "auto"`.
+ */
 export function buildChatTools(context: ChatToolContext): {
 	tools: ToolSet;
 	toolApproval: ToolApprovalConfiguration<ToolSet, never>;
@@ -29,7 +37,7 @@ export function buildChatTools(context: ChatToolContext): {
 	for (const [name, factory] of Object.entries(chatToolFactories())) {
 		const definition = factory(context);
 		tools[name] = definition.tool;
-		if (definition.approval) toolApproval[name] = definition.approval;
+		if (definition.approval !== "auto") toolApproval[name] = "user-approval";
 	}
 	return { tools, toolApproval };
 }

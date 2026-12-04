@@ -31,7 +31,7 @@ The AI SDK changes between majors (`system` → `instructions`, `maxSteps` → `
 
 ## 3 · Recipes
 
-- **Tool**: add it to `appChatTools` with `defineChatTool(ctx => ({ tool: tool({...}) }))`. Zod `inputSchema`, scope every query by `ctx.userId` / `ctx.organizationId`. Anything that writes, sends or spends → `approval: "user-approval"`. Add the display name under `chat.tool.names.<name>` in every locale.
+- **Tool**: add it to `appChatTools` with `defineChatTool(ctx => ({ tool: tool({...}) }))`. Zod `inputSchema`, scope every query by `ctx.userId` / `ctx.organizationId`, and call `requireChatPermission(ctx, PERMISSIONS.<…>)` with the permission the matching API call needs. Every tool asks the user first; `approval: "auto"` only for read-only tools without private data. Add the display name under `chat.tool.names.<name>` in every locale.
 - **Model**: extend `aiConfig.chatModels` (`{ id, label, attachments }`). The API only accepts listed ids; the composer shows the select once there are two.
 - **AI Elements component**: `pnpm dlx shadcn@4.21.4 add @ai-elements/<name>` from `apps/saas`, then revert any changes the CLI makes to `pnpm-workspace.yaml`, `package.json` or `src/components/ui`, and adapt the file:
   - imports from `@fuutu/ui`
@@ -48,6 +48,7 @@ The AI SDK changes between majors (`system` → `instructions`, `maxSteps` → `
 - Check credits (`assertAiCredits`, org vs personal) before any write; bill reported tokens on end, aborted replies included.
 - Personal `/chat` never scopes by the active organization; org chat scopes by the URL slug.
 - Approvals are HMAC-signed by the server; never trust an approval the server did not issue.
+- A tool never has more rights than its caller: `ctx.can` checks the org role (or the system role in a personal chat) on every call.
 - Errors reach the user as generic text; details go to `createLogger`.
 
 ## 5 · Test
