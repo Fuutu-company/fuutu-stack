@@ -8,17 +8,17 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@fuutu/ui";
-import { code } from "@streamdown/code";
 import type { UIMessage } from "ai";
 import { useTranslations } from "next-intl";
-import type { ComponentProps, HTMLAttributes } from "react";
-import { memo, useMemo } from "react";
-import { Streamdown, type StreamdownTranslations } from "streamdown";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
+import { lazy, memo, Suspense, useMemo } from "react";
+import type { Streamdown, StreamdownTranslations } from "streamdown";
 
 /*
  * Adapted from AI Elements `message` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, no branch navigation, Streamdown
- * with the code plugin only (no CJK / math / mermaid), Tactile bubble.
+ * Kit changes: imports from @fuutu/ui, no branch navigation, Tactile
+ * bubble; the markdown renderer (./markdown: Streamdown with the code
+ * plugin only, no remote images, no raw HTML) is loaded lazily.
  */
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -106,7 +106,8 @@ export const MessageAction = ({
 
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-const streamdownPlugins = { code };
+/** The markdown renderer (Streamdown + Shiki) — loaded with the first reply. */
+const LazyMarkdown = lazy(() => import("./markdown"));
 
 const MARKDOWN_KEYS = [
 	"close",
@@ -139,16 +140,16 @@ export function useStreamdownTranslations(): Partial<StreamdownTranslations> {
 	);
 }
 
+/** Plain text while the renderer loads — no layout jump, nothing lost. */
+export function MarkdownFallback({ children }: { children?: ReactNode }) {
+	return <div className="whitespace-pre-wrap">{children}</div>;
+}
+
 const MessageResponseInner = memo(
-	({ className, ...props }: MessageResponseProps) => (
-		<Streamdown
-			className={cn(
-				"size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
-				className,
-			)}
-			plugins={streamdownPlugins}
-			{...props}
-		/>
+	(props: MessageResponseProps) => (
+		<Suspense fallback={<MarkdownFallback>{props.children}</MarkdownFallback>}>
+			<LazyMarkdown {...props} />
+		</Suspense>
 	),
 	(prevProps, nextProps) =>
 		prevProps.children === nextProps.children &&

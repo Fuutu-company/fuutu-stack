@@ -19,16 +19,14 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Streamdown } from "streamdown";
-
-import { useStreamdownTranslations } from "./message";
+import { MessageResponse } from "./message";
 import { Shimmer } from "./shimmer";
 
 /*
  * Adapted from AI Elements `reasoning` (vercel/ai-elements, Apache-2.0).
  * Kit changes: imports from @fuutu/ui, translated labels (chat.reasoning.*),
  * a local controlled-state hook instead of @radix-ui/react-use-controllable-state,
- * Streamdown without the CJK / math / mermaid plugins.
+ * the chat's lazily loaded markdown renderer (MessageResponse).
  */
 
 /** Controlled when `prop` is defined, otherwise internal state. */
@@ -246,7 +244,6 @@ export type ReasoningContentProps = ComponentProps<
 
 export const ReasoningContent = memo(
 	({ className, children, ...props }: ReasoningContentProps) => {
-		const translations = useStreamdownTranslations();
 		return (
 			<CollapsibleContent
 				className={cn(
@@ -256,7 +253,7 @@ export const ReasoningContent = memo(
 				)}
 				{...props}
 			>
-				<Streamdown translations={translations}>{children}</Streamdown>
+				<MessageResponse>{children}</MessageResponse>
 			</CollapsibleContent>
 		);
 	},
