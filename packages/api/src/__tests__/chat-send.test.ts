@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionsForOwner: vi.fn(),
+	ensurePlanRecurringCreditsTx: vi.fn(),
+	getOrganizationOwnerUserId: vi.fn(),
 }));
 
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
@@ -52,6 +54,20 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionForOrganization:
 		mocks.getActiveSubscriptionForOrganization,
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
+	// Lazy plan credits (`ensureCreditsBeforeConsume`) run before every
+	// consume: the credit sync sees the same subscription mocks, and the
+	// free plan's period is already granted.
+	getCreditManagingSubscriptionsForOwner: async (
+		owner: { userId: string } | { organizationId: string },
+	) => {
+		const sub =
+			"organizationId" in owner
+				? await mocks.getActiveSubscriptionForOrganization(owner.organizationId)
+				: await mocks.getActiveSubscriptionForUser(owner.userId);
+		return sub ? [sub] : [];
+	},
+	ensurePlanRecurringCreditsTx: mocks.ensurePlanRecurringCreditsTx,
+	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
 	verifyApiKeyWithOwner: vi.fn(),
 }));
 // An app that took CHAT.CREATE away from org members (custom policy).
@@ -187,6 +203,8 @@ beforeEach(() => {
 	mocks.getActiveSubscriptionForUser.mockResolvedValue(null);
 	mocks.getActiveSubscriptionForOrganization.mockResolvedValue(null);
 	mocks.getActiveSubscriptionsForOwner.mockResolvedValue([]);
+	mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
+	mocks.getOrganizationOwnerUserId.mockResolvedValue("u-owner");
 	mocks.consumeCreditsTx.mockResolvedValue({
 		ok: true,
 		consumed: 1,
