@@ -67,14 +67,8 @@ const urls = (items: { url: string }[]) => items.map((i) => i.url);
 describe("main nav (Platform group)", () => {
 	it("keeps the kit list when there are no extras", () => {
 		// CRM is org-only — no personal item ("Personal = me, Org = we").
-		expect(keys(nav.getMainItems(null))).toEqual([
-			"dashboard",
-			"aiChat",
-		]);
-		expect(urls(nav.getMainItems(null))).toEqual([
-			"/dashboard",
-			"/chat",
-		]);
+		expect(keys(nav.getMainItems(null))).toEqual(["dashboard", "aiChat"]);
+		expect(urls(nav.getMainItems(null))).toEqual(["/dashboard", "/chat"]);
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
