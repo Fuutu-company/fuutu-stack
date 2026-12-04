@@ -3,7 +3,10 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-vi.mock("@fuutu/db", () => ({ listAuditLogsPage: vi.fn() }));
+vi.mock("@fuutu/db", () => ({
+	listAuditLogsPage: vi.fn(),
+	listOrganizationMemberUserIds: vi.fn(),
+}));
 vi.mock("@fuutu/payments", () => ({ getOrgEntitlement: vi.fn() }));
 vi.mock("../orpc/org-access", () => ({
 	requireOrgPermissionAccess: vi.fn(),
@@ -16,7 +19,11 @@ vi.mock("@fuutu/logs", async (importOriginal) => {
 vi.mock("@fuutu/auth", () => ({ auth: { api: {} } }));
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 
-const { listAuditLogsPage } = await import("@fuutu/db");
+const { listAuditLogsPage, listOrganizationMemberUserIds } = await import(
+	"@fuutu/db"
+);
+const { readPolicy } = await import("../orpc/policy-markers");
+const { apiConfig } = await import("../config");
 const { getOrgEntitlement } = await import("@fuutu/payments");
 const { requireOrgPermissionAccess } = await import("../orpc/org-access");
 const { auditConfig, setAuditConfigForTesting } = await import("@fuutu/logs");
@@ -72,6 +79,9 @@ beforeEach(() => {
 	vi.mocked(requireOrgPermissionAccess)
 		.mockReset()
 		.mockResolvedValue(undefined as never);
+	vi.mocked(listOrganizationMemberUserIds)
+		.mockReset()
+		.mockImplementation(async (_org, ids) => new Set(ids));
 	auditRecord.mockReset().mockResolvedValue(undefined);
 	setAuditConfigForTesting(null);
 });
@@ -141,6 +151,121 @@ describe("organizations.auditLogs.list", () => {
 		);
 		expect(result.items[0]).toMatchObject({ ip: null, userAgent: null });
 		expect(lastQuery()?.excludeEventIds).toEqual(["auth.session.created"]);
+	});
+});
+
+/**
+ * Regression (#1): org admins saw the IP and user agent of people who are
+ * not (or no longer) members — an invitee who rejected, a removed member,
+ * support staff on a generic row.
+ */
+describe("organizations.auditLogs IP visibility", () => {
+	it("shows IP and user agent only for rows of current members", async () => {
+		vi.mocked(listAuditLogsPage).mockResolvedValue({
+			items: [
+				row({ id: "a1", userId: "user-1" }),
+				row({ id: "a2", userId: "outsider", user: null }),
+				row({ id: "a3", userId: null, user: null }),
+			] as never,
+			nextCursor: null,
+		});
+		vi.mocked(listOrganizationMemberUserIds).mockResolvedValue(
+			new Set(["user-1"]),
+		);
+		const result = await call(
+			listOrgAuditLogsProcedure,
+			{ organizationId: "org-1" },
+			{ context },
+		);
+		expect(listOrganizationMemberUserIds).toHaveBeenCalledWith("org-1", [
+			"user-1",
+			"outsider",
+		]);
+		expect(result.items.map((i) => [i.id, i.ip, i.userAgent])).toEqual([
+			["a1", "203.0.113.4", "UA"],
+			["a2", null, null],
+			["a3", null, null],
+		]);
+	});
+
+	it("applies the same rule to the CSV export", async () => {
+		vi.mocked(listAuditLogsPage).mockResolvedValue({
+			items: [row({ userId: "outsider", user: null })] as never,
+			nextCursor: null,
+		});
+		vi.mocked(listOrganizationMemberUserIds).mockResolvedValue(new Set());
+		const result = await call(
+			exportOrgAuditLogsProcedure,
+			{ organizationId: "org-1" },
+			{ context },
+		);
+		expect(result.csv).not.toContain("203.0.113.4");
+	});
+});
+
+/**
+ * Regression (#6): the org list had no rate limit, admitted every API key
+ * and support staff while impersonating.
+ */
+describe("organizations.auditLogs.list access", () => {
+	const keyContext = (scopes: string[]) =>
+		({
+			...context,
+			apiKey: { id: "key-1", organizationId: "org-1", scopes },
+		}) as Context;
+
+	it("is rate limited (auditRead)", () => {
+		expect(
+			readPolicy(listOrgAuditLogsProcedure["~orpc"].middlewares).rateLimit,
+		).toBe(true);
+		expect(apiConfig.rateLimit.endpoints.auditRead).toBeDefined();
+	});
+
+	it("refuses impersonation sessions", async () => {
+		const impersonated = makeSession<Context>(makeUser({ id: "user-1" }));
+		(
+			impersonated.session?.session as { impersonatedBy?: string }
+		).impersonatedBy = "admin-1";
+		await expect(
+			call(
+				listOrgAuditLogsProcedure,
+				{ organizationId: "org-1" },
+				{
+					context: impersonated,
+				},
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(listAuditLogsPage).not.toHaveBeenCalled();
+	});
+
+	it("admits API keys only with the audit:read scope", async () => {
+		await expect(
+			call(
+				listOrgAuditLogsProcedure,
+				{ organizationId: "org-1" },
+				{
+					context: keyContext(["api"]),
+				},
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			call(
+				listOrgAuditLogsProcedure,
+				{ organizationId: "org-1" },
+				{
+					context: keyContext([]),
+				},
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			call(
+				listOrgAuditLogsProcedure,
+				{ organizationId: "org-1" },
+				{
+					context: keyContext(["api", "audit:read"]),
+				},
+			),
+		).resolves.toMatchObject({ nextCursor: "next" });
 	});
 });
 

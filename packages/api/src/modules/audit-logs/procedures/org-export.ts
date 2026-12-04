@@ -8,13 +8,12 @@ import {
 	protectedProcedure,
 	sessionOnly,
 } from "../../../orpc/procedures";
-import { orgAuditScope } from "../org-scope";
+import { orgAuditScope, toOrgAuditLogViews } from "../org-scope";
 import {
 	auditLogFilters,
 	auditLogQueryInput,
 	auditLogsToCsv,
 	collectAuditLogs,
-	toAuditLogView,
 } from "../shared";
 
 export const exportOrgAuditLogsProcedure = protectedProcedure
@@ -48,7 +47,7 @@ export const exportOrgAuditLogsProcedure = protectedProcedure
 			...scope.filters,
 		});
 		const csv = auditLogsToCsv(
-			rows.map((row) => toAuditLogView(row, scope.privacy)),
+			await toOrgAuditLogViews(input.organizationId, rows, scope.privacy),
 		);
 		await recordAudit(context, "audit.exported", {
 			organizationId: input.organizationId,

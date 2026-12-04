@@ -1,8 +1,20 @@
-import type { AuditLogFilters } from "@fuutu/db";
+import {
+	type AuditLogFilters,
+	type listAuditLogsPage,
+	listOrganizationMemberUserIds,
+} from "@fuutu/db";
 import { getActiveAuditConfig, orgAuditVisibleDays } from "@fuutu/logs";
 import { getOrgEntitlement } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
-import type { AuditLogPrivacy } from "./shared";
+import {
+	type AuditLogPrivacy,
+	type AuditLogView,
+	toAuditLogView,
+} from "./shared";
+
+type Row = Awaited<ReturnType<typeof listAuditLogsPage>>["items"][number];
+
+const HIDDEN: AuditLogPrivacy = { showIp: false, showUserAgent: false };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,4 +56,32 @@ export async function orgAuditScope(
 		},
 		privacy: { showIp: org.showIp, showUserAgent: org.showUserAgent },
 	};
+}
+
+/**
+ * Rows as an organization's admins see them: `privacy.org` applies, and IP
+ * and user agent only on rows whose acting user is a member right now —
+ * never an outsider's (an invitee who rejected, a removed member, support
+ * staff on a generic row).
+ */
+export async function toOrgAuditLogViews(
+	organizationId: string,
+	rows: readonly Row[],
+	privacy: AuditLogPrivacy,
+): Promise<AuditLogView[]> {
+	const wantsClientData = privacy.showIp || privacy.showUserAgent;
+	const userIds = [
+		...new Set(
+			rows.map((row) => row.userId).filter((id): id is string => !!id),
+		),
+	];
+	const members = wantsClientData
+		? await listOrganizationMemberUserIds(organizationId, userIds)
+		: new Set<string>();
+	return rows.map((row) =>
+		toAuditLogView(
+			row,
+			row.userId && members.has(row.userId) ? privacy : HIDDEN,
+		),
+	);
 }

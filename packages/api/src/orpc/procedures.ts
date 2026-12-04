@@ -131,6 +131,24 @@ export const sessionOnly = markPolicy(
 );
 
 /**
+ * Admits an API-key caller only when its key lists `scope` explicitly —
+ * an unscoped key (a full credential elsewhere) is refused too. Session
+ * callers pass.
+ */
+export function requireApiKeyScope(scope: string) {
+	return os
+		.$context<Pick<Context, "apiKey">>()
+		.middleware(({ context, next }) => {
+			if (context.apiKey && !(context.apiKey.scopes ?? []).includes(scope)) {
+				throw new ORPCError("FORBIDDEN", {
+					message: `This API key needs the "${scope}" scope`,
+				});
+			}
+			return next();
+		});
+}
+
+/**
  * Procedure that requires a specific SYSTEM permission.
  * Checks the user's SYSTEM role (context.user.role) against SYSTEM_POLICY.
  *

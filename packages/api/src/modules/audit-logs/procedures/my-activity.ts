@@ -1,4 +1,5 @@
 import { listAuditLogsPage } from "@fuutu/db";
+import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { protectedProcedure } from "../../../orpc/procedures";
 import { auditLogQueryInput, toAuditLogView } from "../shared";
 
@@ -6,6 +7,7 @@ import { auditLogQueryInput, toAuditLogView } from "../shared";
 const SECURITY_CATEGORIES = ["auth", "security", "apiKeys"] as const;
 
 export const listMySecurityActivityProcedure = protectedProcedure
+	.use(createRateLimitMiddleware({ endpoint: "auditRead" }))
 	.route({
 		method: "GET",
 		path: "/activity/security",
