@@ -55,7 +55,7 @@ vi.mock("@fuutu/rbac", async (importOriginal) => {
 
 vi.mock("@fuutu/db", () => ({
 	countOrganizationMembers: vi.fn(),
-	countOrganizationsForUser: vi.fn(),
+	countOwnedOrganizationsForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveOneTimePlanPurchase: vi.fn(),
@@ -281,7 +281,7 @@ beforeEach(() => {
 	paymentsConfig.creditsEnabled = true;
 
 	vi.mocked(db.countOrganizationMembers).mockResolvedValue(2);
-	vi.mocked(db.countOrganizationsForUser).mockResolvedValue(1);
+	vi.mocked(db.countOwnedOrganizationsForUser).mockResolvedValue(1);
 	vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
 		productId: "prod_pro",
 		priceId: "price_pro",
@@ -618,7 +618,7 @@ describe("dashboard.overview — shape", () => {
 		const result = await overview({});
 
 		expect(auth.api.getFullOrganization).not.toHaveBeenCalled();
-		expect(db.countOrganizationsForUser).toHaveBeenCalledWith("user-1");
+		expect(db.countOwnedOrganizationsForUser).toHaveBeenCalledWith("user-1");
 		// Personal scope = personal records only, never org invoices/keys
 		// the user happened to create.
 		expect(db.listInvoicesByUser).toHaveBeenCalledWith(

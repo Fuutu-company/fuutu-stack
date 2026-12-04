@@ -4,16 +4,24 @@ import {
 	countOrganizationsForUser,
 	listPendingInvitationsForUser,
 } from "@fuutu/db";
+import { getOrganizationQuota } from "@fuutu/payments";
 import { requireAuth } from "@/lib/auth-server";
 import { OnboardingWizard } from "@/modules/app/onboarding/onboarding-wizard";
 
 export default async function OnboardingPage() {
 	const session = await requireAuth();
 	const orgCreation = authConfig.organizations.allowUserToCreateOrganization;
-	const canCreateOrg =
+	const creationAllowed =
 		orgCreation === "all" ||
 		(orgCreation === "admin" &&
 			(session.user as { role?: string }).role === "admin");
+	// Owned orgs vs the personal plan cap — shown before submit; the
+	// create procedure stays the source of truth.
+	const orgLimitReached =
+		config.features.organizationsMode !== "off" &&
+		creationAllowed &&
+		!(await getOrganizationQuota(session.user.id)).canCreate;
+	const canCreateOrg = creationAllowed && !orgLimitReached;
 	// Unverified: no invitations (anyone can sign up with an invited
 	// address) — the page asks the user to verify the email instead.
 	const emailVerified = session.user.emailVerified === true;
@@ -40,6 +48,7 @@ export default async function OnboardingPage() {
 				initialName={session.user.name ?? ""}
 				userEmail={session.user.email}
 				canCreateOrg={canCreateOrg}
+				orgLimitReached={orgLimitReached}
 				pendingInvitations={pendingInvitations}
 				emailVerified={emailVerified}
 				hasOrganization={hasOrganization}

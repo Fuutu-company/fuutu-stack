@@ -82,6 +82,7 @@ vi.mock("@fuutu/db", () => ({
 	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
 	getOrganizationById: vi.fn(),
 	countOrganizationsForUser: vi.fn().mockResolvedValue(0),
+	countOwnedOrganizationsForUser: vi.fn().mockResolvedValue(0),
 	countApiKeys: vi.fn().mockResolvedValue(0),
 	listApiKeys: vi.fn().mockResolvedValue([]),
 	listAuditLogs: vi.fn().mockResolvedValue([]),

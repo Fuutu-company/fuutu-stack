@@ -86,4 +86,19 @@ describe("organizations per user", () => {
 			authConfig.organizations.organizationLimit,
 		);
 	});
+
+	// LIMITS.<plan>.organizations (owned orgs only) is the per-user cap;
+	// Better Auth's cap counts joined orgs too and must never undercut it.
+	it("never sets a cap below a plan's organization limit", async () => {
+		const { authConfig } = await import("../config");
+		const { LIMITS } = await import("@fuutu/payments/config");
+		const cap = authConfig.organizations.organizationLimit;
+		if (cap === undefined) return;
+		for (const [planId, limits] of Object.entries(LIMITS)) {
+			if (typeof limits.organizations !== "number") continue;
+			expect(cap, `organizationLimit vs ${planId}`).toBeGreaterThan(
+				limits.organizations,
+			);
+		}
+	});
 });

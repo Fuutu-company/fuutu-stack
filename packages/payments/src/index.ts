@@ -90,6 +90,10 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	getOrganizationQuota,
+	type OrganizationQuota,
+} from "./organization-quota";
+export {
 	ensureCreditsBeforeConsume,
 	ensurePlanCredits,
 	getPlanCreditBalanceSummary,

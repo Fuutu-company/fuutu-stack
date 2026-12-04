@@ -6,6 +6,7 @@
 		"profile": "Profil",
 		"organizations": "Organisationen",
 		"createOrganization": "Organisation erstellen",
+		"createOrganizationLimit": "Organisationslimit erreicht ({owned}/{limit})",
 		"members": "Mitglieder",
 		"organizationSettings": "Einstellungen",
 		"billing": "Abrechnung",

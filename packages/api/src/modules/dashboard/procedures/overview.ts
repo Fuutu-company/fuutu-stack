@@ -3,7 +3,7 @@ import {
 	countApiKeys,
 	countOrgApiKeys,
 	countOrganizationMembers,
-	countOrganizationsForUser,
+	countOwnedOrganizationsForUser,
 	countWebhooks,
 	findAuditLogsByOrg,
 	getCreditEventsForOrganization,
@@ -147,7 +147,7 @@ export const dashboardOverviewProcedure = authProcedure({
 			org ? getOrgEntitlement(org.id) : getUserEntitlement(user.id),
 			org
 				? countOrganizationMembers(org.id)
-				: countOrganizationsForUser(user.id),
+				: countOwnedOrganizationsForUser(user.id),
 			canBilling
 				? getPlanSubscription(
 						org ? { organizationId: org.id } : { userId: user.id },

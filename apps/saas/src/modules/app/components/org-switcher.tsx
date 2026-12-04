@@ -71,6 +71,16 @@ export function OrgSwitcher() {
 			enabled: orgs.length > 0,
 		}),
 	);
+	// Owned orgs vs the personal plan cap — the "+" entry says so up front
+	// instead of failing on submit (organizations.create stays the gate).
+	const { data: quota } = useQuery(
+		orpc.organizations.quota.queryOptions({
+			input: {},
+			enabled: canCreateOrg && orgs.length > 0,
+		}),
+	);
+	const orgLimitReached = quota?.canCreate === false;
+
 	const planByOrg = new Map<string, PlanId>(
 		(orgPlans?.items ?? []).map((item) => [item.organizationId, item.planId]),
 	);
@@ -236,7 +246,24 @@ export function OrgSwitcher() {
 							</DropdownMenuItem>
 						))}
 						<DropdownMenuSeparator />
-						{canCreateOrg && (
+						{canCreateOrg && orgLimitReached && quota && (
+							<DropdownMenuItem
+								className="gap-2 p-2"
+								disabled
+								data-testid="org-switcher-limit"
+							>
+								<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+									<Plus className="size-4" />
+								</div>
+								<div className="text-muted-foreground">
+									{t("navigation.createOrganizationLimit", {
+										owned: quota.owned,
+										limit: String(quota.limit),
+									})}
+								</div>
+							</DropdownMenuItem>
+						)}
+						{canCreateOrg && !orgLimitReached && (
 							<DropdownMenuItem className="gap-2 p-2" asChild>
 								<Link href="/organizations">
 									<div className="flex size-6 items-center justify-center rounded-md border bg-background">
