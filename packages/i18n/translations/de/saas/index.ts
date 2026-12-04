@@ -10,6 +10,7 @@ import invoices from "./invoices.json";
 import navigation from "./navigation.json";
 import notifications from "./notifications.json";
 import onboarding from "./onboarding.json";
+import orgConcept from "./org-concept.json";
 import organizations from "./organizations.json";
 import settings from "./settings.json";
 import webhooks from "./webhooks.json";
@@ -27,6 +28,7 @@ export default {
 	...navigation,
 	...notifications,
 	...onboarding,
+	...orgConcept,
 	...organizations,
 	...settings,
 	...webhooks,

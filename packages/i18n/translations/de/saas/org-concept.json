@@ -1,0 +1,113 @@
+{
+	"orgConcept": {
+		"title": "Prototyp Organisations-Abläufe",
+		"description": "Wegwerf-Klickprototyp zum Konzept: persönliche Startseite, Organisations-Startseite, ein Erstellen-Dialog und der Kontext-Indikator im Umschalter. Nur Beispieldaten — nichts wird gespeichert.",
+		"controls": {
+			"label": "Prototyp-Steuerung",
+			"view": "Ansicht",
+			"personal": "Persönliche Startseite",
+			"organization": "Organisations-Startseite",
+			"direction": "Richtung",
+			"directionCalm": "A · Ruhige Identität",
+			"directionAccent": "B · Akzent-Band",
+			"zeroOrgs": "Nutzer ohne Organisationen simulieren",
+			"atLimit": "Planlimit simulieren"
+		},
+		"switcher": {
+			"caption": "Umschalter in der Seitenleiste",
+			"personal": "Persönlich",
+			"personalSubtitle": "Nur du",
+			"organizations": "Organisationen",
+			"create": "Organisation erstellen",
+			"createFirst": "Erstelle deine erste Organisation",
+			"createFirstHint": "Arbeite an einem Ort mit deinem Team zusammen.",
+			"switch": "Kontext wechseln",
+			"you": "Du · {role}"
+		},
+		"roles": {
+			"owner": "Inhaber",
+			"admin": "Admin",
+			"member": "Mitglied"
+		},
+		"plans": {
+			"free": "Free",
+			"pro": "Pro",
+			"enterprise": "Enterprise"
+		},
+		"personal": {
+			"heading": "Hallo, {name}",
+			"scope": "Persönlich — dein Konto, deine Organisationen, deine Einladungen",
+			"myOrgs": "Meine Organisationen",
+			"members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+			"open": "Öffnen",
+			"newOrg": "Neue Organisation",
+			"limit": "{used} von {max} Organisationen im Plan {plan}",
+			"limitUnlimited": "{used} Organisationen · kein Limit im Plan {plan}",
+			"emptyTitle": "Du bist noch in keiner Organisation",
+			"emptyDescription": "Erstelle eine für dein Team oder nimm unten eine Einladung an.",
+			"invitations": "Offene Einladungen",
+			"invitedBy": "Eingeladen von {name} als {role}",
+			"accept": "Annehmen",
+			"decline": "Ablehnen",
+			"noInvitations": "Keine offenen Einladungen.",
+			"security": "Kontosicherheit",
+			"securityScore": "{done} von {total} erledigt",
+			"emailVerified": "E-Mail bestätigt",
+			"twoFactor": "Zwei-Faktor-Authentifizierung",
+			"passkey": "Passkey hinzugefügt",
+			"sessions": "{count, plural, one {# aktive Sitzung} other {# aktive Sitzungen}}",
+			"done": "Erledigt",
+			"todo": "Einrichten",
+			"chat": "Persönlicher KI-Chat",
+			"chatDescription": "Deine eigenen Unterhaltungen — für keine Organisation sichtbar.",
+			"openChat": "Chat öffnen"
+		},
+		"org": {
+			"scope": "Organisation — alles hier teilst du mit dem Team",
+			"members": "Mitglieder",
+			"membersValue": "{count} von {max} Plätzen",
+			"plan": "Plan",
+			"renews": "Verlängert sich am {date}",
+			"credits": "KI-Credits",
+			"creditsValue": "{used} von {total} verbraucht",
+			"apiKeys": "API-Schlüssel",
+			"apiKeysValue": "{count, plural, one {# Schlüssel} other {# Schlüssel}}",
+			"team": "Team",
+			"activity": "Letzte Aktivität",
+			"quickActions": "Schnellaktionen",
+			"invite": "Mitglied einladen",
+			"billing": "Abrechnung verwalten",
+			"createKey": "API-Schlüssel erstellen",
+			"teamChat": "Team-KI-Chat",
+			"viewAll": "Alle anzeigen",
+			"activityItems": {
+				"memberJoined": "{actor} ist der Organisation beigetreten",
+				"keyCreated": "{actor} hat den API-Schlüssel „{name}“ erstellt",
+				"planChanged": "{actor} hat auf {plan} gewechselt",
+				"roleChanged": "{actor} hat {target} zum Admin gemacht"
+			}
+		},
+		"create": {
+			"title": "Organisation erstellen",
+			"description": "Eine Organisation ist ein gemeinsamer Bereich für dein Team, mit eigenen Mitgliedern, eigenem Plan und eigenen Einstellungen.",
+			"name": "Name",
+			"namePlaceholder": "Acme GmbH",
+			"slug": "URL",
+			"slugHint": "Kleinbuchstaben, Ziffern und Bindestriche.",
+			"logo": "Logo (optional)",
+			"logoHint": "PNG, JPG oder WebP. Später änderbar.",
+			"uploadLogo": "Logo hochladen",
+			"removeLogo": "Logo entfernen",
+			"limit": "Das wird Organisation {next} von {max} in deinem Plan {plan}.",
+			"limitReached": "Du hast {max} Organisationen im Plan {plan} erreicht. Upgrade, um eine weitere zu erstellen.",
+			"upgrade": "Pläne ansehen",
+			"submit": "Erstellen und öffnen",
+			"cancel": "Abbrechen"
+		},
+		"ago": {
+			"minutes": "{count, plural, one {vor # Minute} other {vor # Minuten}}",
+			"hours": "{count, plural, one {vor # Stunde} other {vor # Stunden}}",
+			"days": "{count, plural, one {vor # Tag} other {vor # Tagen}}"
+		}
+	}
+}

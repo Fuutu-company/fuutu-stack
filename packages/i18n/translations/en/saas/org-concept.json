@@ -1,0 +1,113 @@
+{
+	"orgConcept": {
+		"title": "Organization flows prototype",
+		"description": "Throwaway click prototype for the org-flows concept: personal home, organization home, one create dialog and the switcher context indicator. Mock data only — nothing is saved.",
+		"controls": {
+			"label": "Prototype controls",
+			"view": "View",
+			"personal": "Personal home",
+			"organization": "Organization home",
+			"direction": "Direction",
+			"directionCalm": "A · Calm identity",
+			"directionAccent": "B · Accent band",
+			"zeroOrgs": "Simulate a user without organizations",
+			"atLimit": "Simulate the plan limit"
+		},
+		"switcher": {
+			"caption": "Sidebar switcher",
+			"personal": "Personal",
+			"personalSubtitle": "Only you",
+			"organizations": "Organizations",
+			"create": "Create organization",
+			"createFirst": "Create your first organization",
+			"createFirstHint": "Work together with your team in one place.",
+			"switch": "Switch context",
+			"you": "You · {role}"
+		},
+		"roles": {
+			"owner": "Owner",
+			"admin": "Admin",
+			"member": "Member"
+		},
+		"plans": {
+			"free": "Free",
+			"pro": "Pro",
+			"enterprise": "Enterprise"
+		},
+		"personal": {
+			"heading": "Hello, {name}",
+			"scope": "Personal — your account, your organizations, your invitations",
+			"myOrgs": "My organizations",
+			"members": "{count, plural, one {# member} other {# members}}",
+			"open": "Open",
+			"newOrg": "New organization",
+			"limit": "{used} of {max} organizations on {plan}",
+			"limitUnlimited": "{used} organizations · no limit on {plan}",
+			"emptyTitle": "You're not in an organization yet",
+			"emptyDescription": "Create one for your team, or accept an invitation below.",
+			"invitations": "Pending invitations",
+			"invitedBy": "Invited by {name} as {role}",
+			"accept": "Accept",
+			"decline": "Decline",
+			"noInvitations": "No pending invitations.",
+			"security": "Account security",
+			"securityScore": "{done} of {total} done",
+			"emailVerified": "Email verified",
+			"twoFactor": "Two-factor authentication",
+			"passkey": "Passkey added",
+			"sessions": "{count, plural, one {# active session} other {# active sessions}}",
+			"done": "Done",
+			"todo": "Set up",
+			"chat": "Personal AI chat",
+			"chatDescription": "Your own conversations — never visible to an organization.",
+			"openChat": "Open chat"
+		},
+		"org": {
+			"scope": "Organization — everything here is shared with the team",
+			"members": "Members",
+			"membersValue": "{count} of {max} seats",
+			"plan": "Plan",
+			"renews": "Renews {date}",
+			"credits": "AI credits",
+			"creditsValue": "{used} of {total} used",
+			"apiKeys": "API keys",
+			"apiKeysValue": "{count, plural, one {# key} other {# keys}}",
+			"team": "Team",
+			"activity": "Recent activity",
+			"quickActions": "Quick actions",
+			"invite": "Invite member",
+			"billing": "Manage billing",
+			"createKey": "Create API key",
+			"teamChat": "Team AI chat",
+			"viewAll": "View all",
+			"activityItems": {
+				"memberJoined": "{actor} joined the organization",
+				"keyCreated": "{actor} created the API key “{name}”",
+				"planChanged": "{actor} upgraded to {plan}",
+				"roleChanged": "{actor} made {target} an admin"
+			}
+		},
+		"create": {
+			"title": "Create organization",
+			"description": "An organization is a shared space for your team, with its own members, plan and settings.",
+			"name": "Name",
+			"namePlaceholder": "Acme Inc.",
+			"slug": "URL",
+			"slugHint": "Lowercase letters, numbers and dashes.",
+			"logo": "Logo (optional)",
+			"logoHint": "PNG, JPG or WebP. You can change it later.",
+			"uploadLogo": "Upload logo",
+			"removeLogo": "Remove logo",
+			"limit": "This will be organization {next} of {max} on your {plan} plan.",
+			"limitReached": "You've reached {max} organizations on {plan}. Upgrade to create another.",
+			"upgrade": "See plans",
+			"submit": "Create and open",
+			"cancel": "Cancel"
+		},
+		"ago": {
+			"minutes": "{count, plural, one {# minute ago} other {# minutes ago}}",
+			"hours": "{count, plural, one {# hour ago} other {# hours ago}}",
+			"days": "{count, plural, one {# day ago} other {# days ago}}"
+		}
+	}
+}
