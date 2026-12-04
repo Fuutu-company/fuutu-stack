@@ -146,6 +146,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 					idempotencyKey: `chat-reply:${userMessageId}`,
 					reason: "chat.messages.stream",
 					spend,
+					actorUserId: userId,
 				});
 			}
 		}

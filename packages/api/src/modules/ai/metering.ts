@@ -105,6 +105,8 @@ export async function recordAiUsage(
 		idempotencyKey: string;
 		reason: string;
 		spend: AiSpend;
+		/** The user who sent the prompt — `CreditEvent.actorUserId`. */
+		actorUserId: string;
 	},
 ): Promise<void> {
 	if (!paymentsConfig.creditsEnabled) return;
@@ -119,6 +121,7 @@ export async function recordAiUsage(
 			allowOverage: usage.spend.allowOverage,
 			unlimited: usage.spend.unlimited === true,
 			recurringGraceMs: usage.spend.recurringGraceMs ?? 0,
+			actorUserId: usage.actorUserId,
 		});
 	try {
 		const result = await consume(amount);
