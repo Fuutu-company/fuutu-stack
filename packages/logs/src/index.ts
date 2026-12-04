@@ -75,6 +75,7 @@ export {
 	audit,
 	createAuditLogger,
 	flushAuditLogs,
+	getActiveAuditConfig,
 	getAuditStats,
 	resetAuditWriterForTesting,
 	setAuditConfigForTesting,

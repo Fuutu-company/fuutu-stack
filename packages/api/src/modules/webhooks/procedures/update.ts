@@ -4,6 +4,7 @@ import { validateWebhookUrl } from "@fuutu/webhooks";
 import { WEBHOOK_EVENTS } from "@fuutu/webhooks/events";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 
@@ -29,6 +30,16 @@ export const updateWebhookProcedure = authProcedure({
 		description: "Updates a webhook endpoint's URL, events, or active status.",
 	})
 	.input(updateWebhookSchema)
+	.use(
+		audited<z.infer<typeof updateWebhookSchema>>("webhook.endpoint.updated", {
+			target: (input) => input.id,
+			metadata: (input) => ({
+				changedFields: Object.keys(input).filter(
+					(key) => key !== "id" && key !== "organizationId",
+				),
+			}),
+		}),
+	)
 	.handler(async ({ input }) => {
 		if (input.url) {
 			const validation = await validateWebhookUrl(input.url);

@@ -1,14 +1,49 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	type AuditEvent,
+	auditConfig,
+	flushAuditLogs,
+	hashAuditIdentifier,
+	resetAuditSinks,
+	resetAuditWriterForTesting,
+	setAuditConfigForTesting,
+	setAuditSinks,
+} from "@fuutu/logs";
+import { runWithAuditContext } from "@fuutu/logs/server";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	logAccountDeleted,
+	logApiKeysRevoked,
+	logSessionCreated,
+	organizationAuditHooks,
+	recordAuthRequest,
+} from "../hooks/audit";
 
-const record = vi.hoisted(() => vi.fn());
+let written: AuditEvent[];
 
-vi.mock("@fuutu/logs", () => ({
-	createAuditLogger: () => ({ record }),
-}));
+beforeEach(() => {
+	written = [];
+	setAuditSinks([
+		{
+			record: async (event) => {
+				written.push(event);
+			},
+		},
+	]);
+});
 
-const { logApiKeysRevoked, logSessionCreated } = await import("../hooks/audit");
+afterEach(() => {
+	resetAuditWriterForTesting();
+	resetAuditSinks();
+	setAuditConfigForTesting(null);
+});
 
-beforeEach(() => record.mockReset());
+const events = async () => {
+	await flushAuditLogs();
+	return written;
+};
+
+/** Better Auth's APIError shape as `ctx.context.returned` carries it. */
+const apiError = (statusCode: number) => ({ statusCode, status: "ERR" });
 
 describe("logSessionCreated", () => {
 	it("records impersonation starts with the impersonating admin", async () => {
@@ -18,45 +53,48 @@ describe("logSessionCreated", () => {
 			userAgent: "UA",
 			impersonatedBy: "admin-1",
 		});
-		expect(record).toHaveBeenCalledWith(
-			expect.objectContaining({
-				userId: "user-2",
-				action: "auth.session_created",
-				metadata: { impersonatedBy: "admin-1" },
-			}),
-		);
-	});
-
-	it("keeps an impersonation start out of the customer's org log and the support IP out of the user's feed", async () => {
-		await logSessionCreated({
+		expect((await events())[0]).toMatchObject({
+			eventId: "auth.session.created",
 			userId: "user-2",
-			activeOrganizationId: "org-1",
-			ipAddress: "203.0.113.5",
-			userAgent: "UA",
-			impersonatedBy: "admin-1",
-		});
-		expect(record).toHaveBeenCalledWith({
-			userId: "user-2",
-			organizationId: null,
-			action: "auth.session_created",
-			ip: null,
-			userAgent: null,
+			impersonatorId: "admin-1",
 			metadata: { impersonatedBy: "admin-1" },
 		});
 	});
 
-	it("adds no metadata for a normal sign-in", async () => {
-		await logSessionCreated({
-			userId: "user-3",
-			activeOrganizationId: "org-1",
-		});
-		expect(record).toHaveBeenCalledWith({
-			userId: "user-3",
-			organizationId: "org-1",
-			action: "auth.session_created",
+	it("keeps an impersonation start out of the customer's org log and the support IP out of the user's feed", async () => {
+		await runWithAuditContext({ ip: "198.51.100.1", userAgent: "Admin" }, () =>
+			logSessionCreated({
+				userId: "user-2",
+				activeOrganizationId: "org-1",
+				ipAddress: "203.0.113.5",
+				userAgent: "UA",
+				impersonatedBy: "admin-1",
+			}),
+		);
+		expect((await events())[0]).toMatchObject({
+			organizationId: null,
+			scope: "user",
 			ip: null,
 			userAgent: null,
 		});
+	});
+
+	it("records a normal sign-in with its organization, IP and user agent", async () => {
+		await logSessionCreated({
+			userId: "user-3",
+			activeOrganizationId: "org-1",
+			ipAddress: "203.0.113.5",
+			userAgent: "UA",
+		});
+		const [event] = await events();
+		expect(event).toMatchObject({
+			userId: "user-3",
+			organizationId: "org-1",
+			ip: "203.0.113.5",
+			userAgent: "UA",
+			source: "auth",
+		});
+		expect(event?.metadata).toBeUndefined();
 	});
 });
 
@@ -67,10 +105,10 @@ describe("logApiKeysRevoked", () => {
 			count: 3,
 			reason: "password_reset",
 		});
-		expect(record).toHaveBeenCalledWith({
+		expect((await events())[0]).toMatchObject({
+			eventId: "api_key.revoked_by_recovery",
 			userId: "user-4",
 			organizationId: null,
-			action: "auth.api_keys_revoked",
 			metadata: { count: 3, reason: "password_reset" },
 		});
 	});
@@ -81,6 +119,198 @@ describe("logApiKeysRevoked", () => {
 			count: 0,
 			reason: "mailbox_proof",
 		});
-		expect(record).not.toHaveBeenCalled();
+		expect(await events()).toEqual([]);
+	});
+});
+
+describe("logAccountDeleted", () => {
+	it("keeps the id as actor and target, never as userId", async () => {
+		await logAccountDeleted("user-5");
+		expect((await events())[0]).toMatchObject({
+			eventId: "security.account.deleted",
+			userId: null,
+			actorId: "user-5",
+			targetType: "user",
+			targetId: "user-5",
+		});
+	});
+});
+
+describe("recordAuthRequest", () => {
+	it("records a failed sign-in with a keyed hash of the email, never the email", async () => {
+		await recordAuthRequest({
+			path: "/sign-in/email",
+			body: { email: " Alice@Example.com ", password: "nope" },
+			returned: apiError(401),
+			user: null,
+		});
+		const [event] = await events();
+		expect(event).toMatchObject({
+			eventId: "auth.sign_in.failed",
+			scope: "system",
+			outcome: "failure",
+			actorType: "anonymous",
+			metadata: {
+				method: "email",
+				reason: "invalid_credentials",
+				identifierHash: await hashAuditIdentifier("alice@example.com"),
+			},
+		});
+		expect(JSON.stringify(event)).not.toMatch(/alice|nope/i);
+	});
+
+	it("keeps no identifier when configured, and nothing when failed sign-ins are off", async () => {
+		setAuditConfigForTesting({
+			...auditConfig,
+			capture: { ...auditConfig.capture, failedSignInIdentifier: "none" },
+		});
+		await recordAuthRequest({
+			path: "/sign-in/email",
+			body: { email: "a@b.c" },
+			returned: apiError(401),
+			user: null,
+		});
+		setAuditConfigForTesting({
+			...auditConfig,
+			capture: { ...auditConfig.capture, failedSignIns: false },
+		});
+		await recordAuthRequest({
+			path: "/sign-in/email",
+			body: { email: "a@b.c" },
+			returned: apiError(401),
+			user: null,
+		});
+		const rows = await events();
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.metadata).not.toHaveProperty("identifierHash");
+	});
+
+	it("ignores rate-limited sign-ins and successful ones", async () => {
+		await recordAuthRequest({
+			path: "/sign-in/email",
+			body: { email: "a@b.c" },
+			returned: apiError(429),
+			user: null,
+		});
+		await recordAuthRequest({
+			path: "/sign-in/email",
+			body: { email: "a@b.c" },
+			returned: { token: "t", user: { id: "u1" } },
+			user: null,
+		});
+		expect(await events()).toEqual([]);
+	});
+
+	it.each([
+		["/change-password", "security.password.changed"],
+		["/two-factor/disable", "security.two_factor.disabled"],
+		["/revoke-other-sessions", "auth.session.revoked"],
+	])("records %s as %s for the signed-in user", async (path, eventId) => {
+		await recordAuthRequest({
+			path,
+			body: {},
+			returned: { status: true },
+			user: { id: "u1" },
+		});
+		expect((await events())[0]).toMatchObject({ eventId, userId: "u1" });
+	});
+
+	it("records 2FA as enabled only for a user who had none", async () => {
+		await recordAuthRequest({
+			path: "/two-factor/verify-totp",
+			body: {},
+			returned: { token: "t" },
+			user: { id: "u1", twoFactorEnabled: false },
+		});
+		await recordAuthRequest({
+			path: "/two-factor/verify-totp",
+			body: {},
+			returned: { token: "t" },
+			user: { id: "u1", twoFactorEnabled: true },
+		});
+		expect((await events()).map((e) => e.eventId)).toEqual([
+			"security.two_factor.enabled",
+		]);
+	});
+
+	it("records leaving an organization in its log", async () => {
+		await recordAuthRequest({
+			path: "/organization/leave",
+			body: { organizationId: "org-1" },
+			returned: { id: "m1" },
+			user: { id: "u1" },
+		});
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.member.left",
+			organizationId: "org-1",
+			scope: "org",
+			targetId: "u1",
+		});
+	});
+
+	it("records nothing for failed endpoints and unknown paths", async () => {
+		await recordAuthRequest({
+			path: "/change-password",
+			body: {},
+			returned: apiError(400),
+			user: { id: "u1" },
+		});
+		await recordAuthRequest({
+			path: "/get-session",
+			body: {},
+			returned: {},
+			user: { id: "u1" },
+		});
+		expect(await events()).toEqual([]);
+	});
+});
+
+describe("organizationAuditHooks", () => {
+	it("takes the actor from the request when Better Auth passes the affected member", async () => {
+		await runWithAuditContext({ userId: "owner-1", ip: "203.0.113.9" }, () =>
+			organizationAuditHooks.afterRemoveMember({
+				member: { userId: "member-1", organizationId: "org-1", role: "member" },
+			}),
+		);
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.member.removed",
+			userId: "owner-1",
+			organizationId: "org-1",
+			targetType: "user",
+			targetId: "member-1",
+			ip: "203.0.113.9",
+			metadata: { role: "member" },
+		});
+	});
+
+	it("records role changes with both roles", async () => {
+		await organizationAuditHooks.afterUpdateMemberRole({
+			member: { userId: "m1", organizationId: "org-1", role: "admin" },
+			previousRole: "member",
+		});
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.member.role_changed",
+			metadata: { fromRole: "member", toRole: "admin" },
+		});
+	});
+
+	it("records invitations by id, never the invitee's email", async () => {
+		await organizationAuditHooks.afterCreateInvitation({
+			invitation: {
+				id: "inv-1",
+				organizationId: "org-1",
+				role: "member",
+				email: "invitee@example.com",
+			} as { id: string; organizationId: string; role: string },
+			inviter: { id: "owner-1" },
+		});
+		const [event] = await events();
+		expect(event).toMatchObject({
+			eventId: "org.invitation.created",
+			userId: "owner-1",
+			targetType: "invitation",
+			targetId: "inv-1",
+		});
+		expect(JSON.stringify(event)).not.toContain("invitee@example.com");
 	});
 });

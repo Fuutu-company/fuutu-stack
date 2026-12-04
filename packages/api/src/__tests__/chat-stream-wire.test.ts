@@ -38,7 +38,8 @@ vi.mock("@fuutu/db", () => ({
 	getActiveCreditPackages: vi.fn(async () => []),
 	consumeCreditsTx: mocks.consumeCreditsTx,
 }));
-vi.mock("@fuutu/logs", () => ({
+vi.mock("@fuutu/logs", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/logs")>()),
 	createLogger: ({ scope }: { scope: string }) => ({
 		info: vi.fn(),
 		warn: vi.fn(),

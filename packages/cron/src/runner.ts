@@ -1,3 +1,4 @@
+import { audit } from "@fuutu/logs";
 import { cronConfig } from "./config";
 import { InlineJobRunner } from "./runners/inline";
 import { TriggerDevJobRunner } from "./runners/trigger-dev";
@@ -33,14 +34,40 @@ export function resolveJobRunner(): JobRunner {
  * Run a specific job by name via the active runner.
  */
 export async function runJob(name: string): Promise<CronJobResult> {
-	return resolveJobRunner().run(name);
+	const result = await resolveJobRunner().run(name);
+	await auditJobResult(name, result);
+	return result;
 }
 
 /**
  * Run all enabled jobs via the active runner.
  */
 export async function runAllJobs(): Promise<Record<string, CronJobResult>> {
-	return resolveJobRunner().runAll();
+	const results = await resolveJobRunner().runAll();
+	for (const [name, result] of Object.entries(results)) {
+		await auditJobResult(name, result);
+	}
+	return results;
+}
+
+/**
+ * A failed job leaves a `system.job.failed` row for system admins — the
+ * count of errors only; their messages stay in the server log.
+ */
+async function auditJobResult(
+	name: string,
+	result: CronJobResult,
+): Promise<void> {
+	if (result.success) return;
+	await audit
+		.record("system.job.failed", {
+			outcome: "failure",
+			source: "cron",
+			metadata: { job: name, errors: result.errors.length },
+		})
+		.catch(() => {
+			// Audit must never fail a job run.
+		});
 }
 
 /**

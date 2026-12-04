@@ -4,6 +4,7 @@ import {
 	resolvePaymentProvider,
 } from "@fuutu/payments";
 import { z } from "zod";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import {
 	denyImpersonation,
@@ -83,6 +84,12 @@ export const cancelSubscription = protectedProcedure
 			"Cancels an active subscription via the payment provider — now, or at the end of the current period with `atPeriodEnd`. A provider without a cancel at trial end (Creem) ends a trial now; `mode` in the response is the mode applied.",
 	})
 	.input(cancelSubscriptionSchema)
+	.use(
+		audited.delegated(
+			"billing.subscription.canceled",
+			"handler — the purchase's organization",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertPaymentsEnabled();
 		try {
@@ -101,6 +108,14 @@ export const cancelSubscription = protectedProcedure
 				purchase,
 			);
 			await provider.cancelSubscription(input.subscriptionId, { mode });
+			await recordAudit(context, "billing.subscription.canceled", {
+				organizationId: purchase.organizationId ?? null,
+				targetId: input.subscriptionId,
+				metadata: {
+					provider: provider.id,
+					atPeriodEnd: mode === "period_end",
+				},
+			});
 			return { success: true, mode };
 		} catch (err) {
 			throwIfPaymentsDisabled(err);

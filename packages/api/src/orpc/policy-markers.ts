@@ -4,7 +4,8 @@
  * every procedure against them. The guard middlewares mark themselves
  * (`createRateLimitMiddleware`, `denyImpersonation`, `sessionOnly`,
  * `authProcedure({ denyImpersonation, sessionOnly })`,
- * `systemAdminProcedure`); a marker never changes what a middleware does.
+ * `systemAdminProcedure`, `audited`); a marker never changes what a
+ * middleware does.
  */
 export type PolicyMarker = {
 	/** Mutations are rate-limited (`createRateLimitMiddleware`). */
@@ -15,6 +16,14 @@ export type PolicyMarker = {
 	sessionOnly?: true;
 	/** A system-admin procedure (`systemAdminProcedure`): role, ban and session re-read. */
 	systemAdmin?: true;
+	/**
+	 * Its own audit event: the id `audited(id)` records, or the id written
+	 * elsewhere (`audited.delegated` — a Better Auth hook, the handler).
+	 * The generic `api.<procedure>` row is then skipped.
+	 */
+	audit?: string;
+	/** The generic audit capture runs (`publicProcedure`). */
+	auditCapture?: true;
 };
 
 const markers = new WeakMap<object, PolicyMarker>();

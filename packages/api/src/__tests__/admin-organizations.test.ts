@@ -48,10 +48,23 @@ const audit = vi.hoisted(() => {
 	// Strict rows land in `record` too, so order assertions see every row.
 	return { record, recordStrict: vi.fn((event: unknown) => record(event)) };
 });
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => audit,
-}));
+// Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
+// the generic `api.*` capture rows are not what these tests are about.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: async (id: string, input?: object) => {
+				if (!id.startsWith("api.")) await audit.record(asRow(id, input));
+			},
+			recordStrict: (id: string, input?: object) =>
+				audit.recordStrict(asRow(id, input)),
+		},
+	};
+});
 
 // Records every rate-limit bucket checked — proves each procedure is wired
 // to its endpoint budget.

@@ -5,6 +5,7 @@ import { validateWebhookUrl } from "@fuutu/webhooks";
 import { WEBHOOK_EVENTS } from "@fuutu/webhooks/events";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
@@ -35,6 +36,15 @@ export const createWebhookProcedure = authProcedure({
 			"Creates a new webhook endpoint. The signing secret is returned only once. Requires a plan that includes webhooks.",
 	})
 	.input(createWebhookSchema)
+	.use(
+		audited<z.infer<typeof createWebhookSchema>, { id: string }>(
+			"webhook.endpoint.created",
+			{
+				target: (_, output) => output.id,
+				metadata: (input) => ({ events: input.events }),
+			},
+		),
+	)
 	.handler(async ({ input, context }) => {
 		const validation = await validateWebhookUrl(input.url);
 		if (!validation.valid) {

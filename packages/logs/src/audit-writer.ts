@@ -102,6 +102,11 @@ function state(): WriterState {
 let configOverride: AuditConfig | null = null;
 const config = () => configOverride ?? auditConfig;
 
+/** The config the writer uses — `auditConfig`, or a test override. */
+export function getActiveAuditConfig(): AuditConfig {
+	return config();
+}
+
 /** Tests only: run the writer with another config (`null` restores `auditConfig`). */
 export function setAuditConfigForTesting(next: AuditConfig | null): void {
 	configOverride = next;

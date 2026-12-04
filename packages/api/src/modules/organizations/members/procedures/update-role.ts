@@ -2,6 +2,7 @@ import { auth } from "@fuutu/auth";
 import { canChangeMemberRole, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
 import { findOrgMember } from "../find-member";
@@ -27,6 +28,12 @@ export const updateMemberRole = authProcedure({
 			"Changes a member's role. Admin role required. Can only assign at or below your own role (owner can assign owner; admin can assign admin/member). Cannot change your own role.",
 	})
 	.input(updateMemberRoleSchema)
+	.use(
+		audited.delegated(
+			"org.member.role_changed",
+			"organizationHooks (@fuutu/auth)",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		const actorRole = context.orgRole ?? "member";
 		const targetMember = await findOrgMember(

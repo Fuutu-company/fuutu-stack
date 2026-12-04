@@ -1,7 +1,5 @@
-import { createAuditLogger } from "@fuutu/logs";
+import { type AuditEventIdInput, audit } from "@fuutu/logs";
 import { getClientIp } from "../../client-ip";
-
-const audit = createAuditLogger({ scope: "admin" });
 
 /** `admin.<domain>.<verb>`, e.g. `admin.user.ban`, `admin.org.rename`. */
 export type AdminAuditAction = `admin.${string}.${string}`;
@@ -24,14 +22,17 @@ export type AdminAuditEntry = {
 /**
  * Audit row for a support action. `userId` is the acting admin and
  * `organizationId` stays null — customer org audit pages must not list
- * support actions; targets live in metadata (`listAuditLogs` timelines
- * read them). Ids only, no emails: the audit log outlives user deletion.
+ * support actions. The main target (the user, else the organization or
+ * invitation) is in `targetType`/`targetId`; all targets stay in metadata
+ * too (timelines match either). Ids only, no emails: the audit log
+ * outlives user deletion.
  */
 export async function recordAdminAction(
 	context: AdminAuditContext,
 	entry: AdminAuditEntry,
 ): Promise<void> {
-	await audit.record(toAuditEvent(context, entry));
+	const { id, input } = toAuditEvent(context, entry);
+	await audit.record(id, input);
 }
 
 /**
@@ -43,7 +44,8 @@ export async function recordAdminActionStrict(
 	context: AdminAuditContext,
 	entry: AdminAuditEntry,
 ): Promise<void> {
-	await audit.recordStrict(toAuditEvent(context, entry));
+	const { id, input } = toAuditEvent(context, entry);
+	await audit.recordStrict(id, input);
 }
 
 type AdminAuditContext = { user: { id: string }; headers: Headers };
@@ -53,13 +55,23 @@ function toAuditEvent(context: AdminAuditContext, entry: AdminAuditEntry) {
 	const metadata = Object.fromEntries(
 		Object.entries(details).filter(([, value]) => value !== undefined),
 	);
+	const target = entry.targetUserId
+		? { targetType: "user", targetId: entry.targetUserId }
+		: entry.targetOrganizationId
+			? { targetType: "organization", targetId: entry.targetOrganizationId }
+			: entry.targetInvitationId
+				? { targetType: "invitation", targetId: entry.targetInvitationId }
+				: {};
 	return {
-		action,
-		userId: actorUserId ?? context.user.id,
-		organizationId: null,
-		ip: getClientIp(context.headers),
-		userAgent: context.headers.get("user-agent"),
-		metadata,
+		id: action as AuditEventIdInput,
+		input: {
+			userId: actorUserId ?? context.user.id,
+			organizationId: null,
+			...target,
+			ip: getClientIp(context.headers),
+			userAgent: context.headers.get("user-agent"),
+			metadata,
+		},
 	};
 }
 

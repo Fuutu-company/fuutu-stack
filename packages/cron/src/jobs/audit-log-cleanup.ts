@@ -5,7 +5,12 @@ import {
 	listAuditLogOrganizationIdsBefore,
 	listExistingOrganizationIds,
 } from "@fuutu/db";
-import { auditConfig, createLogger, orgAuditRetentionDays } from "@fuutu/logs";
+import {
+	audit,
+	auditConfig,
+	createLogger,
+	orgAuditRetentionDays,
+} from "@fuutu/logs";
 import { LIMITS } from "@fuutu/payments/config";
 import { cronConfig } from "../config";
 import type { CronJob, CronJobResult } from "../types";
@@ -77,6 +82,15 @@ export const auditLogCleanupJob: CronJob = {
 			errors.push(err instanceof Error ? err.message : String(err));
 		}
 
+		// Deleting audit rows is itself on the record (system admins).
+		if (processed > 0) {
+			await audit
+				.record("system.audit_log.cleaned", {
+					source: "cron",
+					metadata: { deleted: processed },
+				})
+				.catch(() => {});
+		}
 		if (errors.length > 0) {
 			log.warn("audit-log cleanup finished with errors", {
 				processed,

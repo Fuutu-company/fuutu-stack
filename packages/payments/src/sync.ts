@@ -41,7 +41,7 @@ import {
 	updatePurchase,
 	upsertInvoiceByProviderId,
 } from "@fuutu/db";
-import { createLogger } from "@fuutu/logs";
+import { type AuditEventIdInput, audit, createLogger } from "@fuutu/logs";
 import { dispatchEvent, type WebhookEventType } from "@fuutu/webhooks";
 import { z } from "zod";
 import { getPlanSubscription, shouldSupersede } from "./billing-policy";
@@ -1280,6 +1280,7 @@ async function emitWebhookEvent(
 	organizationId: string | null,
 	payload: Record<string, unknown>,
 ): Promise<void> {
+	await recordBillingAudit(event, userId, organizationId, payload);
 	try {
 		await dispatchEvent({
 			event,
@@ -1292,6 +1293,58 @@ async function emitWebhookEvent(
 			event,
 			err: String(err),
 		});
+	}
+}
+
+/** Provider-confirmed billing changes → audit events (`billing.*`). */
+const BILLING_AUDIT_EVENTS: Partial<
+	Record<WebhookEventType, { id: AuditEventIdInput; target: string }>
+> = {
+	"invoice.paid": { id: "billing.invoice.paid", target: "purchase" },
+	"subscription.created": {
+		id: "billing.subscription.created",
+		target: "subscription",
+	},
+	// A cancel the customer asked for is `billing.subscription.canceled`
+	// from the API (actor: the user); the provider's confirmation is a
+	// state change like any other.
+	"subscription.updated": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+	"subscription.canceled": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+};
+
+/**
+ * Audit row for a billing change the provider reported. The provider is
+ * the actor; `userId` keeps the owner of a personal purchase so it shows
+ * in their own activity. Never throws.
+ */
+async function recordBillingAudit(
+	event: WebhookEventType,
+	userId: string | null,
+	organizationId: string | null,
+	payload: Record<string, unknown>,
+): Promise<void> {
+	const mapped = BILLING_AUDIT_EVENTS[event];
+	if (!mapped) return;
+	const targetId =
+		mapped.target === "purchase" ? payload.purchaseId : payload.subscriptionId;
+	try {
+		await audit.record(mapped.id, {
+			userId: organizationId ? null : userId,
+			organizationId,
+			actorType: "provider",
+			actorId: typeof payload.provider === "string" ? payload.provider : null,
+			targetType: mapped.target,
+			targetId: typeof targetId === "string" ? targetId : null,
+			metadata: { status: payload.status, provider: payload.provider },
+		});
+	} catch {
+		// Audit must never fail a billing sync.
 	}
 }
 

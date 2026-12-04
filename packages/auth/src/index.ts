@@ -27,7 +27,12 @@ import {
 	persistActiveOrganizationChange,
 	restoreActiveOrganization,
 } from "./hooks/active-organization";
-import { logSessionCreated, logSignUp } from "./hooks/audit";
+import {
+	logAccountDeleted,
+	logSessionCreated,
+	logSignUp,
+	organizationAuditHooks,
+} from "./hooks/audit";
 import { syncSeatsForOrganization } from "./hooks/payments-sync";
 import {
 	assertInviteSeatAvailable,
@@ -353,7 +358,12 @@ const authOptions = {
 					}
 				},
 			},
-			delete: securityDatabaseHooks.user.delete,
+			delete: {
+				...securityDatabaseHooks.user.delete,
+				after: async (user) => {
+					await logAccountDeleted(user.id);
+				},
+			},
 			update: securityDatabaseHooks.user.update,
 		},
 		account: securityDatabaseHooks.account,
@@ -466,14 +476,21 @@ const authOptions = {
 							beforeAcceptInvitation: async ({ invitation }) => {
 								await assertSeatAvailable(invitation.organizationId);
 							},
-							afterAddMember: async ({ member }) => {
+							// Audit rows for every member action (hooks/audit.ts); the
+							// hooks below that share a name call them first.
+							...organizationAuditHooks,
+							afterAddMember: async (data) => {
+								const { member } = data;
+								await organizationAuditHooks.afterAddMember(data);
 								await syncSeatsForOrganization(member.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
 									member.organizationId,
 								);
 							},
-							afterAcceptInvitation: async ({ invitation, member }) => {
+							afterAcceptInvitation: async (data) => {
+								const { invitation, member } = data;
+								await organizationAuditHooks.afterAcceptInvitation(data);
 								await syncSeatsForOrganization(invitation.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
@@ -482,8 +499,13 @@ const authOptions = {
 							},
 							// Last owner and API-key revocation (security/index.ts).
 							...securityOrganizationHooks,
-							afterRemoveMember: async ({ member }) => {
-								await syncSeatsForOrganization(member.organizationId);
+							afterUpdateMemberRole: async (data) => {
+								await organizationAuditHooks.afterUpdateMemberRole(data);
+								await securityOrganizationHooks.afterUpdateMemberRole(data);
+							},
+							afterRemoveMember: async (data) => {
+								await organizationAuditHooks.afterRemoveMember(data);
+								await syncSeatsForOrganization(data.member.organizationId);
 							},
 							beforeDeleteOrganization: async ({ organization }) => {
 								// A subscription that cannot be cancelled aborts the delete.

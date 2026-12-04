@@ -13,6 +13,10 @@ import { runAllJobs, runJob } from "@fuutu/cron";
 import { env } from "@fuutu/env/saas";
 import { checkLicense, getLicenseMode } from "@fuutu/license";
 import { createLogger } from "@fuutu/logs";
+import {
+	type AuditRequestContext,
+	runWithAuditContext,
+} from "@fuutu/logs/server";
 import { handlePaymentsWebhook } from "@fuutu/payments";
 import { pingTelemetry } from "@fuutu/telemetry";
 import { defaultRateLimitStore } from "@fuutu/utils/rate-limit";
@@ -70,6 +74,15 @@ void checkLicense();
 // telemetry endpoint with kit identity and license fingerprint.
 void pingTelemetry();
 
+/** Which entry point an audit event came through. */
+function auditSourceOf(path: string): AuditRequestContext["source"] {
+	if (path.startsWith("/api/auth/")) return "auth";
+	if (path.startsWith("/api/mcp")) return "mcp";
+	if (path.startsWith("/api/webhooks/")) return "webhook";
+	if (path.startsWith("/api/cron")) return "cron";
+	return "api";
+}
+
 const base = new Hono<{
 	Variables: { evlogWideEvent: boolean };
 }>()
@@ -90,6 +103,20 @@ const base = new Hono<{
 		const duration = Math.round(performance.now() - start);
 		log.info("request", { method, path, status, duration });
 	})
+	// Audit context for everything this request records: IP, user agent,
+	// source and a request id (`@fuutu/logs/server`); the oRPC capture adds
+	// the authenticated caller (orpc/middleware/audit.ts).
+	.use("*", (c, next) =>
+		runWithAuditContext(
+			{
+				ip: getClientIp(c.req.raw.headers),
+				userAgent: c.req.header("user-agent") ?? null,
+				source: auditSourceOf(c.req.path),
+				requestId: crypto.randomUUID(),
+			},
+			next,
+		),
+	)
 	// Surface the kit fingerprint on every API response so ops,
 	// support and license-compliance tooling can verify the running kit
 	// without parsing internal endpoints. Removing this header is a

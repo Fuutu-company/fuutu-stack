@@ -7,6 +7,7 @@ import { getPlanSubscription, resolvePaymentProvider } from "@fuutu/payments";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import {
@@ -71,6 +72,7 @@ export const createBillingPortal = authProcedure({
 		description: "Creates a customer portal URL for managing billing.",
 	})
 	.input(portalSchema)
+	.use(audited("billing.portal.opened"))
 	.handler(async ({ input, context }) => {
 		let customerId: string | undefined;
 		if (input.organizationId) {

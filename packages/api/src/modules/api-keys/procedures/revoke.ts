@@ -2,6 +2,7 @@ import { getApiKey, revokeApiKey } from "@fuutu/db";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import {
 	denyImpersonation,
@@ -29,6 +30,7 @@ export const revokeApiKeyProcedure = permissionProcedure(
 			"Revokes an API key. Personal keys can only be revoked by the owner. Org keys: an org admin or owner may revoke any key of the organization, a member only the keys they created.",
 	})
 	.input(apiKeyIdSchema)
+	.use(audited.delegated("api_key.revoked", "handler — the key's organization"))
 	.handler(async ({ input, context }) => {
 		const key = await getApiKey(input.id);
 		if (!key) {
@@ -46,6 +48,10 @@ export const revokeApiKeyProcedure = permissionProcedure(
 			if (!result) {
 				throw new ORPCError("NOT_FOUND", { message: "API key not found" });
 			}
+			await recordAudit(context, "api_key.revoked", {
+				organizationId: key.organizationId,
+				targetId: key.id,
+			});
 			return { success: true };
 		}
 		if (key.userId !== context.user.id) {
@@ -55,5 +61,6 @@ export const revokeApiKeyProcedure = permissionProcedure(
 		if (!result) {
 			throw new ORPCError("NOT_FOUND", { message: "API key not found" });
 		}
+		await recordAudit(context, "api_key.revoked", { targetId: key.id });
 		return { success: true };
 	});

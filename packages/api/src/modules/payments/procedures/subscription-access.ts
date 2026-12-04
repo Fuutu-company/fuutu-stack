@@ -26,7 +26,11 @@ export async function requireSubscriptionAccess(
 	subscriptionId: string,
 	userId: string,
 	access: OrgAccessContext,
-): Promise<{ status: string; currentPeriodEnd: Date | null }> {
+): Promise<{
+	status: string;
+	currentPeriodEnd: Date | null;
+	organizationId: string | null;
+}> {
 	const purchase = await getPurchaseByProviderSubscriptionId(
 		provider.id,
 		subscriptionId,

@@ -26,10 +26,12 @@ const retention = vi.hoisted(() => ({
 	shortDays: 30,
 	piiDays: null as number | null,
 }));
+const auditRecord = vi.hoisted(() => vi.fn());
 vi.mock("@fuutu/logs", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/logs")>();
 	return {
 		...actual,
+		audit: { ...actual.audit, record: auditRecord },
 		auditConfig: { ...actual.auditConfig, retention },
 		orgAuditRetentionDays: (limit: number | false | "unlimited") =>
 			actual.orgAuditRetentionDays(limit, retention),
@@ -83,6 +85,7 @@ beforeEach(() => {
 		);
 	planOf.clear();
 	retention.piiDays = null;
+	auditRecord.mockReset().mockResolvedValue(undefined);
 });
 
 describe("auditLogCleanupJob", () => {
@@ -90,6 +93,21 @@ describe("auditLogCleanupJob", () => {
 		const result = await auditLogCleanupJob.run();
 		expect(deleteExpiredAuditLogs).toHaveBeenCalledTimes(1);
 		expect(result.success).toBe(true);
+	});
+
+	it("records how many rows it deleted (system log)", async () => {
+		const result = await auditLogCleanupJob.run();
+		expect(auditRecord).toHaveBeenCalledWith("system.audit_log.cleaned", {
+			source: "cron",
+			metadata: { deleted: result.processed },
+		});
+	});
+
+	it("records nothing when nothing was deleted", async () => {
+		vi.mocked(deleteAuditLogsBefore).mockResolvedValue({ count: 0 });
+		vi.mocked(deleteExpiredAuditLogs).mockResolvedValue({ count: 0 });
+		await auditLogCleanupJob.run();
+		expect(auditRecord).not.toHaveBeenCalled();
 	});
 
 	it("applies systemDays and userDays to rows without an organization and without expiry", async () => {

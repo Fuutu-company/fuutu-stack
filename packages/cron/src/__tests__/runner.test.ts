@@ -53,6 +53,7 @@ vi.mock("@fuutu/telemetry", () => ({
 }));
 
 import { claimCronJobRun, getCronJobRun, recordCronJobRun } from "@fuutu/db";
+import { audit } from "@fuutu/logs";
 import { processPendingDeliveries } from "@fuutu/webhooks";
 import { cronConfig } from "../config";
 import { listJobs, runAllJobs, runJob } from "../runner";
@@ -94,6 +95,20 @@ describe("runJob", () => {
 		const result = await runJob("nonexistent");
 		expect(result.success).toBe(false);
 		expect(result.errors).toContain('unknown job "nonexistent"');
+	});
+
+	it("leaves a system audit row for a failed job — the error count, not the messages", async () => {
+		const record = vi.spyOn(audit, "record").mockResolvedValue(undefined);
+		await runJob("nonexistent");
+		expect(record).toHaveBeenCalledWith("system.job.failed", {
+			outcome: "failure",
+			source: "cron",
+			metadata: { job: "nonexistent", errors: 1 },
+		});
+		record.mockClear();
+		await runJob("webhook-retry");
+		expect(record).not.toHaveBeenCalled();
+		record.mockRestore();
 	});
 
 	it("reports failure when force-running a disabled job", async () => {
