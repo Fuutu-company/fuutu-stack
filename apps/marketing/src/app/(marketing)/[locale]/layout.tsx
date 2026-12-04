@@ -6,6 +6,7 @@ import { i18nConfig } from "@fuutu/i18n/config";
 import { legalPageUrl } from "@fuutu/utils/legal-links";
 import { MarketingFooter } from "@marketing/components/footer";
 import { MarketingNavbar } from "@marketing/components/navbar";
+import { HtmlLocaleSync } from "@shared/components";
 import { Providers } from "@shared/providers";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
@@ -42,6 +43,7 @@ export default async function MarketingLayout({
 
 	return (
 		<NextIntlClientProvider locale={locale} messages={messages}>
+			<HtmlLocaleSync />
 			<Providers>
 				<div className="flex min-h-screen flex-col">
 					<MarketingNavbar />
