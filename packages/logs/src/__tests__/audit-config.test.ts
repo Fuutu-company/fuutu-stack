@@ -12,8 +12,27 @@ const retention = {
 };
 
 describe("orgAuditRetentionDays", () => {
-	it("keeps a plan's finite days", () => {
-		expect(orgAuditRetentionDays(90, retention)).toBe(90);
+	it("never stores less than systemDays, whatever the plan shows", () => {
+		expect(orgAuditRetentionDays(90, retention)).toBe(365);
+		expect(orgAuditRetentionDays(400, retention)).toBe(400);
+	});
+
+	/**
+	 * Regression: a downgrade (Enterprise → Pro) or a past_due org (resolved
+	 * to a plan without audit logs) shrank the storage window to the new
+	 * plan's 30 days, so the next cleanup deleted the org's history for
+	 * good. The plan only limits what the org can SEE.
+	 */
+	it("keeps history on downgrade or past_due — storage is max(plan, systemDays)", () => {
+		expect(orgAuditRetentionDays(30, retention)).toBe(365);
+		expect(orgAuditRetentionDays(false, retention)).toBe(365);
+		expect(orgAuditVisibleDays(30, retention)).toBe(30);
+	});
+
+	it("keeps forever when systemDays is null", () => {
+		expect(
+			orgAuditRetentionDays(30, { ...retention, systemDays: null }),
+		).toBeNull();
 	});
 
 	it('caps "unlimited" at unlimitedCapDays', () => {
@@ -29,8 +48,10 @@ describe("orgAuditRetentionDays", () => {
 		).toBeNull();
 	});
 
-	it("uses orgFallbackDays for plans without audit logs", () => {
-		expect(orgAuditRetentionDays(false, retention)).toBe(30);
+	it("uses orgFallbackDays for plans without audit logs when it is longer", () => {
+		expect(
+			orgAuditRetentionDays(false, { ...retention, orgFallbackDays: 500 }),
+		).toBe(500);
 	});
 
 	it("defaults: unlimited capped at 730 days, system rows 365 days", () => {
@@ -44,8 +65,14 @@ describe("orgAuditVisibleDays", () => {
 		expect(orgAuditVisibleDays(false, retention)).toBe(false);
 	});
 
-	it("shows the retained window otherwise", () => {
+	it("shows the plan's window, not the storage window", () => {
 		expect(orgAuditVisibleDays(30, retention)).toBe(30);
 		expect(orgAuditVisibleDays("unlimited", retention)).toBe(730);
+		expect(
+			orgAuditVisibleDays("unlimited", {
+				...retention,
+				unlimitedCapDays: null,
+			}),
+		).toBeNull();
 	});
 });

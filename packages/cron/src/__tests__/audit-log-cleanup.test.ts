@@ -73,19 +73,28 @@ describe("auditLogCleanupJob", () => {
 
 		expect(result.success).toBe(true);
 		expectDaysAgo(cutoffFor(null), 365);
-		expectDaysAgo(cutoffFor("org-pro"), 30);
+		// Storage never drops below systemDays; the plan only limits visibility.
+		expectDaysAgo(cutoffFor("org-pro"), 365);
 		// "unlimited" is capped at 730 days (auditConfig.retention.unlimitedCapDays).
 		expectDaysAgo(cutoffFor("org-ent"), 730);
 		expect(result.processed).toBe(3);
 	});
 
-	it("keeps rows of plans without audit logs for the fallback window", async () => {
-		planOf.set("org-free", false);
+	/**
+	 * Regression: after a downgrade to Pro (30 days) or while past_due
+	 * (resolved to a plan without audit logs), the job deleted everything
+	 * older than 30 days — the org lost its history for good.
+	 */
+	it("keeps a downgraded or past_due org's history for systemDays", async () => {
+		planOf.set("org-downgraded", 30);
+		planOf.set("org-past-due", false);
 		vi.mocked(listAuditLogOrganizationIdsBefore).mockResolvedValue([
-			"org-free",
+			"org-downgraded",
+			"org-past-due",
 		]);
 		await auditLogCleanupJob.run();
-		expectDaysAgo(cutoffFor("org-free"), 30);
+		expectDaysAgo(cutoffFor("org-downgraded"), 365);
+		expectDaysAgo(cutoffFor("org-past-due"), 365);
 	});
 
 	it("only looks at orgs whose rows are older than the shortest retention", async () => {
@@ -94,8 +103,8 @@ describe("auditLogCleanupJob", () => {
 		await auditLogCleanupJob.run();
 		const cutoff = vi.mocked(listAuditLogOrganizationIdsBefore).mock
 			.calls[0]?.[0];
-		// The shortest possible window: orgFallbackDays (30).
-		expectDaysAgo(cutoff, 30);
+		// The shortest possible storage window: systemDays (365).
+		expectDaysAgo(cutoff, 365);
 	});
 
 	it("reports an org it cannot resolve and continues with the rest", async () => {
@@ -107,7 +116,7 @@ describe("auditLogCleanupJob", () => {
 		const result = await auditLogCleanupJob.run();
 		expect(result.success).toBe(false);
 		expect(result.errors).toEqual([expect.stringContaining("org-missing")]);
-		expectDaysAgo(cutoffFor("org-ok"), 30);
+		expectDaysAgo(cutoffFor("org-ok"), 365);
 	});
 
 	it("returns failure when the delete fails", async () => {

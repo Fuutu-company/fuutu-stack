@@ -16,10 +16,11 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
  * Delete expired audit rows, per scope:
  * - rows without an organization (sign-ups, support actions, user events):
  *   `auditConfig.retention.systemDays`;
- * - organization rows: the org's own plan (`auditLogDays` of its
- *   entitlement, so custom entitlement resolvers apply) — `"unlimited"`
- *   capped at `retention.unlimitedCapDays`, `false` kept for
- *   `retention.orgFallbackDays`.
+ * - organization rows: max(the org's plan window, `systemDays`) — the plan
+ *   (`auditLogDays` of its entitlement, so custom resolvers apply) only
+ *   limits what the org sees; a downgrade or past_due never deletes
+ *   history earlier. `"unlimited"` is capped at `retention.unlimitedCapDays`,
+ *   `false` uses `retention.orgFallbackDays`.
  *
  * `null` in a retention setting means "keep forever" for that scope. Only
  * organizations with rows older than the shortest possible window are
