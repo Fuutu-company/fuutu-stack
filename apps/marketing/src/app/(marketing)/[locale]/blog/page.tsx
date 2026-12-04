@@ -1,10 +1,12 @@
 import { posts } from "@fuutu/content";
 import { Card } from "@fuutu/ui";
+import { cn } from "@fuutu/utils/cn";
 import { PageIntro } from "@shared/components/page-intro";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { appMarketing } from "@/app-marketing";
 import { pageMetadata, withAppMetadata } from "@/lib/page-metadata";
+import { PostCoverImage } from "@/modules/marketing/blog/post-cover-image";
 import { Link } from "@/navigation";
 
 interface BlogPageProps {
@@ -48,9 +50,23 @@ export default async function BlogPage({ params }: BlogPageProps) {
 							...(post.frontmatter.authors ?? []),
 							...(post.frontmatter.tags ?? []).map((tag) => `#${tag}`),
 						];
+						const { cover } = post.frontmatter;
 						return (
 							<li key={post.slug}>
-								<Card className="relative gap-3 px-6 py-6 transition-shadow duration-150 focus-within:shadow-md hover:shadow-md motion-reduce:transition-none md:px-8 md:py-7">
+								<Card
+									className={cn(
+										"relative gap-3 px-6 py-6 transition-shadow duration-150 focus-within:shadow-md hover:shadow-md motion-reduce:transition-none md:px-8 md:py-7",
+										cover && "pt-0 md:pt-0",
+									)}
+								>
+									{cover ? (
+										<PostCoverImage
+											cover={cover}
+											locale={locale}
+											sizes="(min-width: 768px) 720px, calc(100vw - 2rem)"
+											className="-mx-6 mb-3 rounded-t-2xl md:-mx-8"
+										/>
+									) : null}
 									<p className="text-muted-foreground text-sm">
 										<time dateTime={post.frontmatter.publishedAt}>
 											{dateFormat.format(

@@ -22,6 +22,7 @@ import PrivacyEn, {
 import TermsDe, { frontmatter as termsDeFrontmatter } from "./legal/terms.de";
 import TermsEn, { frontmatter as termsEnFrontmatter } from "./legal/terms.en";
 import { legalDocumentFrontmatterSchema } from "./legal-frontmatter";
+import type { PostCover } from "./post-cover";
 import { postFrontmatterSchema } from "./post-frontmatter";
 import WelcomePost, {
 	frontmatter as welcomeFrontmatter,
@@ -52,6 +53,8 @@ export interface PostFrontmatter {
 	draft?: boolean;
 	authors?: string[];
 	tags?: string[];
+	/** Optional cover image — see `PostCover`. */
+	cover?: PostCover;
 }
 
 export {
@@ -88,6 +91,11 @@ export interface LegalDocument {
 }
 
 export { legalDocumentFrontmatterSchema } from "./legal-frontmatter";
+export {
+	getPostCoverAlt,
+	type PostCover,
+	postCoverSchema,
+} from "./post-cover";
 export { postFrontmatterSchema } from "./post-frontmatter";
 
 function resolveBody(

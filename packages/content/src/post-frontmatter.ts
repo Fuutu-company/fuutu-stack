@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isoDate } from "./iso-date";
+import { postCoverSchema } from "./post-cover";
 
 export const postFrontmatterSchema = z.object({
 	title: z.string().min(1),
@@ -8,4 +9,5 @@ export const postFrontmatterSchema = z.object({
 	draft: z.boolean().optional(),
 	authors: z.array(z.string()).optional(),
 	tags: z.array(z.string()).optional(),
+	cover: postCoverSchema.optional(),
 });
