@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@ai-sdk/react": "catalog:",
 		"@base-ui/react": "catalog:",
+		"@fuutu/ai": "workspace:*",
 		"@fuutu/analytics": "workspace:*",
 		"@fuutu/api": "workspace:*",
 		"@fuutu/auth": "workspace:*",
@@ -34,6 +35,7 @@
 		"@radix-ui/react-label": "catalog:",
 		"@radix-ui/react-separator": "catalog:",
 		"@radix-ui/react-slot": "catalog:",
+		"@streamdown/code": "^2.0.1",
 		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-query": "catalog:",
 		"ai": "catalog:",
@@ -50,8 +52,11 @@
 		"qrcode.react": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
+		"shiki": "^4.6.0",
 		"sonner": "catalog:",
+		"streamdown": "^2.8.1",
 		"tailwind-merge": "catalog:",
+		"use-stick-to-bottom": "^1.1.6",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

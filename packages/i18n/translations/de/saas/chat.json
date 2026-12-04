@@ -30,6 +30,111 @@
 		"deleteConversationAria": "Konversation löschen",
 		"sendError": "Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.",
 		"deleteError": "Konversation konnte nicht gelöscht werden. Bitte erneut versuchen.",
-		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten."
+		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten.",
+		"history": {
+			"title": "Chats",
+			"show": "Chatverlauf einblenden",
+			"hide": "Chatverlauf ausblenden",
+			"today": "Heute",
+			"yesterday": "Gestern",
+			"earlier": "Früher",
+			"actions": "Chat-Aktionen"
+		},
+		"emptyState": {
+			"title": "Wie kann ich helfen?",
+			"description": "Frag einfach. Antworten kommen live mit Formatierung, Code und Tools."
+		},
+		"suggestions": {
+			"label": "Vorschläge",
+			"code": "Schreib eine TypeScript-Funktion, die einen Callback debounced",
+			"explain": "Erklär den Unterschied zwischen OAuth und OpenID Connect",
+			"time": "Wie spät ist es? Nutze das Uhrzeit-Tool.",
+			"rename": "Diesen Chat umbenennen in Produktideen"
+		},
+		"composer": {
+			"placeholder": "Nachricht an den Assistenten…",
+			"submit": "Nachricht senden",
+			"stop": "Antwort stoppen",
+			"attach": "Fotos oder Dateien hinzufügen",
+			"fileInput": "Dateien hochladen",
+			"removeAttachment": "{name} entfernen",
+			"model": "Modell",
+			"disclaimer": "KI kann Fehler machen. Prüfe wichtige Informationen.",
+			"shortcuts": "Enter zum Senden · Umschalt + Enter für eine neue Zeile",
+			"errors": {
+				"accept": "Dieser Dateityp wird nicht unterstützt.",
+				"max_file_size": "Die Datei ist zu groß (max. {size}).",
+				"max_files": "Zu viele Dateien – einige wurden nicht hinzugefügt."
+			}
+		},
+		"message": {
+			"copy": "Kopieren",
+			"copied": "In die Zwischenablage kopiert",
+			"regenerate": "Neu generieren",
+			"edit": "Nachricht bearbeiten",
+			"saveEdit": "Senden",
+			"cancelEdit": "Abbrechen",
+			"editLabel": "Nachricht bearbeiten",
+			"attachment": "Anhang"
+		},
+		"reasoning": {
+			"thinking": "Denkt nach…",
+			"thoughtBriefly": "Kurz nachgedacht",
+			"thoughtFor": "{seconds, plural, one {# Sekunde} other {# Sekunden}} nachgedacht"
+		},
+		"tool": {
+			"parameters": "Parameter",
+			"result": "Ergebnis",
+			"error": "Fehler",
+			"status": {
+				"approval-requested": "Wartet auf Freigabe",
+				"approval-responded": "Beantwortet",
+				"input-available": "Läuft",
+				"input-streaming": "Wird vorbereitet",
+				"output-available": "Erledigt",
+				"output-denied": "Abgelehnt",
+				"output-error": "Fehler"
+			},
+			"approvalTitle": "Der Assistent möchte „{tool}“ ausführen. Erlauben?",
+			"approve": "Erlauben",
+			"deny": "Ablehnen",
+			"approved": "Du hast diese Aktion erlaubt.",
+			"denied": "Du hast diese Aktion abgelehnt.",
+			"names": {
+				"getCurrentTime": "Aktuelle Uhrzeit",
+				"renameConversation": "Unterhaltung umbenennen"
+			}
+		},
+		"errors": {
+			"generic": "Beim Antworten ist etwas schiefgelaufen.",
+			"retry": "Erneut versuchen",
+			"creditsTitle": "Deine KI-Credits sind aufgebraucht",
+			"creditsAction": "Credits aufladen",
+			"conflict": "Diese Unterhaltung kann nicht fortgesetzt werden. Starte eine neue.",
+			"dismiss": "Schließen"
+		},
+		"scrollToBottom": "Zur neuesten Nachricht",
+		"loadingMessages": "Nachrichten werden geladen…",
+		"markdown": {
+			"close": "Schließen",
+			"copied": "Kopiert",
+			"copyCode": "Code kopieren",
+			"copyLink": "Link kopieren",
+			"copyTable": "Tabelle kopieren",
+			"copyTableAsCsv": "Tabelle als CSV kopieren",
+			"copyTableAsMarkdown": "Tabelle als Markdown kopieren",
+			"copyTableAsTsv": "Tabelle als TSV kopieren",
+			"downloadFile": "Datei herunterladen",
+			"downloadImage": "Bild herunterladen",
+			"downloadTable": "Tabelle herunterladen",
+			"downloadTableAsCsv": "Tabelle als CSV herunterladen",
+			"downloadTableAsMarkdown": "Tabelle als Markdown herunterladen",
+			"exitFullscreen": "Vollbild beenden",
+			"externalLinkWarning": "Du verlässt diese Seite und öffnest eine externe Website.",
+			"imageNotAvailable": "Bild nicht verfügbar",
+			"openExternalLink": "Externen Link öffnen?",
+			"openLink": "Link öffnen",
+			"viewFullscreen": "Vollbild anzeigen"
+		}
 	}
 }

@@ -1,144 +1,138 @@
 "use client";
 
-import { ChatMessageInput } from "@app/chat/components/chat-message-input";
-import { ChatMessageList } from "@app/chat/components/chat-message-list";
-import { ChatSidebar } from "@app/chat/components/chat-sidebar";
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
 	Button,
-	Card,
+	cn,
 	Sheet,
 	SheetContent,
 	SheetTitle,
-	SheetTrigger,
+	Skeleton,
 } from "@fuutu/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Plus } from "lucide-react";
+import { PanelLeft, SquarePen } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { isAiCreditsExhausted } from "@/lib/api-error";
+import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { client, orpc } from "@/utils/orpc";
+import { toUIMessages } from "../lib/to-ui-messages";
+import { ChatHistory } from "./chat-history";
+import { ChatThread } from "./chat-thread";
+import type { ChatSettings } from "./chat-types";
 
 const log = createLogger({ scope: "chat-layout" });
 
-/** Text chunks as UTF-8 bytes; cancelling the stream stops the iterator. */
-function textByteStream(
-	chunks: AsyncIteratorObject<string, unknown, unknown>,
-): ReadableStream<Uint8Array> {
-	const encoder = new TextEncoder();
-	return new ReadableStream<Uint8Array>({
-		async pull(controller) {
-			const { done, value } = await chunks.next();
-			if (done) controller.close();
-			else controller.enqueue(encoder.encode(value));
-		},
-		async cancel() {
-			await chunks.return?.();
-		},
-	});
-}
+const HISTORY_OPEN_KEY = "fuutu.chat.history-open";
+/** Messages loaded when a conversation opens (the API's page cap). */
+const MESSAGE_PAGE = 100;
 
-type Conversation = {
-	id: string;
-	title: string;
-	updatedAt: string | Date;
+const fullOrgSchema = z.object({ id: z.string() });
+
+type ChatLayoutProps = {
+	slug?: string;
+	settings: ChatSettings;
 };
 
-type Message = {
-	id: string;
-	role: string;
-	content: string;
-	createdAt: string | Date;
-};
-
-type Org = {
-	id: string;
-};
-
-const fullOrgSchema = z.object({
-	id: z.string(),
-	name: z.string(),
-	slug: z.string(),
-});
-
-export function ChatLayout({ slug }: { slug?: string } = {}) {
+/**
+ * The AI chat: full height inside the app shell, conversation history on
+ * the left (a sheet on phones), the thread with a centred composer. The
+ * open conversation is in the URL (`?c=<id>`) so a reload keeps it.
+ */
+export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	const t = useTranslations("chat");
 	const queryClient = useQueryClient();
-	// Unscoped route: the session's active org. Read from the (shared)
-	// session instead of useActiveOrganization(), which refetches
-	// get-full-organization on every mount — only the id is needed.
-	const { data: session } = authClient.useSession();
-	const activeOrgId = (
-		session?.session as { activeOrganizationId?: string | null } | undefined
-	)?.activeOrganizationId;
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+
+	// Personal route (no `slug`): the user's own chat on personal credits.
+	// Org route: the org in the URL — never the session's active org, so a
+	// stale one cannot turn the personal chat into an org chat.
 	const parsedOrg = fullOrgSchema.safeParse(useFullOrganization(slug).data);
-	const orgBySlug = parsedOrg.success ? parsedOrg.data : null;
+	const organizationId = slug && parsedOrg.success ? parsedOrg.data.id : null;
+	// Org route: nothing loads or is created until the org has resolved —
+	// otherwise the first requests would run in the personal scope.
+	const scopeReady = !slug || organizationId !== null;
 
-	const org: Org | null = slug
-		? orgBySlug
-		: activeOrgId
-			? { id: activeOrgId }
-			: null;
-	const organizationId = org?.id ?? null;
+	const activeId = searchParams.get("c");
+	const [historyOpen, setHistoryOpen] = useState(true);
+	const [sheetOpen, setSheetOpen] = useState(false);
+	const [pending, setPending] = useState<{
+		id: string;
+		message: PromptInputMessage;
+	} | null>(null);
 
-	const [activeConversationId, setActiveConversationId] = useState<
-		string | null
-	>(null);
-	const [listOpen, setListOpen] = useState(false);
-	const [stream, setStream] = useState<ReadableStream<Uint8Array> | null>(null);
-	const [messages, setMessages] = useState<Message[]>([]);
-	const loadedConversationRef = useRef<string | null>(null);
+	useEffect(() => {
+		try {
+			setHistoryOpen(window.localStorage.getItem(HISTORY_OPEN_KEY) !== "0");
+		} catch {
+			// Storage unavailable — keep the default.
+		}
+	}, []);
 
-	const conversationsInput = useMemo(
+	const toggleHistory = useCallback(() => {
+		setHistoryOpen((open) => {
+			try {
+				window.localStorage.setItem(HISTORY_OPEN_KEY, open ? "0" : "1");
+			} catch {
+				// Storage unavailable — the choice lasts this visit.
+			}
+			return !open;
+		});
+	}, []);
+
+	// The History API (not the router): Next keeps `useSearchParams` in
+	// sync without re-rendering the page on the server.
+	const setActive = useCallback(
+		(id: string | null) => {
+			const params = new URLSearchParams(searchParams.toString());
+			if (id) params.set("c", id);
+			else params.delete("c");
+			const query = params.toString();
+			window.history.pushState(
+				null,
+				"",
+				query ? `${pathname}?${query}` : pathname,
+			);
+			setSheetOpen(false);
+		},
+		[pathname, searchParams],
+	);
+
+	const listInput = useMemo(
 		() => (organizationId ? { organizationId } : {}),
 		[organizationId],
 	);
+	const listKey = orpc.chat.conversations.list.key({ input: listInput });
 
-	const { data: conversationsData, isPending: conversationsLoading } = useQuery(
-		orpc.chat.conversations.list.queryOptions({
-			input: conversationsInput,
+	const conversationsQuery = useQuery({
+		...orpc.chat.conversations.list.queryOptions({ input: listInput }),
+		enabled: scopeReady,
+	});
+	const conversations = conversationsQuery.data?.items ?? [];
+
+	const messagesQuery = useQuery({
+		...orpc.chat.messages.list.queryOptions({
+			input: { conversationId: activeId ?? "", limit: MESSAGE_PAGE },
 		}),
-	);
+		enabled: Boolean(activeId) && pending?.id !== activeId,
+		staleTime: Number.POSITIVE_INFINITY,
+		refetchOnWindowFocus: false,
+	});
 
-	const conversations: Conversation[] = conversationsData?.items ?? [];
+	const refreshList = useCallback(() => {
+		void queryClient.invalidateQueries({ queryKey: listKey });
+	}, [queryClient, listKey]);
 
-	const { data: messagesData } = useQuery(
-		orpc.chat.messages.list.queryOptions({
-			input: { conversationId: activeConversationId ?? "" },
-			enabled: !!activeConversationId,
-		}),
-	);
-
-	useEffect(() => {
-		const items = messagesData?.items;
-		if (
-			items &&
-			activeConversationId &&
-			loadedConversationRef.current !== activeConversationId
-		) {
-			loadedConversationRef.current = activeConversationId;
-			setMessages(items);
-		}
-	}, [messagesData, activeConversationId]);
-
-	const createConversationMutation = useMutation({
+	const createConversation = useMutation({
 		mutationFn: async () => {
+			if (!scopeReady) throw new Error("organization not loaded");
 			return client.chat.conversations.create(
 				organizationId ? { organizationId } : {},
 			);
-		},
-		onSuccess: (conv) => {
-			queryClient.invalidateQueries({
-				queryKey: orpc.chat.conversations.list.key({
-					input: conversationsInput,
-				}),
-			});
-			setActiveConversationId(conv.id);
-			setMessages([]);
 		},
 		onError: (error) => {
 			log.error("create conversation failed", { error });
@@ -146,20 +140,17 @@ export function ChatLayout({ slug }: { slug?: string } = {}) {
 		},
 	});
 
-	const deleteConversationMutation = useMutation({
-		mutationFn: async (id: string) => {
-			return client.chat.conversations.delete({ conversationId: id });
-		},
-		onSuccess: (_data, deletedId) => {
-			queryClient.invalidateQueries({
-				queryKey: orpc.chat.conversations.list.key({
-					input: conversationsInput,
+	const deleteConversation = useMutation({
+		mutationFn: (id: string) =>
+			client.chat.conversations.delete({ conversationId: id }),
+		onSuccess: (_data, id) => {
+			refreshList();
+			queryClient.removeQueries({
+				queryKey: orpc.chat.messages.list.key({
+					input: { conversationId: id, limit: MESSAGE_PAGE },
 				}),
 			});
-			if (activeConversationId === deletedId) {
-				setActiveConversationId(null);
-				setMessages([]);
-			}
+			if (activeId === id) setActive(null);
 			toast.success(t("conversationDeleted"));
 		},
 		onError: (error) => {
@@ -168,151 +159,137 @@ export function ChatLayout({ slug }: { slug?: string } = {}) {
 		},
 	});
 
-	const sendMessageMutation = useMutation({
-		mutationFn: async (content: string) => {
-			if (!activeConversationId) return null;
-			// oRPC streams the reply as an event iterator of text chunks;
-			// ChatStreamingText reads it as a byte stream.
-			const chunks = await client.chat.messages.stream({
-				conversationId: activeConversationId,
-				content,
-			});
-			return textByteStream(chunks);
-		},
-		onSuccess: (body) => {
-			if (body) {
-				setStream(body);
-			}
-		},
-		onError: (error) => {
-			log.error("send message failed", { error });
-			toast.error(
-				isAiCreditsExhausted(error) ? t("creditsExhausted") : t("sendError"),
-			);
-		},
-	});
-
-	const handleStreamComplete = useCallback(
-		(fullText: string, error?: unknown) => {
-			setStream(null);
-			// A failed stream keeps its partial text (the server saved it too)
-			// but must not pass for a complete answer.
-			if (error) toast.error(t("sendError"));
-			if (activeConversationId && fullText) {
-				setMessages((prev) => [
-					...prev,
-					{
-						id: `stream-${crypto.randomUUID()}`,
-						role: "assistant",
-						content: fullText,
-						createdAt: new Date(),
-					},
-				]);
-				queryClient.invalidateQueries({
-					queryKey: orpc.chat.conversations.list.key({
-						input: conversationsInput,
-					}),
-				});
-			}
-		},
-		[activeConversationId, queryClient, conversationsInput, t],
-	);
-
-	const handleSend = useCallback(
-		(content: string) => {
-			if (!activeConversationId) return;
-			setMessages((prev) => [
-				...prev,
-				{
-					id: `user-${crypto.randomUUID()}`,
-					role: "user",
-					content,
-					createdAt: new Date(),
+	const startConversation = useCallback(
+		(message: PromptInputMessage) => {
+			createConversation.mutate(undefined, {
+				onSuccess: (conversation) => {
+					setPending({ id: conversation.id, message });
+					refreshList();
+					setActive(conversation.id);
 				},
-			]);
-			sendMessageMutation.mutate(content);
+			});
 		},
-		[activeConversationId, sendMessageMutation],
+		[createConversation, refreshList, setActive],
 	);
 
-	const handleNewConversation = useCallback(() => {
-		setListOpen(false);
-		createConversationMutation.mutate();
-	}, [createConversationMutation]);
+	const newChat = useCallback(() => setActive(null), [setActive]);
 
-	const handleDeleteConversation = useCallback(
-		(id: string) => {
-			deleteConversationMutation.mutate(id);
-		},
-		[deleteConversationMutation],
+	// ⌘/Ctrl + Shift + O — new chat (as in ChatGPT).
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (
+				(e.metaKey || e.ctrlKey) &&
+				e.shiftKey &&
+				e.key.toLowerCase() === "o"
+			) {
+				e.preventDefault();
+				newChat();
+			}
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [newChat]);
+
+	const activeTitle = conversations.find((c) => c.id === activeId)?.title;
+	const isPendingThread = pending !== null && pending.id === activeId;
+	const loadingThread =
+		Boolean(activeId) && !isPendingThread && messagesQuery.isPending;
+	const initialMessages = useMemo(
+		() =>
+			isPendingThread ? [] : toUIMessages(messagesQuery.data?.items ?? []),
+		[isPendingThread, messagesQuery.data],
 	);
 
-	const handleSelectConversation = useCallback((id: string) => {
-		setActiveConversationId(id);
-		setStream(null);
-		setListOpen(false);
-	}, []);
+	const history = (
+		<ChatHistory
+			activeId={activeId}
+			conversations={conversations}
+			loading={conversationsQuery.isPending}
+			onDelete={(id) => deleteConversation.mutate(id)}
+			onNew={newChat}
+			onSelect={setActive}
+		/>
+	);
 
 	return (
-		<Card className="h-[calc(100dvh-9rem)] min-h-[28rem] flex-row gap-0 overflow-hidden py-0">
-			<ChatSidebar
-				className="hidden md:flex"
-				conversations={conversations}
-				activeId={activeConversationId}
-				loading={conversationsLoading}
-				onSelect={handleSelectConversation}
-				onNew={handleNewConversation}
-				onDelete={handleDeleteConversation}
-			/>
-			<div className="flex min-w-0 flex-1 flex-col">
-				<div className="flex items-center gap-2 border-b p-2 md:hidden">
-					<Sheet open={listOpen} onOpenChange={setListOpen}>
-						<SheetTrigger asChild>
-							<Button variant="outline" size="sm">
-								<MessageSquare className="mr-2 size-4" />
-								{t("conversations")}
-							</Button>
-						</SheetTrigger>
-						<SheetContent
-							side="left"
-							closeLabel={t("closeConversations")}
-							aria-describedby={undefined}
-							className="w-72 gap-0 p-0"
-						>
-							<SheetTitle className="p-4 pb-0">{t("conversations")}</SheetTitle>
-							<ChatSidebar
-								className="w-full border-r-0"
-								conversations={conversations}
-								activeId={activeConversationId}
-								loading={conversationsLoading}
-								onSelect={handleSelectConversation}
-								onNew={handleNewConversation}
-								onDelete={handleDeleteConversation}
-							/>
-						</SheetContent>
-					</Sheet>
+		<div className="-mx-4 -mt-4 -mb-10 flex h-[calc(100dvh-3.5rem)] min-h-[24rem] overflow-hidden border-t md:-mx-8 md:mt-0 md:mr-0">
+			<aside
+				aria-hidden={!historyOpen}
+				className={cn(
+					"hidden shrink-0 border-r bg-sidebar transition-[width] duration-200 motion-reduce:transition-none md:block",
+					historyOpen ? "w-64" : "w-0 border-r-0",
+				)}
+				inert={!historyOpen}
+			>
+				<div className="h-full w-64">{history}</div>
+			</aside>
+			<Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
+				<SheetContent
+					aria-describedby={undefined}
+					className="w-72 gap-0 p-0"
+					closeLabel={t("closeConversations")}
+					side="left"
+				>
+					<SheetTitle className="p-4 pb-0">{t("conversations")}</SheetTitle>
+					{history}
+				</SheetContent>
+			</Sheet>
+			<section className="flex min-w-0 flex-1 flex-col">
+				<header className="flex h-12 shrink-0 items-center gap-1 px-2">
 					<Button
+						aria-label={t("conversations")}
+						className="md:hidden"
+						onClick={() => setSheetOpen(true)}
 						size="icon-sm"
-						aria-label={t("newConversation")}
-						onClick={handleNewConversation}
+						variant="ghost"
 					>
-						<Plus className="size-4" />
+						<PanelLeft className="size-4" />
 					</Button>
-				</div>
-				<ChatMessageList
-					messages={messages}
-					stream={stream}
-					onStreamComplete={handleStreamComplete}
-				/>
-				<ChatMessageInput
-					onSend={handleSend}
-					disabled={
-						!activeConversationId ||
-						sendMessageMutation.isPending ||
-						stream !== null
-					}
-				/>
-			</div>
-		</Card>
+					<Button
+						aria-expanded={historyOpen}
+						aria-label={historyOpen ? t("history.hide") : t("history.show")}
+						className="hidden md:inline-flex"
+						onClick={toggleHistory}
+						size="icon-sm"
+						variant="ghost"
+					>
+						<PanelLeft className="size-4" />
+					</Button>
+					<Button
+						aria-label={t("newConversation")}
+						onClick={newChat}
+						size="icon-sm"
+						variant="ghost"
+					>
+						<SquarePen className="size-4" />
+					</Button>
+					<p className="min-w-0 truncate px-2 font-medium text-sm">
+						{activeTitle ?? (activeId ? "" : t("title"))}
+					</p>
+				</header>
+				{loadingThread ? (
+					<div
+						aria-busy
+						className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6"
+					>
+						<span className="sr-only">{t("loadingMessages")}</span>
+						<Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
+						<Skeleton className="h-24 w-3/4 rounded-2xl" />
+						<Skeleton className="ml-auto h-10 w-1/3 rounded-2xl" />
+					</div>
+				) : (
+					<ChatThread
+						conversationId={activeId}
+						initialMessages={initialMessages}
+						key={activeId ?? "new"}
+						onReplyFinished={refreshList}
+						onStartConversation={startConversation}
+						pending={isPendingThread ? pending?.message : null}
+						settings={settings}
+						starting={createConversation.isPending || !scopeReady}
+					/>
+				)}
+			</section>
+		</div>
 	);
 }
