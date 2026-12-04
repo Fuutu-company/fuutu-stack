@@ -301,6 +301,22 @@ describe("chat.messages.send", () => {
 		expect(savedAssistant().content).toContain("again");
 	});
 
+	it("retries a reply that failed: answers the last user message without deleting it", async () => {
+		mocks.getConversation.mockResolvedValue(
+			conversation([
+				{ id: "u1", role: "user", parts: [{ type: "text", text: "retry me" }] },
+			]),
+		);
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "regenerate",
+		});
+		expect(response.status).toBe(200);
+		await response.text();
+		expect(mocks.deleteChatMessagesFrom).not.toHaveBeenCalled();
+		expect(savedAssistant().content).toContain("retry me");
+	});
+
 	it("rejects regenerate when there is no reply", async () => {
 		const response = await send({
 			conversationId: "c-1",

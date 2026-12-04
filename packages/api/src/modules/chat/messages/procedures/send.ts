@@ -189,14 +189,20 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 			}
 			history.push(input.message as ChatUIMessage);
 		} else if (input.trigger === "regenerate") {
-			const targetId =
-				input.messageId ?? history.findLast((m) => m.role === "assistant")?.id;
-			const index = history.findIndex((m) => m.id === targetId);
-			if (index === -1 || history[index]?.role !== "assistant") {
-				badRequest("Nothing to regenerate");
+			const last = history.at(-1);
+			if (!input.messageId && last?.role === "user") {
+				// Retry after a failed reply: answer the last message again.
+			} else {
+				const targetId =
+					input.messageId ??
+					history.findLast((m) => m.role === "assistant")?.id;
+				const index = history.findIndex((m) => m.id === targetId);
+				if (index === -1 || history[index]?.role !== "assistant") {
+					badRequest("Nothing to regenerate");
+				}
+				truncateFrom = targetId;
+				history = history.slice(0, index);
 			}
-			truncateFrom = targetId;
-			history = history.slice(0, index);
 			if (history.at(-1)?.role !== "user") badRequest("Nothing to regenerate");
 		} else {
 			const last = history.at(-1);
