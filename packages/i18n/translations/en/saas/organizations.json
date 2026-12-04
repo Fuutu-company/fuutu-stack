@@ -89,7 +89,12 @@
 				"saved": "Logo updated.",
 				"failed": "Could not update logo.",
 				"tooLarge": "File is too large. Maximum 5 MB."
-			}
+			},
+			"inviteSent": "Invitation sent to {email}.",
+			"inviteRolledBack": "Invitation to {email} was not sent.",
+			"removeRolledBack": "{name} was not removed.",
+			"cancelRolledBack": "Invitation to {email} is still pending.",
+			"invitePending": "Sending…"
 		}
 	}
 }

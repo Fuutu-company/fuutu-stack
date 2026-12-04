@@ -2,7 +2,7 @@
 
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
-import { type Area, AreaTile } from "@fuutu/ui";
+import { AnimatedNumber, type Area, AreaTile } from "@fuutu/ui";
 import { CreditCard, KeyRound, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -123,7 +123,13 @@ export function AreaKpis({
 					area="users"
 					title={t(`kpi.${usersKind}.title`)}
 					icon={<Users />}
-					value={format.number(users.count)}
+					value={
+						<AnimatedNumber
+							value={users.count}
+							from={0}
+							format={(n) => format.number(n)}
+						/>
+					}
 					description={t(
 						`kpi.${usersKind}.description`,
 						limitParams(users.limit),
@@ -170,7 +176,11 @@ export function AreaKpis({
 					icon={<KeyRound />}
 					value={
 						api ? (
-							format.number(api.apiKeys)
+							<AnimatedNumber
+								value={api.apiKeys}
+								from={0}
+								format={(n) => format.number(n)}
+							/>
 						) : (
 							<span className="font-bold text-base">{noAccess}</span>
 						)

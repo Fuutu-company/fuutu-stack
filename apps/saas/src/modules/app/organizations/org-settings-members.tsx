@@ -15,6 +15,7 @@ import {
 } from "@fuutu/rbac";
 import {
 	Button,
+	type ButtonStatus,
 	Card,
 	CardContent,
 	Input,
@@ -24,19 +25,24 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	usePresence,
 } from "@fuutu/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Mail, Sparkles, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
 	planGateMessage,
 	type SeatLimit,
 	seatLimitFromError,
 } from "@/lib/api-error";
+import { optimisticUpdate } from "@/lib/optimistic";
 import { orpc } from "@/utils/orpc";
+import { MembersSkeleton } from "./members-skeleton";
 import {
+	fullOrganizationQueryKey,
 	useFullOrganization,
 	useInvalidateOrganization,
 } from "./use-full-organization";
@@ -57,7 +63,17 @@ type Invitation = {
 	email: string;
 	role: string;
 	status: string;
+	/** Shown before the server confirmed it (optimistic row). */
+	optimistic?: boolean;
 };
+
+type InviteVars = { email: string; role: "member" | "admin" };
+
+/** How long the invite button shows its check before it is ready again. */
+const SUCCESS_MS = 1200;
+
+const invitationKey = (i: Invitation) => i.email.toLowerCase();
+const memberKey = (m: Member) => m.id;
 
 type FullOrg = {
 	id: string;
@@ -78,9 +94,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const load = () => invalidateOrganization(slug);
 	const [inviteEmail, setInviteEmail] = useState("");
 	const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
-	const [inviting, setInviting] = useState(false);
-	const [inviteError, setInviteError] = useState<string | null>(null);
-	const [actionError, setActionError] = useState<string | null>(null);
+	const queryClient = useQueryClient();
+	const orgKey = fullOrganizationQueryKey(slug);
+	const [inviteStatus, setInviteStatus] = useState<ButtonStatus>("idle");
 	// Set from the server's PAYMENT_REQUIRED answer — seats are never
 	// pre-counted here; the auth seat hook is the single source of truth.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
@@ -112,6 +128,10 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 					(a.user?.email ?? a.userId).localeCompare(b.user?.email ?? b.userId),
 			)
 		: undefined;
+	const pendingInvitations =
+		org?.invitations?.filter((i) => i.status === "pending") ?? [];
+	const memberRows = usePresence(members ?? [], memberKey);
+	const invitationRows = usePresence(pendingInvitations, invitationKey);
 	const ownerCount =
 		org?.members?.filter((m) => toOrgRole(m.role) === "owner").length ?? 0;
 
@@ -132,56 +152,149 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		member: t("organizations.settings.roleMember"),
 	};
 
-	async function invite(e: React.FormEvent) {
-		e.preventDefault();
-		if (!org) return;
-		setInviting(true);
-		setInviteError(null);
-		setSeatLimit(null);
-		try {
-			await orpc.organizations.members.invite.call({
-				organizationId: org.id,
-				email: inviteEmail,
-				role: inviteRole,
-			});
-			setInviteEmail("");
-			await load();
-		} catch (e) {
-			log.error("inviteMember failed", { err: e });
+	useEffect(() => {
+		if (inviteStatus !== "success") return;
+		const timer = setTimeout(() => setInviteStatus("idle"), SUCCESS_MS);
+		return () => clearTimeout(timer);
+	}, [inviteStatus]);
+
+	// Optimistic: the invitation row slides in on submit; the server's
+	// answer only confirms it (or rolls it back with a toast).
+	const inviteHandlers = optimisticUpdate<FullOrg, InviteVars>(queryClient, {
+		queryKey: orgKey,
+		update: (current, { email, role }) =>
+			// Already pending: the server will refuse it — show no second row.
+			current.invitations?.some(
+				(i) =>
+					i.status === "pending" &&
+					i.email.toLowerCase() === email.toLowerCase(),
+			)
+				? current
+				: {
+						...current,
+						invitations: [
+							...(current.invitations ?? []),
+							{
+								id: `optimistic:${email}`,
+								email,
+								role,
+								status: "pending",
+								optimistic: true,
+							},
+						],
+					},
+		onRollback: (e, { email }) => {
+			setInviteEmail((typed) => typed || email);
 			const limit = seatLimitFromError(e);
 			if (limit) {
 				setSeatLimit(limit);
-			} else {
-				setInviteError(planGateMessage(e, t, "organizations.settings.failed"));
+				return;
 			}
-		} finally {
-			setInviting(false);
-		}
+			// One message: what was undone, and why.
+			toast.error(t("organizations.settings.inviteRolledBack", { email }), {
+				description: planGateMessage(e, t, "organizations.settings.failed"),
+			});
+		},
+	});
+	const inviteMutation = useMutation({
+		mutationFn: ({ email, role }: InviteVars) =>
+			orpc.organizations.members.invite.call({
+				organizationId: org?.id ?? "",
+				email,
+				role,
+			}),
+		...inviteHandlers,
+		onSuccess: () => setInviteStatus("success"),
+		onError: (e, vars, context) => {
+			log.error("inviteMember failed", { err: e });
+			setInviteStatus("idle");
+			inviteHandlers.onError(e, vars, context);
+		},
+		onSettled: () => load(),
+	});
+
+	function invite(e: React.FormEvent) {
+		e.preventDefault();
+		if (!org || inviteStatus === "pending") return;
+		setInviteStatus("pending");
+		setSeatLimit(null);
+		const vars = { email: inviteEmail.trim(), role: inviteRole };
+		setInviteEmail("");
+		inviteMutation.mutate(vars);
 	}
 
-	async function removeMember(memberId: string) {
-		if (!org) return;
-		setBusy(memberId);
-		setActionError(null);
-		try {
-			await orpc.organizations.members.remove.call({
-				organizationId: org.id,
-				memberIdOrEmail: memberId,
-			});
-			setSeatLimit(null);
-			await load();
-		} catch (e) {
+	const removeHandlers = optimisticUpdate<FullOrg, Member>(queryClient, {
+		queryKey: orgKey,
+		update: (current, member) => ({
+			...current,
+			members: current.members?.filter((m) => m.id !== member.id),
+		}),
+		onRollback: (e, member) => {
+			toast.error(
+				t("organizations.settings.removeRolledBack", {
+					name: member.user?.name ?? member.user?.email ?? member.userId,
+				}),
+				{ description: planGateMessage(e, t, "organizations.settings.failed") },
+			);
+		},
+	});
+	const removeMutation = useMutation({
+		mutationFn: (member: Member) =>
+			orpc.organizations.members.remove.call({
+				organizationId: org?.id ?? "",
+				memberIdOrEmail: member.id,
+			}),
+		...removeHandlers,
+		onError: (e, member, context) => {
 			log.error("removeMember failed", { err: e });
-			setActionError(planGateMessage(e, t, "organizations.settings.failed"));
-		} finally {
-			setBusy(null);
-		}
+			removeHandlers.onError(e, member, context);
+		},
+		onSuccess: () => setSeatLimit(null),
+		onSettled: () => load(),
+	});
+
+	function removeMember(member: Member) {
+		if (!org) return;
+		removeMutation.mutate(member);
+	}
+
+	const cancelHandlers = optimisticUpdate<FullOrg, Invitation>(queryClient, {
+		queryKey: orgKey,
+		update: (current, invitation) => ({
+			...current,
+			invitations: current.invitations?.filter((i) => i.id !== invitation.id),
+		}),
+		onRollback: (e, invitation) => {
+			toast.error(
+				t("organizations.settings.cancelRolledBack", {
+					email: invitation.email,
+				}),
+				{ description: planGateMessage(e, t, "organizations.settings.failed") },
+			);
+		},
+	});
+	const cancelMutation = useMutation({
+		mutationFn: (invitation: Invitation) =>
+			orpc.organizations.invitations.revoke.call({
+				invitationId: invitation.id,
+			}),
+		...cancelHandlers,
+		onError: (e, invitation, context) => {
+			log.error("cancelInvite failed", { err: e });
+			cancelHandlers.onError(e, invitation, context);
+		},
+		onSuccess: () => setSeatLimit(null),
+		onSettled: () => load(),
+	});
+
+	function cancelInvite(invitation: Invitation) {
+		if (invitation.optimistic) return;
+		cancelMutation.mutate(invitation);
 	}
 
 	async function changeRole(m: Member, role: OrgRole) {
 		if (!org || toOrgRole(m.role) === role) return;
 		setBusy(m.id);
-		setActionError(null);
 		try {
 			await orpc.organizations.members.updateRole.call({
 				organizationId: org.id,
@@ -200,34 +313,15 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function cancelInvite(id: string) {
-		setBusy(id);
-		setActionError(null);
-		try {
-			await orpc.organizations.invitations.revoke.call({
-				invitationId: id,
-			});
-			setSeatLimit(null);
-			await load();
-		} catch (e) {
-			log.error("cancelInvite failed", { err: e });
-			setActionError(planGateMessage(e, t, "organizations.settings.failed"));
-		} finally {
-			setBusy(null);
-		}
-	}
-
 	if (loading) {
-		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
-		);
+		return <MembersSkeleton />;
 	}
 	if (!org) {
 		return <p className="text-muted-foreground text-sm">{t("common.error")}</p>;
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.members")}
@@ -284,86 +378,79 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 									</SelectItem>
 								</SelectContent>
 							</Select>
-							<Button type="submit" disabled={inviting || !inviteEmail}>
-								<Mail className="mr-2 size-4" />
-								{inviting
-									? t("organizations.settings.sending")
-									: t("organizations.settings.sendInvite")}
+							<Button
+								type="submit"
+								status={inviteStatus}
+								disabled={inviteStatus === "idle" && !inviteEmail}
+								data-testid="invite-submit"
+							>
+								<Mail className="size-4" />
+								{t("organizations.settings.sendInvite")}
 							</Button>
 						</form>
 					)}
-					{inviteError && (
-						<div className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
-							{inviteError}
-						</div>
-					)}
-					{actionError && (
-						<div className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
-							{actionError}
-						</div>
-					)}
 
-					{members && members.length > 0 && (
+					{memberRows.length > 0 && (
 						<div>
 							<p className="mb-2 font-medium text-sm">
 								{t("organizations.settings.activeMembers")}
 							</p>
 							<ul className="divide-y overflow-hidden rounded-xl border">
-								{members.map((m) => {
+								{memberRows.map(({ key, item: m, state }) => {
 									const roleOptions = roleOptionsFor(m);
 									const memberName = m.user?.name ?? m.user?.email ?? m.userId;
 									return (
-										<li
-											key={m.id}
-											className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
-										>
-											<div className="min-w-0 flex-1 basis-48">
-												<p className="truncate font-medium text-sm">
-													{memberName}
-												</p>
-												<p className="break-all text-muted-foreground text-xs">
-													{m.user?.email} ·{" "}
-													{roleLabel[toOrgRole(m.role)] ?? m.role}
-												</p>
-											</div>
-											<div className="flex shrink-0 items-center gap-2">
-												{roleOptions.length > 0 && (
-													<Select
-														value={toOrgRole(m.role)}
-														onValueChange={(v) => changeRole(m, toOrgRole(v))}
-														disabled={busy === m.id}
-													>
-														<SelectTrigger
-															aria-label={t(
-																"organizations.settings.changeRoleLabel",
-																{ name: memberName },
-															)}
-															className="w-auto min-w-28"
+										<li key={key} data-presence={state} className="motion-row">
+											<div className="flex min-h-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-hidden p-3">
+												<div className="min-w-0 flex-1 basis-48">
+													<p className="truncate font-medium text-sm">
+														{memberName}
+													</p>
+													<p className="break-all text-muted-foreground text-xs">
+														{m.user?.email} ·{" "}
+														{roleLabel[toOrgRole(m.role)] ?? m.role}
+													</p>
+												</div>
+												<div className="flex shrink-0 items-center gap-2">
+													{roleOptions.length > 0 && (
+														<Select
+															value={toOrgRole(m.role)}
+															onValueChange={(v) => changeRole(m, toOrgRole(v))}
+															disabled={busy === m.id}
 														>
-															<SelectValue />
-														</SelectTrigger>
-														<SelectContent>
-															{roleOptions.map((role) => (
-																<SelectItem key={role} value={role}>
-																	{roleLabel[role]}
-																</SelectItem>
-															))}
-														</SelectContent>
-													</Select>
-												)}
-												{canManageMembers && toOrgRole(m.role) !== "owner" && (
-													<Button
-														variant="ghost"
-														size="sm"
-														onClick={() => removeMember(m.id)}
-														disabled={busy === m.id}
-													>
-														<UserMinus className="size-4" />
-														<span className="sr-only">
-															{t("organizations.settings.removeMember")}
-														</span>
-													</Button>
-												)}
+															<SelectTrigger
+																aria-label={t(
+																	"organizations.settings.changeRoleLabel",
+																	{ name: memberName },
+																)}
+																className="w-auto min-w-28"
+															>
+																<SelectValue />
+															</SelectTrigger>
+															<SelectContent>
+																{roleOptions.map((role) => (
+																	<SelectItem key={role} value={role}>
+																		{roleLabel[role]}
+																	</SelectItem>
+																))}
+															</SelectContent>
+														</Select>
+													)}
+													{canManageMembers &&
+														toOrgRole(m.role) !== "owner" && (
+															<Button
+																variant="ghost"
+																size="sm"
+																onClick={() => removeMember(m)}
+																disabled={state === "exiting"}
+															>
+																<UserMinus className="size-4" />
+																<span className="sr-only">
+																	{t("organizations.settings.removeMember")}
+																</span>
+															</Button>
+														)}
+												</div>
 											</div>
 										</li>
 									);
@@ -372,39 +459,46 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 						</div>
 					)}
 
-					{org.invitations?.some((i) => i.status === "pending") && (
-						<div>
+					{invitationRows.length > 0 && (
+						<div className="motion-reveal">
 							<p className="mb-2 font-medium text-sm">
 								{t("organizations.settings.pendingInvitations")}
 							</p>
-							<ul className="divide-y overflow-hidden rounded-xl border">
-								{org.invitations
-									.filter((i) => i.status === "pending")
-									.map((i) => (
-										<li
-											key={i.id}
-											className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3"
-										>
+							<ul
+								className="divide-y overflow-hidden rounded-xl border"
+								data-testid="pending-invitations"
+							>
+								{invitationRows.map(({ key, item: i, state }) => (
+									<li
+										key={key}
+										data-presence={state}
+										data-optimistic={i.optimistic ? "" : undefined}
+										className="motion-row"
+									>
+										<div className="flex min-h-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-hidden p-3">
 											<div className="min-w-0 flex-1 basis-48">
 												<p className="break-all font-medium text-sm">
 													{i.email}
 												</p>
 												<p className="text-muted-foreground text-xs">
-													{roleLabel[toOrgRole(i.role)] ?? i.role}
+													{i.optimistic
+														? t("organizations.settings.invitePending")
+														: (roleLabel[toOrgRole(i.role)] ?? i.role)}
 												</p>
 											</div>
 											{canManageMembers && (
 												<Button
 													variant="ghost"
 													size="sm"
-													onClick={() => cancelInvite(i.id)}
-													disabled={busy === i.id}
+													onClick={() => cancelInvite(i)}
+													disabled={i.optimistic || state === "exiting"}
 												>
 													{t("organizations.settings.cancelInvite")}
 												</Button>
 											)}
-										</li>
-									))}
+										</div>
+									</li>
+								))}
 							</ul>
 						</div>
 					)}

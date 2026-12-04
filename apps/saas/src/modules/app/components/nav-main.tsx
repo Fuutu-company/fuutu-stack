@@ -21,6 +21,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOrgRole } from "../organizations/use-org-role";
+import { PendingLabel } from "./link-pending";
 import {
 	ACCOUNT_SETTINGS_PATH,
 	getAccountItems,
@@ -68,7 +69,7 @@ export function NavMain() {
 			>
 				<Link href={item.url}>
 					<item.icon />
-					<span>{t(`navigation.${item.titleKey}`)}</span>
+					<PendingLabel>{t(`navigation.${item.titleKey}`)}</PendingLabel>
 				</Link>
 			</SidebarMenuButton>
 		</SidebarMenuItem>

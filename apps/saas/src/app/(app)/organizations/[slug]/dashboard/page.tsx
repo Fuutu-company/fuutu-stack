@@ -1,5 +1,6 @@
 import { DashboardOverview } from "@app/dashboard";
 import { renderSlot } from "@app/slots";
+import { PageTransition } from "@fuutu/ui";
 import { appSlots } from "@/app-slots";
 import { requireAuth } from "@/lib/auth-server";
 
@@ -13,17 +14,19 @@ export default async function OrgDashboardPage({
 	const firstName = session.user.name?.trim().split(/\s+/)[0] || null;
 
 	return (
-		<div className="space-y-6">
-			{renderSlot(
-				appSlots.dashboardMain,
-				{ orgSlug: slug, userId: session.user.id, firstName },
-				<DashboardOverview
-					firstName={firstName}
-					userId={session.user.id}
-					orgSlug={slug}
-				/>,
-			)}
-			{renderSlot(appSlots.dashboard, { orgSlug: slug })}
-		</div>
+		<PageTransition>
+			<div className="space-y-6">
+				{renderSlot(
+					appSlots.dashboardMain,
+					{ orgSlug: slug, userId: session.user.id, firstName },
+					<DashboardOverview
+						firstName={firstName}
+						userId={session.user.id}
+						orgSlug={slug}
+					/>,
+				)}
+				{renderSlot(appSlots.dashboard, { orgSlug: slug })}
+			</div>
+		</PageTransition>
 	);
 }

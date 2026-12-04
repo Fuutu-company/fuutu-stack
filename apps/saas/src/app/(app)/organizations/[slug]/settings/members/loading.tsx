@@ -1,9 +1,12 @@
-import { Skeleton } from "@fuutu/ui";
+import { SkeletonExit } from "@fuutu/ui";
+import { MembersSkeleton } from "@/modules/app/organizations/members-skeleton";
 
 export default function Loading() {
 	return (
-		<div className="mx-auto max-w-4xl space-y-6">
-			<Skeleton className="h-[400px] w-full" />
+		<div className="mx-auto max-w-4xl">
+			<SkeletonExit>
+				<MembersSkeleton />
+			</SkeletonExit>
 		</div>
 	);
 }
