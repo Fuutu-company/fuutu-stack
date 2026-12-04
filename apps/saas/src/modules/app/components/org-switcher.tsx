@@ -134,27 +134,6 @@ export function OrgSwitcher() {
 		);
 	}
 
-	if (orgs.length === 0 && canCreateOrg) {
-		return (
-			<SidebarMenu>
-				<SidebarMenuItem>
-					<SidebarMenuButton size="lg" asChild>
-						<Link href="/organizations">
-							<div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-								<Plus className="size-4" />
-							</div>
-							<div className="grid flex-1 text-left text-sm leading-tight">
-								<span className="truncate font-semibold">
-									{t("navigation.createOrganization")}
-								</span>
-							</div>
-						</Link>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
-			</SidebarMenu>
-		);
-	}
-
 	async function selectOrg(org: Org) {
 		if (inert) return;
 		await authClient.organization.setActive({ organizationId: org.id });

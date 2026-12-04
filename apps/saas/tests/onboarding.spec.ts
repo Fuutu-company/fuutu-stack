@@ -1,5 +1,6 @@
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
+import { createFreshUser, expectNoReload, markDocument } from "./fresh-user";
 
 const SEEDED_ADMIN_NAME = "Admin User";
 /** The seeded admin belongs to Acme — what that means for the org step depends on the mode. */
@@ -191,5 +192,53 @@ test.describe("onboarding flow", () => {
 		await expect(
 			page.getByText(/could not save onboarding step/i),
 		).toBeHidden();
+	});
+});
+
+test.describe("onboarding — creating the first organization", () => {
+	test("finishing lands in the created organization and the switcher shows it", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(ORGS_MODE === "off", "Organizations are off");
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			const slug = `onboarding-org-${Date.now()}`;
+			await page.goto("/onboarding");
+			await page.getByRole("button", { name: /continue/i }).click();
+			await page.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await page.getByRole("button", { name: /create organization/i }).click();
+			const goToDashboard = page.getByRole("button", {
+				name: /go to dashboard/i,
+			});
+			await expect(goToDashboard).toBeVisible({ timeout: 10_000 });
+			// Regression: the switcher kept the zero-org link after creating.
+			await expect(
+				page.locator('[data-sidebar="header"]').getByRole("link", {
+					name: /^organizations$/i,
+				}),
+			).toBeHidden();
+
+			await goToDashboard.click();
+			// Regression: finishing went to the personal /dashboard although
+			// the new org was already the session's active org.
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			await expect(page.locator('[data-sidebar="header"]')).toContainText(slug);
+			await expectNoReload(page);
+		} finally {
+			await user.cleanup();
+		}
 	});
 });

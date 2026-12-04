@@ -1,5 +1,6 @@
 "use client";
 
+import { syncOrganizationState } from "@app/organizations/sync-organization-state";
 import { authClient } from "@fuutu/auth/client";
 import { config } from "@fuutu/config";
 import {
@@ -61,7 +62,12 @@ interface OnboardingWizardProps {
 	hasOrganization: boolean;
 }
 
-type SavedProgress = { step: string; orgCreated: boolean };
+type SavedProgress = {
+	step: string;
+	orgCreated: boolean;
+	/** Slug of the org created in this run — finishing lands there. */
+	orgSlug: string | null;
+};
 
 /** Progress of this tab's run, so a reload resumes instead of restarting. */
 function readProgress(key: string): SavedProgress | null {
@@ -70,9 +76,13 @@ function readProgress(key: string): SavedProgress | null {
 		if (!raw) return null;
 		const parsed: unknown = JSON.parse(raw);
 		if (typeof parsed !== "object" || parsed === null) return null;
-		const { step, orgCreated } = parsed as Record<string, unknown>;
+		const { step, orgCreated, orgSlug } = parsed as Record<string, unknown>;
 		return typeof step === "string"
-			? { step, orgCreated: orgCreated === true }
+			? {
+					step,
+					orgCreated: orgCreated === true,
+					orgSlug: typeof orgSlug === "string" ? orgSlug : null,
+				}
 			: null;
 	} catch {
 		return null;
@@ -117,6 +127,7 @@ export function OnboardingWizard({
 	// Created in this flow — navigating back or forward (or reloading)
 	// skips the org step so "Create" can't run a second time.
 	const [orgCreated, setOrgCreated] = useState(false);
+	const [orgSlug, setOrgSlug] = useState<string | null>(null);
 	const completed = orgCreated ? ["organization"] : [];
 	const [step, setStep] = useState<string>(() =>
 		resumeOnboardingStep(steps, completed, null),
@@ -132,14 +143,15 @@ export function OnboardingWizard({
 		if (saved) {
 			const savedCompleted = saved.orgCreated ? ["organization"] : [];
 			setOrgCreated(saved.orgCreated);
+			setOrgSlug(saved.orgSlug);
 			setStep(resumeOnboardingStep(steps, savedCompleted, saved.step));
 		}
 		setRestored(true);
 	}, []);
 
 	useEffect(() => {
-		if (restored) writeProgress(progressKey, { step, orgCreated });
-	}, [restored, progressKey, step, orgCreated]);
+		if (restored) writeProgress(progressKey, { step, orgCreated, orgSlug });
+	}, [restored, progressKey, step, orgCreated, orgSlug]);
 
 	const currentIndex = steps.indexOf(step);
 	const goNext = (from: string) =>
@@ -182,8 +194,14 @@ export function OnboardingWizard({
 		setError(null);
 		try {
 			const slug = slugify(orgName);
-			await orpc.organizations.create.call({ name: orgName, slug });
+			const created = await orpc.organizations.create.call({
+				name: orgName,
+				slug,
+			});
 			setOrgCreated(true);
+			setOrgSlug(created?.slug ?? slug);
+			// Switcher and session pick up the new (active) org right away.
+			await syncOrganizationState();
 			goNext("organization");
 		} catch (err) {
 			setError(
@@ -223,7 +241,13 @@ export function OnboardingWizard({
 		} finally {
 			setIsLoading(false);
 		}
-		router.push("/dashboard");
+		// Land where the user just set things up: the org created in this
+		// run (Better Auth made it the active one), else the personal home.
+		router.push(
+			orgSlug
+				? `/organizations/${encodeURIComponent(orgSlug)}/dashboard`
+				: "/dashboard",
+		);
 		router.refresh();
 	}
 

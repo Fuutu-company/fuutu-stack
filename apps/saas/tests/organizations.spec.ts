@@ -1,5 +1,11 @@
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
+import {
+	createFreshUser,
+	expectNoReload,
+	finishOnboardingWithoutOrg,
+	markDocument,
+} from "./fresh-user";
 import { orgSettingsCopy } from "./kit-catalog";
 import { createThrowawayOrg } from "./throwaway-org";
 
@@ -455,6 +461,50 @@ test.describe("invitations need a verified email", () => {
 					headers,
 				});
 			}
+		}
+	});
+});
+
+test.describe("creating an organization", () => {
+	test("from /organizations lands in the new org and the switcher shows it without a reload", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(
+			config.features.organizationsMode === "off",
+			"Organizations are off",
+		);
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			const slug = `fresh-org-${Date.now()}`;
+
+			await page.goto("/organizations");
+			await page
+				.getByRole("button", { name: /create organization/i })
+				.first()
+				.click();
+			await page.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await page.getByRole("button", { name: /^create$/i }).click();
+
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			// Regression: the switcher kept the zero-org link until a reload.
+			await expect(page.locator('[data-sidebar="header"]')).toContainText(slug);
+			await expectNoReload(page);
+		} finally {
+			await user.cleanup();
 		}
 	});
 });

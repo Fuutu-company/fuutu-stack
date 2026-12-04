@@ -25,6 +25,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isOrganizationLimitError, planGateMessage } from "@/lib/api-error";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
+import { syncOrganizationState } from "./sync-organization-state";
 
 const log = createLogger({ scope: "organizations-list" });
 
@@ -92,11 +93,15 @@ export function OrganizationsList({
 				setError(t("organizations.list.slugTaken"));
 				return;
 			}
-			await orpc.organizations.create.call({ name, slug });
+			const created = await orpc.organizations.create.call({ name, slug });
 			setName("");
 			setCreating(false);
-			await load();
-			router.push(`/organizations/${slug}`);
+			// Switcher + session learn about the new (active) org without a
+			// reload, then the user lands in it.
+			await Promise.all([load(), syncOrganizationState()]);
+			router.push(
+				`/organizations/${encodeURIComponent(created?.slug ?? slug)}/dashboard`,
+			);
 		} catch (e) {
 			log.error("organization create failed", { err: e });
 			if (isOrganizationLimitError(e)) {
