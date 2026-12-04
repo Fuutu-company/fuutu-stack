@@ -229,6 +229,7 @@ Components come from `@fuutu/ui` (shadcn, new-york style, with the class composi
 - Prefer the component over re-assembling its classes.
 - Variants express intent: `default` for the one primary action in a view, `secondary` and `outline` for the rest, `ghost` for toolbars, `destructive` only for irreversible actions.
 - A status callout is a filled `warning`, `info` or `success` surface with its matching foreground. Destructive confirmations use the alert dialog, not a colored banner.
+- Toasts follow the app theme (the root layout passes next-themes' `resolvedTheme` to `Toaster`, never Sonner's `system`). A plain toast is the `popover` surface. A status toast (`success`, `error` → `destructive`, `warning`, `info`) stays calm: `popover` with a 12% tint of its status color, a 40% tinted border, a 4px inline-start accent bar in the full status color, Sonner's status icon and `popover-foreground` text (`muted-foreground` for the description). Status text is never drawn in the status color. The contrast audit measures text on every tint (`toast-tint` pairs).
 - Pages open with `PageHeader`. In the SaaS app the breadcrumb already names the page, so app pages use `variant="compact"`: a visually hidden h1 and the page actions in a right-aligned row. Only the dashboard greeting and the `/design` intro show a visible title. Dashboards and landing pages use `AreaTile` for facts; a row of tiles passes `aligned` so every value sits on one baseline. `AreaBackdrop` and `MeshGradient` tint hero surfaces with the area tokens.
 - Sidebar icons are plain and identical in size and ink; the active item is the ink pill. No area circles or marker dots in navigation, and no group has an overview item.
 - The `/design` page in the SaaS app renders every exported primitive with its states from the live tokens.
@@ -290,6 +291,7 @@ Target is WCAG 2.2 AA. Text pairs need 4.5:1; borders of form controls, focus ri
 | Default control height is 40px (`sm` 32, `lg` 44) | Larger pill targets feel tactile and meet the 24px target size with room to spare | 2026-11-13 |
 | Email and OG colors are light-palette hex literals | Mail clients and social crawlers cannot read CSS variables; `MAIL_COLORS` and `og-image.html` carry the values | 2026-11-13 |
 | Plain icons, no icon chips | A chip behind every icon adds a second shape per row and competes with avatars, badges and buttons; the stroke in a text role or area ink is enough. `AreaIcon` lost its fill, the hero cut-out icons became plain area icons, and a guard keeps chips out | 2026-11-14 |
+| Status toasts are a tinted popover with an accent bar, not a filled status surface | A full `success` or `info` fill shouts for a message that fades on its own; the tint plus accent and icon reads at a glance and keeps body text AA on every status. Colors go through Sonner's CSS variables because its unlayered CSS beats Tailwind utilities | 2026-12-04 |
 
 ## Iteration Guide
 

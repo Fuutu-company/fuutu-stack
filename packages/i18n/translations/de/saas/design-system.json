@@ -635,6 +635,16 @@
 					"error": {
 						"trigger": "Fehler",
 						"title": "Einladung konnte nicht gesendet werden"
+					},
+					"warning": {
+						"trigger": "Warnung",
+						"title": "Platzlimit fast erreicht",
+						"description": "Noch 2 von 10 Plätzen in deinem Tarif frei."
+					},
+					"info": {
+						"trigger": "Info",
+						"title": "Neue Version verfügbar",
+						"description": "Lade neu, um die neuesten Änderungen zu sehen."
 					}
 				},
 				"secretReveal": {
