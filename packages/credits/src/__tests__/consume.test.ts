@@ -534,3 +534,118 @@ describe("checkCredits", () => {
 		});
 	});
 });
+
+describe("plan credit periods and unlimited meters", () => {
+	it("checkCredits does not count the rest of an ended recurring period", async () => {
+		vi.mocked(getCreditBalance).mockResolvedValue({
+			recurringGranted: 10_000,
+			recurringConsumed: 1_000,
+			recurringPeriodEnd: new Date(Date.now() - 1000),
+		} as never);
+		vi.mocked(getActiveCreditPackages).mockResolvedValue([]);
+		const result = await checkCredits({
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: 10,
+		});
+		expect(result).toEqual({
+			allowed: false,
+			remaining: 0,
+			wouldUseTopup: false,
+		});
+	});
+
+	it("checkCredits counts a live recurring period", async () => {
+		vi.mocked(getCreditBalance).mockResolvedValue({
+			recurringGranted: 10_000,
+			recurringConsumed: 1_000,
+			recurringPeriodEnd: new Date(Date.now() + 86_400_000),
+		} as never);
+		vi.mocked(getActiveCreditPackages).mockResolvedValue([]);
+		const result = await checkCredits({
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: 10,
+		});
+		expect(result.allowed).toBe(true);
+		expect(result.remaining).toBe(8_990);
+	});
+
+	it("consumeCredits passes the unlimited decision to the transaction", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 50,
+			remaining: 0,
+			source: "unlimited",
+		});
+		const result = await consumeCredits({
+			organizationId: "org-1",
+			meterKey: "documents",
+			amount: 50,
+			reason: "test",
+			unlimited: true,
+		});
+		expect(result.source).toBe("unlimited");
+		expect(consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ unlimited: true, allowOverage: false }),
+		);
+	});
+
+	it("consumeCredits defaults unlimited to false", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 5,
+			remaining: 5,
+			source: "recurring",
+		});
+		await consumeCredits({
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: 5,
+			reason: "test",
+		});
+		expect(consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ unlimited: false }),
+		);
+	});
+});
+
+describe("recurring grace", () => {
+	it("checkCredits counts an ended period within the grace window", async () => {
+		vi.mocked(getCreditBalance).mockResolvedValue({
+			recurringGranted: 10_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(Date.now() - 86_400_000),
+		} as never);
+		vi.mocked(getActiveCreditPackages).mockResolvedValue([]);
+		const params = { userId: "user-1", meterKey: "ai_tokens", amount: 10 };
+		expect((await checkCredits(params)).allowed).toBe(false);
+		expect(
+			(await checkCredits({ ...params, recurringGraceMs: 3 * 86_400_000 }))
+				.allowed,
+		).toBe(true);
+	});
+
+	it("consumeCredits passes the grace to the transaction (default 0)", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 5,
+			remaining: 5,
+			source: "recurring",
+		});
+		const params = {
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: 5,
+			reason: "test",
+		};
+		await consumeCredits(params);
+		expect(consumeCreditsTx).toHaveBeenLastCalledWith(
+			expect.objectContaining({ recurringGraceMs: 0 }),
+		);
+		await consumeCredits({ ...params, recurringGraceMs: 1000 });
+		expect(consumeCreditsTx).toHaveBeenLastCalledWith(
+			expect.objectContaining({ recurringGraceMs: 1000 }),
+		);
+	});
+});

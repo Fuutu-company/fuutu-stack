@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "../client";
 import type { CreditBalance, CreditEvent, Prisma } from "../generated/client";
 import { assertSingleOwner } from "./owner";
-import { isUniqueViolation } from "./transaction";
+import { isUniqueViolation, withSerializationRetry } from "./transaction";
 
 /**
  * Re-run a transaction when a unique index rejects a concurrent
@@ -68,7 +68,7 @@ export type ConsumeCreditsTxResult = {
 	ok: boolean;
 	consumed: number;
 	remaining: number;
-	source: "recurring" | "topup" | "overage";
+	source: "recurring" | "topup" | "overage" | "unlimited";
 	error?: "credits_exceeded";
 	deduplicated?: boolean;
 };
@@ -132,7 +132,7 @@ const DEDUP_METADATA_KEY = "__dedup";
 const DedupSnapshotSchema = z.object({
 	consumed: z.number(),
 	remaining: z.number(),
-	source: z.enum(["recurring", "topup", "overage"]),
+	source: z.enum(["recurring", "topup", "overage", "unlimited"]),
 });
 type DedupSnapshot = z.infer<typeof DedupSnapshotSchema>;
 
@@ -159,6 +159,72 @@ const toDeduplicatedResult = (
 	return { ok: true, ...parsed.data, deduplicated: true };
 };
 
+/** `CreditEvent.source` (and reason) of a lazy plan grant — ensurePlanRecurringCreditsTx. */
+export const PLAN_GRANT_SOURCE = "plan_grant";
+/** `CreditEvent.reason` of a provider-subscription grant (grantRecurringCreditsTx default). */
+export const SUBSCRIPTION_GRANT_REASON = "subscription_grant";
+/** `CreditEvent.reason` of a top-up purchase grant (grantTopUpCreditsTx default). */
+export const TOPUP_PURCHASE_REASON = "topup_purchase";
+
+/**
+ * Who set the current recurring period of a balance, read from the newest
+ * recurring lifecycle event (grant, period reset, revoke — never top-up
+ * packages or consumption):
+ * - "plan": a lazy plan grant (free / lifetime plan, ensurePlanCredits)
+ * - "subscription": the provider sync (activation grant, renewal, revoke)
+ * - "manual": a recurring grant with any other reason — an operator's
+ *   manual grant, never replaced while its period runs
+ * - "none": no lifecycle event (e.g. an empty first-touch row)
+ */
+export type RecurringGrantOrigin = "plan" | "subscription" | "manual" | "none";
+
+type DbClient = Prisma.TransactionClient | typeof db;
+
+export const getRecurringGrantOrigin = async (
+	client: DbClient,
+	params: {
+		userId?: string | null;
+		organizationId?: string | null;
+		meterKey: string;
+	},
+): Promise<RecurringGrantOrigin> => {
+	const event = await client.creditEvent.findFirst({
+		where: {
+			...ownerWhere(params.userId, params.organizationId),
+			meterKey: params.meterKey,
+			packageId: null,
+			OR: [
+				{ source: PLAN_GRANT_SOURCE },
+				{
+					source: "admin_grant",
+					reason: { not: TOPUP_PURCHASE_REASON },
+				},
+				{ source: "reset" },
+			],
+		},
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+		select: { source: true, reason: true },
+	});
+	if (!event) return "none";
+	if (event.source === PLAN_GRANT_SOURCE) return "plan";
+	if (event.source === "reset") return "subscription";
+	// Pre-release plan grants were written as admin_grant/plan_grant.
+	if (event.reason === PLAN_GRANT_SOURCE) return "plan";
+	return event.reason === SUBSCRIPTION_GRANT_REASON ? "subscription" : "manual";
+};
+
+/**
+ * Whether a recurring balance is spendable at `now`: inside its period,
+ * or within `graceMs` after it (an owner whose live subscription renewal
+ * has not been synced yet keeps the previous allowance meanwhile).
+ */
+export const isRecurringPeriodLive = (
+	periodEnd: Date | null,
+	now: Date,
+	graceMs = 0,
+): boolean =>
+	periodEnd === null || periodEnd.getTime() + graceMs > now.getTime();
+
 export const consumeCreditsTx = async (params: {
 	userId?: string;
 	organizationId?: string;
@@ -168,6 +234,17 @@ export const consumeCreditsTx = async (params: {
 	metadata?: Record<string, unknown>;
 	allowOverage: boolean;
 	idempotencyKey?: string;
+	/**
+	 * The owner's plan grants this meter "unlimited": record the usage as
+	 * one `source: "unlimited"` event and never touch or check a balance.
+	 */
+	unlimited?: boolean;
+	/**
+	 * Keep spending an ended recurring period for this long — set by the
+	 * caller for owners with a live subscription whose renewal is not
+	 * synced yet. Default 0 (strict cutoff at `recurringPeriodEnd`).
+	 */
+	recurringGraceMs?: number;
 }): Promise<ConsumeCreditsTxResult> => {
 	assertSingleOwner(params);
 	const {
@@ -179,6 +256,8 @@ export const consumeCreditsTx = async (params: {
 		metadata,
 		allowOverage,
 		idempotencyKey,
+		unlimited,
+		recurringGraceMs,
 	} = params;
 
 	try {
@@ -195,6 +274,37 @@ export const consumeCreditsTx = async (params: {
 						where: { ...owner, meterKey, idempotencyKey },
 					});
 					if (keyedEvent) return toDeduplicatedResult(keyedEvent);
+				}
+
+				if (unlimited) {
+					// `remaining` carries no meaning for an unlimited meter.
+					const snapshot: DedupSnapshot = {
+						consumed: amount,
+						remaining: 0,
+						source: "unlimited",
+					};
+					await tx.creditEvent
+						.create({
+							data: {
+								userId: userId ?? null,
+								organizationId: organizationId ?? null,
+								meterKey,
+								amount,
+								source: "unlimited",
+								reason,
+								idempotencyKey: idempotencyKey ?? null,
+								metadata: (idempotencyKey
+									? { ...(metadata ?? {}), [DEDUP_METADATA_KEY]: snapshot }
+									: (metadata ?? null)) as Prisma.InputJsonValue,
+							},
+						})
+						.catch((err: unknown) => {
+							if (idempotencyKey && isIdempotencyViolation(err)) {
+								throw new CreditEventDedupSignal();
+							}
+							throw err;
+						});
+					return { ok: true, ...snapshot };
 				}
 
 				let balance = await tx.creditBalance.findFirst({
@@ -233,10 +343,17 @@ export const consumeCreditsTx = async (params: {
 					(p) => p.amount - p.consumed > 0,
 				);
 
-				const recurringRemaining = Math.max(
-					0,
-					balance.recurringGranted - balance.recurringConsumed,
-				);
+				// A recurring balance is spendable only inside its period (plus
+				// the caller's grace) — an ended period waits for its renewal
+				// (subscription webhook or ensurePlanCredits).
+				const now = new Date();
+				const recurringRemaining = isRecurringPeriodLive(
+					balance.recurringPeriodEnd,
+					now,
+					recurringGraceMs,
+				)
+					? Math.max(0, balance.recurringGranted - balance.recurringConsumed)
+					: 0;
 				const topupRemaining = activePackages.reduce(
 					(sum, p) => sum + (p.amount - p.consumed),
 					0,
@@ -450,9 +567,16 @@ export const grantRecurringCreditsTx = async (params: {
 	meterKey: string;
 	amount: number;
 	periodEnd: Date;
+	/**
+	 * Ledger reason. Default "subscription_grant" (provider sync). Any other
+	 * reason marks a manual grant, which a lazy plan grant never replaces
+	 * while its period runs.
+	 */
+	reason?: string;
 }): Promise<void> => {
 	assertSingleOwner(params);
 	const { userId, organizationId, meterKey, amount, periodEnd } = params;
+	const reason = params.reason ?? SUBSCRIPTION_GRANT_REASON;
 
 	return withUniqueViolationRetry(() =>
 		db.$transaction(async (tx) => {
@@ -471,18 +595,28 @@ export const grantRecurringCreditsTx = async (params: {
 				// periodEnd) never regresses recurringPeriodEnd or re-zeros
 				// recurringConsumed — that would re-spend consumed credits.
 				// The guard lives inside updateMany so the check is atomic,
-				// not a read-then-write race.
+				// not a read-then-write race. A lazy plan grant (free plan)
+				// never blocks a subscription grant: it is replaced whatever
+				// its period end (e.g. recovery from dunning).
+				const planOwned =
+					(await getRecurringGrantOrigin(tx, {
+						userId,
+						organizationId,
+						meterKey,
+					})) === "plan";
 				const result = await tx.creditBalance.updateMany({
-					where: {
-						id: existing.id,
-						OR: [
-							{ recurringPeriodEnd: { lt: periodEnd } },
-							{
-								recurringPeriodEnd: periodEnd,
-								recurringGranted: { not: amount },
+					where: planOwned
+						? { id: existing.id }
+						: {
+								id: existing.id,
+								OR: [
+									{ recurringPeriodEnd: { lt: periodEnd } },
+									{
+										recurringPeriodEnd: periodEnd,
+										recurringGranted: { not: amount },
+									},
+								],
 							},
-						],
-					},
 					data: {
 						recurringGranted: amount,
 						recurringConsumed: 0,
@@ -510,11 +644,165 @@ export const grantRecurringCreditsTx = async (params: {
 					meterKey,
 					amount,
 					source: "admin_grant",
-					reason: "subscription_grant",
+					reason,
 				},
 			});
 		}),
 	);
+};
+
+export type EnsurePlanGrantResult = "granted" | "current" | "capped";
+
+/**
+ * Lazily grant the recurring credits of a plan that no subscription
+ * renews (the free plan, a lifetime plan): the balance gets `amount` for
+ * a fresh period ending at `periodEnd`, unless its current period still
+ * runs and is either this plan's grant (same amount) or an operator's
+ * manual grant. Anything else — no row, an ended period, an empty
+ * first-touch row, the remains of an ended or revoked subscription — is
+ * replaced. Ledger: one `source: "plan_grant"` event per period.
+ *
+ * `orgGrantCap` (organization owners): at most `cap` distinct
+ * organizations of `creatorUserId` receive a plan grant per window
+ * (events since `since`, deleted organizations included — the creator
+ * and organization id live in the event metadata). Over the cap →
+ * "capped", nothing granted.
+ *
+ * Concurrency-safe: the per-owner unique index and a compare-and-swap make
+ * parallel calls grant exactly once; with `orgGrantCap` the transaction is
+ * Serializable (retried on conflict), so parallel grants of one creator's
+ * organizations never exceed the cap.
+ */
+export const ensurePlanRecurringCreditsTx = async (params: {
+	userId?: string;
+	organizationId?: string;
+	meterKey: string;
+	amount: number;
+	periodEnd: Date;
+	now?: Date;
+	orgGrantCap?: { creatorUserId: string; cap: number; since: Date };
+	metadata?: Record<string, unknown>;
+}): Promise<EnsurePlanGrantResult> => {
+	assertSingleOwner(params);
+	const { userId, organizationId, meterKey, amount, periodEnd, orgGrantCap } =
+		params;
+	const now = params.now ?? new Date();
+	const owner = ownerWhere(userId, organizationId);
+
+	const isCurrent = async (client: DbClient) => {
+		const balance = await client.creditBalance.findFirst({
+			where: { ...owner, meterKey },
+		});
+		if (!balance || !isRecurringPeriodLive(balance.recurringPeriodEnd, now)) {
+			return { balance, current: false };
+		}
+		const origin = await getRecurringGrantOrigin(client, {
+			userId,
+			organizationId,
+			meterKey,
+		});
+		const current =
+			origin === "manual" ||
+			(origin === "plan" && balance.recurringGranted === amount);
+		return { balance, current };
+	};
+
+	// Fast path without a transaction: the common call finds its period.
+	if ((await isCurrent(db)).current) return "current";
+
+	try {
+		return await withSerializationRetry(() =>
+			db.$transaction(
+				async (tx): Promise<EnsurePlanGrantResult> => {
+					const { balance, current } = await isCurrent(tx);
+					if (current) return "current";
+
+					if (orgGrantCap && organizationId) {
+						const events = await tx.creditEvent.findMany({
+							where: {
+								source: PLAN_GRANT_SOURCE,
+								meterKey,
+								createdAt: { gte: orgGrantCap.since },
+								metadata: {
+									path: ["creatorUserId"],
+									equals: orgGrantCap.creatorUserId,
+								},
+							},
+							select: { metadata: true },
+						});
+						const otherOrgs = new Set(
+							events
+								.map(
+									(e) =>
+										(e.metadata as Record<string, unknown> | null)
+											?.organizationId,
+								)
+								.filter(
+									(id): id is string =>
+										typeof id === "string" && id !== organizationId,
+								),
+						);
+						if (otherOrgs.size >= orgGrantCap.cap) return "capped";
+					}
+
+					if (balance) {
+						const result = await tx.creditBalance.updateMany({
+							where: {
+								id: balance.id,
+								recurringPeriodEnd: balance.recurringPeriodEnd,
+								recurringGranted: balance.recurringGranted,
+							},
+							data: {
+								recurringGranted: amount,
+								recurringConsumed: 0,
+								recurringPeriodEnd: periodEnd,
+							},
+						});
+						if (result.count === 0) return "current";
+					} else {
+						await tx.creditBalance.create({
+							data: {
+								userId: userId ?? null,
+								organizationId: organizationId ?? null,
+								meterKey,
+								recurringGranted: amount,
+								recurringConsumed: 0,
+								recurringPeriodEnd: periodEnd,
+							},
+						});
+					}
+					await tx.creditEvent.create({
+						data: {
+							userId: userId ?? null,
+							organizationId: organizationId ?? null,
+							meterKey,
+							amount,
+							source: PLAN_GRANT_SOURCE,
+							reason: PLAN_GRANT_SOURCE,
+							metadata: {
+								...(params.metadata ?? {}),
+								...(orgGrantCap && organizationId
+									? {
+											creatorUserId: orgGrantCap.creatorUserId,
+											organizationId,
+										}
+									: {}),
+							} as Prisma.InputJsonValue,
+						},
+					});
+					return "granted";
+				},
+				// Serializable only for the per-creator cap (a read-then-insert
+				// over other organizations' rows); the owner's own row is
+				// guarded by the unique index and the compare-and-swap.
+				orgGrantCap ? { isolationLevel: "Serializable" } : undefined,
+			),
+		);
+	} catch (err) {
+		// A concurrent call inserted the row first and granted this period.
+		if (isUniqueViolation(err)) return "current";
+		throw err;
+	}
 };
 
 export const grantTopUpCreditsTx = async (params: {
@@ -525,6 +813,8 @@ export const grantTopUpCreditsTx = async (params: {
 	expiresAt?: Date | null;
 	purchaseId?: string | null;
 	priority?: number;
+	/** Ledger reason. Default "topup_purchase"; e.g. "manual_grant". */
+	reason?: string;
 }): Promise<void> => {
 	assertSingleOwner(params);
 	const {
@@ -536,10 +826,11 @@ export const grantTopUpCreditsTx = async (params: {
 		purchaseId,
 		priority,
 	} = params;
+	const reason = params.reason ?? TOPUP_PURCHASE_REASON;
 
 	try {
 		await db.$transaction(async (tx) => {
-			await tx.creditPackage.create({
+			const pkg = await tx.creditPackage.create({
 				data: {
 					userId: userId ?? null,
 					organizationId: organizationId ?? null,
@@ -558,7 +849,8 @@ export const grantTopUpCreditsTx = async (params: {
 					meterKey,
 					amount,
 					source: "admin_grant",
-					reason: "topup_purchase",
+					reason,
+					packageId: pkg.id,
 				},
 			});
 		});
@@ -592,6 +884,14 @@ export const resetRecurringBalancesTx = (params: {
 		const reset: CreditBalance[] = [];
 		for (const balance of balances) {
 			const newAmount = newGranted?.[balance.meterKey];
+			// A lazy plan grant (free plan while the subscription was not
+			// access-gating) is replaced whatever its period end.
+			const planOwned =
+				(await getRecurringGrantOrigin(tx, {
+					userId,
+					organizationId,
+					meterKey: balance.meterKey,
+				})) === "plan";
 			// Compare-and-swap: skip only rows that already reflect this exact
 			// reset — a redelivered renewal is a no-op, but a reset carrying a
 			// different grant (plan change) or a newer period still applies.
@@ -599,17 +899,19 @@ export const resetRecurringBalancesTx = (params: {
 			const result = await tx.creditBalance.updateMany({
 				where: {
 					id: balance.id,
-					...(newAmount === undefined
-						? { recurringPeriodEnd: { lt: newPeriodEnd } }
-						: {
-								OR: [
-									{ recurringPeriodEnd: { lt: newPeriodEnd } },
-									{
-										recurringPeriodEnd: newPeriodEnd,
-										recurringGranted: { not: newAmount },
-									},
-								],
-							}),
+					...(planOwned
+						? {}
+						: newAmount === undefined
+							? { recurringPeriodEnd: { lt: newPeriodEnd } }
+							: {
+									OR: [
+										{ recurringPeriodEnd: { lt: newPeriodEnd } },
+										{
+											recurringPeriodEnd: newPeriodEnd,
+											recurringGranted: { not: newAmount },
+										},
+									],
+								}),
 				},
 				data: {
 					recurringConsumed: 0,

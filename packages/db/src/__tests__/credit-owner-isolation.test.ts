@@ -54,6 +54,8 @@ function makeTx(overrides: {
 		},
 		creditEvent: {
 			create: vi.fn().mockResolvedValue({ id: "evt-1" }),
+			// Recurring grant origin lookup — no lifecycle event yet.
+			findFirst: vi.fn().mockResolvedValue(null),
 		},
 	};
 }
@@ -135,7 +137,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const tx = makeTx({ balance, packages: [] });
 			await runTx(tx);
@@ -165,7 +167,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 10,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const tx = makeTx({ balance, packages: [] });
 			await runTx(tx);
@@ -196,7 +198,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 10,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const pkg = {
 				id: "pkg-1",
@@ -239,7 +241,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const tx = makeTx({ balance, packages: [] });
 			await runTx(tx);
@@ -267,7 +269,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const txFail = makeTx({ balance: null });
 			txFail.creditBalance.create.mockRejectedValueOnce(makeP2002());
@@ -304,7 +306,7 @@ describe("credit owner isolation", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 0,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 			const txFail = makeTx({ balance: null });
 			txFail.creditBalance.create.mockRejectedValueOnce(makeP2002());

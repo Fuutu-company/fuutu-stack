@@ -110,39 +110,45 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 													: balance.label}
 											</p>
 											<p className="text-muted-foreground text-xs">
-												{t("total")}: {t("remaining", { count: balance.total })}
+												{balance.unlimited
+													? t("unlimited")
+													: `${t("total")}: ${t("remaining", { count: balance.total })}`}
 											</p>
 										</div>
 									</div>
 									<Badge variant="secondary">
-										{balance.total} {balance.unit}
+										{balance.unlimited
+											? t("unlimited")
+											: `${balance.total} ${balance.unit}`}
 									</Badge>
 								</div>
 
-								<div className="space-y-2">
-									<div className="flex items-center justify-between text-sm">
-										<span className="text-muted-foreground">
-											{t("recurring")}
-										</span>
-										<span className="font-medium">
-											{t("of", {
-												used: balance.recurring.consumed,
-												total: balance.recurring.granted,
-											})}
-										</span>
+								{!balance.unlimited && (
+									<div className="space-y-2">
+										<div className="flex items-center justify-between text-sm">
+											<span className="text-muted-foreground">
+												{t("recurring")}
+											</span>
+											<span className="font-medium">
+												{t("of", {
+													used: balance.recurring.consumed,
+													total: balance.recurring.granted,
+												})}
+											</span>
+										</div>
+										<Progress
+											value={
+												balance.recurring.granted > 0
+													? (balance.recurring.consumed /
+															balance.recurring.granted) *
+														100
+													: 0
+											}
+											className="h-2"
+											indicatorClassName="bg-area-ai-foreground"
+										/>
 									</div>
-									<Progress
-										value={
-											balance.recurring.granted > 0
-												? (balance.recurring.consumed /
-														balance.recurring.granted) *
-													100
-												: 0
-										}
-										className="h-2"
-										indicatorClassName="bg-area-ai-foreground"
-									/>
-								</div>
+								)}
 
 								{balance.topups.packageCount > 0 && (
 									<div className="space-y-2">

@@ -1,4 +1,4 @@
-import { getCreditBalanceSummary } from "@fuutu/credits";
+import { getPlanCreditBalanceSummary } from "@fuutu/payments";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { requireOrgPermissionAccess } from "../../../orpc/org-access";
@@ -27,9 +27,12 @@ export const getBalance = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 				context,
 			);
 		}
-		const summary = await getCreditBalanceSummary({
-			userId: input.organizationId ? undefined : context.user.id,
-			organizationId: input.organizationId,
-		});
+		// Grants a due free/lifetime plan period first, so the balance
+		// matches the plan's included credits.
+		const summary = await getPlanCreditBalanceSummary(
+			input.organizationId
+				? { organizationId: input.organizationId }
+				: { userId: context.user.id },
+		);
 		return { balances: summary };
 	});

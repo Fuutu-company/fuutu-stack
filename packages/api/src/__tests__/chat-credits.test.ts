@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionsForOwner: vi.fn(),
+	ensurePlanRecurringCreditsTx: vi.fn(),
+	getOrganizationOwnerUserId: vi.fn(),
+	grantRecurringCreditsTx: vi.fn(),
 }));
 
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
@@ -34,6 +37,21 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionForOrganization:
 		mocks.getActiveSubscriptionForOrganization,
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
+	ensurePlanRecurringCreditsTx: mocks.ensurePlanRecurringCreditsTx,
+	// The credit sync's view of the same subscription mocks: a live one
+	// manages the credits (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: async (
+		owner: { userId: string } | { organizationId: string },
+	) => {
+		const sub =
+			"organizationId" in owner
+				? await mocks.getActiveSubscriptionForOrganization(owner.organizationId)
+				: await mocks.getActiveSubscriptionForUser(owner.userId);
+		return sub ? [sub] : [];
+	},
+	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
+	grantRecurringCreditsTx: mocks.grantRecurringCreditsTx,
+	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
 	verifyApiKeyWithOwner: vi.fn(),
 }));
 vi.mock("@fuutu/auth", () => ({
@@ -62,7 +80,9 @@ vi.mock("../orpc/router", async () => {
 });
 
 const { rpcHandler } = await import("../orpc/handler");
-const { paymentsConfig } = await import("@fuutu/payments/config");
+const { CREDITS, LIMITS, paymentsConfig } = await import(
+	"@fuutu/payments/config"
+);
 
 /** 40 characters → 10 prompt tokens. */
 const PROMPT = "x".repeat(40);
@@ -104,6 +124,15 @@ async function post(path: string, json: unknown, userId = "user-1") {
 
 const sendChat = () =>
 	post("chat/messages/stream", { conversationId: "c-1", content: PROMPT });
+
+/** A distinct caller per request — keeps the per-user rate limit out of the way. */
+let freshCaller = 0;
+const sendChatFresh = () =>
+	post(
+		"chat/messages/stream",
+		{ conversationId: "c-1", content: PROMPT },
+		`user-fresh-${++freshCaller}`,
+	);
 
 /** An access-gating plan subscription row (only the fields the policy reads). */
 const subscription = (status: string) => ({
@@ -430,5 +459,250 @@ describe("ai.chat — credits", () => {
 		);
 		expect(response.status).toBe(400);
 		expect(mocks.resolveAIProvider).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * Regression: free-plan credits were never granted — only subscription
+ * webhooks granted recurring credits, so a free owner's first AI call
+ * created an empty balance and answered 402 while the dashboard said
+ * "included 10,000". `assertAiCredits` now runs `ensurePlanCredits` first.
+ */
+describe("AI metering — plan credits without a subscription", () => {
+	const kitFreeAiTokens = CREDITS.free.ai_tokens ?? 0;
+
+	/** The DB fake: no balance until the plan grant wrote one. */
+	function grantOnEnsure() {
+		let row: Record<string, unknown> | null = null;
+		mocks.getCreditBalance.mockImplementation(async () => row);
+		mocks.ensurePlanRecurringCreditsTx.mockImplementation(
+			async (params: { amount: number; periodEnd: Date }) => {
+				row = {
+					recurringGranted: params.amount,
+					recurringConsumed: 0,
+					recurringPeriodEnd: params.periodEnd,
+				};
+				return "granted";
+			},
+		);
+	}
+
+	afterEach(() => {
+		CREDITS.free.ai_tokens = kitFreeAiTokens;
+	});
+
+	it("a free user's first AI call succeeds on the granted free credits", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		grantOnEnsure();
+		const response = await sendChat();
+		expect(response.status).toBe(200);
+		await response.text();
+
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(1);
+		const grant = mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0];
+		expect(grant).toMatchObject({
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: kitFreeAiTokens,
+		});
+		expect(grant).not.toHaveProperty("organizationId");
+		// Rolling one-month period from now.
+		const days = (grant.periodEnd.getTime() - grant.now.getTime()) / 86_400_000;
+		expect(days).toBeGreaterThanOrEqual(28);
+		expect(days).toBeLessThanOrEqual(31);
+		// Granted before the balance check.
+		expect(
+			mocks.ensurePlanRecurringCreditsTx.mock.invocationCallOrder[0],
+		).toBeLessThan(mocks.getCreditBalance.mock.invocationCallOrder[0] ?? 0);
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userId: "user-1",
+				amount: PROMPT_TOKENS + REPLY_TOKENS,
+				unlimited: false,
+			}),
+		);
+	});
+
+	it("a free organization's first AI call succeeds on the organization's free credits", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		grantOnEnsure();
+		mocks.getOrganizationOwnerUserId.mockResolvedValue("owner-1");
+		mocks.getConversation.mockResolvedValue({
+			id: "c-1",
+			organizationId: "org-1",
+			messages: [],
+		});
+		mocks.getFullOrganization.mockResolvedValue({
+			id: "org-1",
+			members: [{ id: "member-1", userId: "user-1", role: "member" }],
+		});
+		const response = await sendChat();
+		expect(response.status).toBe(200);
+		await response.text();
+
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				amount: kitFreeAiTokens,
+				// Capped per creator: the org's owner and their plan's org limit.
+				orgGrantCap: expect.objectContaining({
+					creatorUserId: "owner-1",
+					cap: LIMITS.free.organizations,
+				}),
+			}),
+		);
+		expect(
+			mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0],
+		).not.toHaveProperty("userId");
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ organizationId: "org-1", userId: undefined }),
+		);
+	});
+
+	it("leaves a paid plan to its subscription webhooks (no lazy grant)", async () => {
+		mocks.getActiveSubscriptionForUser.mockResolvedValue(
+			subscription("ACTIVE"),
+		);
+		mocks.getCreditBalance.mockResolvedValue(largeBalance);
+		const response = await sendChat();
+		expect(response.status).toBe(200);
+		await response.text();
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ unlimited: false }),
+		);
+	});
+
+	it("an unlimited plan meter never blocks and records the usage as unlimited", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		CREDITS.free.ai_tokens = "unlimited";
+		mocks.getCreditBalance.mockResolvedValue(exhaustedBalance);
+		mocks.consumeCreditsTx.mockResolvedValue({
+			ok: true,
+			consumed: PROMPT_TOKENS + REPLY_TOKENS,
+			remaining: 0,
+			source: "unlimited",
+		});
+		const response = await sendChat();
+		expect(response.status).toBe(200);
+		await response.text();
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledTimes(1);
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userId: "user-1",
+				amount: PROMPT_TOKENS + REPLY_TOKENS,
+				unlimited: true,
+			}),
+		);
+	});
+
+	it("blocks with 402 once a free period's credits are spent", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: kitFreeAiTokens,
+			recurringConsumed: kitFreeAiTokens,
+			recurringPeriodEnd: new Date(Date.now() + 86_400_000),
+		});
+		const response = await sendChat();
+		expect(response.status).toBe(402);
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("does not spend the rest of an ended period", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 1_000_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(Date.now() - 1000),
+		});
+		const response = await sendChat();
+		expect(response.status).toBe(402);
+	});
+
+	it("a free organization past its creator's cap gets no free credits (402)", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getOrganizationOwnerUserId.mockResolvedValue("owner-1");
+		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("capped");
+		mocks.getCreditBalance.mockResolvedValue(null);
+		mocks.getConversation.mockResolvedValue({
+			id: "c-1",
+			organizationId: "org-2",
+			messages: [],
+		});
+		mocks.getFullOrganization.mockResolvedValue({
+			id: "org-2",
+			members: [{ id: "member-1", userId: "user-cap", role: "member" }],
+		});
+		const response = await post(
+			"chat/messages/stream",
+			{ conversationId: "c-1", content: PROMPT },
+			"user-cap",
+		);
+		expect(response.status).toBe(402);
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("dunning: a PAST_DUE owner is not treated as free (no free plan grant)", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getActiveSubscriptionForUser.mockImplementation(async () => null);
+		const pastDue = subscription("PAST_DUE");
+		const db = await import("@fuutu/db");
+		vi.spyOn(
+			db,
+			"getCreditManagingSubscriptionsForOwner",
+		).mockResolvedValueOnce([pastDue] as never);
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 500_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(Date.now() - 86_400_000),
+		});
+		const response = await sendChatFresh();
+		await response.text();
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		// Inside the grace window the previous paid allowance still works.
+		expect(response.status).toBe(200);
+	});
+
+	it("grace: a live subscription keeps spending an ended period until the renewal is synced", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getActiveSubscriptionForUser.mockResolvedValue({
+			...subscription("ACTIVE"),
+			currentPeriodEnd: new Date(Date.now() - 86_400_000),
+		});
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 500_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(Date.now() - 86_400_000),
+		});
+		const response = await sendChatFresh();
+		expect(response.status).toBe(200);
+		await response.text();
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				recurringGraceMs: paymentsConfig.creditGraceDays * 86_400_000,
+			}),
+		);
+		expect(mocks.grantRecurringCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("grace ends: past the grace window a stale paid balance blocks", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getActiveSubscriptionForUser.mockResolvedValue({
+			...subscription("ACTIVE"),
+			currentPeriodEnd: null,
+		});
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 500_000,
+			recurringConsumed: 0,
+			recurringPeriodEnd: new Date(
+				Date.now() - (paymentsConfig.creditGraceDays + 1) * 86_400_000,
+			),
+		});
+		const response = await sendChatFresh();
+		expect(response.status).toBe(402);
 	});
 });

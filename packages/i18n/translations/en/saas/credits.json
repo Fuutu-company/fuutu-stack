@@ -18,13 +18,16 @@
 		"packages": "from {count} packages",
 		"loadError": "Failed to load credits",
 		"noBalances": "No credit balances configured.",
+		"unlimited": "Unlimited",
 		"source": {
 			"recurring": "Monthly",
 			"topup": "Top-up",
 			"overage": "Overage",
 			"refund": "Refund",
 			"admin_grant": "Granted",
-			"reset": "Reset"
+			"reset": "Reset",
+			"unlimited": "Unlimited",
+			"plan_grant": "Plan allowance"
 		},
 		"meters": {
 			"ai_tokens": "AI Tokens",

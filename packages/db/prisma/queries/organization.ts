@@ -203,3 +203,18 @@ export const listPendingInvitationsForUser = async (user: {
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
 };
+
+/**
+ * The organization's owner (oldest owner member) — the "creator" free-plan
+ * credit grants for organizations are capped by. `null` without an owner.
+ */
+export const getOrganizationOwnerUserId = async (
+	organizationId: string,
+): Promise<string | null> => {
+	const member = await db.member.findFirst({
+		where: { organizationId, ...roleListMatches("owner") },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: { userId: true },
+	});
+	return member?.userId ?? null;
+};

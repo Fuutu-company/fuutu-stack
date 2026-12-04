@@ -117,7 +117,12 @@ export function apiKeyFeedItem(key: {
 	};
 }
 
-const CONSUMPTION_SOURCES = new Set(["recurring", "topup", "overage"]);
+const CONSUMPTION_SOURCES = new Set([
+	"recurring",
+	"topup",
+	"overage",
+	"unlimited",
+]);
 
 /** Consumption events only — grants, resets and refunds are not usage. */
 export function isCreditConsumption(event: {

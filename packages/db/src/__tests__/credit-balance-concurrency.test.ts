@@ -56,7 +56,7 @@ describe("credit-balance queries - concurrency safety", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 
 			mockTx.creditBalance.findFirst.mockResolvedValue(mockBalance);
@@ -110,7 +110,7 @@ describe("credit-balance queries - concurrency safety", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 0,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 
 			mockTx.creditBalance.findFirst.mockResolvedValue(mockBalance);
@@ -145,6 +145,11 @@ describe("credit-balance queries - concurrency safety", () => {
 				},
 				creditEvent: {
 					create: vi.fn(),
+					// Recurring grant origin lookup — a subscription grant.
+					findFirst: vi.fn().mockResolvedValue({
+						source: "admin_grant",
+						reason: "subscription_grant",
+					}),
 				},
 			};
 
@@ -154,7 +159,7 @@ describe("credit-balance queries - concurrency safety", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 100,
 				recurringConsumed: 50,
-				recurringPeriodEnd: new Date(),
+				recurringPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 			};
 
 			mockTx.creditBalance.findFirst.mockResolvedValue(mockBalance);
