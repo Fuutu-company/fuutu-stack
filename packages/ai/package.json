@@ -9,6 +9,9 @@
 		},
 		"./config": {
 			"default": "./src/config.ts"
+		},
+		"./chat": {
+			"default": "./src/chat/index.ts"
 		}
 	},
 	"scripts": {

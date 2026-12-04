@@ -1,3 +1,5 @@
+import type { LanguageModel } from "ai";
+import { createScriptedModel } from "../lib/scripted-model";
 import type {
 	AIChatOptions,
 	AIChatResponse,
@@ -14,6 +16,11 @@ import type {
  */
 export class NoopProvider implements AIProvider {
 	readonly id = "noop";
+
+	/** A model that answers every call with an empty reply. */
+	languageModel(_modelId?: string): LanguageModel {
+		return createScriptedModel("noop", () => ({ parts: [] }));
+	}
 
 	async chat(
 		_messages: AIMessage[],

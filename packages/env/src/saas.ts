@@ -82,7 +82,7 @@ const kitServerEnv = {
 	GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
 	// AI
 	AI_PROVIDER: z
-		.enum(["openrouter", "google", "openai", "anthropic", "noop"])
+		.enum(["openrouter", "google", "openai", "anthropic", "noop", "mock"])
 		.optional(),
 	AI_API_KEY: z.string().optional(),
 	AI_BASE_URL: z.url().optional(),

@@ -1,7 +1,7 @@
 import { devToolsMiddleware } from "@ai-sdk/devtools";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createLogger } from "@fuutu/logs";
-import type { ModelMessage } from "ai";
+import type { LanguageModel, ModelMessage } from "ai";
 import { generateText, streamText, wrapLanguageModel } from "ai";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../limits";
 import type {
@@ -42,7 +42,11 @@ const DEFAULT_MODEL = "openai/gpt-4o-mini";
 export class OpenRouterProvider implements AIProvider {
 	readonly id = "openrouter";
 
-	private readonly model: Parameters<typeof generateText>[0]["model"];
+	private readonly model: LanguageModel;
+
+	private readonly defaultModelId: string;
+
+	private readonly createModel: (modelId: string) => LanguageModel;
 
 	private readonly maxOutputTokens: number;
 
@@ -54,13 +58,24 @@ export class OpenRouterProvider implements AIProvider {
 			apiKey: options.apiKey,
 			baseURL: options.baseURL ?? DEFAULT_BASE_URL,
 		});
-		const baseModel = openai(options.model ?? DEFAULT_MODEL);
-		this.model = options.devtools
-			? wrapLanguageModel({
-					model: baseModel,
-					middleware: devToolsMiddleware(),
-				})
-			: baseModel;
+		const devtools = options.devtools === true;
+		this.createModel = (modelId: string) => {
+			const baseModel = openai(modelId);
+			return devtools
+				? wrapLanguageModel({
+						model: baseModel,
+						middleware: devToolsMiddleware(),
+					})
+				: baseModel;
+		};
+		this.defaultModelId = options.model ?? DEFAULT_MODEL;
+		this.model = this.createModel(this.defaultModelId);
+	}
+
+	languageModel(modelId?: string): LanguageModel {
+		return !modelId || modelId === this.defaultModelId
+			? this.model
+			: this.createModel(modelId);
 	}
 
 	async chat(
