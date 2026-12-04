@@ -193,6 +193,19 @@ describe("org scope comes from the URL", () => {
 		expect(layout).not.toMatch(/useSession\(|activeOrganizationId/);
 	});
 
+	it("/choose-plan never buys for the active org — org billing redirects into the URL's org", () => {
+		const page = readFileSync(
+			join(SRC, "app/(app)/choose-plan/page.tsx"),
+			"utf8",
+		);
+		expect(page).toContain('redirectToOrgRoute("settings/billing")');
+		const component = readFileSync(
+			join(SRC, "modules/app/payments/choose-plan.tsx"),
+			"utf8",
+		);
+		expect(component).not.toMatch(/useActiveOrganization|organizationId/);
+	});
+
 	it("no app page or module scopes data by the session's active org", () => {
 		// Allowed: server helpers that only use it as "last used org" for a
 		// convenience redirect or set it, and the MCP consent screen.
@@ -210,6 +223,6 @@ describe("org scope comes from the URL", () => {
 				),
 			)
 			.map((file) => relative(SRC, file));
-		expect(offenders).toEqual(["modules/app/payments/choose-plan.tsx"]);
+		expect(offenders).toEqual([]);
 	});
 });
