@@ -21,8 +21,26 @@ const DEFAULT_MODELS: Record<AIProviderId, string> = {
 	google: "gemini-2.0-flash",
 	openai: "gpt-4o-mini",
 	anthropic: "claude-haiku-4-5",
+	mock: "mock",
 	noop: "noop",
 };
+
+/** A model the chat offers in its model selector. */
+export interface ChatModelOption {
+	/** Provider model id, e.g. `openai/gpt-4o-mini` on OpenRouter. */
+	id: string;
+	/** Name shown in the model selector. */
+	label: string;
+	/** The model accepts image and PDF attachments. */
+	attachments?: boolean;
+}
+
+/** Providers whose default model reads images and PDFs. */
+const ATTACHMENT_PROVIDERS: ReadonlySet<AIProviderId> = new Set([
+	"openrouter",
+	"google",
+	"mock",
+]);
 
 export const aiConfig = {
 	get provider(): AIProviderId {
@@ -44,4 +62,38 @@ export const aiConfig = {
 	maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
 	/** Prompt cap (characters across all messages) on the AI chat routes. */
 	maxPromptChars: DEFAULT_MAX_PROMPT_CHARS,
+	/**
+	 * Models offered in the chat. One entry hides the model selector; the
+	 * first entry is the default. The API only accepts ids listed here.
+	 * Add models of the active provider, e.g.
+	 * `{ id: "anthropic/claude-sonnet-4.5", label: "Claude Sonnet", attachments: true }`.
+	 */
+	get chatModels(): ChatModelOption[] {
+		const id = this.defaultModel;
+		return [
+			{
+				id,
+				label: id,
+				attachments: ATTACHMENT_PROVIDERS.has(this.provider),
+			},
+		];
+	},
+	/** System instructions for the chat — server-owned, never from the client. */
+	chatInstructions: [
+		"You are a helpful assistant inside a SaaS app.",
+		"Answer in the language of the user. Use Markdown; put code in fenced code blocks with a language.",
+		"Use the available tools when they help. When a tool execution is not approved, do not retry it.",
+	].join("\n"),
+	/** Model steps per reply (tool call → result → answer counts as two). */
+	chatMaxSteps: 5,
+	/** Attachment cap per file (bytes, before base64). Requests are capped at 1 MB. */
+	chatMaxAttachmentBytes: 512 * 1024,
+	/** Attachment types the chat accepts when the model supports attachments. */
+	chatAttachmentTypes: [
+		"image/png",
+		"image/jpeg",
+		"image/webp",
+		"image/gif",
+		"application/pdf",
+	] as readonly string[],
 };

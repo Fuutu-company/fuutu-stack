@@ -30,6 +30,112 @@
 		"deleteConversationAria": "Delete conversation",
 		"sendError": "Failed to send message. Please try again.",
 		"deleteError": "Failed to delete conversation. Please try again.",
-		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting."
+		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting.",
+		"history": {
+			"title": "Chats",
+			"show": "Show chat history",
+			"hide": "Hide chat history",
+			"today": "Today",
+			"yesterday": "Yesterday",
+			"earlier": "Earlier",
+			"actions": "Chat actions"
+		},
+		"emptyState": {
+			"title": "How can I help?",
+			"description": "Ask anything. Replies stream in with formatting, code and tools."
+		},
+		"suggestions": {
+			"label": "Suggestions",
+			"code": "Write a TypeScript function that debounces a callback",
+			"explain": "Explain the difference between OAuth and OpenID Connect",
+			"time": "What time is it?",
+			"rename": "Rename this chat to Product ideas"
+		},
+		"composer": {
+			"placeholder": "Message the assistant…",
+			"submit": "Send message",
+			"stop": "Stop generating",
+			"attach": "Add photos or files",
+			"fileInput": "Upload files",
+			"removeAttachment": "Remove {name}",
+			"model": "Model",
+			"disclaimer": "AI can make mistakes. Check important information.",
+			"shortcuts": "Enter to send · Shift + Enter for a new line",
+			"errors": {
+				"accept": "This file type is not supported.",
+				"max_file_size": "The file is too large (max {size}).",
+				"max_files": "Too many files — some were not added."
+			}
+		},
+		"message": {
+			"copy": "Copy",
+			"copied": "Copied to clipboard",
+			"regenerate": "Regenerate",
+			"edit": "Edit message",
+			"saveEdit": "Send",
+			"cancelEdit": "Cancel",
+			"editLabel": "Edit your message",
+			"attachment": "Attachment"
+		},
+		"reasoning": {
+			"thinking": "Thinking…",
+			"thoughtBriefly": "Thought for a few seconds",
+			"thoughtFor": "Thought for {seconds, plural, one {# second} other {# seconds}}"
+		},
+		"tool": {
+			"parameters": "Parameters",
+			"result": "Result",
+			"error": "Error",
+			"status": {
+				"approval-requested": "Awaiting approval",
+				"approval-responded": "Responded",
+				"input-available": "Running",
+				"input-streaming": "Preparing",
+				"output-available": "Completed",
+				"output-denied": "Denied",
+				"output-error": "Error"
+			},
+			"approvalTitle": "The assistant wants to run “{tool}”. Allow it?",
+			"approve": "Approve",
+			"deny": "Deny",
+			"approved": "You approved this action.",
+			"denied": "You denied this action.",
+			"names": {
+				"getCurrentTime": "Current time",
+				"renameConversation": "Rename conversation"
+			}
+		},
+		"errors": {
+			"generic": "Something went wrong while answering.",
+			"retry": "Retry",
+			"creditsTitle": "You are out of AI credits",
+			"creditsAction": "Top up credits",
+			"conflict": "This conversation can no longer be continued. Start a new one.",
+			"busy": "Another reply is still being written in this conversation. Try again in a moment.",
+			"dismiss": "Dismiss"
+		},
+		"scrollToBottom": "Scroll to the latest message",
+		"loadingMessages": "Loading messages…",
+		"markdown": {
+			"close": "Close",
+			"copied": "Copied",
+			"copyCode": "Copy code",
+			"copyLink": "Copy link",
+			"copyTable": "Copy table",
+			"copyTableAsCsv": "Copy table as CSV",
+			"copyTableAsMarkdown": "Copy table as Markdown",
+			"copyTableAsTsv": "Copy table as TSV",
+			"downloadFile": "Download file",
+			"downloadImage": "Download image",
+			"downloadTable": "Download table",
+			"downloadTableAsCsv": "Download table as CSV",
+			"downloadTableAsMarkdown": "Download table as Markdown",
+			"exitFullscreen": "Exit fullscreen",
+			"externalLinkWarning": "You are about to visit an external website.",
+			"imageNotAvailable": "Image not available",
+			"openExternalLink": "Open external link?",
+			"openLink": "Open link",
+			"viewFullscreen": "View fullscreen"
+		}
 	}
 }

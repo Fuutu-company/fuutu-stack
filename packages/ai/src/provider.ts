@@ -3,6 +3,7 @@ import { createLogger } from "@fuutu/logs";
 import { aiConfig } from "./config";
 import { AnthropicProvider } from "./providers/anthropic";
 import { GoogleProvider } from "./providers/google";
+import { MockProvider } from "./providers/mock";
 import { NoopProvider } from "./providers/noop";
 import { OpenAIProvider } from "./providers/openai";
 import { OpenRouterProvider } from "./providers/openrouter";
@@ -40,8 +41,24 @@ function resolveApiKey(provider: AIProviderId): string | undefined {
  * first call triggers the actual connection.
  */
 const noopProvider = new NoopProvider();
+const mockProvider = new MockProvider();
 const openaiProvider = new OpenAIProvider();
 const anthropicProvider = new AnthropicProvider();
+
+/**
+ * The scripted mock answers without a model — never in a real deployment.
+ * Second line of defence behind the env schema: production needs the E2E
+ * flag that only the E2E servers set.
+ */
+function getMockProvider(): AIProvider {
+	if (env.NODE_ENV === "production" && !env.FUUTU_E2E_MOCK_AI) {
+		log.error("AI_PROVIDER=mock in production", { provider: "mock" });
+		throw new Error(
+			"AI_PROVIDER=mock is for tests and E2E servers only. Set a real provider (or noop) in production.",
+		);
+	}
+	return mockProvider;
+}
 
 let googleProvider: GoogleProvider | undefined;
 let openrouterProvider: OpenRouterProvider | undefined;
@@ -101,6 +118,8 @@ export function resolveAIProvider(): AIProvider {
 			return anthropicProvider;
 		case "noop":
 			return noopProvider;
+		case "mock":
+			return getMockProvider();
 		default:
 			throw new Error(`Unknown AI provider: ${aiConfig.provider}`);
 	}
@@ -121,6 +140,8 @@ export function getAIProvider(id: AIProviderId): AIProvider {
 			return anthropicProvider;
 		case "noop":
 			return noopProvider;
+		case "mock":
+			return getMockProvider();
 		default:
 			throw new Error(`Unknown AI provider: ${id}`);
 	}

@@ -193,6 +193,10 @@ jobs:
       DATABASE_URL: postgresql://postgres:password@postgres:5432/fuutu-stack
       BETTER_AUTH_URL: http://localhost:3000
       EMAIL_PROVIDER: console
+      # Scripted AI replies for the chat specs — no provider key in CI.
+      AI_PROVIDER: mock
+      # `next start` is production: the mock provider needs the E2E flag.
+      FUUTU_E2E_MOCK_AI: "1"
       NEXT_PUBLIC_ANALYTICS_PROVIDER: noop
       # `next build` inlines NEXT_PUBLIC_* into client bundles; local builds
       # get it from the slot env (tooling/scripts/next.mjs), CI's plain
@@ -233,6 +237,8 @@ jobs:
           DATABASE_URL=postgresql://postgres:password@postgres:5432/fuutu-stack
           BETTER_AUTH_URL=http://localhost:3000
           EMAIL_PROVIDER=console
+          AI_PROVIDER=mock
+          FUUTU_E2E_MOCK_AI=1
           NEXT_PUBLIC_ANALYTICS_PROVIDER=noop
           FUUTU_TELEMETRY_DISABLED=1
           EOF

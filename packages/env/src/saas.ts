@@ -81,9 +81,23 @@ const kitServerEnv = {
 	GITHUB_CLIENT_SECRET: z.string().optional(),
 	GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
 	// AI
+	// `mock` answers with scripted replies — for tests and E2E only. In
+	// production it needs FUUTU_E2E_MOCK_AI=1, which only the E2E servers
+	// (tooling/scripts/next.mjs e2e, the CI e2e job) set.
 	AI_PROVIDER: z
-		.enum(["openrouter", "google", "openai", "anthropic", "noop"])
-		.optional(),
+		.enum(["openrouter", "google", "openai", "anthropic", "noop", "mock"])
+		.optional()
+		.refine(
+			(v) =>
+				v !== "mock" ||
+				!isProduction() ||
+				process.env.FUUTU_E2E_MOCK_AI === "1",
+			{
+				message:
+					"AI_PROVIDER=mock is for tests and E2E servers only — set a real provider (or noop) in production",
+			},
+		),
+	FUUTU_E2E_MOCK_AI: strictFlag().optional(),
 	AI_API_KEY: z.string().optional(),
 	AI_BASE_URL: z.url().optional(),
 	AI_MODEL: z.string().optional(),
@@ -281,6 +295,7 @@ export const env = createEnv({
 		GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
 		GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
 		AI_PROVIDER: process.env.AI_PROVIDER,
+		FUUTU_E2E_MOCK_AI: process.env.FUUTU_E2E_MOCK_AI,
 		AI_API_KEY: process.env.AI_API_KEY,
 		AI_BASE_URL: process.env.AI_BASE_URL,
 		AI_MODEL: process.env.AI_MODEL,

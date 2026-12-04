@@ -203,6 +203,8 @@ model ChatConversation {
   title          String        @default("New conversation")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+  /// Set while a reply is being written (one at a time per conversation); a lease older than the reply timeout counts as free.
+  replyStartedAt DateTime?
   messages       ChatMessage[]
 
   @@index([userId])
@@ -217,6 +219,10 @@ model ChatMessage {
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   role           String // "user", "assistant", "system"
   content        String
+  /// AI SDK `UIMessage.parts` (text, reasoning, files, tool calls). Null on rows from before the parts column.
+  parts          Json?
+  /// `{ model, totalTokens }` of an assistant reply.
+  metadata       Json?
   createdAt      DateTime         @default(now())
 
   @@index([conversationId])

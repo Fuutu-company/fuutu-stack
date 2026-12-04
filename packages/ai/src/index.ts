@@ -1,9 +1,14 @@
 export { aiConfig } from "./config";
+export {
+	createScriptedModel,
+	type ScriptedReply,
+} from "./lib/scripted-model";
 export { createStreamingResponse } from "./lib/streaming";
 export { getAIProvider, resolveAIProvider } from "./provider";
 export { AnthropicProvider } from "./providers/anthropic";
 
 export { GoogleProvider } from "./providers/google";
+export { MockProvider } from "./providers/mock";
 export { NoopProvider } from "./providers/noop";
 export { OpenAIProvider } from "./providers/openai";
 export { OpenRouterProvider } from "./providers/openrouter";

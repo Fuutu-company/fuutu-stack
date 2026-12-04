@@ -178,6 +178,30 @@ describe("@fuutu/env/saas", () => {
 			expect(env.BETTER_AUTH_URL).toBe("https://app.example.com");
 		});
 
+		it("rejects AI_PROVIDER=mock in production without the E2E flag", async () => {
+			setProductionEnv();
+			process.env.AI_PROVIDER = "mock";
+			delete process.env.FUUTU_E2E_MOCK_AI;
+			await expect(import("../saas")).rejects.toThrow();
+		});
+
+		it("allows AI_PROVIDER=mock in production for E2E servers (FUUTU_E2E_MOCK_AI=1)", async () => {
+			setProductionEnv();
+			process.env.AI_PROVIDER = "mock";
+			process.env.FUUTU_E2E_MOCK_AI = "1";
+			const { env } = await import("../saas");
+			expect(env.AI_PROVIDER).toBe("mock");
+		});
+
+		it("still allows AI_PROVIDER=mock outside production", async () => {
+			setRequiredSaasEnv();
+			process.env.NODE_ENV = "development";
+			process.env.AI_PROVIDER = "mock";
+			delete process.env.FUUTU_E2E_MOCK_AI;
+			const { env } = await import("../saas");
+			expect(env.AI_PROVIDER).toBe("mock");
+		});
+
 		it("rejects the BETTER_AUTH_SECRET once published in .env.example", async () => {
 			setProductionEnv();
 			process.env.BETTER_AUTH_SECRET = LEAKED_SECRET;

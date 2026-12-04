@@ -31,10 +31,6 @@ const FILLED = /(?<![\w:-])bg-(?!clip|transparent|none\b)[\w/[\].-]+/;
 const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/app/components/org-switcher.tsx":
 		"organization avatar: logo or initial in the brand tile",
-	"apps/saas/src/modules/app/chat/components/chat-message-list.tsx":
-		"chat avatar with the assistant's initial",
-	"apps/saas/src/modules/app/chat/components/chat-message-bubble.tsx":
-		"chat avatar with initials",
 	"apps/saas/src/modules/app/design-system/components/design-header.tsx":
 		"numbered step marker (text, not an icon)",
 	"apps/saas/src/modules/app/onboarding/onboarding-wizard.tsx":

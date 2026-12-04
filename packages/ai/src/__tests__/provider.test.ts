@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 		AI_MODEL: undefined as string | undefined,
 		GOOGLE_GENERATIVE_AI_API_KEY: undefined as string | undefined,
 		NODE_ENV: "test",
+		FUUTU_E2E_MOCK_AI: undefined as boolean | undefined,
 	},
 }));
 
@@ -39,6 +40,26 @@ describe("resolveAIProvider", () => {
 		mocks.env.AI_PROVIDER = "openrouter";
 		mocks.env.AI_API_KEY = undefined;
 		mocks.env.GOOGLE_GENERATIVE_AI_API_KEY = undefined;
+		mocks.env.NODE_ENV = "test";
+		mocks.env.FUUTU_E2E_MOCK_AI = undefined;
+	});
+
+	it("returns the mock provider outside production", () => {
+		mocks.env.AI_PROVIDER = "mock";
+		expect(resolveAIProvider().id).toBe("mock");
+	});
+
+	it("refuses the mock provider in production without the E2E flag", () => {
+		mocks.env.AI_PROVIDER = "mock";
+		mocks.env.NODE_ENV = "production";
+		expect(() => resolveAIProvider()).toThrow(/mock/);
+	});
+
+	it("allows the mock provider in production on E2E servers", () => {
+		mocks.env.AI_PROVIDER = "mock";
+		mocks.env.NODE_ENV = "production";
+		mocks.env.FUUTU_E2E_MOCK_AI = true;
+		expect(resolveAIProvider().id).toBe("mock");
 	});
 
 	it("throws a clear error when openrouter is active but AI_API_KEY is missing", () => {
