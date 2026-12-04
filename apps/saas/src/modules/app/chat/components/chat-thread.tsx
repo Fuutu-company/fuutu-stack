@@ -10,6 +10,7 @@ import {
 } from "@fuutu/ui";
 import { ORPCError } from "@orpc/client";
 import {
+	type FileUIPart,
 	lastAssistantMessageIsCompleteWithApprovalResponses,
 	type UIMessage,
 } from "ai";
@@ -122,6 +123,17 @@ export function ChatThread({
 		setModel(readStoredModel(settings.models));
 	}, [settings.models]);
 
+	/**
+	 * The last edit until its reply has finished. The server keeps the old
+	 * tail until an edit produced a reply, so a retry re-sends the edit — a
+	 * plain regenerate would answer the old message.
+	 */
+	const lastEdit = useRef<{
+		id: string;
+		text: string;
+		files: FileUIPart[];
+	} | null>(null);
+
 	const {
 		messages,
 		sendMessage,
@@ -136,7 +148,10 @@ export function ChatThread({
 		messages: initialMessages,
 		transport,
 		sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
-		onFinish: () => onReplyFinished(),
+		onFinish: ({ isError }) => {
+			if (!isError) lastEdit.current = null;
+			onReplyFinished();
+		},
 	});
 
 	const body = useMemo(() => ({ model }), [model]);
@@ -164,6 +179,7 @@ export function ChatThread({
 				return;
 			}
 			clearError();
+			lastEdit.current = null;
 			void sendMessage({ text: message.text, files: message.files }, { body });
 		},
 		[
@@ -196,9 +212,12 @@ export function ChatThread({
 	const saveEdit = useCallback(() => {
 		if (!editing?.text.trim()) return;
 		const original = messages.find((m) => m.id === editing.id);
-		const files = (original?.parts ?? []).filter((p) => p.type === "file");
+		const files = (original?.parts ?? []).filter(
+			(p): p is FileUIPart => p.type === "file",
+		);
 		setEditing(null);
 		clearError();
+		lastEdit.current = { id: editing.id, text: editing.text, files };
 		void sendMessage(
 			{ text: editing.text, files, messageId: editing.id },
 			{ body },
@@ -219,8 +238,16 @@ export function ChatThread({
 
 	const retry = useCallback(() => {
 		clearError();
+		const edit = lastEdit.current;
+		if (edit) {
+			void sendMessage(
+				{ text: edit.text, files: edit.files, messageId: edit.id },
+				{ body },
+			);
+			return;
+		}
 		void regenerate({ body });
-	}, [clearError, regenerate, body]);
+	}, [clearError, regenerate, sendMessage, body]);
 
 	const creditsExhausted = isAiCreditsExhausted(error);
 	const conflict = error instanceof ORPCError && error.code === "CONFLICT";

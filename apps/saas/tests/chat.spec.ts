@@ -196,6 +196,43 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(first)).toHaveCount(0);
 	});
 
+	test("an edit whose reply fails keeps the previous messages, and retry re-sends the edit", async ({
+		page,
+	}) => {
+		const original = `Keep me ${Date.now()}`;
+		await startChat(page, original);
+		await expect(log(page).getByText(`You said: ${original}`)).toBeVisible({
+			timeout: 15_000,
+		});
+
+		await log(page).getByText(original).first().hover();
+		await page.getByRole("button", { name: /edit message/i }).click();
+		const editor = page.getByRole("textbox", { name: /edit your message/i });
+		await editor.fill("simulate an outage");
+		await editor.press("Enter");
+		await expect(
+			page.getByText(/something went wrong while answering/i),
+		).toBeVisible({ timeout: 15_000 });
+
+		const retried = page.waitForRequest("**/api/rpc/chat/messages/send");
+		await page.getByRole("button", { name: /^retry$/i }).click();
+		const body = JSON.parse((await retried).postData() ?? "{}").json;
+		expect(body).toMatchObject({
+			trigger: "submit",
+			message: { parts: [{ type: "text", text: "simulate an outage" }] },
+		});
+		await expect(
+			page.getByText(/something went wrong while answering/i),
+		).toBeVisible({ timeout: 15_000 });
+
+		// Nothing of the conversation was lost.
+		await page.reload();
+		await expect(log(page).getByText(`You said: ${original}`)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText("simulate an outage")).toHaveCount(0);
+	});
+
 	test("regenerate replaces the last reply", async ({ page }) => {
 		await startChat(page, `Regenerate ${Date.now()}`);
 		await expect(
@@ -228,6 +265,26 @@ test.describe("AI chat", () => {
 			page.getByText(/something went wrong while answering/i),
 		).toBeVisible();
 		await expect(page.getByRole("button", { name: /^retry$/i })).toBeVisible();
+	});
+
+	test("never loads remote images from a reply (no data exfiltration)", async ({
+		page,
+	}) => {
+		const leaked: string[] = [];
+		await page.route("https://evil.example/**", async (route) => {
+			leaked.push(route.request().url());
+			await route.abort();
+		});
+		await startChat(page, "Show me the image please");
+		await expect(log(page).getByText(/the chart you asked for/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(/an inline one/i)).toBeVisible();
+		await page.waitForLoadState("networkidle");
+		expect(leaked).toEqual([]);
+		// Markdown images are blocked, raw HTML stays text: no <img> at all.
+		await expect(log(page).getByText(/image blocked: chart/i)).toBeVisible();
+		await expect(log(page).locator(".is-assistant img")).toHaveCount(0);
 	});
 
 	test("an exhausted AI credit balance shows a top-up link", async ({
