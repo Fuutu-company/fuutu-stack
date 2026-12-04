@@ -18,6 +18,7 @@ import { Download, FileText } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
+import { orgBillingHref } from "@/modules/app/components/nav-config";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
 import { InvoiceStatusBadge } from "./invoice-status-badge";
@@ -103,7 +104,9 @@ export function InvoiceList({ slug }: { slug?: string }) {
 							{t("emptyDescription")}
 						</p>
 						<Button asChild>
-							<Link href="/choose-plan">{t("emptyCta")}</Link>
+							<Link href={slug ? orgBillingHref(slug) : "/choose-plan"}>
+								{t("emptyCta")}
+							</Link>
 						</Button>
 					</CardContent>
 				</Card>

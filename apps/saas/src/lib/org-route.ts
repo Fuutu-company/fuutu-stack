@@ -1,0 +1,44 @@
+import { config } from "@fuutu/config";
+import { listMembershipsForUser } from "@fuutu/db";
+import { notFound, redirect } from "next/navigation";
+import { requireOnboarded } from "./auth-server";
+
+/** Where a personal URL of an org-only feature sends a user without an org. */
+export const ORG_PICKER_PATH = "/organizations";
+
+/**
+ * The org a personal URL of an org-only feature (e.g. `/crm`) opens: the
+ * last-used org while the user is still a member of it, else their only
+ * org; `null` (→ org picker) when that is ambiguous or they have none.
+ * `lastUsedOrgId` is the session's active org — used only to pick a
+ * redirect target, never as the data scope of a page.
+ */
+export function pickOrgSlugForRedirect(
+	memberships: readonly { id: string; slug: string }[],
+	lastUsedOrgId: string | null | undefined,
+): string | null {
+	const lastUsed = lastUsedOrgId
+		? memberships.find((org) => org.id === lastUsedOrgId)
+		: undefined;
+	if (lastUsed) return lastUsed.slug;
+	const [only, ...others] = memberships;
+	return only && others.length === 0 ? only.slug : null;
+}
+
+/**
+ * Org-only features have no personal route: their personal URL redirects
+ * to `/organizations/<slug>/<segment>` of the org `pickOrgSlugForRedirect`
+ * chooses, or to the org picker. The org page then scopes everything by
+ * the slug in its URL (`requireOrgMembership`). 404 with orgs switched off.
+ */
+export async function redirectToOrgRoute(segment: string): Promise<never> {
+	if (config.features.organizationsMode === "off") notFound();
+	const session = await requireOnboarded();
+	const memberships = await listMembershipsForUser(session.user.id);
+	const slug = pickOrgSlugForRedirect(
+		memberships,
+		(session.session as { activeOrganizationId?: string | null })
+			.activeOrganizationId,
+	);
+	redirect(slug ? `/organizations/${slug}/${segment}` : ORG_PICKER_PATH);
+}
