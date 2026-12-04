@@ -22,6 +22,7 @@ export * from "./components/field";
 export * from "./components/input";
 export * from "./components/input-otp";
 export * from "./components/label";
+export * from "./components/locale-switcher";
 export * from "./components/logo-rail";
 // Custom Components
 export * from "./components/media-frame";
