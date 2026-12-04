@@ -65,6 +65,8 @@ const env = {
 		// Required in production mode (`next build` / `next start`).
 		TRUST_PROXY_HEADERS: process.env.TRUST_PROXY_HEADERS ?? "0",
 		EMAIL_PROVIDER: "console",
+		// Scripted AI replies (tools, approvals, errors) without an API key.
+		AI_PROVIDER: "mock",
 		FUUTU_TELEMETRY_DISABLED: "1",
 		// Own build output: `next build` must not overwrite the dev server's `.next`.
 		NEXT_DIST_DIR: ".next-e2e",

@@ -4,130 +4,239 @@ import { expect, test } from "./fixtures";
 
 test.skip(...featureOff("aiChat"));
 
+/**
+ * The AI chat against the real API and database with the scripted `mock`
+ * provider (E2E servers run with AI_PROVIDER=mock): replies stream as AI
+ * SDK UI message chunks, are saved with their parts and billed to the
+ * seeded Acme organization. The mock answers by keyword — "time" calls a
+ * tool, "rename" asks for approval, "slow" streams slowly, "error" fails.
+ */
+
+const ORG_CHAT = "/organizations/acme/chat";
+
+function composer(page: Page) {
+	return page.getByRole("textbox", { name: /message the assistant/i });
+}
+
+/** Opens a new org chat and sends `text`; resolves once the URL has the id. */
+async function startChat(page: Page, text: string) {
+	await page.goto(ORG_CHAT);
+	await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+	await composer(page).fill(text);
+	await composer(page).press("Enter");
+	await expect(page).toHaveURL(/[?&]c=[a-z0-9]+/, { timeout: 15_000 });
+}
+
+const log = (page: Page) => page.getByRole("log");
+
 test.describe("AI chat", () => {
-	test("chat page renders with title and conversation sidebar", async ({
+	test("new chat shows the empty state, suggestions and the history panel", async ({
 		page,
 	}) => {
-		await page.goto("/chat");
-		await expect(page).not.toHaveURL(/\/auth\/sign-in/);
-
-		await expect(page.getByRole("heading", { name: /ai chat/i })).toBeVisible({
-			timeout: 10_000,
-		});
-
-		// Sidebar has a "New conversation" button
+		await page.goto(ORG_CHAT);
 		await expect(
-			page.getByRole("button", { name: /new conversation/i }),
-		).toBeVisible({ timeout: 10_000 });
-	});
-
-	test("chat shows empty conversation placeholder before any conversation is selected", async ({
-		page,
-	}) => {
-		await page.goto("/chat");
-
+			page.getByRole("heading", { name: /how can i help/i }),
+		).toBeVisible({ timeout: 15_000 });
 		await expect(
-			page.getByText(/start a conversation by sending a message below/i),
-		).toBeVisible({ timeout: 10_000 });
+			page.getByRole("button", { name: /what time is it/i }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("navigation", { name: /chats/i }),
+		).toBeVisible();
+		// No card around the chat: it fills the content column.
+		const box = await composer(page).boundingBox();
+		expect(box?.width ?? 0).toBeGreaterThan(400);
 	});
 
-	test("can create a conversation, type a message, and see it appear", async ({
+	test("send → stream → persist → reload: reasoning, markdown and code survive a reload", async ({
 		page,
 	}) => {
-		// Mock the AI streaming endpoint — no API key needed in CI. The body
-		// is the oRPC event stream the server sends (one text chunk per
-		// event; wire shape covered by packages/api chat-stream-wire.test.ts).
-		await page.route("**/api/rpc/chat/messages/stream", async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: "text/event-stream",
-				body: [
-					'event: message\ndata: {"json":"This is a mocked "}\n\n',
-					'event: message\ndata: {"json":"AI response."}\n\n',
-					"event: done\n\n",
-				].join(""),
-			});
+		const text = `Persist me ${Date.now()}`;
+		await startChat(page, text);
+
+		await expect(log(page).getByText(text).first()).toBeVisible();
+		await expect(
+			log(page)
+				.getByText(/mock provider/i)
+				.first(),
+		).toBeVisible({
+			timeout: 15_000,
 		});
+		await expect(log(page).getByText("greet(name: string)")).toBeVisible();
+		await expect(log(page).getByText(/thought for/i)).toBeVisible();
 
-		await page.goto("/chat");
+		// The first message titles the conversation.
+		await expect(
+			page.getByRole("navigation", { name: /chats/i }).getByText(text),
+		).toBeVisible();
 
-		// Create a new conversation
-		const newConversationButton = page.getByRole("button", {
-			name: /new conversation/i,
+		await page.reload();
+		await expect(log(page).getByText(text).first()).toBeVisible({
+			timeout: 15_000,
 		});
-		await expect(newConversationButton).toBeVisible({ timeout: 10_000 });
-		await newConversationButton.click();
-
-		// Message input becomes enabled once a conversation is active
-		const messageInput = page.getByPlaceholder(/type your message/i);
-		await expect(messageInput).toBeVisible({ timeout: 10_000 });
-		await expect(messageInput).toBeEnabled({ timeout: 10_000 });
-
-		// Type a message
-		const testMessage = "Hello from the E2E test";
-		await messageInput.fill(testMessage);
-
-		// Send button has title "Send" — used as accessible name for icon button
-		const sendButton = page.getByRole("button", { name: /^send$/i });
-		await expect(sendButton).toBeEnabled();
-
-		// Click should work without DevTools overlay blocking it
-		await sendButton.click();
-
-		// The send was accepted: the input clears
-		await expect(messageInput).toHaveValue("");
-
-		// The user message appears immediately in the message list (optimistic update)
-		await expect(page.getByText(testMessage)).toBeVisible({
-			timeout: 10_000,
-		});
-
-		// Regression: the reply used to arrive as `{"json":{}}` and never render.
-		await expect(page.getByText("This is a mocked AI response.")).toBeVisible({
-			timeout: 10_000,
-		});
+		await expect(
+			log(page)
+				.getByText(/mock provider/i)
+				.first(),
+		).toBeVisible();
+		await expect(log(page).getByText("greet(name: string)")).toBeVisible();
 	});
 
-	/** Opens /chat, creates a conversation and sends one message. */
-	async function sendInNewConversation(page: Page) {
-		await page.goto("/chat");
-		await page.getByRole("button", { name: /new conversation/i }).click();
-		const input = page.getByPlaceholder(/type your message/i);
-		await expect(input).toBeEnabled({ timeout: 10_000 });
-		await input.fill("Hello from the E2E test");
-		await page.getByRole("button", { name: /^send$/i }).click();
-	}
-
-	test("a reply cut off by a server error keeps the partial text and says sending failed", async ({
+	test("runs a tool on its own and shows its status and result", async ({
 		page,
 	}) => {
-		// Wire shape of a provider error mid-stream (chat-stream-wire.test.ts).
-		await page.route("**/api/rpc/chat/messages/stream", async (route) => {
-			await route.fulfill({
-				status: 200,
-				contentType: "text/event-stream",
-				body: [
-					'event: message\ndata: {"json":"A partial answer"}\n\n',
-					'event: error\ndata: {"json":{"defined":false,"code":"INTERNAL_SERVER_ERROR","status":500,"message":"Internal server error"}}\n\n',
-				].join(""),
-			});
-		});
+		await startChat(page, "What time is it?");
+		await expect(
+			log(page).getByRole("button", { name: /current time.*completed/i }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(log(page).getByText(/the tool returned/i)).toBeVisible();
+	});
 
-		await sendInNewConversation(page);
+	test("a tool that needs approval runs only after Approve", async ({
+		page,
+	}) => {
+		const title = `Approved ${Date.now()}`;
+		await startChat(page, `Rename this chat to "${title}"`);
 
-		await expect(page.getByText("A partial answer")).toBeVisible({
-			timeout: 10_000,
+		await expect(log(page).getByText(/allow it\?/i)).toBeVisible({
+			timeout: 15_000,
 		});
-		await expect(page.getByText(/failed to send message/i)).toBeVisible({
-			timeout: 10_000,
+		await expect(
+			page
+				.getByRole("navigation", { name: /chats/i })
+				.getByText(title, { exact: true }),
+		).toHaveCount(0);
+
+		await page.getByRole("button", { name: /^approve$/i }).click();
+		await expect(
+			log(page).getByText(/you approved this action/i),
+		).toBeVisible();
+		await expect(log(page).getByText(/the tool returned/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(
+			page
+				.getByRole("navigation", { name: /chats/i })
+				.getByText(title, { exact: true }),
+		).toBeVisible({ timeout: 15_000 });
+
+		// The decision and the result are stored.
+		await page.reload();
+		await expect(log(page).getByText(/you approved this action/i)).toBeVisible({
+			timeout: 15_000,
 		});
 	});
 
-	test("an exhausted AI credit balance shows a credits message", async ({
+	test("a denied tool does not run and the assistant answers without it", async ({
 		page,
 	}) => {
-		// Wire shape of the API's credit gate (chat-credits.test.ts).
-		await page.route("**/api/rpc/chat/messages/stream", async (route) => {
+		const title = `Denied ${Date.now()}`;
+		await startChat(page, `Rename this chat to "${title}"`);
+		await page.getByRole("button", { name: /^deny$/i }).click({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(/you denied this action/i)).toBeVisible();
+		await expect(log(page).getByText(/did not run that action/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(
+			page
+				.getByRole("navigation", { name: /chats/i })
+				.getByText(title, { exact: true }),
+		).toHaveCount(0);
+	});
+
+	test("stop ends a reply early and keeps the partial text", async ({
+		page,
+	}) => {
+		await startChat(page, "please be slow");
+		await expect(log(page).getByText(/paragraph 1/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await page.getByRole("button", { name: /stop generating/i }).click();
+		await expect(
+			page.getByRole("button", { name: /send message/i }),
+		).toBeVisible();
+		await expect(log(page).getByText(/paragraph 12/i)).toHaveCount(0);
+
+		await page.reload();
+		await expect(log(page).getByText(/paragraph 1/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(/paragraph 12/i)).toHaveCount(0);
+	});
+
+	test("edit the last message replaces it and its reply", async ({ page }) => {
+		const first = `First draft ${Date.now()}`;
+		const second = `Second draft ${Date.now()}`;
+		await startChat(page, first);
+		await expect(
+			log(page)
+				.getByText(/mock provider/i)
+				.first(),
+		).toBeVisible({
+			timeout: 15_000,
+		});
+
+		await log(page).getByText(first).first().hover();
+		await page.getByRole("button", { name: /edit message/i }).click();
+		const editor = page.getByRole("textbox", { name: /edit your message/i });
+		await editor.fill(second);
+		await editor.press("Enter");
+
+		await expect(log(page).getByText(`You said: ${second}`)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(first)).toHaveCount(0);
+
+		await page.reload();
+		await expect(log(page).getByText(`You said: ${second}`)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(first)).toHaveCount(0);
+	});
+
+	test("regenerate replaces the last reply", async ({ page }) => {
+		await startChat(page, `Regenerate ${Date.now()}`);
+		await expect(
+			log(page)
+				.getByText(/mock provider/i)
+				.first(),
+		).toBeVisible({
+			timeout: 15_000,
+		});
+		await page.getByRole("button", { name: /^regenerate$/i }).click();
+		await expect(
+			page.getByRole("button", { name: /send message/i }),
+		).toBeVisible({ timeout: 15_000 });
+		// One reply replaced, not a second one appended.
+		await expect(log(page).getByText(/^You said:/)).toHaveCount(1);
+		await page.reload();
+		await expect(log(page).getByText(/^You said:/)).toHaveCount(1, {
+			timeout: 15_000,
+		});
+	});
+
+	test("a reply cut off by a provider error keeps the partial text and offers retry", async ({
+		page,
+	}) => {
+		await startChat(page, "trigger an error please");
+		await expect(log(page).getByText(/fail midway/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(
+			page.getByText(/something went wrong while answering/i),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: /^retry$/i })).toBeVisible();
+	});
+
+	test("an exhausted AI credit balance shows a top-up link", async ({
+		page,
+	}) => {
+		// Wire shape of the API's credit gate (chat-send.test.ts: 402 before
+		// anything is saved) — the personal balance of the seed user may
+		// differ per environment, so the answer is fixed here.
+		await page.route("**/api/rpc/chat/messages/send", async (route) => {
 			await route.fulfill({
 				status: 402,
 				contentType: "application/json",
@@ -142,35 +251,36 @@ test.describe("AI chat", () => {
 				}),
 			});
 		});
+		await page.goto("/chat");
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await composer(page).fill("Hello");
+		await composer(page).press("Enter");
 
-		await sendInNewConversation(page);
-
-		await expect(page.getByText(/used up your ai credits/i)).toBeVisible({
-			timeout: 10_000,
+		await expect(page.getByText(/out of ai credits/i)).toBeVisible({
+			timeout: 15_000,
 		});
+		await expect(
+			page.getByRole("link", { name: /top up credits/i }),
+		).toHaveAttribute("href", "/settings/credits");
 	});
 });
 
 test.describe("AI chat on a phone-width viewport", () => {
 	test.use({ viewport: { width: 375, height: 800 } });
 
-	test("conversation list collapses into a drawer and messages get the full width", async ({
+	test("history collapses into a drawer and the composer gets the full width", async ({
 		page,
 	}) => {
-		await page.goto("/chat");
-		const input = page.getByPlaceholder(/type your message/i);
-		await expect(input).toBeVisible({ timeout: 10_000 });
-
-		const box = await input.boundingBox();
+		await page.goto(ORG_CHAT);
+		await expect(composer(page)).toBeVisible({ timeout: 15_000 });
+		const box = await composer(page).boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(250);
 
 		await page.getByRole("button", { name: /^conversations$/i }).click();
 		const drawer = page.getByRole("dialog", { name: /conversations/i });
 		await expect(drawer).toBeVisible();
 		await expect(
-			drawer
-				.locator('[data-slot="button"]')
-				.filter({ hasText: /new conversation/i }),
+			drawer.getByRole("button", { name: /new conversation/i }),
 		).toBeVisible();
 
 		await page.getByRole("button", { name: /close conversations/i }).click();
