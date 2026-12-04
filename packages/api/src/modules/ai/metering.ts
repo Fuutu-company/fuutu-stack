@@ -36,7 +36,12 @@ const ownerParams = (owner: AiCreditOwner) =>
  * What `assertAiCredits` granted — pass it on to `recordAiUsage`.
  * `unlimited`: the owner's plan grants the AI meter "unlimited".
  */
-export type AiSpend = { allowOverage: boolean; unlimited?: boolean };
+export type AiSpend = {
+	allowOverage: boolean;
+	unlimited?: boolean;
+	/** Grace on an ended recurring period (live subscription, renewal not synced). */
+	recurringGraceMs?: number;
+};
 
 /**
  * Overage on the AI meter needs an active paid plan subscription of the
@@ -62,7 +67,7 @@ export async function assertAiCredits(
 	promptTokens: number,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
-	const { unlimited } = await ensureCreditsBeforeConsume(
+	const { unlimited, recurringGraceMs } = await ensureCreditsBeforeConsume(
 		owner,
 		AI_TOKENS_METER,
 	);
@@ -73,6 +78,7 @@ export async function assertAiCredits(
 		meterKey: AI_TOKENS_METER,
 		amount: Math.max(1, promptTokens),
 		allowOverage,
+		recurringGraceMs,
 	});
 	if (!allowed) {
 		throw new ORPCError("PAYMENT_REQUIRED", {
@@ -81,7 +87,7 @@ export async function assertAiCredits(
 			data: { meterKey: AI_TOKENS_METER },
 		});
 	}
-	return { allowOverage };
+	return { allowOverage, recurringGraceMs };
 }
 
 /**
@@ -112,6 +118,7 @@ export async function recordAiUsage(
 			idempotencyKey: usage.idempotencyKey,
 			allowOverage: usage.spend.allowOverage,
 			unlimited: usage.spend.unlimited === true,
+			recurringGraceMs: usage.spend.recurringGraceMs ?? 0,
 		});
 	try {
 		const result = await consume(amount);

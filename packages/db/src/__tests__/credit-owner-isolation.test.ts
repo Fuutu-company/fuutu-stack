@@ -54,6 +54,8 @@ function makeTx(overrides: {
 		},
 		creditEvent: {
 			create: vi.fn().mockResolvedValue({ id: "evt-1" }),
+			// Recurring grant origin lookup — no lifecycle event yet.
+			findFirst: vi.fn().mockResolvedValue(null),
 		},
 	};
 }

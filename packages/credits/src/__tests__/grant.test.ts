@@ -14,7 +14,11 @@ vi.mock("@fuutu/logs", () => ({
 }));
 
 import { grantRecurringCreditsTx, grantTopUpCreditsTx } from "@fuutu/db";
-import { grantRecurringCredits, grantTopUpCredits } from "../grant";
+import {
+	grantManualCredits,
+	grantRecurringCredits,
+	grantTopUpCredits,
+} from "../grant";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -315,5 +319,39 @@ describe("grantTopUpCredits", () => {
 				amount: 100,
 			}),
 		).rejects.toThrow("db down");
+	});
+});
+
+describe("manual grants", () => {
+	it("grantManualCredits creates a separate package with reason manual_grant", async () => {
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue(undefined);
+		await grantManualCredits({
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 5_000,
+		});
+		expect(grantTopUpCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				amount: 5_000,
+				reason: "manual_grant",
+			}),
+		);
+	});
+
+	it("grantRecurringCredits passes a manual reason through", async () => {
+		vi.mocked(grantRecurringCreditsTx).mockResolvedValue(undefined);
+		const periodEnd = new Date("2099-01-01");
+		await grantRecurringCredits({
+			userId: "u-1",
+			meterKey: "ai_tokens",
+			amount: 50_000,
+			periodEnd,
+			reason: "manual_grant",
+		});
+		expect(grantRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ reason: "manual_grant", amount: 50_000 }),
+		);
 	});
 });

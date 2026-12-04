@@ -87,6 +87,13 @@ export interface PaymentsConfig {
 	seatUpgradeUrl?: (orgSlug: string) => string;
 	/** Creem only: how a seat change is billed. Default "proration-charge-immediately". */
 	creemUpdateBehavior: CreemUpdateBehavior;
+	/**
+	 * Days an owner with a live (non-terminal) subscription keeps spending
+	 * the previous recurring allowance after its period ended, until the
+	 * renewal webhook is synced. Owners without a subscription have no
+	 * grace. Default 3.
+	 */
+	creditGraceDays: number;
 }
 
 export const paymentsConfig: PaymentsConfig = {
@@ -114,6 +121,7 @@ export const paymentsConfig: PaymentsConfig = {
 	creditsEnabled: config.features.credits ?? true,
 	seatSync: "members",
 	creemUpdateBehavior: "proration-charge-immediately",
+	creditGraceDays: 3,
 };
 
 /** Seat-limit upgrade target for an org — one source for API and UI. */

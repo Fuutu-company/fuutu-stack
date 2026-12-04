@@ -26,7 +26,8 @@
 			"refund": "Refund",
 			"admin_grant": "Granted",
 			"reset": "Reset",
-			"unlimited": "Unlimited"
+			"unlimited": "Unlimited",
+			"plan_grant": "Plan allowance"
 		},
 		"meters": {
 			"ai_tokens": "AI Tokens",

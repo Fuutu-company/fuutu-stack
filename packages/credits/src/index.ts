@@ -15,8 +15,10 @@ export {
 export {
 	GrantRecurringCreditsSchema,
 	GrantTopUpCreditsSchema,
+	grantManualCredits,
 	grantRecurringCredits,
 	grantTopUpCredits,
+	MANUAL_GRANT_REASON,
 } from "./grant";
 export {
 	CREDIT_METERS,

@@ -128,6 +128,31 @@ export const getActiveSubscriptionsForOwner = (owner: PurchaseOwner) =>
 	});
 
 /**
+ * Subscriptions whose recurring credits the provider sync manages: every
+ * non-terminal one — access-gating (ACTIVE, TRIALING, SCHEDULED_CANCEL in
+ * period) plus dunning (PAST_DUE, PAUSED), which loses access but must
+ * not be treated as a free owner. INCOMPLETE never activated → excluded.
+ * Newest first.
+ */
+export const getCreditManagingSubscriptionsForOwner = (
+	owner: PurchaseOwner,
+	now: Date = new Date(),
+) =>
+	db.purchase.findMany({
+		where: {
+			...("organizationId" in owner
+				? { organizationId: owner.organizationId }
+				: { userId: owner.userId }),
+			type: "SUBSCRIPTION",
+			OR: [
+				{ status: { in: ["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED"] } },
+				{ status: "SCHEDULED_CANCEL", currentPeriodEnd: { gt: now } },
+			],
+		},
+		orderBy: NEWEST_FIRST,
+	});
+
+/**
  * Lifetime access: an ACTIVE one-time purchase of a plan product
  * (`billingType: "one_time"`). `productIds` are the plans' provider price
  * ids — credit top-ups are one-time purchases too and must not count.

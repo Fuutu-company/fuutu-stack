@@ -74,6 +74,8 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationWithMembers: vi.fn(),
 	// ensurePlanCredits (free-plan grant) — nothing due in these tests.
 	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
+	getCreditManagingSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
+	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@fuutu/credits", () => ({

@@ -26,7 +26,8 @@
 			"refund": "Rückerstattung",
 			"admin_grant": "Gewährt",
 			"reset": "Zurückgesetzt",
-			"unlimited": "Unbegrenzt"
+			"unlimited": "Unbegrenzt",
+			"plan_grant": "Plan-Kontingent"
 		},
 		"meters": {
 			"ai_tokens": "KI-Tokens",

@@ -89,6 +89,8 @@ vi.mock("@fuutu/db", () => ({
 	listInvoicesByUser: vi.fn().mockResolvedValue([]),
 	getCreditEventsForUser: vi.fn().mockResolvedValue([]),
 	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
+	getCreditManagingSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
+	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@fuutu/credits", () => ({

@@ -145,6 +145,11 @@ describe("credit-balance queries - concurrency safety", () => {
 				},
 				creditEvent: {
 					create: vi.fn(),
+					// Recurring grant origin lookup — a subscription grant.
+					findFirst: vi.fn().mockResolvedValue({
+						source: "admin_grant",
+						reason: "subscription_grant",
+					}),
 				},
 			};
 
