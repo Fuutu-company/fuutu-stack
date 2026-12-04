@@ -42,6 +42,7 @@ export * from "./components/stats-card";
 export * from "./components/switch";
 export * from "./components/tabs";
 export * from "./components/textarea";
+export * from "./components/theme-toggle";
 export * from "./components/tooltip";
 
 // Hooks

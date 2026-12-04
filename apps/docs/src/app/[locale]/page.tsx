@@ -8,6 +8,7 @@ import { appDocs } from "@/app-docs";
 import { DocsHome } from "@/components/home/docs-home";
 import { LanguageSelect } from "@/components/language-select";
 import { LegalLinks } from "@/components/legal-links";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { locales } from "@/i18n/config";
 import { baseOptions, PRIVACY_LINK_CLASS } from "@/lib/layout.shared";
 import { docsHomeMetadata } from "@/lib/page-metadata";
@@ -47,6 +48,7 @@ export default async function HomePage({ params }: HomePageProps) {
 			nav={{ title: t("title", { appName: config.app.name }) }}
 			slots={{
 				languageSelect: { root: LanguageSelect, text: LanguageSelectText },
+				themeSwitch: ThemeToggle,
 			}}
 		>
 			{appDocs.Home ? (
