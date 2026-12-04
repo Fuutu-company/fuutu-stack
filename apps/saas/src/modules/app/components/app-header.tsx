@@ -17,12 +17,14 @@ import * as React from "react";
 import { NotificationBell } from "@/modules/app/notifications/components/notification-bell";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { type BreadcrumbSegment, buildBreadcrumbs } from "./breadcrumbs";
+import { isFocusedRoute } from "./focus-routes";
 import {
 	orgSlugOf,
 	useShellPathname,
 	useShellPreview,
 	useShellTab,
 } from "./shell-preview";
+import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 
 function useBreadcrumbs(): BreadcrumbSegment[] {
@@ -57,14 +59,19 @@ export interface AppHeaderProps {
 export function AppHeader({ actions }: AppHeaderProps) {
 	const t = useTranslations("navigation");
 	const crumbs = useBreadcrumbs();
+	const focused = isFocusedRoute(useShellPathname());
 
 	return (
 		<header className="hidden h-14 shrink-0 items-center gap-2 bg-transparent px-4 md:flex md:px-8">
-			<SidebarTrigger className="-ml-1" />
-			<Separator
-				orientation="vertical"
-				className="mr-2 data-[orientation=vertical]:h-4"
-			/>
+			{!focused && (
+				<>
+					<SidebarTrigger className="-ml-1" />
+					<Separator
+						orientation="vertical"
+						className="mr-2 data-[orientation=vertical]:h-4"
+					/>
+				</>
+			)}
 			<Breadcrumb label={t("breadcrumb.ariaLabel")}>
 				<BreadcrumbList className="font-semibold text-sm">
 					{crumbs.map((crumb, index) => {
@@ -97,6 +104,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
 			<div className="ml-auto flex items-center gap-1">
 				{actions}
 				<NotificationBell />
+				{focused && <SignOutButton />}
 				<LocaleSwitcher />
 				<ThemeToggle />
 			</div>

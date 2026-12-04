@@ -5,13 +5,18 @@ import { BrandLogo, Button, useSidebar } from "@fuutu/ui";
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { isFocusedRoute } from "./focus-routes";
 import { OrgMark } from "./org-mark";
+import { useShellPathname } from "./shell-preview";
+import { SignOutButton } from "./sign-out-button";
 import { useShellContext } from "./use-shell-context";
 
 export function MobileHeader() {
 	const tNav = useTranslations("navigation");
 	const { toggleSidebar } = useSidebar();
 	const orgsOn = config.features.organizationsMode !== "off";
+	// Onboarding is a focused flow: no navigation sheet, just a way out.
+	const focused = isFocusedRoute(useShellPathname());
 
 	return (
 		<header className="sticky top-0 z-50 flex h-14 items-center justify-between gap-3 bg-background px-4 md:hidden">
@@ -34,15 +39,19 @@ export function MobileHeader() {
 				</Link>
 				{orgsOn && <MobileContext />}
 			</div>
-			<Button
-				variant="ghost"
-				size="icon"
-				className="h-8 w-8 shrink-0"
-				onClick={toggleSidebar}
-				aria-label={tNav("aria.toggleNavigation")}
-			>
-				<Menu className="size-5" />
-			</Button>
+			{focused ? (
+				<SignOutButton iconOnly />
+			) : (
+				<Button
+					variant="ghost"
+					size="icon"
+					className="h-8 w-8 shrink-0"
+					onClick={toggleSidebar}
+					aria-label={tNav("aria.toggleNavigation")}
+				>
+					<Menu className="size-5" />
+				</Button>
+			)}
 		</header>
 	);
 }

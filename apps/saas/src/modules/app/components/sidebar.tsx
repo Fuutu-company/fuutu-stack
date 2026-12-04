@@ -23,6 +23,7 @@ import { Palette, Shield } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { isFocusedRoute } from "./focus-routes";
 import { ADMIN_PATH, getAdminItems } from "./nav-config";
 import { NavGroup } from "./nav-group";
 import { NavMain } from "./nav-main";
@@ -53,6 +54,9 @@ export function AppSidebar() {
 			setOpenMobile(false);
 		}
 	}, [pathname, isMobile, setOpenMobile]);
+
+	// Onboarding and other guided flows get no navigation.
+	if (isFocusedRoute(pathname)) return null;
 
 	return (
 		<Sidebar collapsible="icon" variant="floating">
