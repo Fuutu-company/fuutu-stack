@@ -6,6 +6,7 @@ import { authClient } from "@fuutu/auth/client";
 import { authConfig } from "@fuutu/auth/config";
 import type { UserWithRole } from "@fuutu/auth/types";
 import { config } from "@fuutu/config";
+import { paymentsConfig } from "@fuutu/payments/config";
 import {
 	Avatar,
 	AvatarFallback,
@@ -68,6 +69,11 @@ export function NavUser() {
 			? orgBillingHref(orgSlug)
 			: null
 		: "/choose-plan";
+	// Org billing: upgrade the org in the URL, not the session's active org.
+	const upgradeHref =
+		orgSlug && paymentsConfig.billingAttachedTo === "organization"
+			? orgBillingHref(orgSlug)
+			: "/choose-plan";
 
 	async function handleSignOut() {
 		setIsSigningOut(true);
@@ -154,7 +160,7 @@ export function NavUser() {
 						<DropdownMenuSeparator />
 						<DropdownMenuGroup>
 							<DropdownMenuItem asChild>
-								<Link href="/choose-plan">
+								<Link href={upgradeHref}>
 									<Sparkles />
 									{t("upgradeToPro")}
 								</Link>

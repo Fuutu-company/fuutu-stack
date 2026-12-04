@@ -4,7 +4,6 @@
 			"title": "Choose your plan",
 			"redirecting": "Redirecting…",
 			"error": "Checkout failed",
-			"noOrganization": "Select an organization first — billing is attached to organizations.",
 			"unavailable": "Payments are not configured for this environment.",
 			"popular": "Most popular",
 			"monthly": "Monthly",
