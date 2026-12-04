@@ -90,6 +90,11 @@
 			"name": "setup-brand",
 			"source": "mcp",
 			"category": "design"
+		},
+		{
+			"name": "build-ai-chat",
+			"source": "repo",
+			"category": "blueprint"
 		}
 	]
 }
