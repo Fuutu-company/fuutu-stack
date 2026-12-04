@@ -1,27 +1,11 @@
 "use client";
 
-import { config } from "@fuutu/config";
-import { Button, ThemeToggle as ThemeToggleButton } from "@fuutu/ui";
+import { Button } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
 import { useDocsLayout } from "fumadocs-ui/layouts/docs";
 import type { IconItemType } from "fumadocs-ui/layouts/shared";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
-
-/** The shared `@fuutu/ui` theme toggle, wired to next-themes and `config.theme`. */
-export function ThemeToggle() {
-	const t = useTranslations("nav");
-	const { resolvedTheme, setTheme } = useTheme();
-	return (
-		<ThemeToggleButton
-			resolvedTheme={resolvedTheme}
-			onThemeChange={setTheme}
-			modes={config.theme.modes}
-			label={t("toggleTheme")}
-		/>
-	);
-}
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The icon links of the layout (`baseOptions().githubUrl` and any `links`

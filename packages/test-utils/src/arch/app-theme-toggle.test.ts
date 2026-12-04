@@ -16,7 +16,7 @@ const WIRINGS = [
 	"apps/saas/src/modules/app/components/theme-toggle.tsx",
 	"apps/saas/src/modules/app/design-system/components/components/theme-toggle-demo.tsx",
 	"apps/marketing/src/modules/shared/components/theme-toggle.tsx",
-	"apps/docs/src/components/shell/docs-actions.tsx",
+	"apps/docs/src/components/theme-toggle.tsx",
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -52,9 +52,23 @@ describe("theme toggle wiring", () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it("docs keeps Fumadocs' own theme switch off", () => {
+	it("docs keeps Fumadocs' own theme provider off", () => {
 		expect(read("apps/docs/src/app/layout.tsx")).toContain(
 			"theme={{ enabled: false }}",
 		);
+	});
+
+	// Regression: the docs home (Fumadocs HomeLayout) still rendered
+	// Fumadocs' own segmented light/dark switch.
+	it("the docs home replaces Fumadocs' theme switch with the shared toggle", () => {
+		const home = read("apps/docs/src/app/[locale]/page.tsx");
+		expect(home).toMatch(/themeSwitch:\s*ThemeToggle\b/);
+		expect(home).toContain('from "@/components/theme-toggle"');
+	});
+
+	it("the docs shell renders the shared toggle", () => {
+		const actions = read("apps/docs/src/components/shell/docs-actions.tsx");
+		expect(actions).toContain('from "@/components/theme-toggle"');
+		expect(actions).toContain("<ThemeToggle />");
 	});
 });
