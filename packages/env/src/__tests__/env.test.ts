@@ -161,6 +161,21 @@ describe("@fuutu/env/saas", () => {
 		expect(env.BETTER_AUTH_SECRET).toBe("a".repeat(32));
 	});
 
+	it("accepts AUDIT_HASH_SECRET only with 32+ characters and distinct from BETTER_AUTH_SECRET", async () => {
+		setRequiredSaasEnv();
+		process.env.AUDIT_HASH_SECRET = "short";
+		await expect(import("../saas")).rejects.toThrow();
+
+		vi.resetModules();
+		process.env.AUDIT_HASH_SECRET = process.env.BETTER_AUTH_SECRET;
+		await expect(import("../saas")).rejects.toThrow();
+
+		vi.resetModules();
+		process.env.AUDIT_HASH_SECRET = "h".repeat(32);
+		const { env } = await import("../saas");
+		expect(env.AUDIT_HASH_SECRET).toBe("h".repeat(32));
+	});
+
 	describe("production hardening", () => {
 		const LEAKED_SECRET = "gVq2v3iiw7jd5dggl/z6Vk1iPqUMhMinbKq56R/Z6x8=";
 		const STRONG_SECRET = "k3Xv9pQ2mR7tW1yZ4bN8cF6hJ0sL5dG2aE9uI3oP7qM=";

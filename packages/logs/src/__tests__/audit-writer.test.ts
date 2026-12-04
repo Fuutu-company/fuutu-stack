@@ -149,15 +149,12 @@ describe("audit.record (batched)", () => {
 		expect(written[1]?.userId).toBe("u9");
 	});
 
-	it("anonymizes per scope", async () => {
+	it("applies the identity mode per scope", async () => {
 		setAuditConfigForTesting(
 			configWith({
 				privacy: {
 					...auditConfig.privacy,
-					anonymize: {
-						system: { actor: false, ip: "full", userAgent: true },
-						org: { actor: true, ip: "truncated", userAgent: false },
-					},
+					identity: { system: "keep", org: "pseudonymize" },
 				},
 			}),
 		);
@@ -176,17 +173,62 @@ describe("audit.record (batched)", () => {
 		// Hashing is async — rows keep their createdAt, not queue order.
 		const org = written.find((e) => e.eventId === "org.created");
 		const user = written.find((e) => e.eventId === "auth.sign_up");
-		expect(org).toMatchObject({
-			userId: null,
-			ip: "203.0.113.0",
-			userAgent: null,
-		});
+		expect(org?.userId).toBeNull();
 		expect(org?.actorId).toMatch(/^anon_/);
+		expect(org?.ip).toMatch(/^anon_/);
 		expect(user).toMatchObject({
 			userId: "u1",
 			ip: "203.0.113.9",
 			userAgent: "ua",
 		});
+	});
+
+	/**
+	 * Regression: a flood (denied requests, a busy tenant) filled the queue
+	 * and the next impersonation start or support action was dropped.
+	 */
+	it("never drops critical or required events when the queue is full", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		setAuditConfigForTesting(
+			configWith({
+				write: { ...auditConfig.write, maxQueue: 1, flushMs: 60_000 },
+			}),
+		);
+		await audit.record("org.updated", { organizationId: "o1" });
+		await audit.record("org.updated", { organizationId: "o1" });
+		await audit.record("admin.user.impersonate_start", { userId: "admin" });
+		await audit.record("admin.user.ban", { userId: "admin" });
+		await audit.record("org.deleted", { organizationId: "o1" });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		// Written straight through the sinks, not queued and not dropped.
+		expect(written.map((e) => e.eventId).sort()).toEqual([
+			"admin.user.ban",
+			"admin.user.impersonate_start",
+			"org.deleted",
+		]);
+		expect(getAuditStats()).toMatchObject({ queued: 1, dropped: 1 });
+	});
+
+	it("caps user agent, ids and other strings at maxStringLength", async () => {
+		setAuditConfigForTesting(
+			configWith({
+				limits: { ...auditConfig.limits, maxStringLength: 20 },
+			}),
+		);
+		await audit.record("org.created", {
+			organizationId: "o1",
+			userId: "u1",
+			userAgent: "U".repeat(5000),
+			ip: "1".repeat(100),
+			targetId: "t".repeat(100),
+			requestId: "r".repeat(100),
+		});
+		await flushAuditLogs();
+		const [event] = written;
+		expect(event?.userAgent?.length).toBeLessThanOrEqual(21);
+		expect(event?.ip?.length).toBeLessThanOrEqual(21);
+		expect(event?.targetId?.length).toBeLessThanOrEqual(21);
+		expect(event?.requestId?.length).toBeLessThanOrEqual(21);
 	});
 });
 

@@ -11,7 +11,9 @@ import {
 	type AuditEvent,
 	type AuditSink,
 	type AuditSinkId,
+	auditConfig,
 	auditConfigWarnings,
+	auditHashSecretProblem,
 	consoleAuditSink,
 	createLogger,
 	logsConfig,
@@ -46,10 +48,16 @@ export const prismaAuditSink: AuditSink = {
 /**
  * Activates the audit sinks named in `LOG_AUDIT_SINK` (or `ids`) for this
  * process. Idempotent — a second call replaces the first. Returns the ids.
+ * Throws in production when audit pseudonyms are configured but
+ * `AUDIT_HASH_SECRET` is missing or shorter than 32 characters.
  */
 export function registerAuditSinks(
 	ids?: readonly AuditSinkId[],
 ): AuditSinkId[] {
+	// Fail fast: production must not create pseudonyms without a dedicated
+	// secret (no hard-coded or auth-secret fallback).
+	const secretProblem = auditHashSecretProblem(auditConfig);
+	if (secretProblem) throw new Error(secretProblem);
 	const active = ids ?? logsConfig.auditSinks;
 	// Built per call, not at module load — importing @fuutu/db must not
 	// touch @fuutu/logs exports (test mocks of the logger stay minimal).

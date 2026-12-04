@@ -26,14 +26,15 @@ export type AuditRetentionConfig = {
 	piiDays: number | null;
 };
 
-/** How identifying data is stored for one scope. */
-export type AuditAnonymizeConfig = {
-	/** Replace the actor's user id with a keyed hash (same user → same hash). */
-	actor: boolean;
-	/** `truncated` keeps /24 (IPv4) or /48 (IPv6). */
-	ip: "full" | "truncated" | "none";
-	userAgent: boolean;
-};
+/**
+ * How user-identifying fields (actor, impersonator, user targets, personal
+ * metadata ids, IP, user agent) are stored for one scope:
+ * - `keep`: as they are;
+ * - `pseudonymize`: replaced by a keyed hash (`AUDIT_HASH_SECRET`) — rows
+ *   of the same person still correlate, the data stays personal data;
+ * - `anonymize`: removed for good — no correlation, no way back.
+ */
+export type AuditIdentityMode = "keep" | "pseudonymize" | "anonymize";
 
 export type AuditConfig = {
 	/** Master switch — `false` records nothing at all. */
@@ -57,8 +58,8 @@ export type AuditConfig = {
 		failedSignInIdentifier: "hash" | "none";
 	};
 	privacy: {
-		/** Stored values per scope: `system` covers rows without an organization, `org` rows with one. */
-		anonymize: { system: AuditAnonymizeConfig; org: AuditAnonymizeConfig };
+		/** Stored identity per scope: `system` covers rows without an organization, `org` rows with one. */
+		identity: { system: AuditIdentityMode; org: AuditIdentityMode };
 		/** What org admins see in their organization's log (storage is unchanged). */
 		org: {
 			showIp: boolean;
@@ -74,21 +75,15 @@ export type AuditConfig = {
 		flushMs: number;
 		/** Events per bulk insert. */
 		batchSize: number;
-		/** Queue bound — beyond it new events are dropped and counted (`getAuditStats().dropped`). */
+		/** Queue bound — beyond it new events are dropped and counted (`getAuditStats().dropped`); `critical` and `required` events are written straight through instead. */
 		maxQueue: number;
 	};
 	limits: {
-		/** Longer strings in metadata are cut. */
+		/** Longer strings (metadata values, user agent, ids) are cut. */
 		maxStringLength: number;
 		/** Larger metadata (JSON bytes) is replaced by `{ truncated: true }`. */
 		maxMetadataBytes: number;
 	};
-};
-
-const FULL: AuditAnonymizeConfig = {
-	actor: false,
-	ip: "full",
-	userAgent: true,
 };
 
 export const auditConfig = {
@@ -125,7 +120,7 @@ export const auditConfig = {
 		failedSignInIdentifier: "hash",
 	},
 	privacy: {
-		anonymize: { system: { ...FULL }, org: { ...FULL } },
+		identity: { system: "keep", org: "keep" },
 		org: { showIp: true, showUserAgent: true, showMemberSessions: true },
 	},
 	retention: {
