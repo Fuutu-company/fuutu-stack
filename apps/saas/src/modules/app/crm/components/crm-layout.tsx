@@ -4,7 +4,6 @@ import { ContactDeleteDialog } from "@app/crm/components/contact-delete-dialog";
 import { ContactForm } from "@app/crm/components/contact-form";
 import { ContactList } from "@app/crm/components/contact-list";
 import type { ContactStatus } from "@app/crm/components/contact-status-badge";
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import { Button, Card, CardContent, Input, PageHeader } from "@fuutu/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,27 +47,19 @@ type FormValues = {
 	notes: string;
 };
 
-export function CrmLayout({ slug }: { slug?: string } = {}) {
+/**
+ * CRM of the organization in the URL (`/organizations/<slug>/crm`). CRM is
+ * org-only: the org always comes from `slug`, never from the session's
+ * active org (a stale one would show another org's contacts).
+ */
+export function CrmLayout({ slug }: { slug: string }) {
 	const t = useTranslations("crm");
 	const queryClient = useQueryClient();
-	// Unscoped route: the session's active org. Read from the (shared)
-	// session instead of useActiveOrganization(), which refetches
-	// get-full-organization on every mount — only the id is needed.
-	const { data: session } = authClient.useSession();
-	const activeOrgId = (
-		session?.session as { activeOrganizationId?: string | null } | undefined
-	)?.activeOrganizationId;
 	const orgQuery = useFullOrganization(slug);
 	const parsedOrg = fullOrgSchema.safeParse(orgQuery.data);
-	const orgBySlug = parsedOrg.success ? parsedOrg.data : null;
+	const org: Org | null = parsedOrg.success ? parsedOrg.data : null;
 	const orgError =
 		orgQuery.isError || (orgQuery.isSuccess && !parsedOrg.success);
-
-	const org: Org | null = slug
-		? orgBySlug
-		: activeOrgId
-			? { id: activeOrgId }
-			: null;
 	const organizationId = org?.id ?? null;
 
 	const [search, setSearch] = useState("");
@@ -193,7 +184,7 @@ export function CrmLayout({ slug }: { slug?: string } = {}) {
 				<PageHeader variant="compact" title={t("title")} />
 				<div className="flex flex-col items-center justify-center py-16 text-center">
 					<p className="text-muted-foreground text-sm">
-						{orgError ? t("loadOrgError") : t("noOrganization")}
+						{orgError ? t("loadOrgError") : t("loadingContacts")}
 					</p>
 				</div>
 			</div>
