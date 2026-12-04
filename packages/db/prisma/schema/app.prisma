@@ -203,6 +203,8 @@ model ChatConversation {
   title          String        @default("New conversation")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+  /// Set while a reply is being written (one at a time per conversation); a lease older than the reply timeout counts as free.
+  replyStartedAt DateTime?
   messages       ChatMessage[]
 
   @@index([userId])

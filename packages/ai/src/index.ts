@@ -1,4 +1,8 @@
 export { aiConfig } from "./config";
+export {
+	createScriptedModel,
+	type ScriptedReply,
+} from "./lib/scripted-model";
 export { createStreamingResponse } from "./lib/streaming";
 export { getAIProvider, resolveAIProvider } from "./provider";
 export { AnthropicProvider } from "./providers/anthropic";

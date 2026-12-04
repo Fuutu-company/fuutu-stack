@@ -6,9 +6,12 @@ import {
 	type ChatUIMessage,
 	createChatStream,
 	createIdGenerator,
+	hasReplyContent,
 	InvalidChatHistoryError,
 	messageText,
+	settleInterruptedApprovals,
 	tool,
+	validateChatHistory,
 } from "../chat";
 import {
 	createScriptedModel,
@@ -353,5 +356,79 @@ describe("applyToolApprovals", () => {
 			applyToolApprovals(message, [{ approvalId: "nope", approved: true }])
 				.unknownApprovalIds,
 		).toEqual(["nope"]);
+	});
+
+	it("validates a history without calling the model", async () => {
+		const broken = {
+			id: "a1",
+			role: "assistant",
+			parts: [
+				{
+					type: "tool-renameConversation",
+					toolCallId: "c1",
+					state: "output-available",
+					input: { title: 42 },
+					output: {},
+				},
+			],
+		} as unknown as ChatUIMessage;
+		await expect(
+			validateChatHistory([userMessage("hi"), broken], tools),
+		).rejects.toBeInstanceOf(InvalidChatHistoryError);
+		await expect(
+			validateChatHistory([userMessage("hi")], tools),
+		).resolves.toHaveLength(1);
+	});
+});
+
+describe("settleInterruptedApprovals", () => {
+	const responded = (approved: boolean): ChatUIMessage =>
+		({
+			id: "a1",
+			role: "assistant",
+			parts: [
+				{ type: "step-start" },
+				{
+					type: "tool-renameConversation",
+					toolCallId: "c1",
+					state: "approval-responded",
+					input: { title: "x" },
+					approval: { id: "ap1", approved },
+				},
+			],
+		}) as ChatUIMessage;
+
+	it("never lets a stored approved call run again: it becomes an error", () => {
+		const [settled] = settleInterruptedApprovals([responded(true)]);
+		expect(settled?.parts[1]).toMatchObject({
+			state: "output-error",
+			approval: { id: "ap1", approved: true },
+		});
+	});
+
+	it("keeps a stored denial a denial", () => {
+		const [settled] = settleInterruptedApprovals([responded(false)]);
+		expect(settled?.parts[1]).toMatchObject({ state: "output-denied" });
+	});
+
+	it("leaves pending approvals and finished calls alone", () => {
+		const message = userMessage("hi");
+		expect(settleInterruptedApprovals([message])[0]).toBe(message);
+	});
+});
+
+describe("hasReplyContent", () => {
+	it("is false for a reply that failed before its first token", () => {
+		expect(
+			hasReplyContent({ parts: [{ type: "step-start" }] } as ChatUIMessage),
+		).toBe(false);
+		expect(hasReplyContent({ parts: [] } as unknown as ChatUIMessage)).toBe(
+			false,
+		);
+		expect(
+			hasReplyContent({
+				parts: [{ type: "step-start" }, { type: "text", text: "a" }],
+			} as ChatUIMessage),
+		).toBe(true);
 	});
 });

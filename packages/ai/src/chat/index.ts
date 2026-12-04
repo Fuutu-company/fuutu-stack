@@ -8,7 +8,9 @@ export { createIdGenerator, tool } from "ai";
 export {
 	applyToolApprovals,
 	type ChatToolApprovalDecision,
+	hasReplyContent,
 	messageText,
+	settleInterruptedApprovals,
 } from "./approvals";
 export {
 	type ChatMessageMetadata,
@@ -18,4 +20,5 @@ export {
 	type CreateChatStreamOptions,
 	createChatStream,
 	InvalidChatHistoryError,
+	validateChatHistory,
 } from "./create-chat-stream";

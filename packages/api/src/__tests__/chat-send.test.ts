@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
 	getConversation: vi.fn(),
 	saveChatMessage: vi.fn(),
 	deleteChatMessagesFrom: vi.fn(),
+	replaceChatTail: vi.fn(),
+	claimChatReply: vi.fn(),
+	releaseChatReply: vi.fn(),
+	getChatMessageConversationId: vi.fn(),
 	updateConversationTitle: vi.fn(),
 	resolveAIProvider: vi.fn(),
 	getCreditBalance: vi.fn(),
@@ -30,6 +34,16 @@ vi.mock("@fuutu/db", () => ({
 	getConversation: mocks.getConversation,
 	saveChatMessage: mocks.saveChatMessage,
 	deleteChatMessagesFrom: mocks.deleteChatMessagesFrom,
+	replaceChatTail: mocks.replaceChatTail,
+	claimChatReply: mocks.claimChatReply,
+	releaseChatReply: mocks.releaseChatReply,
+	getChatMessageConversationId: mocks.getChatMessageConversationId,
+	getConversationScope: async (id: string, userId: string) => {
+		const found = await mocks.getConversation(id, userId);
+		return found
+			? { id: found.id, organizationId: found.organizationId }
+			: null;
+	},
 	updateConversationTitle: mocks.updateConversationTitle,
 	getCreditBalance: mocks.getCreditBalance,
 	getActiveCreditPackages: mocks.getActiveCreditPackages,
@@ -40,6 +54,22 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
 	verifyApiKeyWithOwner: vi.fn(),
 }));
+// An app that took CHAT.CREATE away from org members (custom policy).
+vi.mock("@fuutu/rbac", async () => {
+	const actual =
+		await vi.importActual<typeof import("@fuutu/rbac")>("@fuutu/rbac");
+	return {
+		...actual,
+		ORG_POLICY: {
+			...actual.ORG_POLICY,
+			member: actual.ORG_POLICY.member.filter(
+				(p) => p !== actual.PERMISSIONS.CHAT.CREATE,
+			),
+			// Roles inherit upwards — admins keep it explicitly.
+			admin: [...actual.ORG_POLICY.admin, actual.PERMISSIONS.CHAT.CREATE],
+		},
+	};
+});
 vi.mock("@fuutu/auth", () => ({
 	auth: {
 		api: {
@@ -48,6 +78,14 @@ vi.mock("@fuutu/auth", () => ({
 		},
 	},
 }));
+// The `aiChat` limit is per user and has its own tests (rate-limit.test.ts);
+// here it would cut the many requests of one user short.
+vi.mock("../orpc/middleware/rate-limit", async () => {
+	const { os } = await import("@orpc/server");
+	return {
+		createRateLimitMiddleware: () => os.middleware(({ next }) => next()),
+	};
+});
 vi.mock("../orpc/openapi-merge", () => ({
 	getBetterAuthSpecPaths: vi.fn(async () => ({})),
 	getBetterAuthSpecSchemas: vi.fn(async () => ({})),
@@ -61,13 +99,13 @@ vi.mock("../orpc/router", async () => {
 
 const { rpcHandler } = await import("../orpc/handler");
 const { paymentsConfig } = await import("@fuutu/payments/config");
-const { MockProvider } =
+const { MockProvider, createScriptedModel } =
 	await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
 const { aiConfig } = await import("@fuutu/ai/config");
 
 let requestCount = 0;
 
-/** A fresh client IP per request keeps the `aiChat` rate limit out of the way. */
+/** One RPC call of `chat.messages.send` as `userId`. */
 async function send(json: unknown, userId = "user-1") {
 	requestCount += 1;
 	const context = makeSession<Context>(makeUser({ id: userId }));
@@ -128,6 +166,18 @@ beforeEach(() => {
 	mocks.getConversation.mockResolvedValue(conversation([]));
 	mocks.saveChatMessage.mockImplementation(async (_c, _u, m) => m);
 	mocks.deleteChatMessagesFrom.mockResolvedValue(1);
+	mocks.replaceChatTail.mockResolvedValue(1);
+	mocks.getChatMessageConversationId.mockResolvedValue(null);
+	// One reply per conversation at a time, like the DB lease.
+	let lease: Date | null = null;
+	mocks.claimChatReply.mockImplementation(async () => {
+		if (lease) return null;
+		lease = new Date();
+		return lease;
+	});
+	mocks.releaseChatReply.mockImplementation(async (_c: string, held: Date) => {
+		if (lease === held) lease = null;
+	});
 	mocks.updateConversationTitle.mockResolvedValue({ title: "t" });
 	mocks.getCreditBalance.mockResolvedValue({
 		recurringGranted: 1_000_000,
@@ -149,10 +199,11 @@ afterEach(() => {
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
 });
 
+/** The last saved assistant message (an approval is claimed, then continued). */
 const savedAssistant = () =>
 	mocks.saveChatMessage.mock.calls
 		.map((call) => call[2])
-		.find((m) => m.role === "assistant");
+		.findLast((m) => m.role === "assistant");
 
 describe("chat.messages.send", () => {
 	it("streams UI message chunks, saves both messages with parts and titles a new chat", async () => {
@@ -220,7 +271,7 @@ describe("chat.messages.send", () => {
 		);
 		mocks.getFullOrganization.mockResolvedValue({
 			id: "org-1",
-			members: [{ id: "member-1", userId: "user-1", role: "member" }],
+			members: [{ id: "member-1", userId: "user-1", role: "admin" }],
 		});
 		const response = await send({
 			conversationId: "c-1",
@@ -273,12 +324,17 @@ describe("chat.messages.send", () => {
 			message: userMessage("new text", "u1"),
 		});
 		await response.text();
-		expect(mocks.deleteChatMessagesFrom).toHaveBeenCalledWith(
-			"c-1",
-			"user-1",
-			"u1",
-		);
-		expect(savedAssistant().content).toContain("new text");
+		expect(mocks.deleteChatMessagesFrom).not.toHaveBeenCalled();
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+		const [conversationId, userId, from, messages] =
+			mocks.replaceChatTail.mock.calls[0] ?? [];
+		expect([conversationId, userId, from]).toEqual(["c-1", "user-1", "u1"]);
+		expect(messages.map((m: { role: string }) => m.role)).toEqual([
+			"user",
+			"assistant",
+		]);
+		expect(messages[0]).toMatchObject({ id: "u1", content: "new text" });
+		expect(messages[1].content).toContain("new text");
 	});
 
 	it("regenerates the last reply", async () => {
@@ -293,12 +349,12 @@ describe("chat.messages.send", () => {
 			trigger: "regenerate",
 		});
 		await response.text();
-		expect(mocks.deleteChatMessagesFrom).toHaveBeenCalledWith(
-			"c-1",
-			"user-1",
-			"a1",
-		);
-		expect(savedAssistant().content).toContain("again");
+		expect(mocks.deleteChatMessagesFrom).not.toHaveBeenCalled();
+		const [, , from, messages] = mocks.replaceChatTail.mock.calls[0] ?? [];
+		expect(from).toBe("a1");
+		expect(messages).toHaveLength(1);
+		expect(messages[0].role).toBe("assistant");
+		expect(messages[0].content).toContain("again");
 	});
 
 	it("retries a reply that failed: answers the last user message without deleting it", async () => {
@@ -314,6 +370,7 @@ describe("chat.messages.send", () => {
 		expect(response.status).toBe(200);
 		await response.text();
 		expect(mocks.deleteChatMessagesFrom).not.toHaveBeenCalled();
+		expect(mocks.replaceChatTail).not.toHaveBeenCalled();
 		expect(savedAssistant().content).toContain("retry me");
 	});
 
@@ -480,4 +537,234 @@ describe("chat.messages.send", () => {
 	it("offers the configured default model", () => {
 		expect(aiConfig.chatModels.length).toBeGreaterThan(0);
 	});
+});
+
+/** A conversation backed by an in-memory message list (saves are visible to the next request). */
+function useStoredConversation(
+	initial: Array<{ id: string; role: string; parts: unknown[] }>,
+) {
+	const rows = initial.map((r) => ({ ...r }));
+	mocks.getConversation.mockImplementation(async () => conversation(rows));
+	mocks.saveChatMessage.mockImplementation(async (_c, _u, message) => {
+		const index = rows.findIndex((r) => r.id === message.id);
+		const row = { id: message.id, role: message.role, parts: message.parts };
+		if (index === -1) rows.push(row);
+		else rows[index] = row;
+		return message;
+	});
+	return rows;
+}
+
+/** Runs a first turn that stops at the rename approval; returns its approval id. */
+async function pendingRename(title: string) {
+	const rows = useStoredConversation([]);
+	const first = await send({
+		conversationId: "c-1",
+		trigger: "submit",
+		message: userMessage(`rename to ${title}`),
+	});
+	await first.text();
+	const pending = rows.find((r) => r.role === "assistant");
+	const part = pending?.parts.find(
+		(p) => (p as { type: string }).type === "tool-renameConversation",
+	) as { state: string; approval: { id: string } };
+	expect(part.state).toBe("approval-requested");
+	return { rows, approvalId: part.approval.id };
+}
+
+const renamedTo = (title: string) =>
+	mocks.updateConversationTitle.mock.calls.filter((c) => c[2] === title).length;
+
+describe("chat.messages.send — one reply at a time", () => {
+	it("runs an approved tool once when the approval is sent twice at the same time", async () => {
+		const { approvalId } = await pendingRename("Roadmap");
+		const approve = () =>
+			send({
+				conversationId: "c-1",
+				trigger: "approve",
+				approvals: [{ approvalId, approved: true }],
+			}).then(async (r) => ({ status: r.status, body: await r.text() }));
+
+		const results = await Promise.all([approve(), approve()]);
+		expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+		expect(renamedTo("Roadmap")).toBe(1);
+	});
+
+	it("never runs an approved tool again when its reply could not be saved", async () => {
+		const { rows, approvalId } = await pendingRename("Roadmap");
+		const store = mocks.saveChatMessage.getMockImplementation();
+		// The claim is stored, the final reply is not (DB down mid-reply).
+		mocks.saveChatMessage
+			.mockImplementationOnce(store as never)
+			.mockRejectedValueOnce(new Error("db down"));
+		const approved = await send({
+			conversationId: "c-1",
+			trigger: "approve",
+			approvals: [{ approvalId, approved: true }],
+		});
+		await approved.text();
+		expect(renamedTo("Roadmap")).toBe(1);
+
+		const again = await send({
+			conversationId: "c-1",
+			trigger: "approve",
+			approvals: [{ approvalId, approved: true }],
+		});
+		expect(again.status).toBe(400);
+
+		const next = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("thanks", "u-next"),
+		});
+		expect(next.status).toBe(200);
+		await next.text();
+		expect(renamedTo("Roadmap")).toBe(1);
+		expect(rows.some((r) => r.id === "u-next")).toBe(true);
+	});
+
+	it("answers 409 to a second message while a reply is still being written", async () => {
+		const first = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("please be slow"),
+		});
+		const second = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("me too", "client-msg-2"),
+		});
+		expect(second.status).toBe(409);
+		expect(await second.text()).toMatch(/still being written/);
+		expect(mocks.saveChatMessage).toHaveBeenCalledTimes(1);
+		await (first.body as ReadableStream).cancel();
+	}, 15_000);
+
+	it("frees the conversation when a request fails before streaming", async () => {
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 10,
+			recurringConsumed: 10,
+		});
+		const blocked = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("Hi"),
+		});
+		expect(blocked.status).toBe(402);
+		expect(mocks.releaseChatReply).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("chat.messages.send — edit and regenerate keep the old reply until the new one exists", () => {
+	const stored = [
+		{ id: "u1", role: "user", parts: [{ type: "text", text: "question" }] },
+		{ id: "a1", role: "assistant", parts: [{ type: "text", text: "answer" }] },
+	];
+	const failingModel = () =>
+		createScriptedModel("down", () => ({
+			parts: [{ type: "error", message: "provider down" }],
+		}));
+
+	it("keeps the old messages when the provider fails before its first token", async () => {
+		mocks.getConversation.mockResolvedValue(conversation(stored));
+		mocks.resolveAIProvider.mockReturnValue({ languageModel: failingModel });
+		for (const request of [
+			{ trigger: "submit", message: userMessage("edited", "u1") },
+			{ trigger: "regenerate" },
+		]) {
+			const response = await send({ conversationId: "c-1", ...request });
+			await response.text();
+		}
+		expect(mocks.replaceChatTail).not.toHaveBeenCalled();
+		expect(mocks.deleteChatMessagesFrom).not.toHaveBeenCalled();
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+	});
+
+	it("writes nothing when the model cannot be resolved", async () => {
+		mocks.getConversation.mockResolvedValue(conversation(stored));
+		mocks.resolveAIProvider.mockImplementation(() => {
+			throw new Error("AI_PROVIDER=openrouter requires AI_API_KEY");
+		});
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("edited", "u1"),
+		});
+		expect(response.status).toBe(500);
+		expect(mocks.replaceChatTail).not.toHaveBeenCalled();
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("writes nothing when the stored history is invalid", async () => {
+		mocks.getConversation.mockResolvedValue(
+			conversation([
+				...stored,
+				{
+					id: "a2",
+					role: "assistant",
+					parts: [
+						{
+							type: "tool-renameConversation",
+							toolCallId: "c",
+							state: "output-available",
+							input: { title: 42 },
+							output: {},
+						},
+					],
+				},
+			]),
+		);
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("next", "u9"),
+		});
+		expect(response.status).toBe(409);
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+		expect(mocks.updateConversationTitle).not.toHaveBeenCalled();
+	});
+
+	it("explains that a message outside the loaded history cannot be edited", async () => {
+		mocks.getConversation.mockResolvedValue(conversation(stored));
+		mocks.getChatMessageConversationId.mockResolvedValue("c-1");
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("edit an old one", "very-old"),
+		});
+		expect(response.status).toBe(400);
+		expect(await response.text()).toMatch(/only the latest 100 messages/i);
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe("chat.messages.send — organization access", () => {
+	for (const [name, members] of [
+		[
+			"no longer a member",
+			[{ id: "m-2", userId: "someone-else", role: "owner" }],
+		],
+		[
+			"a member without CHAT.CREATE",
+			[{ id: "m-1", userId: "user-1", role: "member" }],
+		],
+	] as const) {
+		it(`answers 403 when the caller is ${name}; nothing saved, sent or billed`, async () => {
+			mocks.getConversation.mockResolvedValue(
+				conversation([], { organizationId: "org-1" }),
+			);
+			mocks.getFullOrganization.mockResolvedValue({ id: "org-1", members });
+			const response = await send({
+				conversationId: "c-1",
+				trigger: "submit",
+				message: userMessage("Hi"),
+			});
+			expect(response.status).toBe(403);
+			expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+			expect(mocks.resolveAIProvider).not.toHaveBeenCalled();
+			expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+			expect(mocks.releaseChatReply).toHaveBeenCalledTimes(1);
+		});
+	}
 });

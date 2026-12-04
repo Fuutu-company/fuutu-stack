@@ -235,3 +235,100 @@ export const deleteChatMessagesFrom = async (
 	});
 	return count;
 };
+
+/**
+ * Claims the caller's conversation for one reply (compare-and-set on
+ * `replyStartedAt`): edit, regenerate, approvals and new messages of one
+ * conversation never interleave. A lease older than `leaseMs` counts as
+ * free (a crashed server). Returns the lease token, or null when the
+ * conversation is busy or not the caller's.
+ */
+export const claimChatReply = async (
+	conversationId: string,
+	userId: string,
+	leaseMs: number,
+) => {
+	const now = new Date();
+	const { count } = await db.chatConversation.updateMany({
+		where: {
+			id: conversationId,
+			userId,
+			OR: [
+				{ replyStartedAt: null },
+				{ replyStartedAt: { lt: new Date(now.getTime() - leaseMs) } },
+			],
+		},
+		data: { replyStartedAt: now },
+	});
+	return count === 1 ? now : null;
+};
+
+/** Ends the reply that holds `lease` (a newer claim is left alone). */
+export const releaseChatReply = async (conversationId: string, lease: Date) => {
+	await db.chatConversation.updateMany({
+		where: { id: conversationId, replyStartedAt: lease },
+		data: { replyStartedAt: null },
+	});
+};
+
+/**
+ * Replaces `fromMessageId` and every later message of the caller's
+ * conversation with `messages` (in that order) in one transaction — edit
+ * and regenerate rewrite the tail only once the new reply exists. Returns
+ * the number of replaced messages, null when the conversation is not the
+ * caller's.
+ */
+export const replaceChatTail = async (
+	conversationId: string,
+	userId: string,
+	fromMessageId: string,
+	messages: ChatMessageInput[],
+) => {
+	const owned = await db.chatConversation.findFirst({
+		where: { id: conversationId, userId },
+		select: { id: true },
+	});
+	if (!owned) return null;
+	return db.$transaction(async (tx) => {
+		const ordered = await tx.chatMessage.findMany({
+			where: { conversationId },
+			orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+			select: { id: true },
+		});
+		const from = ordered.findIndex((m) => m.id === fromMessageId);
+		const ids = from === -1 ? [] : ordered.slice(from).map((m) => m.id);
+		const { count } = await tx.chatMessage.deleteMany({
+			where: { conversationId, id: { in: ids } },
+		});
+		// Explicit, increasing timestamps: messages written in one
+		// transaction would otherwise share `createdAt` and sort by id.
+		const base = Date.now();
+		for (const [index, message] of messages.entries()) {
+			await tx.chatMessage.create({
+				data: {
+					id: message.id,
+					conversationId,
+					role: message.role,
+					content: message.content,
+					parts: message.parts,
+					metadata: message.metadata,
+					createdAt: new Date(base + index),
+				},
+			});
+		}
+		await tx.chatConversation.update({
+			where: { id: conversationId },
+			data: { updatedAt: new Date() },
+		});
+		return count;
+	});
+};
+
+/** The conversation a message id belongs to, or null if unused. */
+export const getChatMessageConversationId = async (messageId: string) =>
+	(
+		await db.chatMessage.findUnique({
+			where: { id: messageId },
+			select: { conversationId: true },
+		})
+	)?.conversationId ?? null;

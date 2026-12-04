@@ -2,8 +2,12 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
+	claimChatReply,
 	createConversation,
 	deleteChatMessagesFrom,
+	getChatMessageConversationId,
+	releaseChatReply,
+	replaceChatTail,
 	saveChatMessage,
 } from "../../prisma/queries/chat";
 
@@ -101,6 +105,69 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(
 				await deleteChatMessagesFrom(conv.id, otherUserId, ids[0] as string),
 			).toBeNull();
+		});
+
+		it("lets one reply at a time claim a conversation", async () => {
+			const conv = await createConversation(userId);
+			const lease = 60_000;
+			const [a, b] = await Promise.all([
+				claimChatReply(conv.id, userId, lease),
+				claimChatReply(conv.id, userId, lease),
+			]);
+			expect([a, b].filter(Boolean)).toHaveLength(1);
+			const held = (a ?? b) as Date;
+
+			expect(await claimChatReply(conv.id, otherUserId, lease)).toBeNull();
+			// Someone else's lease is not released by a stale token.
+			await releaseChatReply(conv.id, new Date(held.getTime() - 1));
+			expect(await claimChatReply(conv.id, userId, lease)).toBeNull();
+
+			await releaseChatReply(conv.id, held);
+			expect(await claimChatReply(conv.id, userId, lease)).not.toBeNull();
+		});
+
+		it("treats an expired lease as free (a crashed reply)", async () => {
+			const conv = await createConversation(userId);
+			expect(await claimChatReply(conv.id, userId, 60_000)).not.toBeNull();
+			expect(await claimChatReply(conv.id, userId, -1)).not.toBeNull();
+		});
+
+		it("replaces the tail from a message in one step, keeping the order", async () => {
+			const conv = await createConversation(userId);
+			const [u1, a1, u2, a2] = ["u1", "a1", "u2", "a2"].map(
+				(m) => `${m}_${randomUUID()}`,
+			) as [string, string, string, string];
+			for (const [i, id] of [u1, a1, u2, a2].entries()) {
+				await saveChatMessage(
+					conv.id,
+					userId,
+					text(id, i % 2 ? "assistant" : "user", `old ${i}`),
+				);
+			}
+			const a3 = `a3_${randomUUID()}`;
+			expect(
+				await replaceChatTail(conv.id, userId, u2, [
+					text(u2, "user", "edited"),
+					text(a3, "assistant", "new reply"),
+				]),
+			).toBe(2);
+			const rows = await db.chatMessage.findMany({
+				where: { conversationId: conv.id },
+				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+			});
+			expect(rows.map((m) => [m.id, m.content])).toEqual([
+				[u1, "old 0"],
+				[a1, "old 1"],
+				[u2, "edited"],
+				[a3, "new reply"],
+			]);
+			expect(
+				await replaceChatTail(conv.id, otherUserId, u1, [
+					text(`x_${randomUUID()}`, "user", "x"),
+				]),
+			).toBeNull();
+			expect(await getChatMessageConversationId(u1)).toBe(conv.id);
+			expect(await getChatMessageConversationId("missing")).toBeNull();
 		});
 	},
 );

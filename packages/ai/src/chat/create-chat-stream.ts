@@ -98,6 +98,25 @@ function addUsage(sum: ChatUsage | null, step: ChatUsage | null) {
 }
 
 /**
+ * Checks a history against the tool set without calling a model — run it
+ * before anything is written, so an invalid history changes nothing.
+ * Throws `InvalidChatHistoryError`.
+ */
+export async function validateChatHistory(
+	messages: ChatUIMessage[],
+	tools?: ToolSet,
+): Promise<ChatUIMessage[]> {
+	try {
+		return await validateUIMessages<ChatUIMessage>({
+			messages,
+			tools: tools as never,
+		});
+	} catch (error) {
+		throw new InvalidChatHistoryError(error);
+	}
+}
+
+/**
  * Streams one assistant reply as AI SDK UI message chunks — the only place
  * in the kit that calls `streamText`. The caller loads the history from
  * the database, applies approvals, and persists + bills in `onEnd`, which
@@ -107,15 +126,7 @@ function addUsage(sum: ChatUsage | null, step: ChatUsage | null) {
 export async function createChatStream(
 	options: CreateChatStreamOptions,
 ): Promise<ReadableStream<UIMessageChunk<ChatMessageMetadata>>> {
-	let validated: ChatUIMessage[];
-	try {
-		validated = await validateUIMessages<ChatUIMessage>({
-			messages: options.messages,
-			tools: options.tools as never,
-		});
-	} catch (error) {
-		throw new InvalidChatHistoryError(error);
-	}
+	const validated = await validateChatHistory(options.messages, options.tools);
 	const modelMessages = await convertToModelMessages(validated, {
 		tools: options.tools,
 		ignoreIncompleteToolCalls: true,
