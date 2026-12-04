@@ -16,7 +16,9 @@
 			"slugPlaceholder": "acme-inc",
 			"pendingInvitations": "Pending invitations",
 			"acceptInvitation": "Accept invitation",
-			"createDisabled": "Organization creation is disabled. Accept a pending invitation or ask an administrator to invite you."
+			"createDisabled": "Organization creation is disabled. Accept a pending invitation or ask an administrator to invite you.",
+			"limitReachedTitle": "Organization limit reached",
+			"limitReached": "You own {owned, plural, one {# organization} other {# organizations}}, the most your account can create. To create another, delete one you own or transfer its ownership to a teammate. Organizations you only joined don't count."
 		},
 		"settings": {
 			"general": "General",

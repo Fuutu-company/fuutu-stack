@@ -359,7 +359,9 @@ export interface PlanLimits {
 
 export const LIMITS = {
 	free: {
-		organizations: 1,
+		// Orgs a user may OWN (joined orgs never count) — an abuse cap, not a
+		// billing gate: each org has its own plan and starts on free.
+		organizations: 5,
 		membersPerOrg: 5,
 		apiKeys: 2,
 		webhooks: false,
