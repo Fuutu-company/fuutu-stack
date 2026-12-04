@@ -650,6 +650,7 @@ describe("slot environment", () => {
 			DATABASE_URL: "postgresql://u:p@localhost:5432/acme-s1",
 			S3_BUCKET_AVATARS: "s1-avatars",
 			FUUTU_AUTH_COOKIE_PREFIX: "better-auth-s1",
+			NEXT_PUBLIC_AUTH_COOKIE_PREFIX: "better-auth-s1",
 		});
 	});
 

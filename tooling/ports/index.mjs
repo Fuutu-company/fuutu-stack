@@ -891,6 +891,8 @@ export function slotEnv(project, env = process.env, { e2e = false } = {}) {
 		}
 	}
 	out.FUUTU_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
+	// Same prefix for the public apps' signed-in hint (navbar).
+	out.NEXT_PUBLIC_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
 	out[SLOT_ENV_MARKER] = slotEnvMark(project);
 	return out;
 }

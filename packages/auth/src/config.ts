@@ -144,6 +144,17 @@ export const authConfig = {
 	mcpOAuth: {
 		enabled: true,
 	},
+	// Signed-in hint: a harmless `<prefix>.signed_in=1` cookie (no token, no
+	// user data, readable by client JS) next to the session cookie, so the
+	// marketing site shows "Go to dashboard" instead of "Sign in". Cosmetic
+	// only — the app still checks the session (plugins/signed-in-hint.ts).
+	// `enabled: false` turns it off. `cookieDomain`: "auto" shares it when
+	// app and marketing URL are subdomains of one domain (app.example.com +
+	// example.com → example.com), else host-only; "host-only"; or a domain.
+	signedInHint: {
+		enabled: true as boolean,
+		cookieDomain: "auto" as "auto" | "host-only" | (string & {}),
+	},
 	redirects: {
 		afterSignIn: "/dashboard",
 		afterSignOut: "/auth/sign-in",

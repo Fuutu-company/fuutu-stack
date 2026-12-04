@@ -7,6 +7,7 @@ import { db } from "@fuutu/db/internal/client";
 import { env } from "@fuutu/env/saas";
 import { createLogger, logsConfig, setAuditSink } from "@fuutu/logs";
 import { createCustomerForUser } from "@fuutu/payments";
+import { signedInHintCookieName } from "@fuutu/utils/signed-in-hint";
 import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -40,6 +41,10 @@ import { saasBaseUrl } from "./lib/saas-url";
 import { MCP_ORG_CLAIM, mcpOAuth } from "./mcp-oauth";
 import { getSocialCredentials, isSocialProviderActive } from "./methods";
 import { mcpConnectedApps } from "./plugins/mcp-connected-apps";
+import {
+	resolveSignedInHintDomain,
+	signedInHint,
+} from "./plugins/signed-in-hint";
 import { readOnlyRateLimitRules } from "./rate-limit-rules";
 import {
 	authIpAddressOptions,
@@ -513,6 +518,21 @@ const authOptions = {
 		// magic-link) in a cookie so the sign-in page can highlight the method
 		// the user used last time — prevents accidental duplicate accounts.
 		lastLoginMethod(),
+
+		// `<prefix>.signed_in=1` next to the session cookie, read by the
+		// marketing site (plugins/signed-in-hint.ts, authConfig.signedInHint).
+		...(authConfig.signedInHint.enabled
+			? [
+					signedInHint({
+						cookieName: signedInHintCookieName(env.FUUTU_AUTH_COOKIE_PREFIX),
+						domain: resolveSignedInHintDomain(
+							authConfig.signedInHint.cookieDomain,
+							saasBaseUrl,
+							env.NEXT_PUBLIC_MARKETING_URL,
+						),
+					}),
+				]
+			: []),
 
 		// OAuth 2.1 authorization server for MCP clients (`/api/mcp`).
 		// Discovery documents are served from the app root by
