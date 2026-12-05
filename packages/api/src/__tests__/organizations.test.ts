@@ -302,9 +302,72 @@ describe("organizations.create", () => {
 				code: "CONFLICT",
 				status: 409,
 				message: "Organization slug is taken",
+				// QA B4-1: the create form puts the message on the slug field.
+				data: { reason: "slug_taken" },
 			});
 		},
 	);
+
+	// QA B4-1: two creates with one slug both pass Better Auth's slug check;
+	// the loser's insert hits the unique index and answered 500.
+	it("surfaces the slug index's unique violation (a create race) as CONFLICT, not a 500", async () => {
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(
+			Object.assign(
+				new Error(
+					"Unique constraint failed on the constraint: `organization_slug_key`",
+				),
+				{
+					name: "PrismaClientKnownRequestError",
+					code: "P2002",
+					meta: {
+						modelName: "Organization",
+						driverAdapterError: {
+							name: "DriverAdapterError",
+							cause: {
+								originalCode: "23505",
+								kind: "UniqueConstraintViolation",
+								constraint: { index: "organization_slug_key" },
+								table: "organization",
+							},
+						},
+					},
+				},
+			),
+		);
+
+		await expect(
+			call(
+				organizationsRouter.create,
+				{ name: "Acme", slug: "acme" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({
+			code: "CONFLICT",
+			status: 409,
+			message: "Organization slug is taken",
+			data: { reason: "slug_taken" },
+		});
+	});
+
+	it("passes another unique violation through unchanged", async () => {
+		const failed = Object.assign(
+			new Error("Unique constraint failed on the constraint: `member_pkey`"),
+			{
+				name: "PrismaClientKnownRequestError",
+				code: "P2002",
+				meta: { modelName: "Member" },
+			},
+		);
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(failed);
+
+		await expect(
+			call(
+				organizationsRouter.create,
+				{ name: "Acme", slug: "acme" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBe(failed);
+	});
 
 	it("passes other Better Auth errors through unchanged", async () => {
 		const failed = Object.assign(new Error("Failed to create organization"), {

@@ -57,7 +57,8 @@ export function CreateOrganizationForm({
 }: CreateOrganizationFormProps) {
 	const t = useTranslations();
 	const ids = { name: useId(), slug: useId(), logo: useId() };
-	const { create, quota, isPending, error } = useCreateOrganization();
+	const { create, quota, isPending, error, slugError, clearSlugError } =
+		useCreateOrganization();
 	const [name, setName] = useState("");
 	const [slug, setSlug] = useState("");
 	const [slugEdited, setSlugEdited] = useState(false);
@@ -82,7 +83,10 @@ export function CreateOrganizationForm({
 
 	function onNameChange(value: string) {
 		setName(value);
-		if (!slugEdited) setSlug(slugify(value));
+		if (!slugEdited) {
+			setSlug(slugify(value));
+			clearSlugError();
+		}
 	}
 
 	// Read the file now: a file the browser cannot read (an online-only
@@ -158,7 +162,7 @@ export function CreateOrganizationForm({
 						required
 					/>
 				</Field>
-				<Field>
+				<Field data-invalid={slugError ? true : undefined}>
 					<FieldLabel htmlFor={ids.slug}>
 						{t("organizations.create.slug")}
 					</FieldLabel>
@@ -168,10 +172,16 @@ export function CreateOrganizationForm({
 						onChange={(e) => {
 							setSlugEdited(true);
 							setSlug(slugify(e.target.value));
+							clearSlugError();
 						}}
 						placeholder={t("organizations.list.slugPlaceholder")}
 						maxLength={64}
-						aria-describedby={`${ids.slug}-hint`}
+						aria-invalid={slugError ? true : undefined}
+						aria-describedby={
+							slugError
+								? `${ids.slug}-hint ${ids.slug}-error`
+								: `${ids.slug}-hint`
+						}
 						required
 					/>
 					<FieldDescription id={`${ids.slug}-hint`}>
@@ -179,6 +189,11 @@ export function CreateOrganizationForm({
 							slug: slug || t("organizations.list.slugPlaceholder"),
 						})}
 					</FieldDescription>
+					{slugError && (
+						<FieldError id={`${ids.slug}-error`} data-testid="org-slug-error">
+							{slugError}
+						</FieldError>
+					)}
 				</Field>
 				<Field>
 					<FieldLabel htmlFor={ids.logo}>

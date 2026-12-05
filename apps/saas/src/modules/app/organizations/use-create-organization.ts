@@ -7,7 +7,11 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { organizationLimitKey, planGateMessage } from "@/lib/api-error";
+import {
+	isSlugTakenError,
+	organizationLimitKey,
+	planGateMessage,
+} from "@/lib/api-error";
 import { orpc } from "@/utils/orpc";
 import { canCreateOrganization } from "./can-create-organization";
 import { syncOrganizationState } from "./sync-organization-state";
@@ -56,6 +60,8 @@ export function useCreateOrganization() {
 	);
 	const [isPending, setIsPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// A taken slug belongs on the slug field, not the form-wide error.
+	const [slugError, setSlugError] = useState<string | null>(null);
 
 	async function create(
 		input: CreateOrganizationInput,
@@ -63,13 +69,14 @@ export function useCreateOrganization() {
 	): Promise<CreatedOrganization | null> {
 		const navigate = options.navigate ?? true;
 		setError(null);
+		setSlugError(null);
 		setIsPending(true);
 		try {
 			const slugRes = await authClient.organization.checkSlug({
 				slug: input.slug,
 			});
 			if (slugRes.error || slugRes.data?.status === false) {
-				setError(t("organizations.list.slugTaken"));
+				setSlugError(t("organizations.list.slugTaken"));
 				return null;
 			}
 			const org = await orpc.organizations.create.call({
@@ -101,8 +108,9 @@ export function useCreateOrganization() {
 				// says so (the quota shown counts owned orgs only).
 				void quotaQuery.refetch();
 				setError(t(limitKey));
-			} else if (isSlugConflict(err)) {
-				setError(t("organizations.list.slugTaken"));
+			} else if (isSlugTakenError(err)) {
+				// Taken meanwhile (a create race past checkSlug).
+				setSlugError(t("organizations.list.slugTaken"));
 			} else {
 				setError(planGateMessage(err, t, "organizations.list.failed"));
 			}
@@ -118,16 +126,9 @@ export function useCreateOrganization() {
 		quota: quotaQuery.data,
 		isPending,
 		error,
+		/** The slug is taken — shown on the slug field. */
+		slugError,
 		clearError: () => setError(null),
+		clearSlugError: () => setSlugError(null),
 	};
-}
-
-/** `organizations.create` answered 409 — the slug was taken meanwhile. */
-function isSlugConflict(err: unknown): boolean {
-	return (
-		typeof err === "object" &&
-		err !== null &&
-		"code" in err &&
-		(err as { code?: unknown }).code === "CONFLICT"
-	);
 }

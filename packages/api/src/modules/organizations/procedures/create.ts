@@ -50,26 +50,44 @@ const SLUG_TAKEN_CODES = new Set([
 	"ORGANIZATION_SLUG_ALREADY_TAKEN",
 ]);
 
+/** Better Auth's refusal of a slug that already belongs to an organization. */
+function isSlugTakenApiError(err: unknown): boolean {
+	return (
+		err instanceof Error &&
+		err.name === "APIError" &&
+		"body" in err &&
+		typeof err.body === "object" &&
+		err.body !== null &&
+		"code" in err.body &&
+		typeof err.body.code === "string" &&
+		SLUG_TAKEN_CODES.has(err.body.code)
+	);
+}
+
+/**
+ * The slug's unique index refused the insert (Prisma P2002): two creates
+ * with one slug both passed Better Auth's slug check, this one lost.
+ */
+function isSlugIndexViolation(err: unknown): boolean {
+	if (!(err instanceof Error) || !("code" in err) || err.code !== "P2002") {
+		return false;
+	}
+	const meta = "meta" in err ? JSON.stringify(err.meta) : "";
+	return `${meta} ${err.message}`.includes("organization_slug_key");
+}
+
 /**
  * A taken slug (a race past the UI's `checkSlug`, or an API client) as a
- * typed CONFLICT — Better Auth's APIError would flatten to a 500.
+ * typed CONFLICT with `data.reason: "slug_taken"` — the create form shows
+ * it on the slug field. Better Auth's APIError or Prisma's unique
+ * violation would flatten to a 500.
  */
 function toSlugTakenError(err: unknown): ORPCError<"CONFLICT", unknown> | null {
-	if (
-		!(err instanceof Error) ||
-		err.name !== "APIError" ||
-		!("body" in err) ||
-		typeof err.body !== "object" ||
-		err.body === null ||
-		!("code" in err.body) ||
-		typeof err.body.code !== "string" ||
-		!SLUG_TAKEN_CODES.has(err.body.code)
-	) {
-		return null;
-	}
+	if (!isSlugTakenApiError(err) && !isSlugIndexViolation(err)) return null;
 	return new ORPCError("CONFLICT", {
 		status: 409,
 		message: "Organization slug is taken",
+		data: { reason: "slug_taken" },
 	});
 }
 
