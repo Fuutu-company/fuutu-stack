@@ -70,7 +70,7 @@ License-relevant (`LICENSE.md` §6(5), §7): `KIT_NAME` / `KIT_VERSION` / `KIT_F
 
 ## 9 · Testing
 
-Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`.
+Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`. Every task ends with the apps running and a `pnpm dev:session review` set for the user; they stop only in `close-work`.
 
 ## 10 · Workflow & skills
 

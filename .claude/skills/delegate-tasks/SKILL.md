@@ -37,7 +37,7 @@ The design conversation itself (`brainstorm-feature`) stays with you — you are
 3. **Build** — per task, in plan order: `builder` or `senior-builder` (by the task's `risk`) → `reviewer` on that task.
 4. **Secure** — `security` if the diff touches its list.
 5. **Prove** — `qa`.
-6. **Wrap up** — final `reviewer` pass over the whole diff, `scribe` for docs/commit draft, then `propose-commit` with the user. On acceptance: `close-work`.
+6. **Wrap up** — final `reviewer` pass over the whole diff, `scribe` for docs/commit draft, then the review handover: merge the agents' review items into one manifest and run `pnpm dev:session review` (`check-in-browser`), apps stay running. Then `propose-commit` with the user. On acceptance: `close-work`.
 
 ## Rules that keep the team reliable
 

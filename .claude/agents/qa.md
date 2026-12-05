@@ -23,6 +23,7 @@ Result: PASS | FAIL
 - pnpm check-types → 29/29 successful
 - pnpm test → 0 failed
 - /de/pricing (signed out) → renders, console clean
+Review items: <id · label · URL · persona · what to check> (the lead's review manifest)
 Failures: <command, output excerpt, likely owner file>
 ```
 Keep the report ≤ ~20 lines; full failing output goes to `.fuutu/reports/qa-<topic>.log` — give the path. Never round a failure up to a pass. If a step cannot run (e.g. no database), say so explicitly.

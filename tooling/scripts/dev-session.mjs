@@ -10,6 +10,12 @@
  *   pnpm dev:session reset      restart the apps with an empty Turbopack dev
  *                               cache (endless reloads or stale builds that
  *                               survive a restart); the browser stays open
+ *   pnpm dev:session review <manifest.json>
+ *                               review handover at the end of a task: one
+ *                               named browser per persona, one `[id label]`
+ *                               tab per item, a check table (re-run replaces
+ *                               it; see dev-session-review.mjs)
+ *   pnpm dev:session review --close   close the review browsers
  *
  * Ports, database and storage buckets come from this project's port slot
  * (tooling/ports, `pnpm ports`) — every project and every git worktree gets
@@ -34,7 +40,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { connect } from "node:net";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	ensureSlot,
@@ -43,6 +49,7 @@ import {
 	readProject,
 	slotEnv,
 } from "../ports/index.mjs";
+import { closeReview, namedBrowser, runReview } from "./dev-session-review.mjs";
 import { collectOpenWork } from "./open-work.mjs";
 
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
@@ -53,7 +60,9 @@ const PID_FILE = join(STATE_DIR, "dev.pid");
 
 const command = process.argv[2] ?? "start";
 const PROJECT =
-	command === "start" ? await ensureSlot(ROOT) : readProject(ROOT);
+	command === "start" || command === "review"
+		? await ensureSlot(ROOT)
+		: readProject(ROOT);
 if (!PROJECT && command !== "ensure") {
 	process.stdout.write(
 		"[dev-session] no port slot yet — run `pnpm dev:session` first\n",
@@ -228,12 +237,23 @@ async function ensureBrowser() {
 	if (!(await portOpen(CDP_PORT))) {
 		mkdirSync(PROFILE_DIR, { recursive: true });
 		log(`opening the session browser (CDP :${CDP_PORT})`);
+		// macOS: a named copy of the browser app, so the Dock and ⌘-Tab show
+		// which project/worktree this session belongs to.
+		const executable = namedBrowser({
+			root: ROOT,
+			executable: sessionBrowserPath(chromium),
+			name: `Dev · ${PROJECT.name}`.replace(/[/:\\]/g, "-").slice(0, 60),
+			id: `s${PROJECT.slot}.session`,
+			log,
+		});
 		const child = spawn(
-			sessionBrowserPath(chromium),
+			executable,
 			[
 				`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
 				`--remote-debugging-port=${CDP_PORT}`,
 				`--user-data-dir=${PROFILE_DIR}`,
+				// Own app copy → own bundle id: no macOS keychain prompt.
+				"--use-mock-keychain",
 				// Hides the "Chrome for Testing … only for automated testing" bar
 				// (CfT honors this for infobars without buttons).
 				"--disable-infobars",
@@ -300,6 +320,7 @@ async function status() {
 }
 
 async function stop() {
+	await closeReview({ root: ROOT, chromium: playwright().chromium, log });
 	if (existsSync(PID_FILE)) {
 		const pid = Number(readFileSync(PID_FILE, "utf8"));
 		try {
@@ -372,10 +393,41 @@ if (command === "ensure") {
 	log("starting in the background — log: .fuutu/session/ensure.log");
 	process.exit(0);
 }
-const commands = { start, status, stop, reset };
+async function review() {
+	const raw = process.argv[3];
+	// pnpm runs scripts from the repo root; resolve against the caller's cwd.
+	const arg =
+		raw && raw !== "--close"
+			? resolve(process.env.INIT_CWD ?? process.cwd(), raw)
+			: raw;
+	const { chromium } = playwright();
+	if (arg === "--close") {
+		if (!(await closeReview({ root: ROOT, chromium, log })))
+			log("no review open");
+		return;
+	}
+	if (!arg || !existsSync(arg)) {
+		throw new Error(
+			"usage: pnpm dev:session review <manifest.json> | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
+		);
+	}
+	await runReview(arg, {
+		root: ROOT,
+		project: PROJECT,
+		login: LOGIN,
+		chromium,
+		executable: sessionBrowserPath(chromium),
+		ensureSession: start,
+		seed: () =>
+			run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } }),
+		log,
+	});
+}
+
+const commands = { start, status, stop, reset, review };
 if (!commands[command]) {
 	log(
-		`unknown command "${command}" — use start | ensure | status | stop | reset`,
+		`unknown command "${command}" — use start | ensure | status | stop | reset | review`,
 	);
 	process.exit(1);
 }

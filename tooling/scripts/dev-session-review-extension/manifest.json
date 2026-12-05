@@ -1,0 +1,13 @@
+{
+	"manifest_version": 3,
+	"name": "Fuutu review labels",
+	"description": "Dev only: keeps the [id label] prefix on review tabs set by `pnpm dev:session review`.",
+	"version": "1.0.0",
+	"content_scripts": [
+		{
+			"matches": ["http://*/*", "https://*/*"],
+			"js": ["label.js"],
+			"run_at": "document_start"
+		}
+	]
+}

@@ -20,7 +20,7 @@ Every coding session has one visible browser the developer watches: `pnpm dev:se
   (run with `browser_evaluate`; use your role: `lead`, `builder`, `qa`, …). Close your tab when done — leave it open only when it shows a failure you report.
 - **Another login** (member, signed-out user): open a separate window with its own context, also role-prefixed. Never sign the session tabs out.
 - The session browser is Playwright's Chrome for Testing (started with `--disable-infobars`); set `FUUTU_SESSION_BROWSER` to another Chromium-based binary to use that instead.
-- **Never stop** the apps or the browser at the end — the developer reviews afterwards. `pnpm dev:session stop` is theirs.
+- **Never stop** the apps or the browser at the end — the developer reviews afterwards (see *Hand over for review*); they stop only in `close-work`.
 - E2E suites (`pnpm test:e2e:*`) stay headless and separate from the session browser.
 
 ## Steps
@@ -35,6 +35,16 @@ Every coding session has one visible browser the developer watches: `pnpm dev:se
 ## Report
 
 Per route: URL, state (locale, signed in), result, console status. Example: `/de/pricing (signed out) — renders, console clean`.
+
+## Hand over for review
+
+Every task — feature, fix, prototype, fix round — ends with the apps running and a review set the developer clicks through before accepting:
+
+1. Write `.fuutu/review.json`: one numbered tab per reviewable item, with what to check.
+   `{ "title": "Audit log", "windows": [{ "persona": "admin", "tabs": [{ "id": "1", "label": "Admin audit log", "url": "/admin/audit-logs", "check": "Filter by actor narrows the list." }] }, { "persona": "guest", "tabs": [ … ] }] }`
+   Personas: `admin`, `member`, `guest` (signed out) or `{ "email": "…" }`. Per tab: `app` (`marketing`, `docs`, `mailPreview`; default SaaS), `viewport: "mobile"`, `click: { role, name }`. `lang: "de"` prints a German table.
+2. `pnpm dev:session review .fuutu/review.json` — one named browser per persona ("Review · Audit log · Member" in the Dock), tabs titled `[1 Admin audit log] …`, and the check table (also in `.fuutu/session/review.md`). Re-running replaces the set.
+3. Put the table in your final report. Apps and review browsers stay open until the developer accepts — `close-work` closes them.
 
 ## No browser tool available?
 
