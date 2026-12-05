@@ -156,11 +156,19 @@ describe.skipIf(!existsSync(DESIGN_DIR))(
 		});
 
 		it("shell components read the preview's route, not the live one", () => {
+			const context = readFileSync(
+				join(COMPONENTS, "use-shell-context.ts"),
+				"utf8",
+			);
+			expect(context).toMatch(/useShellPathname\(\)/);
+			expect(context).not.toMatch(/\busePathname\(\)/);
 			for (const file of ROUTE_AWARE) {
 				const source = readFileSync(join(COMPONENTS, file), "utf8");
-				expect(source, `${file} must use useShellPathname()`).toMatch(
-					/useShellPathname\(\)/,
-				);
+				// useShellContext() reads the route through useShellPathname().
+				expect(
+					source,
+					`${file} must use useShellPathname() or useShellContext()`,
+				).toMatch(/useShell(?:Pathname|Context)\(\)/);
 				expect(source, `${file} must not call usePathname()`).not.toMatch(
 					/\busePathname\(\)/,
 				);
