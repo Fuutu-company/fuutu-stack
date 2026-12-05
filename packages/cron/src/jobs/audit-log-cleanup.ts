@@ -8,6 +8,7 @@ import {
 import {
 	audit,
 	auditConfig,
+	auditPiiScrubFields,
 	createLogger,
 	orgAuditRetentionDays,
 } from "@fuutu/logs";
@@ -32,7 +33,8 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
  *    or past_due never deletes history earlier; `"unlimited"` capped at
  *    `unlimitedCapDays`, `false` uses `orgFallbackDays`; rows of deleted
  *    organizations after `systemDays`;
- * 4. with `piiDays` set: IP and user agent cleared on older rows.
+ * 4. with `piiDays` set (default 90): IP, user agent and personal
+ *    details (`auditPiiScrubFields`) cleared on older rows.
  *
  * `null` in a retention setting means "keep forever". Only organizations
  * with rows older than the shortest plan window are resolved (one GROUP
@@ -78,7 +80,10 @@ export const auditLogCleanupJob: CronJob = {
 			processed += await deleteOrganizationRows(errors);
 
 			if (retention.piiDays !== null) {
-				await clearAuditLogPiiBefore(daysAgo(retention.piiDays));
+				await clearAuditLogPiiBefore(
+					daysAgo(retention.piiDays),
+					auditPiiScrubFields(),
+				);
 			}
 		} catch (err) {
 			errors.push(err instanceof Error ? err.message : String(err));

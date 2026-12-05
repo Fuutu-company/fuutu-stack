@@ -95,6 +95,9 @@ beforeEach(() => {
 	mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(false);
 	paymentsConfig.creditsEnabled = true;
 	setFreeCredits({ ai_tokens: 10_000, api_calls: 1_000, documents: 0 });
+	// The paid plan's grant, too — tests never read the app's CREDITS
+	// (an app may meter nothing on it).
+	CREDITS.pro = { ai_tokens: 500_000 };
 	mocks.getUserEntitlement.mockResolvedValue({ planId: "free" });
 	mocks.getOrgEntitlement.mockResolvedValue({ planId: "free" });
 	mocks.getPlanSubscription.mockResolvedValue(null);
@@ -105,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	CREDITS.free = kitCredits.free;
+	CREDITS.pro = kitCredits.pro;
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
 });
 
@@ -311,7 +315,7 @@ describe("ensurePlanCredits — subscription owners", () => {
 		expect(mocks.grantRecurringCredits).toHaveBeenCalledWith({
 			organizationId: "org-1",
 			meterKey: "ai_tokens",
-			amount: CREDITS.pro.ai_tokens,
+			amount: 500_000,
 			periodEnd,
 		});
 		expect(state.granted).toEqual(["ai_tokens"]);
@@ -364,7 +368,7 @@ describe("ensurePlanCredits — subscription leads again", () => {
 		expect(mocks.takeOverPlanGrantTx).toHaveBeenCalledWith({
 			userId: "u-1",
 			meterKey: "ai_tokens",
-			amount: CREDITS.pro.ai_tokens,
+			amount: 500_000,
 			periodEnd,
 			now: NOW,
 		});

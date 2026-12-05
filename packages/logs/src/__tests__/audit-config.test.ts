@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { auditPiiScrubFields } from "../audit-catalog";
 import {
 	auditConfig,
 	orgAuditRetentionDays,
@@ -77,5 +78,20 @@ describe("orgAuditVisibleDays", () => {
 				unlimitedCapDays: null,
 			}),
 		).toBeNull();
+	});
+});
+
+// Review D4: privacy by default — org admins see no IP or user agent
+// unless the app opts in, and personal data leaves rows after 90 days.
+describe("audit privacy defaults", () => {
+	// The kit's default values: kit-source/privacy-defaults.test.ts.
+	it("scrubs emails and identifier hashes, keeps account references", () => {
+		const { metadataKeys, labelTargetTypes } = auditPiiScrubFields();
+		expect(metadataKeys).toContain("identifierHash");
+		expect(metadataKeys).not.toContain("targetUserId");
+		expect(metadataKeys).not.toContain("impersonatedBy");
+		// An invitation's label is the invitee's email.
+		expect(labelTargetTypes).toContain("invitation");
+		expect(labelTargetTypes).not.toContain("organization");
 	});
 });

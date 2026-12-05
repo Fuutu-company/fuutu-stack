@@ -13,6 +13,7 @@ import { runAuditedAdminAction } from "../../audit";
 import { adminIdSchema, reasonSchema } from "../../shared";
 import { noticeOwner } from "../notify";
 import {
+	assertNotOwnBilling,
 	auditTarget,
 	customerNoteSchema,
 	endsAtSchema,
@@ -58,6 +59,7 @@ export const updateManualPlanProcedure = systemAdminProcedure(
 			}
 			return plan;
 		});
+		await assertNotOwnBilling(context.user.id, current.owner);
 		const after = {
 			planId: (input.planId as PlanId | undefined) ?? current.planId,
 			endsAt: input.endsAt === undefined ? current.endsAt : input.endsAt,

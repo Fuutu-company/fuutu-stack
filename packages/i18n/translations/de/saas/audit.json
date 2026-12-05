@@ -39,6 +39,7 @@
 			"billing_subscription_canceled": "Abo gekündigt",
 			"billing_subscription_resumed": "Abo fortgesetzt",
 			"billing_invoice_paid": "Zahlung erhalten",
+			"org_credits_member_allowance_set": "Credit-Kontingent eines Mitglieds geändert",
 			"storage_file_deleted": "Datei gelöscht",
 			"audit_exported": "Audit-Log exportiert",
 			"mcp_tool_called": "MCP-Tool aufgerufen",
@@ -86,6 +87,7 @@
 			"billing_subscription_canceled": "{actor} hat das Abo {planId} {atPeriodEnd, select, true {zum Ende des Zeitraums} other {sofort}} gekündigt",
 			"billing_subscription_resumed": "{actor} hat das Abo {planId} fortgesetzt",
 			"billing_invoice_paid": "Zahlung für {planId} erhalten",
+			"org_credits_member_allowance_set": "{actor} hat das Credit-Kontingent von {target} geändert",
 			"storage_file_deleted": "{actor} hat die Datei {target} gelöscht",
 			"audit_exported": "{actor} hat {rows, plural, one {# Eintrag} other {# Einträge}} des Audit-Logs exportiert",
 			"mcp_tool_called": "{actor} hat das MCP-Tool {tool} aufgerufen",
@@ -118,6 +120,7 @@
 			"billing_subscription_canceled": "{actor} hat das Abo gekündigt",
 			"billing_subscription_resumed": "{actor} hat das Abo fortgesetzt",
 			"billing_invoice_paid": "Zahlung erhalten",
+			"org_credits_member_allowance_set": "{actor} hat das Credit-Kontingent eines Mitglieds geändert",
 			"storage_file_deleted": "{actor} hat eine Datei gelöscht",
 			"audit_exported": "{actor} hat das Audit-Log exportiert",
 			"mcp_tool_called": "{actor} hat ein MCP-Tool aufgerufen",
@@ -160,7 +163,10 @@
 			"impersonatedBy": "Im Namen von",
 			"identifierHash": "Kennung (Hash)",
 			"fromRole": "Vorherige Rolle",
-			"toRole": "Neue Rolle"
+			"toRole": "Neue Rolle",
+			"meter": "Zähler",
+			"cap": "Obergrenze",
+			"included": "Anteil"
 		},
 		"targetTypes": {
 			"user": "Benutzer",

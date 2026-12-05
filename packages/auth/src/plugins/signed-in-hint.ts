@@ -12,6 +12,7 @@
  * Off switch and cookie domain: `authConfig.signedInHint` (config.ts).
  */
 import {
+	DEFAULT_AUTH_COOKIE_PREFIX,
 	SIGNED_IN_HINT_VALUE,
 	sharedCookieDomain,
 } from "@fuutu/utils/signed-in-hint";
@@ -64,6 +65,25 @@ export function resolveSignedInHintDomain(
 	if (setting === "host-only") return undefined;
 	if (setting === "auto") return sharedCookieDomain(saasUrl, marketingUrl);
 	return setting.replace(/^\./, "");
+}
+
+/**
+ * Settings that leave the hint unread, said once at boot: the app names its
+ * cookies with `FUUTU_AUTH_COOKIE_PREFIX`, the marketing site looks for
+ * `NEXT_PUBLIC_AUTH_COOKIE_PREFIX` — they must match.
+ */
+export function signedInHintWarnings(options: {
+	enabled: boolean;
+	authCookiePrefix: string | undefined;
+	publicCookiePrefix: string | undefined;
+}): string[] {
+	if (!options.enabled) return [];
+	const app = options.authCookiePrefix || DEFAULT_AUTH_COOKIE_PREFIX;
+	const site = options.publicCookiePrefix || DEFAULT_AUTH_COOKIE_PREFIX;
+	if (app === site) return [];
+	return [
+		`Signed-in hint: FUUTU_AUTH_COOKIE_PREFIX is "${app}" but NEXT_PUBLIC_AUTH_COOKIE_PREFIX is "${site}" — the marketing site never sees the hint. Set both to the same value, or turn authConfig.signedInHint off.`,
+	];
 }
 
 type SessionResult = { session?: { expiresAt?: Date | string } } | null;

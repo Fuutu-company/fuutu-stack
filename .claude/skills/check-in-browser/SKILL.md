@@ -45,7 +45,7 @@ Every task — feature, fix, prototype, fix round — ends with the apps running
 1. Write `.fuutu/review.json`: one numbered tab per reviewable item, with what to check.
    `{ "title": "Audit log", "windows": [{ "persona": "admin", "tabs": [{ "id": "1", "label": "Admin audit log", "url": "/admin/audit-logs", "check": "Filter by actor narrows the list." }] }, { "persona": "guest", "tabs": [ … ] }] }`
    Personas: `admin`, `member`, `guest` (signed out) or `{ "email": "…" }`. Per tab: `app` (`marketing`, `docs`, `mailPreview`; default SaaS), `viewport: "mobile"`, `click: { role, name }`. `lang: "de"` prints a German table.
-2. `pnpm dev:session review .fuutu/review.json` — one named browser per persona ("Review · Audit log · Member" in the Dock), tabs titled `[1 Admin audit log] …`, and the check table (also in `.fuutu/session/review.md`). Re-running replaces the set.
+2. `pnpm dev:session review .fuutu/review.json` — one named browser per persona ("Review · Audit log · Member" in the Dock), tabs titled `[1 Admin audit log] …`, and the check table (also in `.fuutu/session/review.md`). Re-running replaces the set. `FUUTU_BROWSER_APP=0` opens plain browser windows instead of the named Dock apps (macOS). `FUUTU_BROWSER_APP=0` opens plain browser windows instead of the named Dock apps (macOS).
 3. The set opens in the background (macOS: a notification, no focus change) — tell the user it is ready and put the table in your final report. Apps and review browsers stay open until the developer accepts — `close-work` closes them.
 
 ## No browser tool available?

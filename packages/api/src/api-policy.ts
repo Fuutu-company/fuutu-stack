@@ -69,6 +69,8 @@ export type RoutePolicy = {
 const KIT_SENSITIVE_PROCEDURE_PREFIXES: readonly string[] = [
 	// money — checkouts, portal, cancel/resume
 	"payments.",
+	// money — member caps and shares of the org's credits
+	"credits.",
 	// credentials
 	"apiKeys.",
 	// org structure — members, roles, invitations, the org itself

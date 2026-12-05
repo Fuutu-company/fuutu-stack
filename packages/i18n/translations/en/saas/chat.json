@@ -1,15 +1,6 @@
 {
 	"chat": {
 		"title": "AI Chat",
-		"comingSoon": "Coming soon",
-		"features": {
-			"streaming": "Streaming responses",
-			"multiModel": "Multi-model support",
-			"toolCalling": "Tool calling & function execution",
-			"rag": "RAG with your data"
-		},
-		"notifyPlaceholder": "Email for updates",
-		"notifyButton": "Notify me",
 		"poweredBy": "Powered by @fuutu/ai",
 		"newConversation": "New conversation",
 		"deleteConversation": "Delete conversation",
