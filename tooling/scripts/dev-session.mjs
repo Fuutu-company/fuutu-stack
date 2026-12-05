@@ -10,6 +10,12 @@
  *   pnpm dev:session reset      restart the apps with an empty Turbopack dev
  *                               cache (endless reloads or stale builds that
  *                               survive a restart); the browser stays open
+ *   pnpm dev:session review <manifest.json>
+ *                               review handover at the end of a task: one
+ *                               named browser per persona, one `[id label]`
+ *                               tab per item, a check table (re-run replaces
+ *                               it; see dev-session-review.mjs)
+ *   pnpm dev:session review --close   close the review browsers
  *
  * Ports, database and storage buckets come from this project's port slot
  * (tooling/ports, `pnpm ports`) — every project and every git worktree gets
@@ -34,7 +40,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { connect } from "node:net";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	ensureSlot,
@@ -43,7 +49,15 @@ import {
 	readProject,
 	slotEnv,
 } from "../ports/index.mjs";
+import {
+	closeReview,
+	namedBrowser,
+	openPage,
+	runReview,
+	spawnBrowser,
+} from "./dev-session-review.mjs";
 import { collectOpenWork } from "./open-work.mjs";
+import { detachedEnv, devGroupIsOurs } from "./process-identity.mjs";
 
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const STATE_DIR = join(ROOT, ".fuutu/session");
@@ -53,7 +67,9 @@ const PID_FILE = join(STATE_DIR, "dev.pid");
 
 const command = process.argv[2] ?? "start";
 const PROJECT =
-	command === "start" ? await ensureSlot(ROOT) : readProject(ROOT);
+	command === "start" || command === "review"
+		? await ensureSlot(ROOT)
+		: readProject(ROOT);
 if (!PROJECT && command !== "ensure") {
 	process.stdout.write(
 		"[dev-session] no port slot yet — run `pnpm dev:session` first\n",
@@ -197,10 +213,15 @@ async function ensureApps() {
 	mkdirSync(STATE_DIR, { recursive: true });
 	log(`starting apps (pnpm dev) — log: ${DEV_LOG}`);
 	const out = openSync(DEV_LOG, "a");
-	const child = spawn("pnpm", ["dev"], {
+	// The apps must outlive the agent and terminal that started them (the
+	// developer reviews until they accept): own session (detached), stdin
+	// closed, SIGHUP ignored (nohup execs pnpm — same pid), and no agent-host
+	// process-tree tag in the environment (detachedEnv).
+	const child = spawn("nohup", ["pnpm", "dev"], {
 		cwd: ROOT,
 		detached: true,
 		stdio: ["ignore", out, out],
+		env: detachedEnv(process.env),
 	});
 	child.unref();
 	writeFileSync(PID_FILE, String(child.pid));
@@ -228,36 +249,52 @@ async function ensureBrowser() {
 	if (!(await portOpen(CDP_PORT))) {
 		mkdirSync(PROFILE_DIR, { recursive: true });
 		log(`opening the session browser (CDP :${CDP_PORT})`);
-		const child = spawn(
-			sessionBrowserPath(chromium),
-			[
-				`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
-				`--remote-debugging-port=${CDP_PORT}`,
-				`--user-data-dir=${PROFILE_DIR}`,
-				// Hides the "Chrome for Testing … only for automated testing" bar
-				// (CfT honors this for infobars without buttons).
-				"--disable-infobars",
-				"--no-first-run",
-				"--no-default-browser-check",
-				"--window-size=1440,960",
-				"about:blank",
-			],
-			{ detached: true, stdio: "ignore" },
-		);
-		child.unref();
+		// macOS: a named copy of the browser app, so the Dock and ⌘-Tab show
+		// which project/worktree this session belongs to.
+		const executable = namedBrowser({
+			root: ROOT,
+			executable: sessionBrowserPath(chromium),
+			name: `Dev · ${PROJECT.name}`.replace(/[/:\\]/g, "-").slice(0, 60),
+			id: `s${PROJECT.slot}.session`,
+			log,
+		});
+		// Never takes focus: on macOS it starts in the background without a
+		// window (FUUTU_BROWSER_FOREGROUND=1 restores the old launch).
+		spawnBrowser(executable, [
+			`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
+			`--remote-debugging-port=${CDP_PORT}`,
+			`--user-data-dir=${PROFILE_DIR}`,
+			// Own app copy → own bundle id: no macOS keychain prompt.
+			"--use-mock-keychain",
+			// Hides the "Chrome for Testing … only for automated testing" bar
+			// (CfT honors this for infobars without buttons).
+			"--disable-infobars",
+			"--no-first-run",
+			"--no-default-browser-check",
+			"--window-size=1440,960",
+		]);
 		await waitFor(() => portOpen(CDP_PORT), "session browser", 30_000);
 	}
 
 	const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
 	const context = browser.contexts()[0];
+	const cdp = await browser.newBrowserCDPSession();
 	const pages = context.pages();
+	let hasWindow = pages.length > 0;
 	for (const app of APPS) {
 		const origin = new URL(app.url).origin;
 		let page = pages.find((p) => p.url().startsWith(origin));
 		if (!page) {
 			const blank = pages.find((p) => p.url() === "about:blank");
 			if (blank) pages.splice(pages.indexOf(blank), 1);
-			page = blank ?? (await context.newPage());
+			// Background tab (or the first window) over CDP — never selected.
+			page =
+				blank ??
+				(await openPage(context, cdp, {
+					newWindow: !hasWindow,
+					bounds: { width: 1440, height: 960 },
+				}));
+			hasWindow = true;
 			await page.goto(app.url, { waitUntil: "domcontentloaded" });
 		}
 		if (app.name === "SaaS") await signIn(page, app.url);
@@ -299,16 +336,34 @@ async function status() {
 	);
 }
 
-async function stop() {
-	if (existsSync(PID_FILE)) {
-		const pid = Number(readFileSync(PID_FILE, "utf8"));
-		try {
-			process.kill(-pid, "SIGTERM");
-			log("stopped the apps");
-		} catch {
-			log("apps were not started by dev:session (or already stopped)");
-		}
+/**
+ * Stops the `pnpm dev` process group this checkout started — only after
+ * proving dev.pid still is that group (macOS reuses PIDs within hours; a
+ * blind kill(-pid) hits whatever owns the PID now). Stale → just drop it.
+ */
+function stopApps() {
+	if (!existsSync(PID_FILE)) return false;
+	const pid = Number(readFileSync(PID_FILE, "utf8"));
+	const identity = devGroupIsOurs({ pid, root: ROOT });
+	rmSync(PID_FILE, { force: true });
+	if (!identity.ok) {
+		log(
+			`not stopping anything: ${identity.reason} — removed the stale dev.pid`,
+		);
+		return false;
 	}
+	try {
+		process.kill(-pid, "SIGTERM");
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function stop() {
+	await closeReview({ root: ROOT, chromium: playwright().chromium, log });
+	if (stopApps()) log("stopped the apps");
+	else log("apps were not started by dev:session (or already stopped)");
 	if (await portOpen(CDP_PORT)) {
 		const { chromium } = playwright();
 		const browser = await chromium.connectOverCDP(
@@ -326,12 +381,7 @@ async function stop() {
  * ran), the browser reloads endlessly and a plain restart does not help.
  */
 async function reset() {
-	if (existsSync(PID_FILE)) {
-		const pid = Number(readFileSync(PID_FILE, "utf8"));
-		try {
-			process.kill(-pid, "SIGTERM");
-		} catch {}
-	}
+	stopApps();
 	for (let i = 0; i < 30; i++) {
 		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
 		if (!open.some(Boolean)) break;
@@ -368,14 +418,46 @@ if (command === "ensure") {
 		cwd: ROOT,
 		detached: true,
 		stdio: ["ignore", out, out],
+		env: detachedEnv(process.env),
 	}).unref();
 	log("starting in the background — log: .fuutu/session/ensure.log");
 	process.exit(0);
 }
-const commands = { start, status, stop, reset };
+async function review() {
+	const raw = process.argv[3];
+	// pnpm runs scripts from the repo root; resolve against the caller's cwd.
+	const arg =
+		raw && raw !== "--close"
+			? resolve(process.env.INIT_CWD ?? process.cwd(), raw)
+			: raw;
+	const { chromium } = playwright();
+	if (arg === "--close") {
+		if (!(await closeReview({ root: ROOT, chromium, log })))
+			log("no review open");
+		return;
+	}
+	if (!arg || !existsSync(arg)) {
+		throw new Error(
+			"usage: pnpm dev:session review <manifest.json> | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
+		);
+	}
+	await runReview(arg, {
+		root: ROOT,
+		project: PROJECT,
+		login: LOGIN,
+		chromium,
+		executable: sessionBrowserPath(chromium),
+		ensureSession: start,
+		seed: () =>
+			run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } }),
+		log,
+	});
+}
+
+const commands = { start, status, stop, reset, review };
 if (!commands[command]) {
 	log(
-		`unknown command "${command}" — use start | ensure | status | stop | reset`,
+		`unknown command "${command}" — use start | ensure | status | stop | reset | review`,
 	);
 	process.exit(1);
 }

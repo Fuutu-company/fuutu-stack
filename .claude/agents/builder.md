@@ -27,4 +27,5 @@ Task: <id>
 Files changed: <list>
 Tests: <command> → <result>
 Notes: <decisions you made, for the lead — max 5 lines>
+Review items: <label · URL · persona · what to check> — UI or behaviour the user should click through
 ```
