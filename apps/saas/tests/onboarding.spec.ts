@@ -1,6 +1,11 @@
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
-import { createFreshUser, expectNoReload, markDocument } from "./fresh-user";
+import {
+	createFreshUser,
+	expectActiveOrg,
+	expectNoReload,
+	markDocument,
+} from "./fresh-user";
 
 const SEEDED_ADMIN_NAME = "Admin User";
 /** The seeded admin belongs to Acme — what that means for the org step depends on the mode. */
@@ -233,13 +238,12 @@ test.describe("onboarding — creating the first organization", () => {
 				{ timeout: 15_000 },
 			);
 			// Regression: the switcher kept the zero-org link after creating.
-			await expect(page.locator('[data-sidebar="header"]')).toContainText(slug);
 			await expect(
 				page.locator('[data-sidebar="header"]').getByRole("link", {
 					name: /^organizations$/i,
 				}),
 			).toBeHidden();
-			await expectNoReload(page);
+			await expectActiveOrg(page, { name: slug, slug });
 		} finally {
 			await user.cleanup();
 		}

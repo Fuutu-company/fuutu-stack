@@ -80,13 +80,6 @@
 			"unavailable": "Nicht im Plan {plan}",
 			"noAccess": "Kein Zugriff mit deiner Rolle"
 		},
-		"yours": {
-			"title": "Mach es zu deinem",
-			"body": "Jede Farbe hier stammt aus <code>brand.css</code>. Sieh dir die Tokens auf <design>/design</design> an oder lass den Skill <code>setup-brand</code> eine Marke für dich entwerfen.",
-			"openDesign": "Design-System öffnen",
-			"theming": "Theming-Guide lesen",
-			"swatches": "Farb-Tokens der Bereiche"
-		},
 		"activity": {
 			"justNow": "gerade eben",
 			"minutesAgo": "{n, plural, one {vor # Minute} other {vor # Minuten}}",

@@ -35,7 +35,6 @@ import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
 import { DashboardLoadError, DashboardSkeleton } from "./dashboard-overview";
 import { HappeningNow } from "./happening-now";
-import { MakeItYours } from "./make-it-yours";
 import { PlanUsage } from "./plan-usage";
 
 const ac = new OrgAccessControl(ORG_POLICY);
@@ -231,7 +230,6 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 				<ActivityChart days={data.activity.days} />
 				<HappeningNow feed={data.feed} />
 				<PlanUsage data={data} />
-				<MakeItYours />
 			</div>
 		</div>
 	);

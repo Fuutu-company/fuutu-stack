@@ -80,13 +80,6 @@
 			"unavailable": "Not on {plan}",
 			"noAccess": "No access with your role"
 		},
-		"yours": {
-			"title": "Make it yours",
-			"body": "Every color you see comes from <code>brand.css</code>. Preview the tokens on <design>/design</design> or let the <code>setup-brand</code> skill design a brand for you.",
-			"openDesign": "Open design system",
-			"theming": "Read the theming guide",
-			"swatches": "Area color tokens"
-		},
 		"activity": {
 			"justNow": "just now",
 			"minutesAgo": "{n, plural, one {#m ago} other {#m ago}}",

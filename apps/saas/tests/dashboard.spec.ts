@@ -213,18 +213,20 @@ for (const mode of [
 			}
 		});
 
-		test("Make it yours links to /design", async ({ page }) => {
+		// Owner review 2026-12-05: branding is the kit builder's concern, never
+		// an org member's — no brand/design-system card on the homes.
+		test("shows no builder-facing branding card", async ({ page }) => {
 			await page.goto(mode.path);
-
-			const card = page.getByTestId("make-it-yours");
-			await expect(card).toBeVisible({ timeout: 10_000 });
-			await expect(card).toContainText("brand.css");
-			await expect(
-				card.getByRole("link", { name: /open design system/i }),
-			).toHaveAttribute("href", "/design");
-			await expect(
-				card.getByRole("link", { name: /theming guide/i }),
-			).toHaveAttribute("href", /\/docs\/guides\/theming/);
+			await expect(page.getByTestId("plan-usage")).toBeVisible({
+				timeout: 10_000,
+			});
+			const main = page.getByTestId(
+				mode.org ? "org-home" : "dashboard-overview",
+			);
+			await expect(main).toBeVisible();
+			await expect(main.getByText(/make it yours/i)).toHaveCount(0);
+			await expect(main.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+			await expect(main.locator('a[href="/design"]')).toHaveCount(0);
 		});
 	});
 }
@@ -375,6 +377,15 @@ test.describe("personal home", () => {
 				page.getByRole("link", { name: /open chat/i }),
 			).toHaveAttribute("href", "/chat");
 		}
+	});
+
+	test("shows no builder-facing branding card", async ({ page }) => {
+		await page.goto("/dashboard");
+		const home = page.getByTestId("personal-home");
+		await expect(home).toBeVisible();
+		await expect(home.getByText(/make it yours/i)).toHaveCount(0);
+		await expect(home.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+		await expect(home.locator('a[href="/design"]')).toHaveCount(0);
 	});
 
 	test("New organization opens the create dialog in place", async ({
