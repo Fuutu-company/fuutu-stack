@@ -376,6 +376,28 @@ describe("payments.checkout.create", () => {
 		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
 	});
 
+	it("rejects an org member without payment:create before any provider call", async () => {
+		const memberContext = makeSession<Context>(
+			makeUser({ id: "user-topup-member" }),
+		);
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			...orgFixture,
+			members: [
+				{ userId: "user-topup-member", role: "member", id: "member-t" },
+			],
+		} as never);
+		vi.mocked(resolvePaymentProvider).mockReturnValue(mockProvider as never);
+
+		await expect(
+			call(
+				paymentsRouter.topupCheckout.create,
+				{ topupId: "ai_tokens_100k", organizationId: orgFixture.id },
+				{ context: memberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
+	});
+
 	it("maps PaymentsDisabledError to NOT_IMPLEMENTED", async () => {
 		vi.mocked(resolvePaymentProvider).mockReturnValue(mockProvider as never);
 		mockProvider.createCheckoutLink.mockRejectedValue(
@@ -646,6 +668,19 @@ describe("payments.topupPackages.list", () => {
 			expect(pkg).not.toHaveProperty("priceId");
 			expect(pkg).not.toHaveProperty("priceIdEnvVar");
 		}
+	});
+
+	it("carries no setup hint for meters without a package — operator info stays in the log and admin status", async () => {
+		const result = await call(
+			paymentsRouter.topupPackages.list,
+			{},
+			{ context: authenticatedContext },
+		);
+
+		expect(Object.keys(result)).toEqual(["packages"]);
+		expect(JSON.stringify(result)).not.toMatch(
+			/documents|CREDIT_TOPUPS|price ID|hint/i,
+		);
 	});
 
 	it("omits packages whose price ID is not configured", async () => {

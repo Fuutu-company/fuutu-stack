@@ -224,6 +224,38 @@ function CronCard({ data }: { data: AdminSystemStatusData }) {
 	);
 }
 
+function TopupsCard({ data }: { data: AdminSystemStatusData }) {
+	const t = useTranslations("admin.system.topups");
+	const meters = data.topups.metersWithoutTopup;
+	return (
+		<SectionCard title={t("title")} description={t("description")}>
+			{meters.length === 0 ? (
+				<Badge className={SUCCESS}>
+					<CircleCheck aria-hidden="true" />
+					{t("allConfigured")}
+				</Badge>
+			) : (
+				<ul className="space-y-3" data-testid="admin-topup-setup">
+					{meters.map((meter) => (
+						<li
+							key={meter}
+							className="flex flex-col items-start gap-2 rounded-lg border px-4 py-3 text-sm sm:flex-row sm:gap-3"
+						>
+							<Badge className={WARNING}>
+								<CircleDashed aria-hidden="true" />
+								<span className="font-mono">{meter}</span>
+							</Badge>
+							<span className="wrap-anywhere min-w-0 text-muted-foreground">
+								{t("missing", { meter })}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+		</SectionCard>
+	);
+}
+
 function FeaturesCard({ data }: { data: AdminSystemStatusData }) {
 	const t = useTranslations("admin.system.features");
 	return (
@@ -307,6 +339,7 @@ export function AdminSystemStatus() {
 			</div>
 			<ProvidersCard data={data} />
 			<CronCard data={data} />
+			<TopupsCard data={data} />
 			<FeaturesCard data={data} />
 		</div>
 	);

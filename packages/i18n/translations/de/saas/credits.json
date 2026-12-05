@@ -35,8 +35,10 @@
 			"documents": "Dokumente"
 		},
 		"topup": {
-			"title": "Weitere Credits kaufen",
 			"description": "Fülle dein Credit-Guthaben mit einmaligen Käufen auf",
+			"dialogTitle": "{meter} kaufen",
+			"noPermission": "Du hast keine Berechtigung, Credits zu kaufen. Bitte einen Admin der Organisation (Owner oder Admin), mehr zu kaufen.",
+			"success": "Danke für deinen Kauf! Deine Credits werden gleich gutgeschrieben.",
 			"buy": "Kaufen",
 			"popular": "Beliebt",
 			"perPackage": "pro Paket",

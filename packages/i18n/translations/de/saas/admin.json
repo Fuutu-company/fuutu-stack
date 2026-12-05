@@ -457,6 +457,12 @@
 				"on": "An",
 				"off": "Aus"
 			},
+			"topups": {
+				"title": "Credit-Top-Ups",
+				"description": "Credit-Zähler ohne kaufbares Top-Up-Paket zeigen keinen „Mehr Guthaben kaufen“-Button.",
+				"allConfigured": "Jeder Credit-Zähler hat ein kaufbares Top-Up-Paket.",
+				"missing": "Für „{meter}“ hat kein Top-Up-Paket eine Preis-ID. Lege in CREDIT_TOPUPS (packages/payments/src/config.ts) ein Paket für diesen Zähler an und setze seine Preis-ID-Env-Variable (siehe .env.example)."
+			},
 			"versions": {
 				"title": "Versionen",
 				"app": "App-Version",

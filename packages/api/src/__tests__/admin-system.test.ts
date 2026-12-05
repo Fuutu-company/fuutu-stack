@@ -266,6 +266,20 @@ describe("admin.system.status payload", () => {
 		expect(features.map((f) => f.key)).toContain("organizationsMode");
 	});
 
+	it("lists credit meters without a purchasable top-up package", async () => {
+		envOverrides.values = {
+			CREDITS_AI_TOKENS_100K_PRICE_ID: "price_ai",
+			CREDITS_AI_TOKENS_500K_PRICE_ID: undefined,
+			CREDITS_API_CALLS_50K_PRICE_ID: undefined,
+		};
+		const { topups } = await status();
+		// ai_tokens has a priced package; api_calls has none priced and
+		// documents has no package at all.
+		expect(topups.metersWithoutTopup).toEqual(["api_calls", "documents"]);
+		// Env var names and price IDs stay out of the payload.
+		expect(JSON.stringify(topups)).not.toMatch(/price_ai|PRICE_ID/);
+	});
+
 	it("reports the app and kit version", async () => {
 		const { versions } = await status();
 		expect(versions.app).toMatch(/^\d+\.\d+\.\d+/);
