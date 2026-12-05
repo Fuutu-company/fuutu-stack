@@ -9,6 +9,9 @@
 		},
 		"./config": {
 			"default": "./src/config.ts"
+		},
+		"./image": {
+			"default": "./src/image.ts"
 		}
 	},
 	"scripts": {
