@@ -622,8 +622,9 @@ test.describe("organization audit log", () => {
 			// Audit rows are written in batches — reload until it is there.
 			await expect(async () => {
 				await page.goto("/organizations/acme/settings/audit-log");
+				// Any actor name: onboarding.spec renames the shared admin.
 				await expect(row.getByTestId("audit-entry-summary")).toHaveText(
-					`Admin User invited ${email} as Admin`,
+					new RegExp(`^.+ invited ${email.replace(/\./g, "\\.")} as Admin$`),
 					{ timeout: 2_000 },
 				);
 			}).toPass({ timeout: 20_000 });
@@ -655,8 +656,8 @@ test.describe("organization audit log", () => {
 				.getByTestId("audit-log-table")
 				.getByRole("row")
 				.filter({
-					hasText:
-						"Admin User changed the role of Member User from Member to Admin",
+					// Any actor name: onboarding.spec renames the shared admin.
+					hasText: "changed the role of Member User from Member to Admin",
 				})
 				.first();
 			await expect(async () => {
