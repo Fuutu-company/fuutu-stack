@@ -109,8 +109,10 @@ describe("main nav (Platform group)", () => {
 	it("keeps every shared kit item at the same index in both contexts", () => {
 		const personal = keys(nav.getMainItems(null));
 		const inOrg = keys(nav.getMainItems("acme"));
+		// Shown kit items only: `notifications` stays a reserved key (the
+		// inbox lives in the bell) without a sidebar item.
 		const shared = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
-			.filter(([, scope]) => scope === "both")
+			.filter(([key, scope]) => scope === "both" && personal.includes(key))
 			.map(([key]) => key);
 		for (const key of shared) {
 			expect(inOrg.indexOf(key), key).toBe(personal.indexOf(key));
@@ -159,7 +161,6 @@ describe("main nav (Platform group)", () => {
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
-			"/notifications",
 			"/organizations/acme/crm",
 			"/releases",
 			"/organizations/acme/reports",
