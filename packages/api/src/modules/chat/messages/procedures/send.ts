@@ -6,6 +6,7 @@ import {
 	createChatStream,
 	createIdGenerator,
 	hasReplyContent,
+	IMAGE_TOOL,
 	InvalidChatHistoryError,
 	messageText,
 	settleInterruptedApprovals,
@@ -83,9 +84,30 @@ const baseSchema = z.object({
 	conversationId: z.string().min(1),
 	/** A model id from `aiConfig.chatModels`; default: the first one. */
 	model: z.string().max(200).optional(),
-	/** A mode from `aiConfig.chatModes`; default: `chat`. */
-	mode: z.enum(["chat", "reasoning", "search", "image"]).optional(),
+	/**
+	 * What the AI may use for this message (`aiConfig.chatCapabilities`,
+	 * supported by the model); everything off when omitted.
+	 */
+	capabilities: z
+		.object({
+			/** Reasoning with this effort; omitted = off. */
+			reasoning: z.enum(["low", "medium", "high"]).optional(),
+			search: z.boolean().optional(),
+			image: z.boolean().optional(),
+		})
+		.strict()
+		.optional(),
 });
+
+/** Image-tool calls that produced an image. */
+function countImages(message: ChatUIMessage | undefined): number {
+	return (message?.parts ?? []).filter(
+		(part) =>
+			part.type === `tool-${IMAGE_TOOL}` &&
+			"state" in part &&
+			part.state === "output-available",
+	).length;
+}
 
 const sendMessageSchema = z.discriminatedUnion("trigger", [
 	baseSchema.extend({
@@ -193,7 +215,7 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["Chat"],
 		summary: "Send a chat message",
 		description:
-			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `mode` (`chat`, `reasoning`, `search`, `image`) must be offered by the server config. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage plus the mode's flat credit surcharge (web search); 402 when the meter blocks.",
+			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `capabilities` (`reasoning` effort, `search`, `image` — combinable) must be offered by the server config and supported by the model. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage plus flat credit surcharges (per web-search request, per generated image); 402 when the meter blocks.",
 	})
 	.input(sendMessageSchema)
 	.output(eventIterator(uiMessageChunkSchema))
@@ -242,8 +264,8 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		context,
 	);
 
-	const resolved = resolveChatModel(input.model, input.mode ?? "chat");
-	if (!resolved) badRequest("Unknown model or mode");
+	const resolved = resolveChatModel(input.model, input.capabilities ?? {});
+	if (!resolved) badRequest("Unknown model or capability");
 	const model = resolved.option;
 
 	const { tools, toolApproval } = buildChatTools({
@@ -318,9 +340,13 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	const promptTokens = estimateTokens(
 		prompt.map((m) => JSON.stringify(m.parts)).join(""),
 	);
+	// At least one search request and one image when they are switched on;
+	// the real count is billed when the reply ends.
 	const spend = await assertAiCredits(
 		owner,
-		promptTokens + resolved.creditSurcharge,
+		promptTokens +
+			resolved.surcharge.searchPerRequest +
+			resolved.surcharge.imagePerImage,
 	);
 	const languageModel = resolved.languageModel();
 	try {
@@ -378,19 +404,28 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	}
 
 	const idempotencyKey = `chat-turn:${randomUUID()}`;
+	// The image tool is offered only with image generation on; it stays in
+	// `tools` so stored calls of it still validate.
+	const activeTools = resolved.capabilities.image
+		? undefined
+		: Object.keys(tools).filter((name) => name !== IMAGE_TOOL);
+	const imagesBefore = input.trigger === "approve" ? countImages(last) : 0;
 	return createChatStream({
 		model: languageModel,
 		demo: resolved.demo,
+		capabilities: resolved.capabilities,
+		reasoning: resolved.reasoning,
 		messages: prompt,
-		instructions: chatInstructionsFor(resolved.mode.id),
+		instructions: chatInstructionsFor(resolved.capabilities),
 		tools,
+		activeTools,
 		toolApproval,
 		approvalSecret: approvalSecret(),
 		maxSteps: aiConfig.chatMaxSteps,
 		maxOutputTokens: aiConfig.maxOutputTokens,
 		abortSignal: signal,
 		generateMessageId: createIdGenerator({ prefix: "msg", size: 24 }),
-		onEnd: async ({ responseMessage, usage, outcome }) => {
+		onEnd: async ({ responseMessage, usage, outcome, steps }) => {
 			try {
 				await saveReply({
 					conversationId: conversation.id,
@@ -411,7 +446,12 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 					reportedTokens: usage
 						? usage.inputTokens + usage.outputTokens
 						: undefined,
-					surcharge: resolved.creditSurcharge,
+					// Provider fees that are not tokens: one web search per
+					// model request, one image per generated image.
+					surcharge:
+						resolved.surcharge.searchPerRequest * steps +
+						resolved.surcharge.imagePerImage *
+							Math.max(0, countImages(responseMessage) - imagesBefore),
 				});
 			} finally {
 				await releaseChatReply(conversation.id, lease);

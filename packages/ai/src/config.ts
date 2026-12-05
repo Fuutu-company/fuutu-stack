@@ -37,35 +37,56 @@ export interface ChatModelOption {
 	provider?: AIProviderId;
 	/** Context window in tokens — drives the usage ring in the composer. */
 	contextWindow?: number;
-	/** The model thinks before it answers (shown as a hint in the selector). */
+	/**
+	 * The model can reason on request (effort low · medium · high) — enables
+	 * the Reasoning toggle in the composer.
+	 */
 	reasoning?: boolean;
+	/** Web search works with this model (default: true — the provider decides). */
+	webSearch?: boolean;
+	/** The model can call the image tool (default: true — needs tool calling). */
+	imageGeneration?: boolean;
 }
 
-/** How the chat answers: picked per message in the composer. */
-export type ChatModeId = "chat" | "reasoning" | "search" | "image";
+/**
+ * What the AI may use for a message, switched on and off in the composer
+ * and combinable: reasoning (with an effort), web search, image generation.
+ */
+export type ChatCapabilityId = "reasoning" | "search" | "image";
 
-export interface ChatModeOption {
-	id: ChatModeId;
+/** Reasoning effort a message asks for (the provider's `reasoning` option). */
+export type ReasoningEffort = "low" | "medium" | "high";
+
+export interface ChatCapabilityOption {
+	id: ChatCapabilityId;
 	/**
-	 * The active provider cannot do this for real: the mode answers with
-	 * the mock provider's scripted demo output and the UI marks it "Demo".
+	 * The active provider cannot do this for real: it answers with the
+	 * mock provider's scripted demo output (search) or the demo image tool
+	 * (image), and the UI marks it "Demo".
 	 */
 	demo?: boolean;
 	/**
-	 * Flat credits charged on the `ai_tokens` meter per reply in this mode,
-	 * on top of the tokens — for provider fees that are not tokens (web
-	 * search on OpenRouter bills per request). Not charged for demo output.
+	 * Flat credits charged on the `ai_tokens` meter per use, on top of the
+	 * tokens — for provider fees that are not tokens: web search per model
+	 * request with web results, image generation per image. Not charged for
+	 * demo output.
 	 */
 	creditSurcharge?: number;
 }
 
 /**
- * Credits per web-search reply: about $0.02, the OpenRouter web plugin fee
- * for its default 5 results (checked 2026-12), at the kit's top-up price
- * of $10 per 100 000 `ai_tokens` credits. Match it to your provider and
- * your credit price.
+ * Credits per web-search request: about $0.02, the OpenRouter web plugin
+ * fee for its default 5 results (checked 2026-12), at the kit's top-up
+ * price of $10 per 100 000 `ai_tokens` credits. Match it to your provider
+ * and your credit price.
  */
 export const SEARCH_CREDIT_SURCHARGE = 200;
+
+/**
+ * Credits per generated image: about $0.04, a typical image-model price
+ * per image (checked 2026-12), at the same top-up price.
+ */
+export const IMAGE_CREDIT_SURCHARGE = 400;
 
 /**
  * Cheap OpenRouter models with tool calling (prices on openrouter.ai/models,
@@ -77,6 +98,7 @@ const OPENROUTER_CHAT_MODELS: ChatModelOption[] = [
 		label: "Gemini 2.5 Flash Lite",
 		attachments: true,
 		contextWindow: 1_048_576,
+		reasoning: true,
 	},
 	{
 		id: "openai/gpt-5-nano",
@@ -107,6 +129,7 @@ const MOCK_CHAT_MODELS: ChatModelOption[] = [
 		provider: "mock",
 		attachments: true,
 		contextWindow: 128_000,
+		reasoning: true,
 	},
 	{
 		id: "mock-reasoning",
@@ -121,6 +144,8 @@ const MOCK_CHAT_MODELS: ChatModelOption[] = [
 		label: "Mock Mini (text only)",
 		provider: "mock",
 		contextWindow: 32_000,
+		webSearch: false,
+		imageGeneration: false,
 	},
 ];
 
@@ -182,29 +207,29 @@ export const aiConfig = {
 			: models;
 	},
 	/**
-	 * Chat modes in the composer. `demo: true` answers with the mock
-	 * provider's scripted output (marked "Demo" in the UI) — set it to
-	 * false once your provider does the mode for real. Web search runs for
-	 * real on OpenRouter (the `:online` model variant).
+	 * Capabilities the composer offers as toggles. `demo: true` answers
+	 * with scripted demo output (marked "Demo" in the UI) — set it to false
+	 * once your provider does it for real. Web search runs for real on
+	 * OpenRouter (the `:online` model variant); images come from the demo
+	 * image tool until you connect an image model (`generateChatImage`).
 	 */
-	get chatModes(): ChatModeOption[] {
+	get chatCapabilities(): ChatCapabilityOption[] {
 		const provider = this.provider;
-		const real = provider === "mock";
-		const modes: ChatModeOption[] = [
-			{ id: "chat" },
+		const mock = provider === "mock";
+		const capabilities: ChatCapabilityOption[] = [
 			{ id: "reasoning" },
 			{
 				id: "search",
-				demo: !(real || provider === "openrouter"),
+				demo: !(mock || provider === "openrouter"),
 				creditSurcharge: SEARCH_CREDIT_SURCHARGE,
 			},
-			{ id: "image", demo: !real },
+			{ id: "image", demo: !mock, creditSurcharge: IMAGE_CREDIT_SURCHARGE },
 		];
 		// Demo output comes from the mock provider, which never runs in a
-		// production deployment — there, demo modes are not offered.
+		// production deployment — there, demo capabilities are not offered.
 		return env.NODE_ENV === "production" && !env.FUUTU_E2E_MOCK_AI
-			? modes.filter((m) => !m.demo)
-			: modes;
+			? capabilities.filter((c) => !c.demo)
+			: capabilities;
 	},
 	/** Context window when a model sets none (tokens). */
 	defaultContextWindow: 128_000,

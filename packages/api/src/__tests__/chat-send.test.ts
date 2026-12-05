@@ -27,11 +27,13 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionsForOwner: vi.fn(),
-	/** Overrides the resolved mode's credit surcharge when set. */
-	creditSurcharge: undefined as number | undefined,
+	/** Overrides the resolved capability surcharges when set. */
+	surcharge: undefined as
+		| { searchPerRequest: number; imagePerImage: number }
+		| undefined,
 }));
 
-// The real model/mode validation; the provider model comes from the mock.
+// The real model/capability validation; the provider model comes from the mock.
 vi.mock("@fuutu/ai", async () => {
 	const actual = await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
 	return {
@@ -42,7 +44,7 @@ vi.mock("@fuutu/ai", async () => {
 			return (
 				resolved && {
 					...resolved,
-					creditSurcharge: mocks.creditSurcharge ?? resolved.creditSurcharge,
+					surcharge: mocks.surcharge ?? resolved.surcharge,
 					languageModel: () =>
 						mocks.resolveAIProvider().languageModel(resolved.option.id),
 				}
@@ -217,7 +219,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
-	mocks.creditSurcharge = undefined;
+	mocks.surcharge = undefined;
 });
 
 /** The last saved assistant message (an approval is claimed, then continued). */
@@ -286,25 +288,39 @@ describe("chat.messages.send", () => {
 		expect(call.amount).toBeGreaterThan(1);
 	});
 
-	it("bills a mode's flat credit surcharge on top of the tokens (web search fee)", async () => {
-		const bill = async (surcharge: number | undefined) => {
+	it("bills web search per model request and images per generated image on top of the tokens", async () => {
+		const NONE = { searchPerRequest: 0, imagePerImage: 0 };
+		const bill = async (
+			capabilities: Record<string, unknown>,
+			surcharge: typeof NONE,
+		) => {
 			mocks.consumeCreditsTx.mockClear();
-			mocks.creditSurcharge = surcharge;
+			mocks.surcharge = surcharge;
 			const response = await send({
 				conversationId: "c-1",
 				trigger: "submit",
-				message: userMessage("Hi"),
+				capabilities,
+				message: userMessage("A lake at sunset"),
 			});
+			expect(response.status).toBe(200);
 			await response.text();
 			expect(mocks.consumeCreditsTx).toHaveBeenCalledTimes(1);
 			return mocks.consumeCreditsTx.mock.calls[0]?.[0].amount as number;
 		};
-		const plain = await bill(0);
-		expect(await bill(200)).toBe(plain + 200);
+		// Web search: one model request → one search fee.
+		const search = { search: true };
+		expect(
+			await bill(search, { searchPerRequest: 200, imagePerImage: 0 }),
+		).toBe((await bill(search, NONE)) + 200);
+		// Image: the tool call and the answer are two requests, one image.
+		const image = { image: true };
+		expect(await bill(image, { searchPerRequest: 0, imagePerImage: 400 })).toBe(
+			(await bill(image, NONE)) + 400,
+		);
 	});
 
 	it("answers 402 when the balance does not cover the surcharge", async () => {
-		mocks.creditSurcharge = 200;
+		mocks.surcharge = { searchPerRequest: 200, imagePerImage: 0 };
 		mocks.getCreditBalance.mockResolvedValue({
 			recurringGranted: 150,
 			recurringConsumed: 0,
@@ -312,6 +328,7 @@ describe("chat.messages.send", () => {
 		const response = await send({
 			conversationId: "c-1",
 			trigger: "submit",
+			capabilities: { search: true },
 			message: userMessage("Hi"),
 		});
 		expect(response.status).toBe(402);
@@ -531,24 +548,79 @@ describe("chat.messages.send", () => {
 		expect(response.status).toBe(400);
 	});
 
-	it("rejects a mode that does not exist and answers a valid mode with its demo output", async () => {
+	it("rejects unknown or unsupported capabilities and answers web search with sources", async () => {
 		const unknown = await send({
 			conversationId: "c-1",
 			trigger: "submit",
-			mode: "video",
+			capabilities: { video: true },
 			message: userMessage("Hi"),
 		});
 		expect(unknown.status).toBe(400);
 
+		const noReasoning = aiConfig.chatModels.find((m) => m.reasoning !== true);
+		if (noReasoning) {
+			const unsupported = await send({
+				conversationId: "c-1",
+				trigger: "submit",
+				model: noReasoning.id,
+				capabilities: { reasoning: "high" },
+				message: userMessage("Hi"),
+			});
+			expect(unsupported.status).toBe(400);
+		}
+		expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+
 		const response = await send({
 			conversationId: "c-1",
 			trigger: "submit",
-			mode: "search",
+			capabilities: { search: true },
 			message: userMessage("What is new?"),
 		});
 		expect(response.status).toBe(200);
-		const types = chunks(await response.text()).map((c) => c.type);
-		expect(types).toContain("source-url");
+		const body = chunks(await response.text());
+		expect(body.map((c) => c.type)).toContain("source-url");
+		const start = body.find((c) => c.type === "start");
+		expect(start?.messageMetadata).toMatchObject({
+			capabilities: { search: true },
+		});
+	});
+
+	it("offers the image tool only with image generation on, and stores the image", async () => {
+		const offered: string[][] = [];
+		mocks.resolveAIProvider.mockReturnValue({
+			languageModel: () =>
+				createScriptedModel("spy", (_prompt, call) => {
+					offered.push((call.tools ?? []).map((t) => t.name));
+					return { parts: [{ type: "text", text: "ok" }], chunkDelayMs: 0 };
+				}),
+		});
+		for (const capabilities of [{}, { image: true }]) {
+			const response = await send({
+				conversationId: "c-1",
+				trigger: "submit",
+				capabilities,
+				message: userMessage("Paint a lake", `m-${offered.length}`),
+			});
+			await response.text();
+		}
+		expect(offered[0]).not.toContain("generateImage");
+		expect(offered[0]).toContain("getCurrentTime");
+		expect(offered[1]).toContain("generateImage");
+
+		mocks.resolveAIProvider.mockReturnValue(new MockProvider());
+		mocks.saveChatMessage.mockClear();
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			capabilities: { image: true },
+			message: userMessage("Paint a lake", "m-image"),
+		});
+		await response.text();
+		const tool = savedAssistant()?.parts.find(
+			(p: { type: string }) => p.type === "tool-generateImage",
+		);
+		expect(tool).toMatchObject({ state: "output-available" });
+		expect(tool.output.url).toMatch(/^data:image\/svg\+xml;base64,/);
 	});
 
 	it("drops stored tool parts of tools that no longer exist", async () => {

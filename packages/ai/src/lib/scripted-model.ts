@@ -13,6 +13,9 @@ type StreamPart =
 /** The prompt a model call receives (system, user, assistant and tool messages). */
 export type ScriptedPrompt = StreamOptions["prompt"];
 
+/** The full call options (offered tools, reasoning effort, …) — for tests. */
+export type ScriptedCall = StreamOptions;
+
 /** What one scripted model call answers, in order. */
 export interface ScriptedReply {
 	parts: Array<
@@ -47,13 +50,13 @@ function promptChars(prompt: ScriptedPrompt): number {
  */
 export function createScriptedModel(
 	modelId: string,
-	script: (prompt: ScriptedPrompt) => ScriptedReply,
+	script: (prompt: ScriptedPrompt, call: ScriptedCall) => ScriptedReply,
 ): LanguageModel {
 	return new MockLanguageModelV4({
 		provider: "fuutu-scripted",
 		modelId,
 		doStream: async (options: StreamOptions) => {
-			const reply = script(options.prompt);
+			const reply = script(options.prompt, options);
 			const chunks: StreamPart[] = [{ type: "stream-start", warnings: [] }];
 			let outputChars = 0;
 			let toolCalls = 0;

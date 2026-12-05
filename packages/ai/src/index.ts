@@ -1,5 +1,8 @@
 export {
+	type ChatCapabilityRequest,
 	chatInstructionsFor,
+	enabledCapabilities,
+	modelSupports,
 	type ResolvedChatModel,
 	resolveChatModel,
 } from "./chat-models";

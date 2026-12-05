@@ -18,6 +18,13 @@ import {
 
 const log = createLogger({ scope: "ai:chat-stream" });
 
+/** Capabilities a reply ran with — stored so a conversation keeps them. */
+export type ChatMessageCapabilities = {
+	reasoning?: "low" | "medium" | "high";
+	search?: boolean;
+	image?: boolean;
+};
+
 /** Metadata the server attaches to every assistant message. */
 export type ChatMessageMetadata = {
 	/** Model id that produced the reply. */
@@ -28,8 +35,10 @@ export type ChatMessageMetadata = {
 	inputTokens?: number;
 	/** Generated tokens of the reply (all steps). */
 	outputTokens?: number;
-	/** The reply is scripted demo output (a mode the provider cannot do). */
+	/** The reply is (partly) scripted demo output (a demo capability). */
 	demo?: boolean;
+	/** The capabilities the reply ran with (restored when the chat opens). */
+	capabilities?: ChatMessageCapabilities;
 };
 
 /** A chat UI message — text, reasoning, files and tool parts. */
@@ -54,6 +63,8 @@ export type ChatStreamEnd = {
 	 * the sum of the steps that finished; null when none did.
 	 */
 	usage: ChatUsage | null;
+	/** Model requests that finished (steps) — e.g. one web search each. */
+	steps: number;
 };
 
 export type CreateChatStreamOptions = {
@@ -63,12 +74,21 @@ export type CreateChatStreamOptions = {
 	/** Server-owned system instructions. */
 	instructions: string;
 	tools?: ToolSet;
+	/**
+	 * Tools the model may call in this reply (default: all). The others
+	 * stay in `tools` so stored calls of them still validate.
+	 */
+	activeTools?: string[];
 	toolApproval?: ToolApprovalConfiguration<ToolSet, never>;
 	/** HMAC secret binding approval requests to this server. */
 	approvalSecret?: string;
 	maxSteps: number;
 	/** The reply is scripted demo output — marked in the message metadata. */
 	demo?: boolean;
+	/** Reasoning effort for the provider (`reasoning` call option); undefined = provider default. */
+	reasoning?: "low" | "medium" | "high";
+	/** Stored in the message metadata (see `ChatMessageMetadata.capabilities`). */
+	capabilities?: ChatMessageCapabilities;
 	maxOutputTokens?: number;
 	abortSignal?: AbortSignal;
 	generateMessageId: IdGenerator;
@@ -161,6 +181,8 @@ export async function createChatStream(
 		instructions: options.instructions,
 		messages: modelMessages,
 		tools: options.tools,
+		...(options.activeTools ? { activeTools: options.activeTools } : {}),
+		...(options.reasoning ? { reasoning: options.reasoning } : {}),
 		toolApproval: options.toolApproval,
 		experimental_toolApprovalSecret: options.approvalSecret,
 		stopWhen: isStepCount(options.maxSteps),
@@ -173,10 +195,12 @@ export async function createChatStream(
 	// (`finish-step`), or on the estimate when not even one step did.
 	let usage: LanguageModelUsage | undefined;
 	let stepUsage: ChatUsage | null = null;
+	let steps = 0;
 	const tapped = result.stream.pipeThrough(
 		new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
 			transform(part, controller) {
 				if (part.type === "finish-step") {
+					steps += 1;
 					stepUsage = addUsage(stepUsage, toChatUsage(part.usage));
 				} else if (part.type === "finish") {
 					usage = part.totalUsage;
@@ -197,12 +221,17 @@ export async function createChatStream(
 		sendReasoning: true,
 		sendSources: true,
 		messageMetadata: ({ part }) => {
-			const demo = options.demo === true ? { demo: true } : {};
-			if (part.type === "start") return { model: modelId, ...demo };
+			const extra = {
+				...(options.demo === true ? { demo: true } : {}),
+				...(options.capabilities && Object.keys(options.capabilities).length > 0
+					? { capabilities: options.capabilities }
+					: {}),
+			};
+			if (part.type === "start") return { model: modelId, ...extra };
 			if (part.type === "finish") {
 				return {
 					model: modelId,
-					...demo,
+					...extra,
 					totalTokens: part.totalUsage.totalTokens,
 					inputTokens: part.totalUsage.inputTokens,
 					outputTokens: part.totalUsage.outputTokens,
@@ -224,6 +253,7 @@ export async function createChatStream(
 							? "aborted"
 							: event.outcome.status,
 					usage: toChatUsage(usage) ?? stepUsage,
+					steps,
 				});
 			} catch (err) {
 				log.error("Chat stream onEnd failed", { err });

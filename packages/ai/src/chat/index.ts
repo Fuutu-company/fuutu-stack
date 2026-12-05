@@ -6,9 +6,10 @@
 export type { ToolApprovalConfiguration, ToolSet, UIMessageChunk } from "ai";
 export { createIdGenerator, tool } from "ai";
 export type {
-	ChatModeId,
+	ChatCapabilityId,
+	ChatCapabilityOption,
 	ChatModelOption,
-	ChatModeOption,
+	ReasoningEffort,
 } from "../config";
 export {
 	applyToolApprovals,
@@ -18,6 +19,7 @@ export {
 	settleInterruptedApprovals,
 } from "./approvals";
 export {
+	type ChatMessageCapabilities,
 	type ChatMessageMetadata,
 	type ChatStreamEnd,
 	type ChatUIMessage,
@@ -27,3 +29,4 @@ export {
 	InvalidChatHistoryError,
 	validateChatHistory,
 } from "./create-chat-stream";
+export { type ChatImage, generateChatImage, IMAGE_TOOL } from "./image";

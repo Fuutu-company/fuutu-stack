@@ -15,10 +15,11 @@ import {
 } from "../chat";
 import {
 	createScriptedModel,
+	type ScriptedCall,
 	type ScriptedPrompt,
 	type ScriptedReply,
 } from "../lib/scripted-model";
-import { mockReply } from "../providers/mock";
+import { mockImage, mockReply } from "../providers/mock";
 
 const userMessage = (text: string, id = "u1"): ChatUIMessage => ({
 	id,
@@ -37,7 +38,7 @@ async function drain(stream: ReadableStream<unknown>): Promise<unknown[]> {
 }
 
 function run(
-	script: (prompt: ScriptedPrompt) => ScriptedReply,
+	script: (prompt: ScriptedPrompt, call: ScriptedCall) => ScriptedReply,
 	messages: ChatUIMessage[],
 	extra: Partial<Parameters<typeof createChatStream>[0]> = {},
 ) {
@@ -106,9 +107,13 @@ describe("createChatStream", () => {
 	});
 
 	it("runs an automatic tool and answers with its result in the same message", async () => {
-		const { end } = await run(mockReply, [userMessage("What time is it?")], {
-			tools,
-		}).finish();
+		const { end } = await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("What time is it?")],
+			{
+				tools,
+			},
+		).finish();
 
 		const toolPart = end.responseMessage.parts.find(
 			(p) => p.type === "tool-getCurrentTime",
@@ -120,7 +125,7 @@ describe("createChatStream", () => {
 	it("asks for approval instead of running a tool that needs it, and runs it once approved", async () => {
 		renameExecute.mockClear();
 		const first = await run(
-			mockReply,
+			(prompt) => mockReply(prompt),
 			[userMessage("Please rename to Ideas")],
 			{
 				tools,
@@ -143,7 +148,7 @@ describe("createChatStream", () => {
 		expect(unknownApprovalIds).toEqual([]);
 
 		const second = await run(
-			mockReply,
+			(prompt) => mockReply(prompt),
 			[userMessage("Please rename to Ideas"), message],
 			{
 				tools,
@@ -167,10 +172,14 @@ describe("createChatStream", () => {
 
 	it("does not run a denied tool and lets the model answer without it", async () => {
 		renameExecute.mockClear();
-		const first = await run(mockReply, [userMessage("rename to Nope")], {
-			tools,
-			toolApproval: { renameConversation: "user-approval" },
-		}).finish();
+		const first = await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("rename to Nope")],
+			{
+				tools,
+				toolApproval: { renameConversation: "user-approval" },
+			},
+		).finish();
 		const requested = first.end.responseMessage.parts.find(
 			(p) => p.type === "tool-renameConversation",
 		) as { approval: { id: string } };
@@ -179,7 +188,7 @@ describe("createChatStream", () => {
 			{ approvalId: requested.approval.id, approved: false },
 		]);
 		const second = await run(
-			mockReply,
+			(prompt) => mockReply(prompt),
 			[userMessage("rename to Nope"), message],
 			{ tools, toolApproval: { renameConversation: "user-approval" } },
 		).finish();
@@ -195,11 +204,15 @@ describe("createChatStream", () => {
 
 	it("rejects a forged approval when approvals are signed", async () => {
 		renameExecute.mockClear();
-		const first = await run(mockReply, [userMessage("rename to Safe")], {
-			tools,
-			toolApproval: { renameConversation: "user-approval" },
-			approvalSecret: "s".repeat(32),
-		}).finish();
+		const first = await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("rename to Safe")],
+			{
+				tools,
+				toolApproval: { renameConversation: "user-approval" },
+				approvalSecret: "s".repeat(32),
+			},
+		).finish();
 		const part = first.end.responseMessage.parts.find(
 			(p) => p.type === "tool-renameConversation",
 		) as { approval: { id: string }; input: { title: string } };
@@ -214,11 +227,15 @@ describe("createChatStream", () => {
 			{ approvalId: part.approval.id, approved: true },
 		]);
 
-		await run(mockReply, [userMessage("rename to Safe"), message], {
-			tools,
-			toolApproval: { renameConversation: "user-approval" },
-			approvalSecret: "s".repeat(32),
-		})
+		await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("rename to Safe"), message],
+			{
+				tools,
+				toolApproval: { renameConversation: "user-approval" },
+				approvalSecret: "s".repeat(32),
+			},
+		)
 			.finish()
 			.catch(() => undefined);
 
@@ -435,9 +452,14 @@ describe("hasReplyContent", () => {
 	it("streams sources and generated files as UI parts; generated files never go back to the model", async () => {
 		let seenPrompt: ScriptedPrompt | undefined;
 		const first = await run(
-			(prompt) => mockReply(prompt),
+			() => ({
+				parts: [
+					{ type: "file", ...mockImage("A lake") },
+					{ type: "text", text: "Here it is." },
+				],
+				chunkDelayMs: 0,
+			}),
 			[userMessage("Draw a lake")],
-			{ instructions: "test\nChat mode: image." },
 		).finish();
 		const image = first.end.responseMessage.parts.find(
 			(p) => p.type === "file",
@@ -463,7 +485,7 @@ describe("hasReplyContent", () => {
 		const search = await run(
 			(prompt) => mockReply(prompt),
 			[userMessage("Tell me about chat UIs")],
-			{ instructions: "test\nChat mode: search." },
+			{ instructions: "test\nCapabilities: search." },
 		).finish();
 		const sources = search.end.responseMessage.parts.filter(
 			(p) => p.type === "source-url",
@@ -471,6 +493,38 @@ describe("hasReplyContent", () => {
 		expect(sources).toHaveLength(3);
 		expect(messageText(search.end.responseMessage)).toContain("[1]");
 		expect(search.end.responseMessage.metadata?.inputTokens).toBeGreaterThan(0);
+	});
+
+	it("offers only the active tools, passes the reasoning effort, counts steps and stores the capabilities", async () => {
+		const calls: ScriptedCall[] = [];
+		const { end } = await run(
+			(_prompt, call) => {
+				calls.push(call);
+				return calls.length === 1
+					? {
+							parts: [
+								{ type: "tool-call", toolName: "getCurrentTime", input: {} },
+							],
+							chunkDelayMs: 0,
+						}
+					: { parts: [{ type: "text", text: "It is late." }], chunkDelayMs: 0 };
+			},
+			[userMessage("What time is it?")],
+			{
+				tools,
+				activeTools: ["getCurrentTime"],
+				reasoning: "low",
+				capabilities: { reasoning: "low", search: true },
+			},
+		).finish();
+		expect(calls).toHaveLength(2);
+		expect(calls[0]?.tools?.map((t) => t.name)).toEqual(["getCurrentTime"]);
+		expect(calls[0]?.reasoning).toBe("low");
+		expect(end.steps).toBe(2);
+		expect(end.responseMessage.metadata?.capabilities).toEqual({
+			reasoning: "low",
+			search: true,
+		});
 	});
 
 	it("marks scripted demo replies in the metadata", async () => {
@@ -484,14 +538,23 @@ describe("hasReplyContent", () => {
 });
 
 describe("mockReply", () => {
-	const prompt = (text: string, mode?: string): ScriptedPrompt => [
-		{ role: "system", content: mode ? `x\nChat mode: ${mode}.` : "x" },
+	const prompt = (text: string, capabilities?: string): ScriptedPrompt => [
+		{
+			role: "system",
+			content: capabilities ? `x\nCapabilities: ${capabilities}.` : "x",
+		},
 		{ role: "user", content: [{ type: "text", text }] },
 	];
 	const types = (reply: ScriptedReply) => reply.parts.map((p) => p.type);
 
-	it("answers each demo keyword and mode with the matching parts", () => {
-		expect(types(mockReply(prompt("hello", "image")))).toContain("file");
+	it("answers each demo keyword and capability with the matching parts", () => {
+		expect(mockReply(prompt("a lake", "image")).parts).toContainEqual(
+			expect.objectContaining({
+				type: "tool-call",
+				toolName: "generateImage",
+				input: { prompt: "a lake" },
+			}),
+		);
 		expect(types(mockReply(prompt("hello", "search")))).toContain("source");
 		expect(mockReply(prompt("Plan a launch")).parts).toContainEqual(
 			expect.objectContaining({ type: "tool-call", toolName: "createPlan" }),
@@ -503,6 +566,16 @@ describe("mockReply", () => {
 		expect(
 			mockReply(prompt("hello"), { modelId: "mock-reasoning" }).parts[0],
 		).toMatchObject({ type: "reasoning" });
+	});
+
+	it("combines capabilities: reasoning on top of web search", () => {
+		const reply = mockReply(prompt("hello", "reasoning, search"));
+		expect(types(reply)).toContain("source");
+		const first = reply.parts[0];
+		expect(first?.type === "reasoning" && first.text.split("\n").length).toBe(
+			5,
+		);
+		expect(types(reply).filter((t) => t === "reasoning")).toHaveLength(1);
 	});
 
 	it("keeps the exfiltration demo for 'image' without a generated file", () => {

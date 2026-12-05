@@ -32,11 +32,12 @@ function titleFrom(text: string): string {
 	return after?.[1]?.trim().replace(/[.!?]+$/, "") || "Renamed conversation";
 }
 
-/** The chat mode the server put into the instructions (`Chat mode: …`). */
-function modeOf(prompt: ScriptedPrompt): string {
+/** The capabilities the server put into the instructions (`Capabilities: …`). */
+function capabilitiesOf(prompt: ScriptedPrompt): Set<string> {
 	const system = prompt.find((message) => message.role === "system");
 	const content = typeof system?.content === "string" ? system.content : "";
-	return content.match(/Chat mode: (\w+)/)?.[1] ?? "chat";
+	const line = content.match(/^Capabilities: ([^\n.]+)/m)?.[1] ?? "";
+	return new Set(line.split(/,\s*/).filter(Boolean));
 }
 
 function hash(text: string): number {
@@ -49,7 +50,7 @@ function hash(text: string): number {
 }
 
 /**
- * A generated "image" for the image mode: an SVG landscape whose colours
+ * A generated "image" for the image tool: an SVG landscape whose colours
  * follow the prompt — deterministic, no network, no image model.
  */
 export function mockImage(prompt: string): {
@@ -126,12 +127,13 @@ const DEMO_HTML = [
 
 /**
  * The script of the `mock` provider: deterministic, keyword-driven replies
- * that exercise every chat feature without an API key. The composer's mode
- * (`Chat mode: …` in the instructions) picks the demo first:
+ * that exercise every chat feature without an API key. The composer's
+ * capabilities (`Capabilities: …` in the instructions) pick the demo first:
  *
- * - mode `image`, or "draw" / "zeichne" → a generated image (file part)
- * - mode `search`, or "search" / "research" / "suche" → sources + inline citations
- * - mode `reasoning` (or the `mock-reasoning` model) → long, stepwise reasoning
+ * - `image` → calls the `generateImage` tool (it paints the image)
+ * - `search`, or "search" / "research" / "suche" → sources + inline citations
+ * - `reasoning` (or the `mock-reasoning` model) → long, stepwise reasoning,
+ *   on top of any of the replies below
  * - "plan" → calls `createPlan` (runs automatically) — plan and task steps
  * - "html" / "landing page" / "website" → an HTML artifact with a live preview
  * - "time" / "zeit" → calls `getCurrentTime` (runs automatically)
@@ -153,6 +155,18 @@ export function mockReply(
 		const output = result?.type === "tool-result" ? result.output : undefined;
 		const denied = output?.type === "execution-denied";
 		const value = output && "value" in output ? output.value : null;
+		if (result?.type === "tool-result" && result.toolName === "generateImage") {
+			return {
+				parts: [
+					{
+						type: "text",
+						text: denied
+							? "Understood — no image this time."
+							: "Here is your image. *(Demo: the kit's image tool paints a scene from the prompt — connect an image model for real images.)*",
+					},
+				],
+			};
+		}
 		if (result?.type === "tool-result" && result.toolName === "createPlan") {
 			return {
 				parts: [
@@ -178,25 +192,54 @@ export function mockReply(
 		[...prompt].reverse().find((message) => message.role === "user"),
 	);
 	const lower = userText.toLowerCase();
-	const mode = modeOf(prompt);
+	const capabilities = capabilitiesOf(prompt);
+	const deep =
+		capabilities.has("reasoning") || options.modelId === "mock-reasoning";
+	const reply = scriptFor(userText, lower, capabilities);
+	if (!deep) return reply;
+	// Reasoning on: the long, stepwise reasoning replaces the short one.
+	return {
+		...reply,
+		parts: [
+			{ type: "reasoning", text: DEEP_REASONING },
+			...reply.parts.filter((part) => part.type !== "reasoning"),
+		],
+	};
+}
 
-	if (mode === "image" || /\b(draw|paint|zeichne|male)\b/.test(lower)) {
+const DEEP_REASONING = [
+	"Understanding the question: what exactly is being asked?",
+	"Collecting what I know: the mock provider, markdown rendering and code blocks.",
+	"Checking alternatives: a list, a table or prose — a short list reads best.",
+	"Drafting the answer and a small code example.",
+	"Reviewing: the example compiles and the answer is complete.",
+].join("\n");
+
+/** The reply for the user's text and the enabled capabilities. */
+function scriptFor(
+	userText: string,
+	lower: string,
+	capabilities: Set<string>,
+): ScriptedReply {
+	if (capabilities.has("image")) {
 		return {
 			parts: [
 				{
 					type: "reasoning",
-					text: "Composing the scene: sky, mountains and water, colours from the prompt.",
+					text: "The user wants a picture. I describe the scene for the image tool.",
 				},
-				{ type: "file", ...mockImage(userText) },
 				{
-					type: "text",
-					text: "Here is your image. *(Demo: the mock provider paints a scene from your prompt — connect an image model for real images.)*",
+					type: "tool-call",
+					toolName: "generateImage",
+					input: {
+						prompt: userText.slice(0, 500) || "A calm landscape",
+					},
 				},
 			],
 		};
 	}
 	if (
-		mode === "search" ||
+		capabilities.has("search") ||
 		/\b(search|research|sources|suche|recherche|quellen)\b/.test(lower)
 	) {
 		return {
@@ -351,20 +394,11 @@ export function mockReply(
 			],
 		};
 	}
-	const deep = mode === "reasoning" || options.modelId === "mock-reasoning";
 	return {
 		parts: [
 			{
 				type: "reasoning",
-				text: deep
-					? [
-							"Understanding the question: what exactly is being asked?",
-							"Collecting what I know: the mock provider, markdown rendering and code blocks.",
-							"Checking alternatives: a list, a table or prose — a short list reads best.",
-							"Drafting the answer and a small code example.",
-							"Reviewing: the example compiles and the answer is complete.",
-						].join("\n")
-					: "This is the mock provider. I'll answer with formatted markdown and a code block so the rendering can be checked.",
+				text: "This is the mock provider. I'll answer with formatted markdown and a code block so the rendering can be checked.",
 			},
 			{
 				type: "text",
@@ -382,7 +416,7 @@ export function mockReply(
 					"}",
 					"```",
 					"",
-					'Try "What time is it?" for a tool call, "Rename this chat to Ideas" for an approval, "Plan a launch" for plan steps or "Build a landing page in HTML" for a live preview — or switch the mode below the input to Reasoning, Web search or Image.',
+					'Try "What time is it?" for a tool call, "Rename this chat to Ideas" for an approval, "Plan a launch" for plan steps or "Build a landing page in HTML" for an artifact — or switch on Reasoning, Web search or Image generation below the input.',
 				].join("\n"),
 			},
 		],
