@@ -105,6 +105,11 @@ export function apiKeyScopeLabel(scope: string): string {
 	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.scopes.${scope}`);
 }
 
+/** One English message, e.g. `enCopy("saas/audit.json", "audit.view.from")`. */
+export function enCopy(file: string, path: string): string {
+	return messageAt(enMessages(file), path);
+}
+
 /**
  * An English message as a pattern for its rendered text: rich-text tags
  * dropped, every `{param}` matching any text — e.g. an audit sentence

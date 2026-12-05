@@ -1,5 +1,6 @@
+import { paymentsConfig } from "@fuutu/payments/config";
 import { expect, test } from "./fixtures";
-import { orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
+import { enCopy, orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
 
 const MEMBER_EMAIL = "member@fuutu.local";
 
@@ -534,6 +535,63 @@ test.describe("admin audit logs", () => {
 			page.getByTestId("audit-log-export").click(),
 		]);
 		expect(download.suggestedFilename()).toMatch(/^audit-log-.*\.csv$/);
+	});
+});
+
+test.describe("admin audit log dates", () => {
+	// Regression (QA B17b): From after To silently showed no rows.
+	test("a From date after the To date says so", async ({ page }) => {
+		await page.goto("/admin/audit-logs");
+		// Rows come from the client query: the filters are live (hydrated).
+		await expect(page.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		const from = page.getByLabel(
+			enCopy("saas/admin.json", "admin.auditLogs.filters.from"),
+			{ exact: true },
+		);
+		const to = page.getByLabel(
+			enCopy("saas/admin.json", "admin.auditLogs.filters.to"),
+			{ exact: true },
+		);
+		await from.fill("2026-12-05");
+		// Each date is committed to the URL — wait before the next one.
+		await expect(page).toHaveURL(/from=2026-12-05/);
+		await to.fill("2026-12-01");
+		await expect(page).toHaveURL(/to=2026-12-01/);
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toBeVisible();
+		await expect(to).toHaveAttribute("aria-invalid", "true");
+	});
+});
+
+test.describe("admin manual billing", () => {
+	test.skip(
+		!paymentsConfig.manualBilling.enabled,
+		"paymentsConfig.manualBilling is off",
+	);
+
+	// Regression (QA B17a): a typed past end date made "Assign plan" do
+	// nothing, without a word.
+	test("a typed past end date says so instead of doing nothing", async ({
+		page,
+	}) => {
+		const copy = (key: string) =>
+			enCopy("saas/admin.json", `admin.manualBilling.plan.${key}`);
+		await page.goto("/admin/users?q=member@");
+		await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
+		await page.getByRole("tab", { name: /^billing/i }).click();
+		await page.getByRole("button", { name: copy("assign") }).click();
+		const dialog = page.getByRole("dialog");
+		const endsOn = dialog.getByLabel(copy("endsAt"), { exact: true });
+		await endsOn.fill("2020-01-01");
+
+		await expect(dialog.getByText(copy("endsAtPast"))).toBeVisible();
+		await expect(endsOn).toHaveAttribute("aria-invalid", "true");
+		await expect(
+			dialog.getByRole("button", { name: copy("assignConfirm") }),
+		).toBeDisabled();
 	});
 });
 

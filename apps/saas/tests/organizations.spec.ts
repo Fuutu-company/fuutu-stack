@@ -8,7 +8,7 @@ import {
 	finishOnboardingWithoutOrg,
 	markDocument,
 } from "./fresh-user";
-import { orgSettingsCopy } from "./kit-catalog";
+import { enCopy, orgSettingsCopy } from "./kit-catalog";
 import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
 
@@ -631,6 +631,32 @@ test.describe("invitations need a verified email", () => {
 });
 
 test.describe("organization audit log", () => {
+	// Regression (QA B17b): From after To silently showed 0 rows.
+	test("a From date after the To date says so", async ({ page }) => {
+		await page.goto("/organizations/acme/settings/audit-log");
+		// Rows come from the client query: the filters are live (hydrated).
+		await expect(page.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		const from = page.getByLabel(enCopy("saas/audit.json", "audit.view.from"), {
+			exact: true,
+		});
+		const to = page.getByLabel(enCopy("saas/audit.json", "audit.view.to"), {
+			exact: true,
+		});
+		await from.fill("2026-12-05");
+		await to.fill("2026-12-01");
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toBeVisible();
+		await expect(to).toHaveAttribute("aria-invalid", "true");
+
+		await to.fill("2026-12-06");
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toHaveCount(0);
+	});
+
 	test("a paid org reads its log inside the plan's retention window", async ({
 		page,
 	}) => {
