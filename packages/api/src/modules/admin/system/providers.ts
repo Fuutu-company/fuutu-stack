@@ -18,6 +18,12 @@ export type ProviderStatus = {
 	provider: string;
 	/** True when the provider can do real work with the credentials present. */
 	configured: boolean;
+	/**
+	 * Set (true) for a development provider that works without credentials
+	 * but does no real work — mail `console`, AI `mock`. Such a domain is
+	 * not "unconfigured": it is meant for local development and tests.
+	 */
+	development?: true;
 };
 
 // Same defaults as the domain packages' resolvers.
@@ -90,6 +96,19 @@ function logsStatus(): ProviderStatus {
 	};
 }
 
+/** Providers that run without credentials and only simulate the work. */
+const DEVELOPMENT_PROVIDERS: Partial<Record<ProviderDomain, string>> = {
+	mail: "console",
+	ai: "mock",
+};
+
+/** The status with `development` set when the provider is a development one. */
+function withDevelopment(status: ProviderStatus): ProviderStatus {
+	return DEVELOPMENT_PROVIDERS[status.domain] === status.provider
+		? { ...status, development: true }
+		: status;
+}
+
 /**
  * Active provider and a "configured" flag per swappable domain. Only
  * ids and booleans leave this function: credentials, endpoints and DSNs
@@ -102,7 +121,7 @@ export function getProviderStatuses(): ProviderStatus[] {
 	const analytics =
 		env.NEXT_PUBLIC_ANALYTICS_PROVIDER ?? DEFAULT_ANALYTICS_PROVIDER;
 	const ai = aiConfig.provider;
-	return [
+	const statuses: ProviderStatus[] = [
 		{ domain: "mail", provider: mail, configured: mailConfigured(mail) },
 		{
 			domain: "payments",
@@ -122,4 +141,5 @@ export function getProviderStatuses(): ProviderStatus[] {
 		logsStatus(),
 		{ domain: "ai", provider: ai, configured: aiConfigured(ai) },
 	];
+	return statuses.map(withDevelopment);
 }

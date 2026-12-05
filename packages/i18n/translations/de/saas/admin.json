@@ -425,6 +425,7 @@
 				"description": "Der aktive Anbieter pro Bereich. Zugangsdaten werden nie angezeigt.",
 				"configured": "Konfiguriert",
 				"notConfigured": "Nicht konfiguriert",
+				"development": "Entwicklung (Mock/Konsole)",
 				"domain": {
 					"mail": "E-Mail",
 					"payments": "Zahlungen",

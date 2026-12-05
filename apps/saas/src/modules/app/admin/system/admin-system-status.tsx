@@ -2,7 +2,13 @@
 
 import { Badge, Button, Card, CardContent } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed, CircleX, RefreshCw } from "lucide-react";
+import {
+	CircleCheck,
+	CircleDashed,
+	CircleX,
+	FlaskConical,
+	RefreshCw,
+} from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { AdminSystemSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
@@ -124,6 +130,11 @@ function ProvidersCard({ data }: { data: AdminSystemStatusData }) {
 								<Badge className={SUCCESS}>
 									<CircleCheck aria-hidden="true" />
 									{t("configured")}
+								</Badge>
+							) : p.development ? (
+								<Badge variant="secondary">
+									<FlaskConical aria-hidden="true" />
+									{t("development")}
 								</Badge>
 							) : (
 								<Badge className={WARNING}>

@@ -425,6 +425,7 @@
 				"description": "The active provider per domain. Credentials are never shown.",
 				"configured": "Configured",
 				"notConfigured": "Not configured",
+				"development": "Development (mock/console)",
 				"domain": {
 					"mail": "Email",
 					"payments": "Payments",
