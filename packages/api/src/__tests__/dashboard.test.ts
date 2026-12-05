@@ -375,6 +375,21 @@ describe("dashboard.overview — access", () => {
 		);
 	});
 
+	it("hides the org's credit pool from a member when memberSeesPoolRemaining is off", async () => {
+		const before = paymentsConfig.memberSeesPoolRemaining;
+		paymentsConfig.memberSeesPoolRemaining = false;
+		try {
+			useOrgRole("member");
+			expect((await overview({ organizationId: "org-1" })).credits).toBeNull();
+			useOrgRole("owner");
+			expect(
+				(await overview({ organizationId: "org-1" })).credits,
+			).not.toBeNull();
+		} finally {
+			paymentsConfig.memberSeesPoolRemaining = before;
+		}
+	});
+
 	it("an org owner's feed lists every org API key", async () => {
 		useOrgRole("owner");
 

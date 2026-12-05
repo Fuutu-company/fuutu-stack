@@ -6,7 +6,7 @@ import {
 	getCreditPackageLabels,
 } from "@fuutu/db";
 import { paymentsConfig } from "@fuutu/payments/config";
-import { PERMISSIONS } from "@fuutu/rbac";
+import { type KnownPermission, PERMISSIONS } from "@fuutu/rbac";
 
 import { z } from "zod";
 import {
@@ -14,6 +14,7 @@ import {
 	requireOrgPermissionAccess,
 } from "../../../orpc/org-access";
 import { permissionProcedure } from "../../../orpc/procedures";
+import { managesOrgCredits } from "../pool-visibility";
 
 const historySchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -52,11 +53,9 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 				paymentsConfig.memberUsageVisibility === "orgAdmins" &&
 				!!member &&
 				memberHasOrgPermission(member, PERMISSIONS.CREDIT.UPDATE);
-			const managesCredits =
-				!!member &&
-				(memberHasOrgPermission(member, PERMISSIONS.CREDIT.UPDATE) ||
-					memberHasOrgPermission(member, PERMISSIONS.ORG_SETTINGS.CREDITS));
-			if (!managesCredits) ownOnly = { actorUserId: context.user.id };
+			const can = (permission: KnownPermission) =>
+				!!member && memberHasOrgPermission(member, permission);
+			if (!managesOrgCredits(can)) ownOnly = { actorUserId: context.user.id };
 		}
 		const events = input.meterKey
 			? await getCreditEventsForMeter({

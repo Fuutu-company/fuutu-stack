@@ -1,12 +1,12 @@
 import { getPlanCreditBalanceSummary } from "@fuutu/payments";
-import { paymentsConfig } from "@fuutu/payments/config";
-import { PERMISSIONS } from "@fuutu/rbac";
+import { type KnownPermission, PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import {
 	memberHasOrgPermission,
 	requireOrgPermissionAccess,
 } from "../../../orpc/org-access";
 import { permissionProcedure } from "../../../orpc/procedures";
+import { seesOrgCreditPool } from "../pool-visibility";
 
 const balanceSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -33,11 +33,9 @@ export const getBalance = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 			// The org pool for members only while
 			// `paymentsConfig.memberSeesPoolRemaining` is on (default).
 			const member = org.members?.find((m) => m.userId === context.user.id);
-			const managesCredits =
-				!!member &&
-				(memberHasOrgPermission(member, PERMISSIONS.CREDIT.UPDATE) ||
-					memberHasOrgPermission(member, PERMISSIONS.ORG_SETTINGS.CREDITS));
-			if (!managesCredits && !paymentsConfig.memberSeesPoolRemaining) {
+			const can = (permission: KnownPermission) =>
+				!!member && memberHasOrgPermission(member, permission);
+			if (!seesOrgCreditPool(can)) {
 				return { balances: [] };
 			}
 		}
