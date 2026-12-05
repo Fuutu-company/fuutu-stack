@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { isOrganizationLimitError, planGateMessage } from "@/lib/api-error";
+import { organizationLimitKey, planGateMessage } from "@/lib/api-error";
 import { orpc } from "@/utils/orpc";
 import { canCreateOrganization } from "./can-create-organization";
 import { syncOrganizationState } from "./sync-organization-state";
@@ -94,10 +94,13 @@ export function useCreateOrganization() {
 			return { id: org?.id ?? "", slug, logoFailed };
 		} catch (err) {
 			log.error("organization create failed", { err });
-			if (isOrganizationLimitError(err)) {
+			const limitKey = organizationLimitKey(err);
+			if (limitKey) {
 				// Reached meanwhile (another tab) — show the cap, not a form.
+				// Better Auth's membership limit counts joined orgs too, so it
+				// says so (the quota shown counts owned orgs only).
 				void quotaQuery.refetch();
-				setError(t("organizations.list.limitReachedTitle"));
+				setError(t(limitKey));
 			} else if (isSlugConflict(err)) {
 				setError(t("organizations.list.slugTaken"));
 			} else {

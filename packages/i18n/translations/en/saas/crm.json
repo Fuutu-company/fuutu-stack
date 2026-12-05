@@ -1,15 +1,12 @@
 {
 	"crm": {
 		"title": "CRM",
-		"comingSoon": "Coming soon",
 		"features": {
 			"contacts": "Contact management",
 			"pipeline": "Deal pipeline (Kanban)",
 			"activity": "Activity tracking",
 			"customFields": "Custom fields"
 		},
-		"notifyPlaceholder": "Email for updates",
-		"notifyButton": "Notify me",
 		"poweredBy": "Template module",
 		"newContact": "New contact",
 		"newContactDescription": "Create a new contact with their details.",

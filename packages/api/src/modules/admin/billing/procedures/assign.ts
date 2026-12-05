@@ -11,6 +11,7 @@ import { runAuditedAdminAction } from "../../audit";
 import { reasonSchema } from "../../shared";
 import { noticeOwner } from "../notify";
 import {
+	assertNotOwnBilling,
 	auditTarget,
 	customerNoteSchema,
 	endsAtSchema,
@@ -45,6 +46,7 @@ export const assignManualPlanProcedure = systemAdminProcedure(
 	.input(assignInput)
 	.handler(async ({ input, context }) => {
 		const owner = await loadTarget(input);
+		await assertNotOwnBilling(context.user.id, owner);
 		const { plan } = await withManualBillingErrors(() =>
 			runAuditedAdminAction(
 				context,

@@ -11,14 +11,15 @@ import {
 	type AuditEvent,
 	type AuditSink,
 	type AuditSinkId,
-	auditConfig,
 	auditConfigWarnings,
 	auditExpiresAt,
 	auditHashSecretProblem,
 	consoleAuditSink,
 	createLogger,
+	getActiveAuditConfig,
 	logsConfig,
 	setAuditSinks,
+	usesAuditPseudonyms,
 } from "@fuutu/logs";
 import {
 	type AuditLogInput,
@@ -63,16 +64,24 @@ export const prismaAuditSink: AuditSink = {
 /**
  * Activates the audit sinks named in `LOG_AUDIT_SINK` (or `ids`) for this
  * process. Idempotent — a second call replaces the first. Returns the ids.
- * Throws in production when audit pseudonyms are configured but
- * `AUDIT_HASH_SECRET` is missing or shorter than 32 characters.
+ * Without a valid `AUDIT_HASH_SECRET` in production it warns once and
+ * failed sign-ins are kept without an identifier; it throws only when a
+ * `pseudonymize` identity mode is configured (no safe fallback).
  */
 export function registerAuditSinks(
 	ids?: readonly AuditSinkId[],
 ): AuditSinkId[] {
-	// Fail fast: production must not create pseudonyms without a dedicated
-	// secret (no hard-coded or auth-secret fallback).
-	const secretProblem = auditHashSecretProblem(auditConfig);
-	if (secretProblem) throw new Error(secretProblem);
+	// Production never hashes without a dedicated secret (no hard-coded or
+	// auth-secret fallback). Failed sign-in identifiers fall back to "none";
+	// configured pseudonyms cannot, so the boot stops.
+	const config = getActiveAuditConfig();
+	const secretProblem = auditHashSecretProblem(config);
+	if (secretProblem) {
+		if (usesAuditPseudonyms(config)) throw new Error(secretProblem);
+		createLogger({ scope: "audit" }).warn(
+			`${secretProblem} Until it is set, failed sign-ins are recorded without an identifier (failedSignInIdentifier falls back to "none").`,
+		);
+	}
 	const active = ids ?? logsConfig.auditSinks;
 	// Built per call, not at module load — importing @fuutu/db must not
 	// touch @fuutu/logs exports (test mocks of the logger stay minimal).

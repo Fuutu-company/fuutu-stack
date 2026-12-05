@@ -168,6 +168,7 @@ const largeBalance = { recurringGranted: 1_000_000, recurringConsumed: 0 };
 
 const aiMeter = getMeter("ai_tokens");
 const kitAllowOverage = aiMeter?.allowOverage;
+const kitOrganization = aiMeter?.organization;
 const kitCreditsEnabled = paymentsConfig.creditsEnabled;
 
 beforeEach(() => {
@@ -211,6 +212,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	if (aiMeter) aiMeter.allowOverage = kitAllowOverage;
+	if (aiMeter) aiMeter.organization = kitOrganization;
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
 });
 
@@ -261,6 +263,8 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("applies the member allocation to an org consume: the acting member is checked and counted", async () => {
+		// Member caps are opt-in per meter (review D2).
+		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
 			organizationId: "org-1",
@@ -297,6 +301,8 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("answers 402 with memberLimit when the member's cap is used up while the org still has credits", async () => {
+		// Member caps are opt-in per meter (review D2).
+		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
 			organizationId: "org-1",
@@ -568,7 +574,14 @@ describe("ai.chat — credits", () => {
  * "included 10,000". `assertAiCredits` now runs `ensurePlanCredits` first.
  */
 describe("AI metering — plan credits without a subscription", () => {
-	const kitFreeAiTokens = CREDITS.free.ai_tokens ?? 0;
+	const appFreeAiTokens = CREDITS.free.ai_tokens;
+	const appProAiTokens = CREDITS.pro.ai_tokens;
+	// The plan grants these tests spend, independent of the app's CREDITS
+	// (an app may meter nothing).
+	beforeEach(() => {
+		CREDITS.free.ai_tokens = 10_000;
+		CREDITS.pro.ai_tokens = 500_000;
+	});
 
 	/** The DB fake: no balance until the plan grant wrote one. */
 	function grantOnEnsure() {
@@ -587,7 +600,10 @@ describe("AI metering — plan credits without a subscription", () => {
 	}
 
 	afterEach(() => {
-		CREDITS.free.ai_tokens = kitFreeAiTokens;
+		if (appFreeAiTokens === undefined) delete CREDITS.free.ai_tokens;
+		else CREDITS.free.ai_tokens = appFreeAiTokens;
+		if (appProAiTokens === undefined) delete CREDITS.pro.ai_tokens;
+		else CREDITS.pro.ai_tokens = appProAiTokens;
 	});
 
 	it("a free user's first AI call succeeds on the granted free credits", async () => {
@@ -602,7 +618,7 @@ describe("AI metering — plan credits without a subscription", () => {
 		expect(grant).toMatchObject({
 			userId: "user-1",
 			meterKey: "ai_tokens",
-			amount: kitFreeAiTokens,
+			amount: 10_000,
 		});
 		expect(grant).not.toHaveProperty("organizationId");
 		// Rolling one-month period from now.
@@ -643,7 +659,7 @@ describe("AI metering — plan credits without a subscription", () => {
 			expect.objectContaining({
 				organizationId: "org-1",
 				meterKey: "ai_tokens",
-				amount: kitFreeAiTokens,
+				amount: 10_000,
 				orgGrantCap: expect.objectContaining({ since: expect.any(Date) }),
 			}),
 		);
@@ -702,8 +718,8 @@ describe("AI metering — plan credits without a subscription", () => {
 		if (aiMeter) aiMeter.allowOverage = false;
 		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
 		mocks.getCreditBalance.mockResolvedValue({
-			recurringGranted: kitFreeAiTokens,
-			recurringConsumed: kitFreeAiTokens,
+			recurringGranted: 10_000,
+			recurringConsumed: 10_000,
 			recurringPeriodEnd: new Date(Date.now() + 86_400_000),
 		});
 		const response = await sendChat();
@@ -790,8 +806,15 @@ describe("AI metering — plan credits without a subscription", () => {
 		if (aiMeter) aiMeter.allowOverage = false;
 		const { env } = await import("@fuutu/env/saas");
 		const writableEnv = env as Record<string, unknown>;
-		const kitProPrice = writableEnv.PAYMENTS_PRO_PRICE_ID;
-		writableEnv.PAYMENTS_PRO_PRICE_ID = "prod-pro";
+		// The env var the app's Pro plan reads its price id from (monthly,
+		// else yearly — an app may sell Pro yearly only).
+		const { PLANS } = await import("@fuutu/payments/config");
+		const vars = (
+			PLANS.pro as { priceIdEnvVars?: { month?: string; year?: string } }
+		).priceIdEnvVars;
+		const proPriceVar = vars?.month ?? vars?.year ?? "PAYMENTS_PRO_PRICE_ID";
+		const appProPrice = writableEnv[proPriceVar];
+		writableEnv[proPriceVar] = "prod-pro";
 		try {
 			const periodEnd = new Date(Date.now() + 20 * 86_400_000);
 			mocks.getActiveSubscriptionForUser.mockResolvedValue({
@@ -820,14 +843,14 @@ describe("AI metering — plan credits without a subscription", () => {
 			expect(mocks.grantRecurringCreditsTx).toHaveBeenCalledWith(
 				expect.objectContaining({
 					meterKey: "ai_tokens",
-					amount: CREDITS.pro.ai_tokens,
+					amount: 500_000,
 					periodEnd,
 				}),
 			);
 			expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
 			expect(mocks.consumeCreditsTx).toHaveBeenCalledTimes(1);
 		} finally {
-			writableEnv.PAYMENTS_PRO_PRICE_ID = kitProPrice;
+			writableEnv[proPriceVar] = appProPrice;
 		}
 	});
 });

@@ -165,7 +165,7 @@ function MeterMembers({
 									indicatorClassName="bg-area-ai-foreground"
 								/>
 							)}
-							{meter.canManage && (
+							{meter.canManage && member.editable && (
 								<div className="flex flex-wrap gap-2">
 									{meter.memberCaps && (
 										<Button

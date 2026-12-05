@@ -19,6 +19,7 @@ type ApiError = {
 	paymentsErrorKey: (err: unknown) => string | null;
 	planGateMessage: (err: unknown, t: Translate, fallbackKey: string) => string;
 	invitationRefusalKey: (err: unknown) => string | null;
+	organizationLimitKey: (err: unknown) => string | null;
 };
 type ErrorCtor = new (
 	code: string,
@@ -177,6 +178,30 @@ describe("invitationRefusalKey", () => {
 		).toBeNull();
 		expect(
 			apiError.invitationRefusalKey(new ORPCError("INTERNAL_SERVER_ERROR")),
+		).toBeNull();
+	});
+});
+
+// Review P2: LIMITS[plan].organizations counts owned orgs (the form shows
+// the quota); Better Auth's organizationLimit counts every membership —
+// its refusal gets its own message.
+describe("organizationLimitKey", () => {
+	it("tells the plan's owned-org limit from Better Auth's membership limit", () => {
+		expect(
+			apiError.organizationLimitKey(
+				new ORPCError("FORBIDDEN", { message: "Limit exceeded (5/5)" }),
+			),
+		).toBe("organizations.list.limitReachedTitle");
+		expect(
+			apiError.organizationLimitKey(
+				new ORPCError("FORBIDDEN", {
+					message: "Organization limit reached",
+					data: { reason: "membership_limit" },
+				}),
+			),
+		).toBe("organizations.list.membershipLimitReached");
+		expect(
+			apiError.organizationLimitKey(new ORPCError("FORBIDDEN")),
 		).toBeNull();
 	});
 });
