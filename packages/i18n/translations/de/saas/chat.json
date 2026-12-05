@@ -23,33 +23,21 @@
 		"deleteConfirmation": "Möchtest du diese Konversation wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
 		"cancel": "Abbrechen",
 		"confirmDelete": "Löschen",
-		"conversations": "Konversationen",
-		"closeConversations": "Konversationen schließen",
-		"loadingConversations": "Konversationen werden geladen…",
-		"noConversations": "Noch keine Konversationen",
-		"deleteConversationAria": "Konversation löschen",
 		"sendError": "Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.",
 		"deleteError": "Konversation konnte nicht gelöscht werden. Bitte erneut versuchen.",
 		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten.",
-		"history": {
-			"title": "Chats",
-			"show": "Chatverlauf einblenden",
-			"hide": "Chatverlauf ausblenden",
-			"today": "Heute",
-			"yesterday": "Gestern",
-			"earlier": "Früher",
-			"actions": "Chat-Aktionen"
-		},
 		"emptyState": {
 			"title": "Wie kann ich helfen?",
-			"description": "Frag einfach. Antworten kommen live mit Formatierung, Code und Tools."
+			"description": "Frag einfach – oder wähl einen Modus: Nachdenken, Websuche oder Bilder."
 		},
 		"suggestions": {
 			"label": "Vorschläge",
-			"code": "Schreib eine TypeScript-Funktion, die einen Callback debounced",
-			"explain": "Erklär den Unterschied zwischen OAuth und OpenID Connect",
-			"time": "Wie spät ist es? Nutze das Uhrzeit-Tool.",
-			"rename": "Diesen Chat umbenennen in Produktideen"
+			"plan": "Plane den Launch unseres neuen Features",
+			"search": "Was ist neu bei KI-Chat-Oberflächen?",
+			"image": "Ein ruhiger Bergsee bei Sonnenuntergang",
+			"html": "Bau eine Landingpage in HTML",
+			"time": "Wie spät ist es?",
+			"rename": "Benenne diesen Chat in Produktideen um"
 		},
 		"composer": {
 			"placeholder": "Nachricht an den Assistenten…",
@@ -65,6 +53,42 @@
 				"accept": "Dieser Dateityp wird nicht unterstützt.",
 				"max_file_size": "Die Datei ist zu groß (max. {size}).",
 				"max_files": "Zu viele Dateien – einige wurden nicht hinzugefügt."
+			},
+			"mode": "Modus",
+			"clearMode": "{mode} ausschalten",
+			"demo": "Demo",
+			"modes": {
+				"chat": {
+					"label": "Chat",
+					"description": "Schnelle Antworten für alltägliche Fragen",
+					"placeholder": "Nachricht an den Assistenten…"
+				},
+				"reasoning": {
+					"label": "Nachdenken",
+					"description": "Denkt Schritt für Schritt, bevor er antwortet",
+					"placeholder": "Frag etwas, das Nachdenken braucht…"
+				},
+				"search": {
+					"label": "Websuche",
+					"description": "Antwortet aus dem Web, mit Quellen",
+					"placeholder": "Im Web suchen…"
+				},
+				"image": {
+					"label": "Bild erstellen",
+					"description": "Macht aus einer Beschreibung ein Bild",
+					"placeholder": "Beschreib das Bild…"
+				}
+			},
+			"voice": {
+				"start": "Diktieren",
+				"stop": "Diktat beenden",
+				"demoText": "Plane den Launch unseres neuen Features"
+			},
+			"context": {
+				"trigger": "Kontext belegt: {percent}",
+				"title": "Kontextfenster",
+				"input": "Eingabe",
+				"output": "Ausgabe"
 			}
 		},
 		"message": {
@@ -75,7 +99,17 @@
 			"saveEdit": "Senden",
 			"cancelEdit": "Abbrechen",
 			"editLabel": "Nachricht bearbeiten",
-			"attachment": "Anhang"
+			"attachment": "Anhang",
+			"like": "Gute Antwort",
+			"dislike": "Schlechte Antwort",
+			"feedbackDemo": "Demo: wird nicht gespeichert",
+			"feedbackThanks": "Danke für dein Feedback",
+			"readAloud": "Vorlesen",
+			"generatedImage": "Erstelltes Bild",
+			"previousVersion": "Vorherige Version",
+			"nextVersion": "Nächste Version",
+			"versionPosition": "Version {index} von {total}",
+			"versionsDemo": "Demo: frühere Versionen bleiben bis zum Neuladen erhalten"
 		},
 		"reasoning": {
 			"thinking": "Denkt nach…",
@@ -102,7 +136,8 @@
 			"denied": "Du hast diese Aktion abgelehnt.",
 			"names": {
 				"getCurrentTime": "Aktuelle Uhrzeit",
-				"renameConversation": "Unterhaltung umbenennen"
+				"renameConversation": "Unterhaltung umbenennen",
+				"createPlan": "Plan"
 			}
 		},
 		"errors": {
@@ -136,6 +171,92 @@
 			"openExternalLink": "Externen Link öffnen?",
 			"openLink": "Link öffnen",
 			"viewFullscreen": "Vollbild anzeigen"
+		},
+		"menu": {
+			"label": "Neuer Chat oder Chats durchsuchen",
+			"newChat": "Neuer Chat",
+			"newChatShortcut": "⇧⌘O",
+			"searchChats": "Chats durchsuchen",
+			"searchShortcut": "⌘K"
+		},
+		"search": {
+			"title": "Chats durchsuchen",
+			"description": "Finde einen Chat, öffne, benenne ihn um oder lösche ihn.",
+			"placeholder": "Chats durchsuchen…",
+			"results": "Chats",
+			"newChat": "Neuer Chat",
+			"newChatShortcut": "⇧⌘O",
+			"loading": "Chats werden geladen…",
+			"empty": "Noch keine Chats",
+			"noResults": "Keine Chats passen zu deiner Suche",
+			"groups": {
+				"today": "Heute",
+				"yesterday": "Gestern",
+				"previous7": "Letzte 7 Tage",
+				"previous30": "Letzte 30 Tage",
+				"older": "Älter"
+			},
+			"renameLabel": "Neuer Titel",
+			"save": "Speichern",
+			"rename": "„{title}“ umbenennen",
+			"deleteLabel": "„{title}“ löschen",
+			"confirmDelete": "„{title}“ löschen?",
+			"cancel": "Abbrechen",
+			"delete": "Löschen",
+			"deleted": "Chat gelöscht",
+			"renameError": "Der Chat konnte nicht umbenannt werden. Bitte versuch es erneut.",
+			"deleteError": "Der Chat konnte nicht gelöscht werden. Bitte versuch es erneut.",
+			"close": "Schließen",
+			"hints": {
+				"navigate": "↑↓ navigieren",
+				"open": "↵ öffnen",
+				"rename": "F2 umbenennen",
+				"delete": "⌘⌫ löschen"
+			}
+		},
+		"models": {
+			"trigger": "Modell: {model}",
+			"title": "Modell wählen",
+			"description": "Durchsuche die Modelle, die dieser Chat anbietet.",
+			"search": "Modelle suchen…",
+			"empty": "Keine Modelle gefunden",
+			"close": "Schließen",
+			"demoGroup": "Demo (Mock-Provider)",
+			"demoDescription": "Skriptierte Demo-Ausgabe, ohne API-Key",
+			"reasoning": "Reasoning",
+			"vision": "Bilder & PDFs",
+			"textOnly": "Nur Text"
+		},
+		"audio": {
+			"title": "Wird vorgelesen",
+			"pause": "Pause",
+			"resume": "Fortsetzen",
+			"stop": "Vorlesen beenden"
+		},
+		"plan": {
+			"title": "Plan",
+			"toggle": "Schritte ein- oder ausblenden",
+			"step": "{number}. {title}"
+		},
+		"chain": {
+			"thinking": "Denkt Schritt für Schritt…",
+			"title": "In {count, plural, one {# Schritt} other {# Schritten}} durchdacht"
+		},
+		"sources": {
+			"used": "{count, plural, one {# Quelle genutzt} other {# Quellen genutzt}}"
+		},
+		"artifact": {
+			"kind": "HTML · Live-Vorschau",
+			"open": "Vorschau öffnen",
+			"panel": "Artefakt: {title}",
+			"preview": "Vorschau",
+			"code": "Code",
+			"copy": "Code kopieren",
+			"copied": "Code kopiert",
+			"copyError": "Der Code konnte nicht kopiert werden",
+			"download": "Herunterladen",
+			"close": "Vorschau schließen",
+			"previewTitle": "Vorschau der erstellten Seite"
 		}
 	}
 }

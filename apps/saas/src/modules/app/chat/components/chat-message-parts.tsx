@@ -1,9 +1,33 @@
 "use client";
 
+import { Button } from "@fuutu/ui";
 import type { UIMessage } from "ai";
 import { getToolName, isToolUIPart } from "ai";
-import { FileText } from "lucide-react";
+import {
+	CheckCircle2,
+	CircleDashed,
+	CircleDot,
+	Code2,
+	FileText,
+	Globe,
+	LoaderCircle,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useMemo } from "react";
+import {
+	Artifact,
+	ArtifactDescription,
+	ArtifactHeader,
+	ArtifactTitle,
+} from "@/components/ai-elements/artifact";
+import {
+	ChainOfThought,
+	ChainOfThoughtContent,
+	ChainOfThoughtHeader,
+	ChainOfThoughtSearchResult,
+	ChainOfThoughtSearchResults,
+	ChainOfThoughtStep,
+} from "@/components/ai-elements/chain-of-thought";
 import {
 	Confirmation,
 	ConfirmationAccepted,
@@ -13,12 +37,28 @@ import {
 	ConfirmationRequest,
 	ConfirmationTitle,
 } from "@/components/ai-elements/confirmation";
+import { Image } from "@/components/ai-elements/image";
+import type { InlineCitationSource } from "@/components/ai-elements/inline-citation";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { Plan, PlanContent, PlanHeader } from "@/components/ai-elements/plan";
 import {
 	Reasoning,
 	ReasoningContent,
 	ReasoningTrigger,
 } from "@/components/ai-elements/reasoning";
+import {
+	hostOf,
+	Source,
+	Sources,
+	SourcesContent,
+	SourcesTrigger,
+} from "@/components/ai-elements/sources";
+import {
+	Task,
+	TaskContent,
+	TaskItem,
+	TaskTrigger,
+} from "@/components/ai-elements/task";
 import {
 	Tool,
 	ToolContent,
@@ -26,30 +66,101 @@ import {
 	ToolInput,
 	ToolOutput,
 } from "@/components/ai-elements/tool";
+import { extractHtmlArtifact, type HtmlArtifact } from "../lib/html-artifact";
 
 type Part = UIMessage["parts"][number];
+
+type PlanInput = {
+	title?: string;
+	description?: string;
+	steps?: Array<{ title?: string; description?: string }>;
+};
 
 type ChatMessagePartsProps = {
 	message: UIMessage;
 	/** This message is the one currently streaming. */
 	streaming: boolean;
 	onApproval: (approvalId: string, approved: boolean) => void;
+	onOpenArtifact: (artifact: HtmlArtifact) => void;
 };
 
-/** Renders one message's parts: text, reasoning, files and tool calls. */
+/** Reasoning with this many lines or more reads as a chain of thought. */
+const CHAIN_MIN_STEPS = 3;
+
+function PlanView({
+	input,
+	done,
+	streaming,
+}: {
+	input: PlanInput;
+	done: boolean;
+	streaming: boolean;
+}) {
+	const t = useTranslations("chat.plan");
+	const steps = input.steps ?? [];
+	return (
+		<Plan defaultOpen>
+			<PlanHeader
+				description={input.description}
+				isStreaming={streaming && !done}
+				title={input.title ?? t("title")}
+				toggleLabel={t("toggle")}
+			/>
+			<PlanContent className="space-y-3">
+				{steps.map((step, index) => (
+					<Task defaultOpen={index === 0} key={`${index}-${step.title}`}>
+						<TaskTrigger
+							icon={
+								done && index === 0 ? (
+									<CircleDot className="size-4 shrink-0 text-primary" />
+								) : (
+									<CircleDashed className="size-4 shrink-0" />
+								)
+							}
+							title={
+								<span className="font-medium text-foreground">
+									{t("step", { number: index + 1, title: step.title ?? "" })}
+								</span>
+							}
+						/>
+						{step.description ? (
+							<TaskContent>
+								<TaskItem>{step.description}</TaskItem>
+							</TaskContent>
+						) : null}
+					</Task>
+				))}
+			</PlanContent>
+		</Plan>
+	);
+}
+
+/** Renders one message's parts: text, reasoning, sources, files and tool calls. */
 export function ChatMessageParts({
 	message,
 	streaming,
 	onApproval,
+	onOpenArtifact,
 }: ChatMessagePartsProps) {
 	const t = useTranslations("chat");
 	const lastIndex = message.parts.length - 1;
 
+	const sources = useMemo<InlineCitationSource[]>(
+		() =>
+			message.parts.flatMap((part) =>
+				part.type === "source-url"
+					? [{ url: part.url, title: part.title ?? undefined }]
+					: [],
+			),
+		[message.parts],
+	);
+
 	const toolTitle = (name: string) =>
 		t.has(`tool.names.${name}`) ? t(`tool.names.${name}`) : name;
 
-	return message.parts.map((part: Part, index) => {
+	const rendered = message.parts.map((part: Part, index) => {
 		const key = `${message.id}-${index}`;
+		const partStreaming = streaming && index === lastIndex;
 		if (part.type === "text") {
 			if (message.role === "user") {
 				return (
@@ -58,36 +169,120 @@ export function ChatMessageParts({
 					</p>
 				);
 			}
+			const artifact = partStreaming ? null : extractHtmlArtifact(part.text);
 			return (
-				<MessageResponse
-					isAnimating={streaming && index === lastIndex}
-					key={key}
-				>
-					{part.text}
-				</MessageResponse>
+				<div className="flex w-full flex-col gap-3" key={key}>
+					<MessageResponse
+						citations={sources.length > 0 ? sources : undefined}
+						isAnimating={partStreaming}
+					>
+						{part.text}
+					</MessageResponse>
+					{artifact ? (
+						<Artifact className="max-w-md">
+							<ArtifactHeader className="border-b-0 bg-transparent">
+								<div className="flex min-w-0 items-center gap-3">
+									<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
+										<Code2 className="size-4" />
+									</span>
+									<div className="min-w-0">
+										<ArtifactTitle>{artifact.title}</ArtifactTitle>
+										<ArtifactDescription>
+											{t("artifact.kind")}
+										</ArtifactDescription>
+									</div>
+								</div>
+								<Button
+									onClick={() => onOpenArtifact(artifact)}
+									size="sm"
+									variant="outline"
+								>
+									{t("artifact.open")}
+								</Button>
+							</ArtifactHeader>
+						</Artifact>
+					) : null}
+				</div>
 			);
 		}
 		if (part.type === "reasoning") {
+			const steps = part.text
+				.split("\n")
+				.map((line) => line.trim())
+				.filter(Boolean);
+			if (steps.length >= CHAIN_MIN_STEPS) {
+				return (
+					<ChainOfThought
+						className="mb-1"
+						defaultOpen={partStreaming}
+						key={key}
+					>
+						<ChainOfThoughtHeader>
+							{partStreaming
+								? t("chain.thinking")
+								: t("chain.title", { count: steps.length })}
+						</ChainOfThoughtHeader>
+						<ChainOfThoughtContent>
+							{steps.map((step, stepIndex) => {
+								const lastStep = stepIndex === steps.length - 1;
+								const active = partStreaming && lastStep;
+								return (
+									<ChainOfThoughtStep
+										icon={
+											active
+												? LoaderCircle
+												: stepIndex === 0 && sources.length > 0
+													? Globe
+													: CheckCircle2
+										}
+										key={`${stepIndex}-${step}`}
+										label={step}
+										last={lastStep}
+										status={active ? "active" : "complete"}
+									>
+										{stepIndex === 0 && sources.length > 0 ? (
+											<ChainOfThoughtSearchResults>
+												{sources.map((source) => (
+													<ChainOfThoughtSearchResult key={source.url}>
+														{hostOf(source.url)}
+													</ChainOfThoughtSearchResult>
+												))}
+											</ChainOfThoughtSearchResults>
+										) : null}
+									</ChainOfThoughtStep>
+								);
+							})}
+						</ChainOfThoughtContent>
+					</ChainOfThought>
+				);
+			}
 			return (
-				<Reasoning
-					className="w-full"
-					isStreaming={streaming && index === lastIndex}
-					key={key}
-				>
+				<Reasoning className="w-full" isStreaming={partStreaming} key={key}>
 					<ReasoningTrigger />
 					<ReasoningContent>{part.text}</ReasoningContent>
 				</Reasoning>
 			);
 		}
 		if (part.type === "file") {
-			return part.mediaType.startsWith("image/") ? (
-				<img
-					alt={part.filename ?? t("message.attachment")}
-					className="max-h-64 max-w-full rounded-xl object-contain"
-					key={key}
-					src={part.url}
-				/>
-			) : (
+			if (part.mediaType.startsWith("image/")) {
+				return message.role === "assistant" ? (
+					<figure className="flex flex-col gap-1.5" key={key}>
+						<Image
+							alt={t("message.generatedImage")}
+							className="h-auto w-full max-w-xl border"
+							url={part.url}
+						/>
+					</figure>
+				) : (
+					<Image
+						alt={part.filename ?? t("message.attachment")}
+						className="max-h-64 rounded-xl object-contain"
+						key={key}
+						url={part.url}
+					/>
+				);
+			}
+			return (
 				<span
 					className="inline-flex items-center gap-2 rounded-full bg-background/60 px-3 py-1 text-xs"
 					key={key}
@@ -99,6 +294,16 @@ export function ChatMessageParts({
 		}
 		if (isToolUIPart(part)) {
 			const name = getToolName(part);
+			if (name === "createPlan" && part.input) {
+				return (
+					<PlanView
+						done={part.state === "output-available"}
+						input={part.input as PlanInput}
+						key={key}
+						streaming={streaming}
+					/>
+				);
+			}
 			const approval = part.approval;
 			return (
 				<div className="flex w-full flex-col gap-2" key={key}>
@@ -144,4 +349,27 @@ export function ChatMessageParts({
 		}
 		return null;
 	});
+
+	return (
+		<>
+			{rendered}
+			{sources.length > 0 && !streaming ? (
+				<Sources>
+					<SourcesTrigger>
+						{t("sources.used", { count: sources.length })}
+					</SourcesTrigger>
+					<SourcesContent>
+						{sources.map((source, index) => (
+							<Source
+								href={source.url}
+								index={index + 1}
+								key={source.url}
+								title={source.title ?? source.url}
+							/>
+						))}
+					</SourcesContent>
+				</Sources>
+			) : null}
+		</>
+	);
 }

@@ -3,14 +3,15 @@
 import { createLogger } from "@fuutu/logs";
 import {
 	Button,
-	cn,
-	Sheet,
-	SheetContent,
-	SheetTitle,
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuShortcut,
+	DropdownMenuTrigger,
 	Skeleton,
 } from "@fuutu/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PanelLeft, SquarePen } from "lucide-react";
+import { Plus, Search, SquarePen } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,13 +21,12 @@ import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { client, orpc } from "@/utils/orpc";
 import { toUIMessages } from "../lib/to-ui-messages";
-import { ChatHistory } from "./chat-history";
+import { ChatSearchDialog } from "./chat-search-dialog";
 import { ChatThread } from "./chat-thread";
 import type { ChatSettings } from "./chat-types";
 
 const log = createLogger({ scope: "chat-layout" });
 
-const HISTORY_OPEN_KEY = "fuutu.chat.history-open";
 /** Messages loaded when a conversation opens (the API's page cap). */
 const MESSAGE_PAGE = 100;
 
@@ -38,9 +38,10 @@ type ChatLayoutProps = {
 };
 
 /**
- * The AI chat: full height inside the app shell, conversation history on
- * the left (a sheet on phones), the thread with a centred composer. The
- * open conversation is in the URL (`?c=<id>`) so a reload keeps it.
+ * The AI chat: full height inside the app shell, just the conversation —
+ * a "+" menu starts a new chat or opens the chat search (a command
+ * palette). The open conversation is in the URL (`?c=<id>`) so a reload
+ * keeps it.
  */
 export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	const t = useTranslations("chat");
@@ -58,31 +59,11 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	const scopeReady = !slug || organizationId !== null;
 
 	const activeId = searchParams.get("c");
-	const [historyOpen, setHistoryOpen] = useState(true);
-	const [sheetOpen, setSheetOpen] = useState(false);
+	const [searchOpen, setSearchOpen] = useState(false);
 	const [pending, setPending] = useState<{
 		id: string;
 		message: PromptInputMessage;
 	} | null>(null);
-
-	useEffect(() => {
-		try {
-			setHistoryOpen(window.localStorage.getItem(HISTORY_OPEN_KEY) !== "0");
-		} catch {
-			// Storage unavailable — keep the default.
-		}
-	}, []);
-
-	const toggleHistory = useCallback(() => {
-		setHistoryOpen((open) => {
-			try {
-				window.localStorage.setItem(HISTORY_OPEN_KEY, open ? "0" : "1");
-			} catch {
-				// Storage unavailable — the choice lasts this visit.
-			}
-			return !open;
-		});
-	}, []);
 
 	// The History API (not the router): Next keeps `useSearchParams` in
 	// sync without re-rendering the page on the server.
@@ -97,7 +78,6 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 				"",
 				query ? `${pathname}?${query}` : pathname,
 			);
-			setSheetOpen(false);
 		},
 		[pathname, searchParams],
 	);
@@ -140,24 +120,17 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		},
 	});
 
-	const deleteConversation = useMutation({
-		mutationFn: (id: string) =>
-			client.chat.conversations.delete({ conversationId: id }),
-		onSuccess: (_data, id) => {
-			refreshList();
+	const onDeleted = useCallback(
+		(id: string) => {
 			queryClient.removeQueries({
 				queryKey: orpc.chat.messages.list.key({
 					input: { conversationId: id, limit: MESSAGE_PAGE },
 				}),
 			});
 			if (activeId === id) setActive(null);
-			toast.success(t("conversationDeleted"));
 		},
-		onError: (error) => {
-			log.error("delete conversation failed", { error });
-			toast.error(t("deleteError"));
-		},
-	});
+		[queryClient, activeId, setActive],
+	);
 
 	const startConversation = useCallback(
 		(message: PromptInputMessage) => {
@@ -174,16 +147,17 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 
 	const newChat = useCallback(() => setActive(null), [setActive]);
 
-	// ⌘/Ctrl + Shift + O — new chat (as in ChatGPT).
+	// ⌘/Ctrl + Shift + O — new chat, ⌘/Ctrl + K — search chats (as in ChatGPT).
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (
-				(e.metaKey || e.ctrlKey) &&
-				e.shiftKey &&
-				e.key.toLowerCase() === "o"
-			) {
+			if (!(e.metaKey || e.ctrlKey)) return;
+			const key = e.key.toLowerCase();
+			if (e.shiftKey && key === "o") {
 				e.preventDefault();
 				newChat();
+			} else if (!e.shiftKey && key === "k") {
+				e.preventDefault();
+				setSearchOpen((open) => !open);
 			}
 		};
 		window.addEventListener("keydown", onKey);
@@ -200,96 +174,68 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		[isPendingThread, messagesQuery.data],
 	);
 
-	const history = (
-		<ChatHistory
-			activeId={activeId}
-			conversations={conversations}
-			loading={conversationsQuery.isPending}
-			onDelete={(id) => deleteConversation.mutate(id)}
-			onNew={newChat}
-			onSelect={setActive}
-		/>
-	);
-
 	return (
-		<div className="-mx-4 -mt-4 -mb-10 flex h-[calc(100dvh-3.5rem)] min-h-[24rem] overflow-hidden border-t md:-mx-8 md:mt-0 md:mr-0">
-			<aside
-				aria-hidden={!historyOpen}
-				className={cn(
-					"hidden shrink-0 border-r bg-sidebar transition-[width] duration-200 motion-reduce:transition-none md:block",
-					historyOpen ? "w-64" : "w-0 border-r-0",
-				)}
-				inert={!historyOpen}
-			>
-				<div className="h-full w-64">{history}</div>
-			</aside>
-			<Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
-				<SheetContent
-					aria-describedby={undefined}
-					className="w-72 gap-0 p-0"
-					closeLabel={t("closeConversations")}
-					side="left"
+		<div className="-mx-4 -mt-4 -mb-10 flex h-[calc(100dvh-3.5rem)] min-h-[24rem] flex-col overflow-hidden border-t md:-mx-8 md:mt-0">
+			<header className="flex h-12 shrink-0 items-center gap-1 px-2 md:px-3">
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button aria-label={t("menu.label")} size="icon-sm" variant="ghost">
+							<Plus className="size-4" />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="start" className="w-56">
+						<DropdownMenuItem onSelect={newChat}>
+							<SquarePen className="size-4" />
+							{t("menu.newChat")}
+							<DropdownMenuShortcut>
+								{t("menu.newChatShortcut")}
+							</DropdownMenuShortcut>
+						</DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => setSearchOpen(true)}>
+							<Search className="size-4" />
+							{t("menu.searchChats")}
+							<DropdownMenuShortcut>
+								{t("menu.searchShortcut")}
+							</DropdownMenuShortcut>
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+				<h2 className="min-w-0 truncate px-1 font-medium text-sm">
+					{activeTitle ?? (activeId ? "" : t("newConversation"))}
+				</h2>
+			</header>
+			<ChatSearchDialog
+				activeId={activeId}
+				enabled={scopeReady}
+				onDeleted={onDeleted}
+				onNew={newChat}
+				onOpenChange={setSearchOpen}
+				onSelect={setActive}
+				open={searchOpen}
+				organizationId={organizationId}
+			/>
+			{loadingThread ? (
+				<div
+					aria-busy
+					className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6"
 				>
-					<SheetTitle className="p-4 pb-0">{t("conversations")}</SheetTitle>
-					{history}
-				</SheetContent>
-			</Sheet>
-			<section className="flex min-w-0 flex-1 flex-col">
-				<header className="flex h-12 shrink-0 items-center gap-1 px-2">
-					<Button
-						aria-label={t("conversations")}
-						className="md:hidden"
-						onClick={() => setSheetOpen(true)}
-						size="icon-sm"
-						variant="ghost"
-					>
-						<PanelLeft className="size-4" />
-					</Button>
-					<Button
-						aria-expanded={historyOpen}
-						aria-label={historyOpen ? t("history.hide") : t("history.show")}
-						className="hidden md:inline-flex"
-						onClick={toggleHistory}
-						size="icon-sm"
-						variant="ghost"
-					>
-						<PanelLeft className="size-4" />
-					</Button>
-					<Button
-						aria-label={t("newConversation")}
-						onClick={newChat}
-						size="icon-sm"
-						variant="ghost"
-					>
-						<SquarePen className="size-4" />
-					</Button>
-					<p className="min-w-0 truncate px-2 font-medium text-sm">
-						{activeTitle ?? (activeId ? "" : t("title"))}
-					</p>
-				</header>
-				{loadingThread ? (
-					<div
-						aria-busy
-						className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6"
-					>
-						<span className="sr-only">{t("loadingMessages")}</span>
-						<Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
-						<Skeleton className="h-24 w-3/4 rounded-2xl" />
-						<Skeleton className="ml-auto h-10 w-1/3 rounded-2xl" />
-					</div>
-				) : (
-					<ChatThread
-						conversationId={activeId}
-						initialMessages={initialMessages}
-						key={activeId ?? "new"}
-						onReplyFinished={refreshList}
-						onStartConversation={startConversation}
-						pending={isPendingThread ? pending?.message : null}
-						settings={settings}
-						starting={createConversation.isPending || !scopeReady}
-					/>
-				)}
-			</section>
+					<span className="sr-only">{t("loadingMessages")}</span>
+					<Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
+					<Skeleton className="h-24 w-3/4 rounded-2xl" />
+					<Skeleton className="ml-auto h-10 w-1/3 rounded-2xl" />
+				</div>
+			) : (
+				<ChatThread
+					conversationId={activeId}
+					initialMessages={initialMessages}
+					key={activeId ?? "new"}
+					onReplyFinished={refreshList}
+					onStartConversation={startConversation}
+					pending={isPendingThread ? pending?.message : null}
+					settings={settings}
+					starting={createConversation.isPending || !scopeReady}
+				/>
+			)}
 		</div>
 	);
 }

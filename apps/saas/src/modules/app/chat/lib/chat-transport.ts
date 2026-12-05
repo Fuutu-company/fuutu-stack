@@ -2,12 +2,18 @@ import { eventIteratorToUnproxiedDataStream } from "@orpc/client";
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { isToolUIPart } from "ai";
 
+/** A chat mode (`aiConfig.chatModes`). */
+export type SendMode = "chat" | "reasoning" | "search" | "image";
+
+const MODES: readonly SendMode[] = ["chat", "reasoning", "search", "image"];
+
 /** The `chat.messages.send` input (see packages/api …/procedures/send.ts). */
 export type SendMessageRequest =
 	| {
 			trigger: "submit";
 			conversationId: string;
 			model?: string;
+			mode?: SendMode;
 			message: {
 				id: string;
 				role: "user";
@@ -21,12 +27,14 @@ export type SendMessageRequest =
 			trigger: "regenerate";
 			conversationId: string;
 			model?: string;
+			mode?: SendMode;
 			messageId?: string;
 	  }
 	| {
 			trigger: "approve";
 			conversationId: string;
 			model?: string;
+			mode?: SendMode;
 			approvals: Array<{
 				approvalId: string;
 				approved: boolean;
@@ -45,13 +53,15 @@ export function toSendRequest(options: {
 	messageId?: string;
 	messages: UIMessage[];
 	model?: string;
+	mode?: SendMode;
 }): SendMessageRequest | null {
-	const { conversationId, model } = options;
+	const { conversationId, model, mode } = options;
 	if (options.trigger === "regenerate-message") {
 		return {
 			trigger: "regenerate",
 			conversationId,
 			model,
+			mode,
 			messageId: options.messageId,
 		};
 	}
@@ -78,6 +88,7 @@ export function toSendRequest(options: {
 			trigger: "submit",
 			conversationId,
 			model,
+			mode,
 			message: { id: last.id, role: "user", parts },
 		};
 	}
@@ -93,7 +104,7 @@ export function toSendRequest(options: {
 			: [],
 	);
 	return approvals.length > 0
-		? { trigger: "approve", conversationId, model, approvals }
+		? { trigger: "approve", conversationId, model, mode, approvals }
 		: null;
 }
 
@@ -105,7 +116,8 @@ type SendFn = (
 /**
  * `useChat` transport over the oRPC `chat.messages.send` procedure — same
  * cookie auth, rate limits and error format as every other API call. The
- * conversation id is the chat id; `body.model` picks the model.
+ * conversation id is the chat id; `body.model` and `body.mode` pick the
+ * model and the mode.
  */
 export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	constructor(private readonly send: SendFn) {}
@@ -113,13 +125,14 @@ export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	async sendMessages(
 		options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
 	): Promise<ReadableStream<UIMessageChunk>> {
-		const body = (options.body ?? {}) as { model?: unknown };
+		const body = (options.body ?? {}) as { model?: unknown; mode?: unknown };
 		const request = toSendRequest({
 			conversationId: options.chatId,
 			trigger: options.trigger,
 			messageId: options.messageId,
 			messages: options.messages,
 			model: typeof body.model === "string" ? body.model : undefined,
+			mode: MODES.find((m) => m === body.mode),
 		});
 		if (!request) {
 			return new ReadableStream({ start: (c) => c.close() });

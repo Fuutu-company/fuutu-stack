@@ -2,8 +2,18 @@
 
 import { cn } from "@fuutu/ui";
 import { code } from "@streamdown/code";
-import type { ComponentProps } from "react";
-import { defaultRehypePlugins, Streamdown } from "streamdown";
+import { type ComponentProps, type ReactNode, useMemo } from "react";
+import {
+	defaultComponents,
+	defaultRehypePlugins,
+	Streamdown,
+} from "streamdown";
+import {
+	citationNumber,
+	InlineCitation,
+	type InlineCitationSource,
+	linkCitations,
+} from "./inline-citation";
 
 /*
  * The chat's markdown renderer (Streamdown + Shiki). It is the heaviest
@@ -54,12 +64,44 @@ function BlockedImage({ src, alt }: ComponentProps<"img">) {
 const plugins = { code };
 const components = { img: BlockedImage };
 
-export type ChatMarkdownProps = ComponentProps<typeof Streamdown>;
+const DefaultLink = defaultComponents.a as (
+	props: ComponentProps<"a">,
+) => ReactNode;
+
+/** `[n]` citation links become inline citations; other links stay Streamdown's. */
+function citationComponents(citations: InlineCitationSource[]) {
+	return {
+		...components,
+		a: (props: ComponentProps<"a">) => {
+			const n = citationNumber(props.href);
+			const source = n ? citations[n - 1] : undefined;
+			return n && source ? (
+				<InlineCitation index={n} source={source} />
+			) : (
+				<DefaultLink {...props} />
+			);
+		},
+	};
+}
+
+export type ChatMarkdownProps = ComponentProps<typeof Streamdown> & {
+	citations?: InlineCitationSource[];
+};
 
 export default function ChatMarkdown({
 	className,
+	citations,
+	children,
 	...props
 }: ChatMarkdownProps) {
+	const withCitations = useMemo(
+		() => (citations?.length ? citationComponents(citations) : components),
+		[citations],
+	);
+	const markdown =
+		typeof children === "string" && citations?.length
+			? linkCitations(children, citations.length)
+			: children;
 	return (
 		<Streamdown
 			{...props}
@@ -68,9 +110,11 @@ export default function ChatMarkdown({
 				className,
 			)}
 			// Last, so no caller can switch the image and HTML rules off.
-			components={components}
+			components={withCitations}
 			plugins={plugins}
 			rehypePlugins={rehypePlugins}
-		/>
+		>
+			{markdown}
+		</Streamdown>
 	);
 }

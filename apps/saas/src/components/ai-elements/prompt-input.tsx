@@ -115,6 +115,8 @@ export type PromptInputProps = Omit<
 	) => void | Promise<void>;
 	/** Extra class names for the input group (the visible box). */
 	groupClassName?: string;
+	/** Accept files dropped anywhere on the page, not only on the input. */
+	globalDrop?: boolean;
 };
 
 export const PromptInput = ({
@@ -127,9 +129,11 @@ export const PromptInput = ({
 	fileInputLabel,
 	onError,
 	onSubmit,
+	globalDrop,
 	children,
 	...props
 }: PromptInputProps) => {
+	const [dragging, setDragging] = useState(false);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const formRef = useRef<HTMLFormElement | null>(null);
 	const [files, setFiles] = useState<PromptInputFile[]>([]);
@@ -218,24 +222,47 @@ export const PromptInput = ({
 	const openFileDialog = useCallback(() => inputRef.current?.click(), []);
 
 	useEffect(() => {
-		const form = formRef.current;
-		if (!form) return;
-		const onDragOver = (e: DragEvent) => {
-			if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+		const target: HTMLElement | Document | null = globalDrop
+			? document
+			: formRef.current;
+		if (!target) return;
+		// dragenter / dragleave fire per child element: count the depth.
+		let depth = 0;
+		const hasFiles = (e: DragEvent) =>
+			e.dataTransfer?.types?.includes("Files") === true;
+		const onDragEnter = (e: Event) => {
+			if (!hasFiles(e as DragEvent)) return;
+			depth += 1;
+			setDragging(true);
 		};
-		const onDrop = (e: DragEvent) => {
-			if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
-			if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-				add(e.dataTransfer.files);
+		const onDragLeave = (e: Event) => {
+			if (!hasFiles(e as DragEvent)) return;
+			depth = Math.max(0, depth - 1);
+			if (depth === 0) setDragging(false);
+		};
+		const onDragOver = (e: Event) => {
+			if (hasFiles(e as DragEvent)) e.preventDefault();
+		};
+		const onDrop = (e: Event) => {
+			const event = e as DragEvent;
+			if (hasFiles(event)) event.preventDefault();
+			depth = 0;
+			setDragging(false);
+			if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+				add(event.dataTransfer.files);
 			}
 		};
-		form.addEventListener("dragover", onDragOver);
-		form.addEventListener("drop", onDrop);
+		target.addEventListener("dragenter", onDragEnter);
+		target.addEventListener("dragleave", onDragLeave);
+		target.addEventListener("dragover", onDragOver);
+		target.addEventListener("drop", onDrop);
 		return () => {
-			form.removeEventListener("dragover", onDragOver);
-			form.removeEventListener("drop", onDrop);
+			target.removeEventListener("dragenter", onDragEnter);
+			target.removeEventListener("dragleave", onDragLeave);
+			target.removeEventListener("dragover", onDragOver);
+			target.removeEventListener("drop", onDrop);
 		};
-	}, [add]);
+	}, [add, globalDrop]);
 
 	useEffect(
 		() => () => {
@@ -310,7 +337,14 @@ export const PromptInput = ({
 				ref={formRef}
 				{...props}
 			>
-				<InputGroup className={cn("overflow-hidden", groupClassName)}>
+				<InputGroup
+					className={cn(
+						"overflow-hidden transition-[box-shadow,border-color] motion-reduce:transition-none",
+						dragging && "border-primary ring-[3px] ring-ring/30",
+						groupClassName,
+					)}
+					data-dragging={dragging ? "" : undefined}
+				>
 					{children}
 				</InputGroup>
 			</form>

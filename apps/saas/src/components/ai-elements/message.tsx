@@ -9,14 +9,17 @@ import {
 	TooltipTrigger,
 } from "@fuutu/ui";
 import type { UIMessage } from "ai";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { lazy, memo, Suspense, useMemo } from "react";
 import type { Streamdown, StreamdownTranslations } from "streamdown";
+import type { InlineCitationSource } from "./inline-citation";
 
 /*
  * Adapted from AI Elements `message` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, no branch navigation, Tactile
+ * Kit changes: imports from @fuutu/ui, a branch selector driven by the
+ * caller (MessageBranchSelector) instead of the branch context, Tactile
  * bubble; the markdown renderer (./markdown: Streamdown with the code
  * plugin only, no remote images, no raw HTML) is loaded lazily.
  */
@@ -104,7 +107,10 @@ export const MessageAction = ({
 	return button;
 };
 
-export type MessageResponseProps = ComponentProps<typeof Streamdown>;
+export type MessageResponseProps = ComponentProps<typeof Streamdown> & {
+	/** Sources the reply cites as `[n]` — rendered as inline citations. */
+	citations?: InlineCitationSource[];
+};
 
 /** The markdown renderer (Streamdown + Shiki) — loaded with the first reply. */
 const LazyMarkdown = lazy(() => import("./markdown"));
@@ -154,7 +160,8 @@ const MessageResponseInner = memo(
 	(prevProps, nextProps) =>
 		prevProps.children === nextProps.children &&
 		nextProps.isAnimating === prevProps.isAnimating &&
-		nextProps.translations === prevProps.translations,
+		nextProps.translations === prevProps.translations &&
+		nextProps.citations === prevProps.citations,
 );
 
 export const MessageResponse = (props: MessageResponseProps) => {
@@ -179,5 +186,56 @@ export const MessageToolbar = ({
 		{...props}
 	>
 		{children}
+	</div>
+);
+
+export type MessageBranchSelectorProps = ComponentProps<"div"> & {
+	/** 0-based index of the shown branch. */
+	index: number;
+	total: number;
+	onBranchChange: (index: number) => void;
+	labels: { previous: string; next: string; position: string };
+};
+
+/** ‹ 2 / 3 › — switches between versions of a reply. */
+export const MessageBranchSelector = ({
+	index,
+	total,
+	onBranchChange,
+	labels,
+	className,
+	...props
+}: MessageBranchSelectorProps) => (
+	<div
+		className={cn(
+			"flex items-center gap-0.5 text-muted-foreground text-xs",
+			className,
+		)}
+		{...props}
+	>
+		<Button
+			aria-label={labels.previous}
+			disabled={index === 0}
+			onClick={() => onBranchChange(index - 1)}
+			size="icon-xs"
+			type="button"
+			variant="ghost"
+		>
+			<ChevronLeftIcon />
+		</Button>
+		<span aria-hidden className="tabular-nums">
+			{index + 1}/{total}
+		</span>
+		<span className="sr-only">{labels.position}</span>
+		<Button
+			aria-label={labels.next}
+			disabled={index === total - 1}
+			onClick={() => onBranchChange(index + 1)}
+			size="icon-xs"
+			type="button"
+			variant="ghost"
+		>
+			<ChevronRightIcon />
+		</Button>
 	</div>
 );

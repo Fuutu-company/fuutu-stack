@@ -1,12 +1,16 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import type { ChatMessageMetadata } from "@fuutu/ai/chat";
 import {
 	Alert,
 	AlertDescription,
 	AlertTitle,
 	Button,
+	cn,
 	Textarea,
+	TooltipProvider,
+	useIsMobile,
 } from "@fuutu/ui";
 import { ORPCError } from "@orpc/client";
 import {
@@ -20,11 +24,16 @@ import {
 	Pencil,
 	RefreshCw,
 	Sparkles,
+	ThumbsDown,
+	ThumbsUp,
+	Volume2,
 	Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
+	lazy,
+	Suspense,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -33,15 +42,18 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
+import { AudioPlayer } from "@/components/ai-elements/audio-player";
 import {
 	Conversation,
 	ConversationContent,
 	ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { Loader } from "@/components/ai-elements/loader";
 import {
 	Message,
 	MessageAction,
 	MessageActions,
+	MessageBranchSelector,
 	MessageContent,
 } from "@/components/ai-elements/message";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
@@ -50,13 +62,26 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { isAiCreditsExhausted } from "@/lib/api-error";
 import { client } from "@/utils/orpc";
 import { OrpcChatTransport } from "../lib/chat-transport";
+import type { HtmlArtifact } from "../lib/html-artifact";
 import { textOf } from "../lib/to-ui-messages";
-import { ChatComposer } from "./chat-composer";
+import { useReadAloud } from "../lib/use-read-aloud";
+import { ChatComposer, type ChatModeId, type ChatUsage } from "./chat-composer";
 import { ChatMessageParts } from "./chat-message-parts";
 import type { ChatSettings } from "./chat-types";
 
+const ChatArtifactPanel = lazy(() => import("./chat-artifact-panel"));
+
 const MODEL_STORAGE_KEY = "fuutu.chat.model";
-const SUGGESTIONS = ["code", "explain", "time", "rename"] as const;
+
+/** Empty-state suggestions; a mode switches the composer for that message. */
+const SUGGESTIONS: ReadonlyArray<{ key: string; mode?: ChatModeId }> = [
+	{ key: "plan" },
+	{ key: "search", mode: "search" },
+	{ key: "image", mode: "image" },
+	{ key: "html" },
+	{ key: "time" },
+	{ key: "rename" },
+];
 
 const transport = new OrpcChatTransport((input, { signal }) =>
 	client.chat.messages.send(input, { signal }),
@@ -87,13 +112,27 @@ function readStoredModel(models: ChatSettings["models"]): string {
 	}
 }
 
+function metadataOf(message: UIMessage): ChatMessageMetadata {
+	return (message.metadata ?? {}) as ChatMessageMetadata;
+}
+
+function DemoBadge({ label }: { label: string }) {
+	return (
+		<span className="ml-1 rounded-full border border-dashed px-1.5 py-px font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
+			{label}
+		</span>
+	);
+}
+
 type ChatThreadProps = {
 	/** The conversation, or null for a new chat (created on first send). */
 	conversationId: string | null;
 	initialMessages: UIMessage[];
 	/** A first message to send right away (a new chat was just created). */
-	pending?: PromptInputMessage | null;
-	onStartConversation: (message: PromptInputMessage) => void;
+	pending?: (PromptInputMessage & { mode?: ChatModeId }) | null;
+	onStartConversation: (
+		message: PromptInputMessage & { mode?: ChatModeId },
+	) => void;
 	/** A reply finished — the title or order of conversations may change. */
 	onReplyFinished: () => void;
 	starting?: boolean;
@@ -111,12 +150,23 @@ export function ChatThread({
 	settings,
 }: ChatThreadProps) {
 	const t = useTranslations("chat");
+	const locale = useLocale();
+	const isMobile = useIsMobile();
 	const reducedMotion = useReducedMotion();
+	const readAloud = useReadAloud();
 	const [input, setInput] = useState("");
 	const [model, setModel] = useState(() => settings.models[0]?.id ?? "");
+	const [mode, setMode] = useState<ChatModeId>(pending?.mode ?? "chat");
 	const [editing, setEditing] = useState<{ id: string; text: string } | null>(
 		null,
 	);
+	const [artifact, setArtifact] = useState<HtmlArtifact | null>(null);
+	/** Thumbs up / down per message — demo: kept in this tab only. */
+	const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
+	/** Earlier replies to a user message (regenerate), oldest first. */
+	const [branches, setBranches] = useState<Record<string, UIMessage[]>>({});
+	/** Which earlier reply is shown instead of the latest, per user message. */
+	const [shownBranch, setShownBranch] = useState<Record<string, number>>({});
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
 	useEffect(() => {
@@ -154,7 +204,11 @@ export function ChatThread({
 		},
 	});
 
-	const body = useMemo(() => ({ model }), [model]);
+	const offeredMode = settings.modes.some((m) => m.id === mode) ? mode : "chat";
+	const body = useMemo(
+		() => ({ model, mode: offeredMode }),
+		[model, offeredMode],
+	);
 	const busy = status === "submitted" || status === "streaming";
 
 	// Send the first message of a chat that was created for it — once.
@@ -165,31 +219,40 @@ export function ChatThread({
 		if (!pending || !conversationId || pendingSent.current) return;
 		const timer = window.setTimeout(() => {
 			pendingSent.current = true;
-			void sendMessage({ text: pending.text, files: pending.files }, { body });
+			void sendMessage(
+				{ text: pending.text, files: pending.files },
+				{ body: { model, mode: pending.mode ?? offeredMode } },
+			);
 		}, 0);
 		return () => window.clearTimeout(timer);
-	}, [pending, conversationId, sendMessage, body]);
+	}, [pending, conversationId, sendMessage, model, offeredMode]);
 
 	const submit = useCallback(
-		(message: PromptInputMessage) => {
+		(message: PromptInputMessage, modeOverride?: ChatModeId) => {
 			if (busy || starting) return;
+			const sendMode = modeOverride ?? offeredMode;
+			if (modeOverride) setMode(modeOverride);
 			setInput("");
 			if (!conversationId) {
-				onStartConversation(message);
+				onStartConversation({ ...message, mode: sendMode });
 				return;
 			}
 			clearError();
 			lastEdit.current = null;
-			void sendMessage({ text: message.text, files: message.files }, { body });
+			void sendMessage(
+				{ text: message.text, files: message.files },
+				{ body: { model, mode: sendMode } },
+			);
 		},
 		[
 			busy,
 			starting,
+			offeredMode,
 			conversationId,
 			onStartConversation,
 			clearError,
 			sendMessage,
-			body,
+			model,
 		],
 	);
 
@@ -249,6 +312,58 @@ export function ChatThread({
 		void regenerate({ body });
 	}, [clearError, regenerate, sendMessage, body]);
 
+	/** The user message a reply answers (its branch key). */
+	const branchKeyOf = useCallback(
+		(assistantId: string) => {
+			const index = messages.findIndex((m) => m.id === assistantId);
+			return messages.slice(0, index).findLast((m) => m.role === "user")?.id;
+		},
+		[messages],
+	);
+
+	/** Regenerate the last reply; the old one stays reachable as a branch. */
+	const regenerateReply = useCallback(
+		(message: UIMessage) => {
+			const key = branchKeyOf(message.id);
+			if (key) {
+				setBranches((all) => ({
+					...all,
+					[key]: [...(all[key] ?? []), message],
+				}));
+				setShownBranch((all) => {
+					const { [key]: _shown, ...rest } = all;
+					return rest;
+				});
+			}
+			readAloud.stop();
+			retry();
+		},
+		[branchKeyOf, readAloud, retry],
+	);
+
+	const toggleFeedback = useCallback(
+		(id: string, value: "up" | "down") => {
+			setFeedback((all) => {
+				if (all[id] === value) {
+					const { [id]: _removed, ...rest } = all;
+					return rest;
+				}
+				toast.success(t("message.feedbackThanks"));
+				return { ...all, [id]: value };
+			});
+		},
+		[t],
+	);
+
+	const usage = useMemo<ChatUsage | null>(() => {
+		const last = messages.findLast(
+			(m) => m.role === "assistant" && metadataOf(m).inputTokens !== undefined,
+		);
+		if (!last) return null;
+		const { inputTokens = 0, outputTokens = 0 } = metadataOf(last);
+		return { used: inputTokens + outputTokens, inputTokens, outputTokens };
+	}, [messages]);
+
 	const creditsExhausted = isAiCreditsExhausted(error);
 	const conflictReason =
 		error instanceof ORPCError && error.code === "CONFLICT"
@@ -266,206 +381,343 @@ export function ChatThread({
 			attachmentTypes={settings.attachmentTypes}
 			disabled={starting || conflict}
 			maxAttachmentBytes={settings.maxAttachmentBytes}
+			mode={offeredMode}
 			model={model}
 			models={settings.models}
+			modes={settings.modes}
 			onEditLast={lastUser && !busy ? () => startEdit(lastUser) : undefined}
+			onModeChange={setMode}
 			onModelChange={changeModel}
 			onStop={() => void stop()}
-			onSubmit={submit}
+			onSubmit={(message) => submit(message)}
 			onValueChange={setInput}
 			status={starting ? "submitted" : status}
 			textareaRef={textareaRef}
+			usage={usage}
 			value={input}
 		/>
 	);
 
 	if (empty) {
 		return (
-			<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8">
-				<div className="space-y-2 text-center">
-					<Sparkles className="mx-auto size-6 text-area-ai-foreground" />
-					<h2 className="font-bold font-heading text-2xl tracking-heading">
-						{t("emptyState.title")}
-					</h2>
-					<p className="text-muted-foreground text-sm">
-						{t("emptyState.description")}
-					</p>
+			<TooltipProvider>
+				<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8">
+					<div className="space-y-2 text-center">
+						<Sparkles className="mx-auto size-6 text-area-ai-foreground" />
+						<h2 className="font-bold font-heading text-2xl tracking-heading">
+							{t("emptyState.title")}
+						</h2>
+						<p className="text-muted-foreground text-sm">
+							{t("emptyState.description")}
+						</p>
+					</div>
+					<div className="w-full max-w-3xl">{composer}</div>
+					<Suggestions
+						aria-label={t("suggestions.label")}
+						className="max-w-3xl"
+					>
+						{SUGGESTIONS.filter(
+							(s) => !s.mode || settings.modes.some((m) => m.id === s.mode),
+						).map(({ key, mode: suggestionMode }) => (
+							<Suggestion
+								disabled={starting}
+								key={key}
+								onClick={(text) => submit({ text, files: [] }, suggestionMode)}
+								suggestion={t(`suggestions.${key}`)}
+							/>
+						))}
+					</Suggestions>
 				</div>
-				<div className="w-full max-w-3xl">{composer}</div>
-				<Suggestions aria-label={t("suggestions.label")} className="max-w-3xl">
-					{SUGGESTIONS.map((key) => (
-						<Suggestion
-							disabled={starting}
-							key={key}
-							onClick={(text) => submit({ text, files: [] })}
-							suggestion={t(`suggestions.${key}`)}
-						/>
-					))}
-				</Suggestions>
-			</div>
+			</TooltipProvider>
 		);
 	}
 
+	const panel = artifact ? (
+		<Suspense fallback={null}>
+			<ChatArtifactPanel
+				artifact={artifact}
+				className={isMobile ? "fixed inset-0 z-50 bg-card" : undefined}
+				onClose={() => setArtifact(null)}
+			/>
+		</Suspense>
+	) : null;
+
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
-			<Conversation
-				className="min-h-0"
-				initial={reducedMotion ? "instant" : "smooth"}
-				resize={reducedMotion ? "instant" : "smooth"}
-			>
-				<ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
-					{messages.map((message) => {
-						const isLast = message.id === lastMessage?.id;
-						const streamingThis = isLast && status === "streaming";
-						if (editing?.id === message.id) {
-							return (
-								<form
-									className="ml-auto flex w-full max-w-[85%] flex-col gap-2"
-									key={message.id}
-									onSubmit={(e) => {
-										e.preventDefault();
-										saveEdit();
-									}}
-								>
-									<Textarea
-										aria-label={t("message.editLabel")}
-										autoFocus
-										className="min-h-20 rounded-2xl"
-										onChange={(e) =>
-											setEditing({
-												id: message.id,
-												text: e.currentTarget.value,
-											})
-										}
-										onKeyDown={(e) => {
-											if (e.key === "Escape") setEditing(null);
-											if (e.key === "Enter" && !e.shiftKey) {
+		<TooltipProvider>
+			<div className="flex min-h-0 flex-1">
+				<div className="flex min-w-0 flex-1 flex-col">
+					<Conversation
+						className="min-h-0"
+						initial={reducedMotion ? "instant" : "smooth"}
+						resize={reducedMotion ? "instant" : "smooth"}
+					>
+						<ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
+							{messages.map((message) => {
+								const isLast = message.id === lastMessage?.id;
+								const streamingThis = isLast && status === "streaming";
+								if (editing?.id === message.id) {
+									return (
+										<form
+											className="ml-auto flex w-full max-w-[85%] flex-col gap-2"
+											key={message.id}
+											onSubmit={(e) => {
 												e.preventDefault();
 												saveEdit();
-											}
-										}}
-										value={editing.text}
-									/>
-									<div className="flex justify-end gap-2">
-										<Button
-											onClick={() => setEditing(null)}
-											size="sm"
-											type="button"
-											variant="outline"
+											}}
 										>
-											{t("message.cancelEdit")}
-										</Button>
-										<Button
-											disabled={!editing.text.trim()}
-											size="sm"
-											type="submit"
-										>
-											{t("message.saveEdit")}
-										</Button>
-									</div>
-								</form>
-							);
-						}
-						return (
-							<Message from={message.role} key={message.id}>
-								<MessageContent>
-									<ChatMessageParts
-										message={message}
-										onApproval={(id, approved) =>
-											void addToolApprovalResponse({ id, approved })
-										}
-										streaming={streamingThis}
-									/>
-								</MessageContent>
-								{!streamingThis && !(isLast && busy) ? (
-									<MessageActions
-										className={
-											message.role === "user"
-												? "justify-end opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
-												: undefined
-										}
-									>
-										<MessageAction
-											label={t("message.copy")}
-											onClick={() => void copy(message)}
-											tooltip={t("message.copy")}
-										>
-											<Copy className="size-3.5" />
-										</MessageAction>
-										{message.role === "user" && !busy ? (
-											<MessageAction
-												label={t("message.edit")}
-												onClick={() => startEdit(message)}
-												tooltip={t("message.edit")}
-											>
-												<Pencil className="size-3.5" />
-											</MessageAction>
+											<Textarea
+												aria-label={t("message.editLabel")}
+												autoFocus
+												className="min-h-20 rounded-2xl"
+												onChange={(e) =>
+													setEditing({
+														id: message.id,
+														text: e.currentTarget.value,
+													})
+												}
+												onKeyDown={(e) => {
+													if (e.key === "Escape") setEditing(null);
+													if (e.key === "Enter" && !e.shiftKey) {
+														e.preventDefault();
+														saveEdit();
+													}
+												}}
+												value={editing.text}
+											/>
+											<div className="flex justify-end gap-2">
+												<Button
+													onClick={() => setEditing(null)}
+													size="sm"
+													type="button"
+													variant="outline"
+												>
+													{t("message.cancelEdit")}
+												</Button>
+												<Button
+													disabled={!editing.text.trim()}
+													size="sm"
+													type="submit"
+												>
+													{t("message.saveEdit")}
+												</Button>
+											</div>
+										</form>
+									);
+								}
+								const branchKey =
+									message.role === "assistant"
+										? branchKeyOf(message.id)
+										: undefined;
+								const earlier = branchKey ? (branches[branchKey] ?? []) : [];
+								const total = earlier.length + 1;
+								const shownIndex =
+									branchKey && shownBranch[branchKey] !== undefined
+										? (shownBranch[branchKey] as number)
+										: total - 1;
+								const shown =
+									shownIndex < earlier.length
+										? (earlier[shownIndex] as UIMessage)
+										: message;
+								const meta = metadataOf(shown);
+								const reading = readAloud.speakingId === shown.id;
+								return (
+									<Message from={message.role} key={message.id}>
+										<MessageContent>
+											<ChatMessageParts
+												message={shown}
+												onApproval={(id, approved) =>
+													void addToolApprovalResponse({ id, approved })
+												}
+												onOpenArtifact={setArtifact}
+												streaming={streamingThis && shown === message}
+											/>
+										</MessageContent>
+										{reading ? (
+											<AudioPlayer
+												labels={{
+													title: t("audio.title"),
+													pause: t("audio.pause"),
+													resume: t("audio.resume"),
+													stop: t("audio.stop"),
+												}}
+												onPause={readAloud.pause}
+												onResume={readAloud.resume}
+												onStop={readAloud.stop}
+												paused={readAloud.paused}
+												progress={readAloud.progress}
+											/>
 										) : null}
-										{message.role === "assistant" && isLast && !busy ? (
-											<MessageAction
-												label={t("message.regenerate")}
-												onClick={retry}
-												tooltip={t("message.regenerate")}
+										{!streamingThis && !(isLast && busy) ? (
+											<MessageActions
+												className={
+													message.role === "user"
+														? "justify-end opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+														: "flex-wrap"
+												}
 											>
-												<RefreshCw className="size-3.5" />
-											</MessageAction>
+												{total > 1 && branchKey ? (
+													<MessageBranchSelector
+														index={shownIndex}
+														labels={{
+															previous: t("message.previousVersion"),
+															next: t("message.nextVersion"),
+															position: t("message.versionPosition", {
+																index: shownIndex + 1,
+																total,
+															}),
+														}}
+														onBranchChange={(index) =>
+															setShownBranch((all) => ({
+																...all,
+																[branchKey]: index,
+															}))
+														}
+														title={t("message.versionsDemo")}
+														total={total}
+													/>
+												) : null}
+												<MessageAction
+													label={t("message.copy")}
+													onClick={() => void copy(shown)}
+													tooltip={t("message.copy")}
+												>
+													<Copy className="size-3.5" />
+												</MessageAction>
+												{message.role === "user" && !busy ? (
+													<MessageAction
+														label={t("message.edit")}
+														onClick={() => startEdit(message)}
+														tooltip={t("message.edit")}
+													>
+														<Pencil className="size-3.5" />
+													</MessageAction>
+												) : null}
+												{message.role === "assistant" ? (
+													<>
+														<MessageAction
+															aria-pressed={feedback[shown.id] === "up"}
+															className={cn(
+																feedback[shown.id] === "up" && "text-primary",
+															)}
+															label={t("message.like")}
+															onClick={() => toggleFeedback(shown.id, "up")}
+															tooltip={`${t("message.like")} · ${t("message.feedbackDemo")}`}
+														>
+															<ThumbsUp className="size-3.5" />
+														</MessageAction>
+														<MessageAction
+															aria-pressed={feedback[shown.id] === "down"}
+															className={cn(
+																feedback[shown.id] === "down" && "text-primary",
+															)}
+															label={t("message.dislike")}
+															onClick={() => toggleFeedback(shown.id, "down")}
+															tooltip={`${t("message.dislike")} · ${t("message.feedbackDemo")}`}
+														>
+															<ThumbsDown className="size-3.5" />
+														</MessageAction>
+														<MessageAction
+															aria-pressed={reading}
+															label={t("message.readAloud")}
+															onClick={() =>
+																reading
+																	? readAloud.stop()
+																	: readAloud.speak(
+																			shown.id,
+																			textOf(shown),
+																			locale,
+																		)
+															}
+															tooltip={
+																readAloud.supported
+																	? t("message.readAloud")
+																	: `${t("message.readAloud")} · ${t("composer.demo")}`
+															}
+														>
+															<Volume2 className="size-3.5" />
+														</MessageAction>
+													</>
+												) : null}
+												{message.role === "assistant" && isLast && !busy ? (
+													<MessageAction
+														label={t("message.regenerate")}
+														onClick={() => regenerateReply(message)}
+														tooltip={t("message.regenerate")}
+													>
+														<RefreshCw className="size-3.5" />
+													</MessageAction>
+												) : null}
+												{message.role === "assistant" && meta.demo ? (
+													<DemoBadge label={t("composer.demo")} />
+												) : null}
+											</MessageActions>
 										) : null}
-									</MessageActions>
-								) : null}
-							</Message>
-						);
-					})}
-					{status === "submitted" && lastMessage?.role === "user" ? (
-						<Message from="assistant">
-							<MessageContent>
-								<Shimmer>{t("reasoning.thinking")}</Shimmer>
-							</MessageContent>
-						</Message>
-					) : null}
-					{error ? (
-						creditsExhausted ? (
-							<Alert>
-								<Wallet className="size-4" />
-								<AlertTitle>{t("errors.creditsTitle")}</AlertTitle>
-								<AlertDescription className="flex flex-col gap-3">
-									<span>{t("creditsExhausted")}</span>
-									<Button asChild className="self-start" size="sm">
-										<Link href={settings.creditsHref}>
-											{t("errors.creditsAction")}
-										</Link>
-									</Button>
-								</AlertDescription>
-							</Alert>
-						) : (
-							<Alert variant="destructive">
-								<AlertCircle className="size-4" />
-								<AlertTitle>
-									{conflict
-										? t("errors.conflict")
-										: busyConflict
-											? t("errors.busy")
-											: t("errors.generic")}
-								</AlertTitle>
-								{!conflict ? (
-									<AlertDescription>
-										<Button
-											className="mt-2"
-											onClick={retry}
-											size="sm"
-											variant="outline"
-										>
-											<RefreshCw className="size-3.5" />
-											{t("errors.retry")}
-										</Button>
-									</AlertDescription>
-								) : null}
-							</Alert>
-						)
-					) : null}
-				</ConversationContent>
-				<ConversationScrollButton aria-label={t("scrollToBottom")} />
-			</Conversation>
-			<div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4">{composer}</div>
-		</div>
+									</Message>
+								);
+							})}
+							{status === "submitted" && lastMessage?.role === "user" ? (
+								<Message from="assistant">
+									<MessageContent className="flex-row items-center gap-2">
+										<Loader label={t("reasoning.thinking")} />
+										<Shimmer>{t("reasoning.thinking")}</Shimmer>
+									</MessageContent>
+								</Message>
+							) : null}
+							{error ? (
+								creditsExhausted ? (
+									<Alert>
+										<Wallet className="size-4" />
+										<AlertTitle>{t("errors.creditsTitle")}</AlertTitle>
+										<AlertDescription className="flex flex-col gap-3">
+											<span>{t("creditsExhausted")}</span>
+											<Button asChild className="self-start" size="sm">
+												<Link href={settings.creditsHref}>
+													{t("errors.creditsAction")}
+												</Link>
+											</Button>
+										</AlertDescription>
+									</Alert>
+								) : (
+									<Alert variant="destructive">
+										<AlertCircle className="size-4" />
+										<AlertTitle>
+											{conflict
+												? t("errors.conflict")
+												: busyConflict
+													? t("errors.busy")
+													: t("errors.generic")}
+										</AlertTitle>
+										{!conflict ? (
+											<AlertDescription>
+												<Button
+													className="mt-2"
+													onClick={retry}
+													size="sm"
+													variant="outline"
+												>
+													<RefreshCw className="size-3.5" />
+													{t("errors.retry")}
+												</Button>
+											</AlertDescription>
+										) : null}
+									</Alert>
+								)
+							) : null}
+						</ConversationContent>
+						<ConversationScrollButton aria-label={t("scrollToBottom")} />
+					</Conversation>
+					<div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
+						{composer}
+					</div>
+				</div>
+				{panel && !isMobile ? (
+					<div className="hidden w-[45%] min-w-80 max-w-2xl shrink-0 border-l md:block">
+						{panel}
+					</div>
+				) : (
+					panel
+				)}
+			</div>
+		</TooltipProvider>
 	);
 }
