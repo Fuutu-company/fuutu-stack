@@ -9,6 +9,10 @@ const mockGetPurchaseByCheckoutEventId = vi.fn();
 const mockSetOrganizationPaymentsCustomerId = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
+	// Live subscriptions and plans for the credit merge (leading plan per meter).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
+	getActiveSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
+	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: vi.fn(),
 	getPurchaseByProviderSubscriptionId: mockGetPurchaseByProviderSubscriptionId,
