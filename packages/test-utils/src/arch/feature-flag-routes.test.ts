@@ -168,17 +168,19 @@ describe("route guards in the pages", () => {
 	});
 
 	const PAGES: Record<string, RegExp> = {
-		"app/(app)/chat/page.tsx": /if \(!config\.features\.aiChat\) notFound\(\);/,
+		"app/(app)/(org-required)/chat/page.tsx":
+			/if \(!config\.features\.aiChat\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/chat/page.tsx":
 			/if \(!config\.features\.aiChat\) notFound\(\);/,
-		"app/(app)/crm/page.tsx": /if \(!config\.features\.crm\) notFound\(\);/,
+		"app/(app)/(org-required)/crm/page.tsx":
+			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/crm/page.tsx":
 			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/settings/credits/page.tsx":
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/credits/page.tsx":
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
-		"app/(app)/design/page.tsx":
+		"app/(app)/(org-required)/design/page.tsx":
 			/if \(!config\.features\.designSystem\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/webhooks/page.tsx":
 			/if \(!config\.features\.webhooks\) notFound\(\);/,

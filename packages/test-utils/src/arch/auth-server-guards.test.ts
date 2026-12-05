@@ -434,18 +434,24 @@ describe("requireOrg (forced organizations)", () => {
 		features.organizationsMode = mode;
 	});
 
-	it("sends a user without an organization to /organizations", async () => {
-		mocks.pathname = "/dashboard";
-		expect(await redirectOf(authServer.requireOrg)).toBe("/organizations");
+	// Layouts are not re-rendered on soft navigation (QA B01): a gate that
+	// reads the pathname answers for the first page only — signing in
+	// looped on `/organizations?_rsc=`, and /settings → /dashboard skipped
+	// the gate (QA B4-3). It answers by user state alone; /organizations
+	// and the account settings sit outside its layout, (app)/(org-required)
+	// — checked in app-org-gate.test.ts, which also keeps the account
+	// settings regression (c2c451e3: no account deletion without an org).
+	it("sends a user without an organization to /organizations whatever the pathname", async () => {
+		for (const pathname of ["/dashboard", "/organizations", "/settings", ""]) {
+			mocks.pathname = pathname;
+			expect(await redirectOf(authServer.requireOrg)).toBe("/organizations");
+		}
 	});
 
-	// Regression: a user who deleted their only organization could not reach
-	// account settings any more — and so could not delete the account.
-	it("keeps account settings open to a user without an organization", async () => {
-		for (const pathname of ["/settings", "/settings/api-keys"]) {
-			mocks.pathname = pathname;
-			expect(await redirectOf(authServer.requireOrg)).toBeNull();
-		}
+	it("lets a member of an organization in", async () => {
+		mocks.countOrganizationsForUser.mockResolvedValue(1);
+		mocks.pathname = "/dashboard";
+		expect(await redirectOf(authServer.requireOrg)).toBeNull();
 	});
 });
 

@@ -209,8 +209,13 @@ export async function requireUnfinishedOnboarding() {
  * Require authentication AND — when `features.organizationsMode === "forced"`
  * — membership in at least one organization. A user with zero memberships is
  * redirected to `/organizations` (the forced-mode landing where they can
- * create an org or accept a pending invitation), unless the request already
- * targets `/organizations` or `/onboarding`.
+ * create an org or accept a pending invitation).
+ *
+ * The answer depends on the user only, never on the pathname: layouts are
+ * not re-rendered on soft navigation (QA B01). It runs in the
+ * `(app)/(org-required)` layout; `/organizations`, the account settings
+ * (account deletion needs no organization) and `/onboarding` live outside
+ * it (QA B4-3).
  *
  * No-op in "off" and "on" modes. The proxy pre-check is only an optimistic
  * hint — this DB-backed check is the real gate.
@@ -221,21 +226,7 @@ export async function requireOrg() {
 		return session;
 	}
 	const orgCount = await countOrganizationsForUser(session.user.id);
-	if (orgCount === 0) {
-		const pathname = (await headers()).get("x-pathname") ?? "";
-		// Account settings are the user's own (profile, security, account
-		// deletion) and need no organization: someone who deleted their only
-		// one must still be able to delete the account.
-		const accountSettings =
-			pathname === "/settings" || pathname.startsWith("/settings/");
-		if (
-			!pathname.startsWith("/organizations") &&
-			!pathname.startsWith("/onboarding") &&
-			!accountSettings
-		) {
-			redirect("/organizations");
-		}
-	}
+	if (orgCount === 0) redirect("/organizations");
 	return session;
 }
 
