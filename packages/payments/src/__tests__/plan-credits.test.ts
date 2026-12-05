@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	takeOverPlanGrantTx: vi.fn(async () => false),
 	ensurePlanRecurringCreditsTx: vi.fn(),
 	getCreditManagingSubscriptionsForOwner: vi.fn(),
 	getOrganizationOwnerUserId: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("@fuutu/db", () => ({
 	getCreditBalance: mocks.getCreditBalance,
 	countOrganizationMembers: mocks.countOrganizationMembers,
 	raiseRecurringGrantTx: mocks.raiseRecurringGrantTx,
+	takeOverPlanGrantTx: mocks.takeOverPlanGrantTx,
 }));
 vi.mock("@fuutu/credits", () => ({
 	getCreditBalanceSummary: mocks.getCreditBalanceSummary,
@@ -89,6 +91,8 @@ const sub = (status: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	// No running plan grant to take over unless a test says so.
+	mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(false);
 	paymentsConfig.creditsEnabled = true;
 	setFreeCredits({ ai_tokens: 10_000, api_calls: 1_000, documents: 0 });
 	mocks.getUserEntitlement.mockResolvedValue({ planId: "free" });
@@ -135,27 +139,50 @@ describe("ensurePlanCredits — free owners", () => {
 			{ meterKeys: ["ai_tokens"], now: NOW },
 		);
 		expect(mocks.getOrgEntitlement).toHaveBeenCalledWith("org-1");
-		expect(mocks.getOrganizationOwnerUserId).toHaveBeenCalledWith("org-1");
-		expect(mocks.getUserEntitlement).toHaveBeenCalledWith("owner-1");
 		const call = mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0];
 		expect(call).toMatchObject({
 			organizationId: "org-1",
 			amount: 10_000,
-			orgGrantCap: {
-				creatorUserId: "owner-1",
-				cap: LIMITS.free.organizations,
-				since: new Date("2026-11-04T10:00:00Z"),
-			},
+			orgGrantCap: { since: new Date("2026-11-04T10:00:00Z") },
 		});
 		expect(call).not.toHaveProperty("userId");
+		// The creator is resolved on demand (only when a grant is due).
+		expect(await call.orgGrantCap.resolve()).toEqual({
+			creatorUserId: "owner-1",
+			cap: LIMITS.free.organizations,
+		});
+		expect(mocks.getOrganizationOwnerUserId).toHaveBeenCalledWith("org-1");
+		expect(mocks.getUserEntitlement).toHaveBeenCalledWith("owner-1");
+	});
+
+	// Regression: every consume of a free organization loaded the org owner
+	// and the owner's full entitlement, even when no grant was due.
+	it("never looks the creator up when no grant is due", async () => {
+		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
+		await ensurePlanCredits({ organizationId: "org-1" });
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalled();
+		expect(mocks.getOrganizationOwnerUserId).not.toHaveBeenCalled();
+		expect(mocks.getUserEntitlement).not.toHaveBeenCalled();
+	});
+
+	it("looks the creator up once per call, however many meters are due", async () => {
+		mocks.ensurePlanRecurringCreditsTx.mockImplementation(
+			async (params: { orgGrantCap?: { resolve: () => Promise<unknown> } }) => {
+				await params.orgGrantCap?.resolve();
+				return "granted";
+			},
+		);
+		await ensurePlanCredits({ organizationId: "org-1" });
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(2);
+		expect(mocks.getOrganizationOwnerUserId).toHaveBeenCalledTimes(1);
 	});
 
 	it("uses the creator's own plan for the cap", async () => {
 		mocks.getUserEntitlement.mockResolvedValue({ planId: "pro" });
 		await ensurePlanCredits({ organizationId: "org-1" });
-		expect(
-			mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0].orgGrantCap.cap,
-		).toBe(
+		const resolved =
+			await mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0].orgGrantCap.resolve();
+		expect(resolved.cap).toBe(
 			typeof LIMITS.pro.organizations === "number"
 				? LIMITS.pro.organizations
 				: Number.MAX_SAFE_INTEGER,
@@ -172,9 +199,14 @@ describe("ensurePlanCredits — free owners", () => {
 		mocks.getOrgEntitlement.mockResolvedValue({ planId: "free" });
 		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([]);
 		mocks.getOrganizationOwnerUserId.mockResolvedValue(null);
+		// The db function answers "capped" when the resolver finds no owner.
+		mocks.ensurePlanRecurringCreditsTx.mockImplementation(
+			async (params: { orgGrantCap?: { resolve: () => Promise<unknown> } }) =>
+				(await params.orgGrantCap?.resolve()) === null ? "capped" : "granted",
+		);
 		const orphan = await ensurePlanCredits({ organizationId: "org-1" });
 		expect(orphan.capped).toEqual(["ai_tokens", "api_calls"]);
-		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(orphan.granted).toEqual([]);
 	});
 
 	it("does not cap a non-free plan without subscription (e.g. lifetime)", async () => {
@@ -306,6 +338,37 @@ describe("ensurePlanCredits — subscription owners", () => {
 			recurringPeriodEnd: new Date(NOW.getTime() - DAY),
 		});
 		await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		expect(mocks.grantRecurringCredits).not.toHaveBeenCalled();
+	});
+});
+
+describe("ensurePlanCredits — subscription leads again", () => {
+	beforeEach(() => {
+		mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(true);
+	});
+
+	// Regression: a running lazy plan grant stayed until its own period
+	// ended once a provider subscription led the meter again.
+	it("hands a running plan grant over to the leading subscription", async () => {
+		const periodEnd = new Date(NOW.getTime() + 25 * DAY);
+		const live = sub("ACTIVE", { currentPeriodEnd: periodEnd });
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([live]);
+		mocks.getPlanSubscription.mockResolvedValue(live);
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringPeriodEnd: new Date(NOW.getTime() + 200 * DAY),
+		});
+		const state = await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.takeOverPlanGrantTx).toHaveBeenCalledWith({
+			userId: "u-1",
+			meterKey: "ai_tokens",
+			amount: CREDITS.pro.ai_tokens,
+			periodEnd,
+			now: NOW,
+		});
+		expect(state.granted).toEqual(["ai_tokens"]);
 		expect(mocks.grantRecurringCredits).not.toHaveBeenCalled();
 	});
 });

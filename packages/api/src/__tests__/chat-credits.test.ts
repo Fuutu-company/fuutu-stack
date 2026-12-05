@@ -627,13 +627,14 @@ describe("AI metering — plan credits without a subscription", () => {
 				organizationId: "org-1",
 				meterKey: "ai_tokens",
 				amount: kitFreeAiTokens,
-				// Capped per creator: the org's owner and their plan's org limit.
-				orgGrantCap: expect.objectContaining({
-					creatorUserId: "owner-1",
-					cap: LIMITS.free.organizations,
-				}),
+				orgGrantCap: expect.objectContaining({ since: expect.any(Date) }),
 			}),
 		);
+		// Capped per creator: the org's owner and their plan's org limit,
+		// resolved only when the grant is due.
+		expect(
+			await mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0].orgGrantCap.resolve(),
+		).toEqual({ creatorUserId: "owner-1", cap: LIMITS.free.organizations });
 		expect(
 			mocks.ensurePlanRecurringCreditsTx.mock.calls[0]?.[0],
 		).not.toHaveProperty("userId");
