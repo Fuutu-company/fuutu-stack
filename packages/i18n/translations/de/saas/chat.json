@@ -247,8 +247,8 @@
 			"used": "{count, plural, one {# Quelle genutzt} other {# Quellen genutzt}}"
 		},
 		"artifact": {
-			"kind": "HTML · Live-Vorschau",
-			"open": "Vorschau öffnen",
+			"kind": "HTML · Code und Vorschau",
+			"open": "Artefakt öffnen",
 			"panel": "Artefakt: {title}",
 			"preview": "Vorschau",
 			"code": "Code",

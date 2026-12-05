@@ -619,7 +619,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await composer(page).fill("Build a landing page in HTML");
 		await composer(page).press("Enter");
 		await log(page)
-			.getByRole("button", { name: /open preview/i })
+			.getByRole("button", { name: /open artifact/i })
 			.click({ timeout: 15_000 });
 		const panel = page.getByRole("region", { name: /artifact: launch page/i });
 		await expect(panel).toBeVisible();
@@ -636,6 +636,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		const srcdoc = (await frame.getAttribute("srcdoc")) ?? "";
 		expect(srcdoc).toContain("Content-Security-Policy");
 		expect(srcdoc).not.toMatch(/http-equiv="?refresh/i);
+		expect(srcdoc).not.toContain("<script");
 		await frame
 			.contentFrame()
 			.getByRole("button", { name: /clicked 0 times/i })
@@ -662,7 +663,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 
 		// Not remembered: opening it again starts in the code view, scripts off.
 		await log(page)
-			.getByRole("button", { name: /open preview/i })
+			.getByRole("button", { name: /open artifact/i })
 			.click();
 		await expect(panel.locator("pre").first()).toBeVisible();
 		await panel.getByRole("button", { name: /^preview$/i }).click();

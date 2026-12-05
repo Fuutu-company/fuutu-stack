@@ -247,8 +247,8 @@
 			"used": "{count, plural, one {Used # source} other {Used # sources}}"
 		},
 		"artifact": {
-			"kind": "HTML · live preview",
-			"open": "Open preview",
+			"kind": "HTML · code and preview",
+			"open": "Open artifact",
 			"panel": "Artifact: {title}",
 			"preview": "Preview",
 			"code": "Code",

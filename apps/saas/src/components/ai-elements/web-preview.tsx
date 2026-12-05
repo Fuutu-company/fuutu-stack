@@ -25,20 +25,31 @@ const PREVIEW_CSP =
 
 /** `<meta http-equiv=…>` tags (refresh, a weaker CSP, cookies) — regex fallback. */
 const META_HTTP_EQUIV = /<meta\b[^>]*\bhttp-equiv\b[^>]*>/gi;
+/** `<script>` elements — regex fallback. */
+const SCRIPT = /<script\b[\s\S]*?<\/script\s*>/gi;
 
 /**
- * Drops every `<meta http-equiv>` of the model's page — a `refresh` would
- * navigate the frame (and carry data in its URL) without any script. The
- * browser's parser decodes the attributes, so encoded tricks are caught
- * too; outside a browser a regex does the same job.
+ * Cleans the model's page: drops every `<meta http-equiv>` — a `refresh`
+ * would navigate the frame (and carry data in its URL) without any
+ * script — and, for the static preview, its `<script>` elements (they
+ * could not run anyway; this keeps the console free of sandbox errors).
+ * The browser's parser decodes the attributes, so encoded tricks are
+ * caught too; outside a browser a regex does the same job.
  */
-export function stripMetaHttpEquiv(html: string): string {
-	if (typeof DOMParser === "undefined")
-		return html.replace(META_HTTP_EQUIV, "");
+export function sanitizePreview(
+	html: string,
+	{ scripts }: { scripts: boolean },
+): string {
+	if (typeof DOMParser === "undefined") {
+		const cleaned = html.replace(META_HTTP_EQUIV, "");
+		return scripts ? cleaned : cleaned.replace(SCRIPT, "");
+	}
 	const doc = new DOMParser().parseFromString(html, "text/html");
-	const metas = doc.querySelectorAll("meta[http-equiv]");
-	if (metas.length === 0) return html;
-	for (const meta of metas) meta.remove();
+	const drop = doc.querySelectorAll(
+		scripts ? "meta[http-equiv]" : "meta[http-equiv], script",
+	);
+	if (drop.length === 0) return html;
+	for (const element of drop) element.remove();
 	return doc.documentElement.outerHTML;
 }
 
@@ -46,8 +57,11 @@ export function stripMetaHttpEquiv(html: string): string {
  * The preview document: the locking CSP comes first, before anything the
  * model wrote — a script placed ahead of `<head>` must not run unlocked.
  */
-export function previewDocument(html: string): string {
-	const body = stripMetaHttpEquiv(html).replace(/^\s*<!doctype[^>]*>/i, "");
+export function previewDocument(html: string, scripts = false): string {
+	const body = sanitizePreview(html, { scripts }).replace(
+		/^\s*<!doctype[^>]*>/i,
+		"",
+	);
 	return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}">${body}`;
 }
 
@@ -84,7 +98,7 @@ export const WebPreviewBody = ({
 		className={cn("size-full flex-1 border-0 bg-white", className)}
 		referrerPolicy="no-referrer"
 		sandbox={allowScripts ? "allow-scripts" : ""}
-		srcDoc={previewDocument(html)}
+		srcDoc={previewDocument(html, allowScripts)}
 		title={title}
 		{...props}
 	/>
