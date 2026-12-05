@@ -7,6 +7,7 @@ import {
 	markDocument,
 } from "./fresh-user";
 import { orgSettingsCopy } from "./kit-catalog";
+import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
 
 test.describe("organization flows", () => {
@@ -525,7 +526,7 @@ test.describe("creating an organization", () => {
 		await expect(dialog).toBeHidden();
 	});
 
-	test("the dialog takes a custom URL slug and an optional logo", async ({
+	test("the dialog takes a custom URL slug", async ({
 		browser,
 		baseURL,
 		request,
@@ -540,28 +541,6 @@ test.describe("creating an organization", () => {
 		try {
 			const { page } = user;
 			await finishOnboardingWithoutOrg(page);
-			// Storage is not part of the E2E stack: answer the presign and the
-			// PUT, keep the real create and logo update.
-			const presigns: unknown[] = [];
-			await page.route("**/api/rpc/storage/upload/createPresigned", (route) => {
-				presigns.push(route.request().postDataJSON());
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: JSON.stringify({
-						json: { url: `${baseURL}/e2e-logo-put`, headers: {} },
-					}),
-				});
-			});
-			await page.route("**/e2e-logo-put", (route) =>
-				route.fulfill({ status: 200 }),
-			);
-			const logoUpdate = page.waitForRequest(
-				(req) =>
-					req.url().includes("/api/rpc/organizations/update") &&
-					(req.postData() ?? "").includes("/image-proxy/organization-logos/"),
-			);
-
 			const stamp = Date.now();
 			await page.goto("/organizations");
 			await page
@@ -569,30 +548,123 @@ test.describe("creating an organization", () => {
 				.first()
 				.click();
 			const dialog = page.getByTestId("create-organization-dialog");
-			await dialog.getByLabel(/organization name/i).fill(`Logo Org ${stamp}`);
+			await dialog.getByLabel(/organization name/i).fill(`Slug Org ${stamp}`);
 			await expect(dialog.getByLabel(/^url$/i)).toHaveValue(
-				`logo-org-${stamp}`,
+				`slug-org-${stamp}`,
 			);
 			await dialog.getByLabel(/^url$/i).fill(`custom-${stamp}`);
-			await dialog.locator('input[type="file"]').setInputFiles({
-				name: "logo.png",
-				mimeType: "image/png",
-				buffer: Buffer.from(
-					"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
-					"base64",
-				),
-			});
 			await dialog.getByRole("button", { name: /create and open/i }).click();
-
 			await expect(page).toHaveURL(
 				new RegExp(`/organizations/custom-${stamp}/dashboard$`),
 				{ timeout: 15_000 },
 			);
-			await logoUpdate;
-			expect(presigns).toHaveLength(1);
 		} finally {
 			await user.cleanup();
 		}
+	});
+
+	// Regression (owner review 2026-12-05): a picked logo showed no preview
+	// and was lost after create. The logo must show in the dialog preview,
+	// the switcher and settings.
+	for (const [label, type] of [
+		["PNG", "image/png"],
+		["JPEG", "image/jpeg"],
+	] as const) {
+		test(`a ${label} logo shows in the preview, the switcher and settings`, async ({
+			browser,
+			baseURL,
+			request,
+			isMobile,
+		}) => {
+			test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+			const user = await createFreshUser({
+				browser,
+				baseURL: baseURL ?? "",
+				admin: request,
+			});
+			try {
+				const { page } = user;
+				await finishOnboardingWithoutOrg(page);
+				const storage = await fakeLogoStorage(page, baseURL ?? "");
+				const slug = `logo-${label.toLowerCase()}-${Date.now()}`;
+
+				await page.goto("/organizations");
+				const image = await makeImage(page, type);
+				await page
+					.getByRole("button", { name: /create organization/i })
+					.first()
+					.click();
+				const dialog = page.getByTestId("create-organization-dialog");
+				await dialog.getByLabel(/organization name/i).fill(slug);
+				await dialog.locator('input[type="file"]').setInputFiles({
+					name: `logo.${label.toLowerCase()}`,
+					mimeType: type,
+					buffer: image,
+				});
+				await expectImageLoaded(dialog.getByTestId("org-logo-preview"));
+				await expect(dialog.getByTestId("org-logo-error")).toHaveCount(0);
+				await dialog.getByRole("button", { name: /create and open/i }).click();
+
+				await expect(page).toHaveURL(
+					new RegExp(`/organizations/${slug}/dashboard$`),
+					{ timeout: 15_000 },
+				);
+				expect(storage.presigns.map((p) => p.contentType)).toEqual([type]);
+				await expectImageLoaded(
+					page
+						.locator('[data-sidebar="header"]')
+						.locator('img[src*="/image-proxy/organization-logos/"]'),
+				);
+
+				await page.goto(`/organizations/${slug}/settings/general`);
+				await expectImageLoaded(page.getByTestId("org-settings-logo"));
+			} finally {
+				await user.cleanup();
+			}
+		});
+	}
+
+	test("a logo file the browser cannot read is refused with a message", async ({
+		page,
+	}) => {
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		// An online-only OneDrive/iCloud file: picked fine, its bytes never come.
+		await dialog.locator('input[type="file"]').evaluate((input) => {
+			const file = new File(
+				[new Uint8Array([0x89, 0x50, 0x4e, 0x47])],
+				"og.png",
+				{
+					type: "image/png",
+				},
+			);
+			file.arrayBuffer = () =>
+				Promise.reject(new DOMException("unreadable", "NotReadableError"));
+			const transfer = new DataTransfer();
+			transfer.items.add(file);
+			(input as HTMLInputElement).files = transfer.files;
+			input.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		await expect(dialog.getByTestId("org-logo-error")).toContainText(
+			/could not be read/i,
+		);
+		await expect(dialog.getByTestId("org-logo-preview")).toHaveCount(0);
+		await expect(dialog.getByRole("button", { name: /^remove$/i })).toHaveCount(
+			0,
+		);
+
+		await dialog.locator('input[type="file"]').setInputFiles({
+			name: "logo.svg",
+			mimeType: "image/svg+xml",
+			buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+		});
+		await expect(dialog.getByTestId("org-logo-error")).toContainText(
+			/not supported/i,
+		);
 	});
 
 	test("a taken slug is refused in the dialog without creating anything", async ({
