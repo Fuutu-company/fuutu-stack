@@ -99,6 +99,11 @@ export function AuditEntry({ row }: { row: AuditEntryRow }) {
 function AuditEntryDetails({ row }: { row: AuditEntryRow }) {
 	const t = useTranslations("audit");
 	const format = useFormatter();
+	const { targetName } = useAuditSentence();
+	// Named like the sentence: a user target by name or as "a former
+	// member" — never by its account id.
+	const target = targetName(row.target);
+	const showTargetId = !!row.target?.id && row.target.type !== "user";
 	const fieldLabel = (field: string) =>
 		t.has(`fields.${field}`) ? t(`fields.${field}`) : field;
 	const value = (raw: unknown): string => {
@@ -135,11 +140,11 @@ function AuditEntryDetails({ row }: { row: AuditEntryRow }) {
 					<dt className={term}>{t("view.target")}</dt>
 					<dd className={desc}>
 						{targetType}
-						{row.target.label ? `: ${row.target.label}` : ""}
+						{target ? `: ${target}` : ""}
 						{row.targetEmail && row.targetEmail !== row.target.label
 							? ` (${row.targetEmail})`
 							: ""}
-						{row.target.id ? (
+						{showTargetId ? (
 							<span className="block break-all font-mono text-muted-foreground">
 								{row.target.id}
 							</span>

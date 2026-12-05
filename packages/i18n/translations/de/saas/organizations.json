@@ -26,6 +26,7 @@
 			"name": "Name",
 			"members": "Teammitglieder",
 			"invitePlaceholder": "teammitglied@firma.de",
+			"inviteEmailLabel": "E-Mail-Adresse für die Einladung",
 			"roleMember": "Teammitglied",
 			"roleAdmin": "Admin",
 			"roleOwner": "Inhaber",

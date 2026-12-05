@@ -93,6 +93,17 @@ test.describe("organization settings — invite & members", () => {
 		await expect(page.getByRole("button", { name: /^invite$/i })).toBeVisible();
 	});
 
+	// Regression (QA B27): the invite field had only a placeholder.
+	test("the invite email field has an accessible label", async ({ page }) => {
+		await page.goto("/organizations/acme/settings/members");
+		await expect(
+			page.getByRole("textbox", {
+				name: orgSettingsCopy("inviteEmailLabel"),
+				exact: true,
+			}),
+		).toBeVisible({ timeout: 10_000 });
+	});
+
 	test("invite form includes role selector", async ({ page }) => {
 		await page.goto("/organizations/acme/settings/members");
 
@@ -765,6 +776,46 @@ test.describe("organization audit log", () => {
 			await page.getByRole("option", { name: "Member", exact: true }).click();
 			await expect(roleOf).toContainText("Member");
 		}
+	});
+
+	// Regression (QA B27): details showed a user target's raw account id.
+	test("details name a target user, or a former member — never by id", async ({
+		page,
+	}) => {
+		const rawId = "qa-b27-raw-account-id";
+		// The first two rows become a member target and a removed one.
+		await page.route(
+			"**/api/rpc/organizations/auditLogs/list",
+			async (route) => {
+				const response = await route.fetch();
+				const body = (await response.json()) as {
+					json: { items: Record<string, unknown>[] };
+				};
+				const [member, former] = body.json.items;
+				if (member && former) {
+					Object.assign(member, {
+						target: { type: "user", id: rawId, label: "Bob Member" },
+						targetEmail: "bob@example.com",
+					});
+					Object.assign(former, {
+						target: { type: "user", id: rawId, label: null, former: true },
+						targetEmail: null,
+					});
+				}
+				await route.fulfill({ response, json: body });
+			},
+		);
+		await page.goto("/organizations/acme/settings/audit-log");
+		const rows = page.getByTestId("audit-log-table").getByRole("row");
+		const details = page.getByTestId("audit-entry-details");
+
+		await rows.nth(1).getByTestId("audit-entry-toggle").click();
+		await expect(details).toContainText("Bob Member (bob@example.com)");
+		await rows.nth(2).getByTestId("audit-entry-toggle").click();
+		await expect(details.nth(1)).toContainText(
+			enCopy("saas/audit.json", "audit.view.formerMember"),
+		);
+		await expect(page.getByTestId("audit-log-table")).not.toContainText(rawId);
 	});
 
 	test("a free org gets the upgrade notice instead of the log", async ({

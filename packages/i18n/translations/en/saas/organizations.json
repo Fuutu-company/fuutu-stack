@@ -26,6 +26,7 @@
 			"name": "Name",
 			"members": "Members",
 			"invitePlaceholder": "teammate@company.com",
+			"inviteEmailLabel": "Email address to invite",
 			"roleMember": "Member",
 			"roleAdmin": "Admin",
 			"roleOwner": "Owner",

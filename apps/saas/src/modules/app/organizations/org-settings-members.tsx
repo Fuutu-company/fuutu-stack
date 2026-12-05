@@ -304,6 +304,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 						<form onSubmit={invite} className="flex flex-col gap-3 sm:flex-row">
 							<Input
 								type="email"
+								aria-label={t("organizations.settings.inviteEmailLabel")}
 								placeholder={t("organizations.settings.invitePlaceholder")}
 								value={inviteEmail}
 								onChange={(e) => setInviteEmail(e.target.value)}
