@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@fuutu/db", () => ({
-	createPurchase: mocks.createPurchase,
+	// The exclusive create (one live manual plan per owner); `null` = a
+	// parallel assign won.
+	createExclusiveSubscriptionPurchase: (input: unknown) =>
+		mocks.createPurchase(input),
 	getPurchaseById: mocks.getPurchaseById,
 	getPurchasesForOwnerByProvider: mocks.getPurchasesForOwnerByProvider,
 	updatePurchase: mocks.updatePurchase,
@@ -254,6 +257,20 @@ describe("assignManualPlan", () => {
 				now: NOW,
 			}),
 		).rejects.toBeInstanceOf(ManualBillingError);
+	});
+
+	it("a parallel assign that won the race is reported as already assigned", async () => {
+		mocks.createPurchase.mockResolvedValueOnce(null);
+		await expect(
+			assignManualPlan({
+				owner: orgOwner,
+				planId: "pro",
+				endsAt: null,
+				assignedById: "admin-1",
+				reason: "x",
+				now: NOW,
+			}),
+		).rejects.toMatchObject({ code: "already_assigned" });
 	});
 
 	it("an ended manual plan does not block a new one", async () => {

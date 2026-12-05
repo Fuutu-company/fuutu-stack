@@ -69,7 +69,7 @@ export const getMemberUsage = authProcedure({
 					consumed: current ? row.consumed : 0,
 					included:
 						allocation.config.allocation === "perMember"
-							? Math.max(current ? row.included : 0, allocation.defaultIncluded)
+							? allocation.defaultIncluded + (current ? row.extra : 0)
 							: null,
 					cap: row?.cap ?? null,
 				};

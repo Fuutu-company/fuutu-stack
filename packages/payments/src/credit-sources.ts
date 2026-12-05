@@ -23,6 +23,7 @@ import { planIdToTier } from "./features";
 import { type MergedCredit, mergeCredits } from "./merge";
 import {
 	type EntitlementSource,
+	isInactiveManualPurchase,
 	subscriptionSourceKind,
 	toSubscriptionSource,
 } from "./plan-sources";
@@ -96,7 +97,8 @@ export function buildCreditSources(
 	memberCount: number | null = null,
 ): CreditSources {
 	const managing = managingRows.filter(
-		(sub) => !isAddonPlan(planIdOfPurchase(sub)),
+		(sub) =>
+			!isInactiveManualPurchase(sub) && !isAddonPlan(planIdOfPurchase(sub)),
 	);
 	const unmapped = managing.filter((sub) => planIdOfPurchase(sub) === null);
 	let access: EntitlementSource[];

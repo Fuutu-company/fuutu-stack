@@ -98,7 +98,11 @@ export const updateMemberAllowance = authProcedure({
 			userId: row.userId,
 			meterKey: row.meterKey,
 			consumed: row.consumed,
-			included: row.included,
+			// The member's share: the live default plus the admin's extra.
+			included:
+				allocation.config.allocation === "perMember"
+					? allocation.defaultIncluded + row.extra
+					: null,
 			cap: row.cap,
 		};
 	});

@@ -4,6 +4,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { requireOrgPermissionAccess } from "../../../../orpc/org-access";
 import { protectedProcedure } from "../../../../orpc/procedures";
+import { toSubscriptionView } from "../subscription-view";
 
 const activeSubscriptionSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -28,20 +29,20 @@ export const getActiveSubscription = protectedProcedure
 				context,
 			);
 		}
-		const owner = input.organizationId
-			? { organizationId: input.organizationId }
-			: { userId: context.user.id };
-		// The plan subscription — never an add-on (`Plan.addonOf`) and never
-		// a plan support assigned by hand (`subscription.manual`): this one
-		// is the subscription the customer manages at the provider.
-		const subscription = await getProviderPlanSubscription(owner);
+		// The plan subscription the customer manages at the provider — never
+		// an add-on (`Plan.addonOf`) or a plan support assigned by hand.
+		const subscription = await getProviderPlanSubscription(
+			input.organizationId
+				? { organizationId: input.organizationId }
+				: { userId: context.user.id },
+		);
 		if (!subscription) return subscription;
 		// Resolved here: a client matching price IDs misses no-trial products.
 		const plan = getPlanForProductId(
 			subscription.productId ?? subscription.priceId,
 		);
 		return {
-			...subscription,
+			...toSubscriptionView(subscription),
 			planId: plan?.planId ?? null,
 			interval: plan?.interval ?? null,
 		};

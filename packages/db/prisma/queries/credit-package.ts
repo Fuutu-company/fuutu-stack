@@ -17,6 +17,7 @@ export const getActiveCreditPackages = (params: {
 						organizationId: params.organizationId ?? null,
 					},
 					{ meterKey: params.meterKey },
+					{ revokedAt: null },
 					{
 						OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 					},

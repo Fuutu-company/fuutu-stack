@@ -258,7 +258,9 @@ model CreditMemberUsage {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   meterKey       String
   periodEnd      DateTime
-  included       Int          @default(0)
+  /// Extra share an org admin gave this member for the period ("give
+  /// more"), on top of the default share computed live at consume time.
+  extra          Int          @default(0) @map("included")
   consumed       Int          @default(0)
   cap            Int?
   createdAt      DateTime     @default(now())

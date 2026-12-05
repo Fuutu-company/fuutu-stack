@@ -19,7 +19,7 @@
 
 import { randomUUID } from "node:crypto";
 import {
-	createPurchase,
+	createExclusiveSubscriptionPurchase,
 	getPurchaseById,
 	getPurchasesForOwnerByProvider,
 	type PurchaseOwner,
@@ -315,18 +315,28 @@ export async function assignManualPlan(input: {
 		reason: input.reason,
 		customerNote: input.customerNote ?? null,
 	};
-	const row = await createPurchase({
-		type: "SUBSCRIPTION",
-		status: input.endsAt ? "SCHEDULED_CANCEL" : "ACTIVE",
-		provider: MANUAL_PROVIDER_ID,
-		priceId: manualPriceId(planId),
-		productId: null,
-		subscriptionId: `manual_${randomUUID()}`,
-		quantity: 1,
-		currentPeriodEnd: input.endsAt,
-		...input.owner,
-		metadata: { manual: metadata },
-	});
+	// One manual plan per owner — also against a parallel assign.
+	const row = await createExclusiveSubscriptionPurchase(
+		{
+			type: "SUBSCRIPTION",
+			status: input.endsAt ? "SCHEDULED_CANCEL" : "ACTIVE",
+			provider: MANUAL_PROVIDER_ID,
+			priceId: manualPriceId(planId),
+			productId: null,
+			subscriptionId: `manual_${randomUUID()}`,
+			quantity: 1,
+			currentPeriodEnd: input.endsAt,
+			...input.owner,
+			metadata: { manual: metadata },
+		},
+		now,
+	);
+	if (!row) {
+		throw new ManualBillingError(
+			"already_assigned",
+			"The owner already has a manual plan — change it instead",
+		);
+	}
 	await emit("subscription.created", row);
 	await notifyPurchaseChanged(row.userId, row.organizationId);
 	return {

@@ -87,7 +87,7 @@ beforeEach(() => {
 			userId: "user-2",
 			periodEnd: PERIOD_END,
 			consumed: 40,
-			included: 0,
+			extra: 0,
 			cap: 100,
 		},
 	]);
@@ -107,7 +107,8 @@ beforeEach(() => {
 		userId: p.userId,
 		meterKey: p.meterKey,
 		consumed: 0,
-		included: p.included ?? 0,
+		// Stored: only the extra over the live default share.
+		extra: Math.max(0, (p.included ?? 0) - p.defaultIncluded),
 		cap: p.cap ?? null,
 	}));
 });
@@ -183,7 +184,8 @@ describe("credits.members", () => {
 				userId: "user-2",
 				periodEnd: PERIOD_END,
 				consumed: 40,
-				included: 400,
+				// The admin's extra on top of the live default share (250).
+				extra: 150,
 				cap: null,
 			},
 		]);
@@ -203,7 +205,7 @@ describe("credits.members", () => {
 				userId: "user-2",
 				periodEnd: new Date("2026-11-01T00:00:00Z"),
 				consumed: 999,
-				included: 0,
+				extra: 0,
 				cap: 100,
 			},
 		]);
