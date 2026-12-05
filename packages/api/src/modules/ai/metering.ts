@@ -1,9 +1,6 @@
 import { checkCredits, consumeCredits, getMeter } from "@fuutu/credits";
 import { createLogger } from "@fuutu/logs";
-import {
-	ensureCreditsBeforeConsume,
-	getPlanSubscription,
-} from "@fuutu/payments";
+import { ensureCreditsBeforeConsume } from "@fuutu/payments";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { ORPCError } from "@orpc/server";
 
@@ -39,17 +36,9 @@ const ownerParams = (owner: AiCreditOwner) =>
 export type AiSpend = {
 	allowOverage: boolean;
 	unlimited?: boolean;
+	/** Org owners: the acting member's share of a "perMember" meter. */
+	memberIncluded?: number;
 };
-
-/**
- * Overage on the AI meter needs an active paid plan subscription of the
- * paying owner: the free plan and trials stop at their balance.
- */
-async function ownerMayOverage(owner: AiCreditOwner): Promise<boolean> {
-	if (getMeter(AI_TOKENS_METER)?.allowOverage !== true) return false;
-	const subscription = await getPlanSubscription(owner);
-	return subscription !== null && subscription.status !== "TRIALING";
-}
 
 /**
  * Throws `PAYMENT_REQUIRED` (402, data `{ meterKey }`) when the owner cannot
@@ -63,28 +52,41 @@ async function ownerMayOverage(owner: AiCreditOwner): Promise<boolean> {
 export async function assertAiCredits(
 	owner: AiCreditOwner,
 	promptTokens: number,
+	/** The acting user — an org member's cap and share apply to them. */
+	actorUserId?: string,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
-	const { unlimited } = await ensureCreditsBeforeConsume(
-		owner,
-		AI_TOKENS_METER,
-	);
+	const { unlimited, overageEligible, memberIncluded } =
+		await ensureCreditsBeforeConsume(owner, AI_TOKENS_METER);
 	if (unlimited) return { allowOverage: false, unlimited: true };
-	const allowOverage = await ownerMayOverage(owner);
-	const { allowed } = await checkCredits({
+	// Overage needs an access-granting, non-trial paid provider plan of the
+	// paying owner (any of its plans): free plans and trials stop at their
+	// balance.
+	const allowOverage =
+		overageEligible && getMeter(AI_TOKENS_METER)?.allowOverage === true;
+	const { allowed, error } = await checkCredits({
 		...ownerParams(owner),
 		meterKey: AI_TOKENS_METER,
 		amount: Math.max(1, promptTokens),
 		allowOverage,
+		...(actorUserId && { actorUserId }),
+		...(memberIncluded !== undefined && { memberIncluded }),
 	});
 	if (!allowed) {
 		throw new ORPCError("PAYMENT_REQUIRED", {
 			status: 402,
 			message: "AI credits exhausted",
-			data: { meterKey: AI_TOKENS_METER },
+			data: {
+				meterKey: AI_TOKENS_METER,
+				// The member's cap or share — not the org's credits — is used up.
+				...(error === "member_limit_exceeded" && { memberLimit: true }),
+			},
 		});
 	}
-	return { allowOverage };
+	return {
+		allowOverage,
+		...(memberIncluded !== undefined && { memberIncluded }),
+	};
 }
 
 /**
@@ -108,6 +110,8 @@ export async function recordAiUsage(
 		spend: AiSpend;
 		reportedTokens?: number;
 		surcharge?: number;
+		/** The user who sent the prompt — `CreditEvent.actorUserId`. */
+		actorUserId: string;
 	},
 ): Promise<void> {
 	if (!paymentsConfig.creditsEnabled) return;
@@ -125,6 +129,10 @@ export async function recordAiUsage(
 			idempotencyKey: usage.idempotencyKey,
 			allowOverage: usage.spend.allowOverage,
 			unlimited: usage.spend.unlimited === true,
+			actorUserId: usage.actorUserId,
+			...(usage.spend.memberIncluded !== undefined && {
+				memberIncluded: usage.spend.memberIncluded,
+			}),
 		});
 	try {
 		const result = await consume(amount);

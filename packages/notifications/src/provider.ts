@@ -35,8 +35,11 @@ export function resolveNotificationProvider(): NotificationProvider {
 	return {
 		id: "multi-channel",
 		async notify(userId, type, title, body, data, options) {
+			const targets = options?.channels
+				? active.filter((h) => options.channels?.includes(h.channel))
+				: active;
 			const results = await Promise.allSettled(
-				active.map((handler) =>
+				targets.map((handler) =>
 					handler.send(userId, type, title, body, data, options),
 				),
 			);
@@ -44,11 +47,11 @@ export function resolveNotificationProvider(): NotificationProvider {
 			for (const [i, result] of results.entries()) {
 				if (result.status === "rejected") {
 					failures.push({
-						channel: active[i]?.channel ?? "unknown",
+						channel: targets[i]?.channel ?? "unknown",
 						reason: result.reason,
 					});
 					log.error("channel delivery failed", {
-						channel: active[i]?.channel,
+						channel: targets[i]?.channel,
 						userId,
 						type,
 						err:

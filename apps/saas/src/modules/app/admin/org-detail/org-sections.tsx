@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { initials } from "../admin-user-utils";
+import { ManualBillingSection } from "../manual-billing-section";
 import {
 	CancelInvitationDialog,
 	MemberActions,
@@ -247,7 +248,11 @@ export function BillingSection({ org }: SectionProps) {
 	const tPlans = useTranslations("payments.plans");
 	const format = useFormatter();
 	const seatSubscription = org.purchases.find(
-		(p) => p.type === "SUBSCRIPTION" && SEAT_STATUSES.includes(p.status),
+		(p) =>
+			p.type === "SUBSCRIPTION" &&
+			SEAT_STATUSES.includes(p.status) &&
+			// A plan assigned by hand bills no seats.
+			p.provider !== "manual",
 	);
 
 	return (
@@ -384,6 +389,7 @@ export function BillingSection({ org }: SectionProps) {
 					)}
 				</CardContent>
 			</Card>
+			<ManualBillingSection owner={{ organizationId: org.id }} />
 		</div>
 	);
 }

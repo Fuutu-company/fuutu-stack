@@ -14,6 +14,7 @@ import {
 	getPlanNoTrialPriceId,
 	getPlanPriceId,
 } from "@fuutu/payments/config.server";
+import { isPlanPurchasableBy } from "@fuutu/payments/plans";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -67,7 +68,17 @@ export const createCheckout = authProcedure({
 		// Widened to `Plan`: the `as const` catalog narrows to the shipped
 		// plans, but a kit user may add one-time plans.
 		const plan: Plan = PLANS[input.planId];
-		if (plan.billingType === "free" || plan.billingType === "custom") {
+		// Owner kind follows the request: the organization when one is
+		// passed, else the signed-in user. A plan is only sold to the owner
+		// kinds in `Plan.audience.purchase` (default: billingAttachedTo) —
+		// assign-only plans and personal plans under organization billing
+		// are rejected here, not just hidden in the UI.
+		const ownerKind = input.organizationId ? "organization" : "user";
+		if (
+			plan.billingType === "free" ||
+			plan.billingType === "custom" ||
+			!isPlanPurchasableBy(input.planId, ownerKind)
+		) {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "This plan is not available for checkout",
 			});

@@ -521,6 +521,82 @@
 				"done": "Personal data erased from {rows, plural, =0 {no audit entries} one {# audit entry} other {# audit entries}}."
 			}
 		},
-		"sections": {}
+		"sections": {},
+		"manualBilling": {
+			"customerNote": "Note to the customer",
+			"customerNotePlaceholder": "Shown to the customer in their billing settings and the notification.",
+			"customerNoteHint": "Optional. The customer sees it; the reason below stays internal.",
+			"plan": {
+				"title": "Manual plan",
+				"hint": "A plan support assigned by hand. No payment provider, no renewal: it ends on its date or runs until removed.",
+				"none": "No manual plan.",
+				"assign": "Assign plan",
+				"change": "Change",
+				"end": "End plan",
+				"plan": "Plan",
+				"manualBadge": "Manual",
+				"endsAt": "Ends on",
+				"endsAtHint": "Access ends at the end of this day. The customer gets a reminder {days, plural, one {# day} other {# days}} before.",
+				"unlimited": "Unlimited",
+				"customerNote": "Note to the customer",
+				"noNote": "—",
+				"reason": "Last reason",
+				"term": "Term",
+				"termUntil": "Until a date",
+				"termUnlimited": "Unlimited",
+				"assignTitle": "Assign a plan",
+				"assignDescription": "Gives this account the plan without a payment. The customer is notified.",
+				"assignConfirm": "Assign plan",
+				"changeTitle": "Change manual plan",
+				"changeDescription": "Change the plan, extend or shorten it, or switch between a date and unlimited. The customer is notified.",
+				"changeConfirm": "Save changes",
+				"endTitle": "End manual plan",
+				"endDescription": "Access to the plan ends now. Credits granted by hand stay. The customer is notified.",
+				"endConfirm": "End plan"
+			},
+			"credits": {
+				"title": "Manual credits",
+				"hint": "Credits support granted by hand, on top of the plan. They are spent after the plan's credits.",
+				"none": "No manual credits.",
+				"grant": "Grant credits",
+				"meter": "Meter",
+				"amount": "Amount",
+				"remaining": "Remaining",
+				"remainingValue": "{remaining} of {amount}",
+				"category": "Category",
+				"expires": "Expires",
+				"status": "Status",
+				"actions": "Actions",
+				"noValue": "—",
+				"statusActive": "Active",
+				"statusUsed": "Used up or expired",
+				"statusRevoked": "Revoked",
+				"revoke": "Take back",
+				"validity": "Valid",
+				"validityUntilUsed": "Until used",
+				"validityUntilDate": "Until a date",
+				"validityUntilPeriodEnd": "Until the current period ends",
+				"categoryValue": {
+					"support": "Support",
+					"goodwill": "Goodwill",
+					"refund": "Refund",
+					"promotion": "Promotion",
+					"other": "Other"
+				},
+				"grantTitle": "Grant credits",
+				"grantDescription": "Adds credits to this account without a payment. The customer is notified.",
+				"grantConfirm": "Grant credits",
+				"revokeTitle": "Take back credits",
+				"revokeDescription": "Takes back the {remaining} credits that are left. Credits already spent stay spent. The customer is notified.",
+				"revokeConfirm": "Take back"
+			},
+			"toast": {
+				"planAssigned": "Plan assigned.",
+				"planChanged": "Manual plan changed.",
+				"planRemoved": "Manual plan ended.",
+				"creditsGranted": "Credits granted.",
+				"creditsRevoked": "Credits taken back."
+			}
+		}
 	}
 }

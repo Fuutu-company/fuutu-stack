@@ -3,7 +3,10 @@ import {
 	getPurchasesByOrganizationId,
 	getUserById,
 } from "@fuutu/db";
-import { getPlanSubscription, resolvePaymentProvider } from "@fuutu/payments";
+import {
+	getProviderPlanSubscription,
+	resolvePaymentProvider,
+} from "@fuutu/payments";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -90,7 +93,8 @@ export const createBillingPortal = authProcedure({
 			}
 			await assertPortalPayer(input.organizationId, customerId, context.user);
 		} else {
-			const subscription = await getPlanSubscription({
+			// The provider subscription: a newer manual plan has no customer.
+			const subscription = await getProviderPlanSubscription({
 				userId: context.user.id,
 			});
 			if (!subscription?.customerId) {

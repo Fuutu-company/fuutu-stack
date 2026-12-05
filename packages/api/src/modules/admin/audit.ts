@@ -1,5 +1,19 @@
 import { type AuditChange, type AuditEventIdInput, audit } from "@fuutu/logs";
+import type { ManualPlanChange } from "@fuutu/payments";
 import { getClientIp } from "../../client-ip";
+
+/** Typed audit values of a manual credit grant or revoke (`admin.billing.credits_*`). */
+export type ManualCreditChange = {
+	kind: "credits_grant" | "credits_revoke";
+	/** null on the row written before a grant creates the package. */
+	packageId: string | null;
+	meterKey: string;
+	/** Granted amount, or the unused rest taken back (null: not known yet). */
+	amount: number | null;
+	validity?: "untilUsed" | "untilDate" | "untilPeriodEnd";
+	expiresAt?: string | null;
+	category?: string;
+};
 
 /** `admin.<domain>.<verb>`, e.g. `admin.user.ban`, `admin.org.rename`. */
 export type AdminAuditAction = `admin.${string}.${string}`;
@@ -23,6 +37,11 @@ export type AdminAuditEntry = {
 	changes?: Record<string, AuditChange>;
 	/** What the log shows for an organization target (its name). */
 	targetLabel?: string;
+	/**
+	 * `admin.billing.*`: what a manual billing change did, as typed values
+	 * (plan from → to, end date from → to, term) — the change history.
+	 */
+	billing?: ManualPlanChange | ManualCreditChange;
 };
 
 /**

@@ -41,8 +41,10 @@ model User {
   notifications      Notification[]
   chatConversations  ChatConversation[]
   creditBalances     CreditBalance[]
+  creditMemberUsage  CreditMemberUsage[]
   creditPackages     CreditPackage[]
-  creditEvents       CreditEvent[]
+  creditEvents       CreditEvent[]       @relation("CreditEventOwner")
+  creditEventsActed  CreditEvent[]       @relation("CreditEventActor")
   oauthClients       OauthClient[]
   oauthRefreshTokens OauthRefreshToken[]
   oauthAccessTokens  OauthAccessToken[]
@@ -128,6 +130,7 @@ model Organization {
   chatConversations ChatConversation[]
   contacts          Contact[]
   creditBalances    CreditBalance[]
+  creditMemberUsage CreditMemberUsage[]
   creditPackages    CreditPackage[]
   creditEvents      CreditEvent[]
 

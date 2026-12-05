@@ -1,3 +1,4 @@
+import { adminBillingRouter } from "./billing/router";
 import { adminOrganizationsRouter } from "./organizations/router";
 import {
 	auditLogFeedProcedure,
@@ -23,6 +24,7 @@ export const adminRouter = {
 	users: adminUsersRouter,
 	organizations: adminOrganizationsRouter,
 	system: adminSystemRouter,
+	billing: adminBillingRouter,
 	impersonation: {
 		stop: stopImpersonatingProcedure,
 	},

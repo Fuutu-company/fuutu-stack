@@ -260,6 +260,50 @@ describe("consumeCredits", () => {
 		);
 	});
 
+	it("passes the acting user through to tx as actorUserId", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 10,
+			remaining: 90,
+			source: "recurring",
+		});
+
+		await consumeCredits({
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 10,
+			reason: "test",
+			actorUserId: "user-7",
+		});
+
+		expect(consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				actorUserId: "user-7",
+			}),
+		);
+	});
+
+	it("omits actorUserId when the caller does not pass one", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 10,
+			remaining: 90,
+			source: "recurring",
+		});
+
+		await consumeCredits({
+			userId: "user-1",
+			meterKey: "ai_tokens",
+			amount: 10,
+			reason: "test",
+		});
+
+		expect(vi.mocked(consumeCreditsTx).mock.calls[0]?.[0]).not.toHaveProperty(
+			"actorUserId",
+		);
+	});
+
 	it("rejects amount above int4 max", async () => {
 		await expect(
 			consumeCredits({

@@ -13,6 +13,9 @@ vi.mock("../config", async (importOriginal) => ({
 // pulled in via ../plan-resolver), same as sync.test.ts.
 const mockGetActiveSubscriptionForUser = vi.fn();
 const mockGetActiveSubscriptionForOrganization = vi.fn();
+// Every access-gating subscription of the owner — only read once the
+// owner has one (the newest comes from the single-row queries above).
+const mockGetActiveSubscriptionsForOwner = vi.fn(async () => [] as unknown[]);
 
 vi.mock("@fuutu/db", () => ({
 	createPurchase: vi.fn(),
@@ -25,6 +28,8 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionForUser: mockGetActiveSubscriptionForUser,
 	getActiveSubscriptionForOrganization:
 		mockGetActiveSubscriptionForOrganization,
+	getActiveSubscriptionsForOwner: mockGetActiveSubscriptionsForOwner,
+	getActiveOneTimePlanPurchase: vi.fn(async () => null),
 	setPaymentsCustomerId: vi.fn(),
 	setOrganizationPaymentsCustomerId: vi.fn(),
 	upsertInvoiceByProviderId: vi.fn(),
@@ -322,5 +327,119 @@ describe("registerEntitlementResolver", () => {
 			features: expect.not.arrayContaining(["custom_feature"]),
 			seatsTotal: 5,
 		});
+	});
+});
+
+describe("several plans at once — most generous value per key", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	const ENTERPRISE_PURCHASE = {
+		id: "purchase_ent",
+		provider: "creem",
+		status: "ACTIVE",
+		productId: "test-enterprise-price",
+		priceId: "test-enterprise-price",
+	};
+
+	it("every held plan counts: the free baseline raises a key the paid plan lacks", async () => {
+		const free = LIMITS.free as Record<string, unknown>;
+		const original = free.webhooks;
+		free.webhooks = 25; // free beats pro's 10 on this one key
+		try {
+			mockGetActiveSubscriptionForOrganization.mockResolvedValue(PRO_PURCHASE);
+			mockGetActiveSubscriptionsForOwner.mockResolvedValue([PRO_PURCHASE]);
+
+			const entitlement = await getOrgEntitlement("org_mix");
+
+			expect(entitlement.planId).toBe("pro");
+			expect(entitlement.limits.webhooks).toBe(25);
+			expect(entitlement.limits.membersPerOrg).toBe(LIMITS.pro.membersPerOrg);
+			expect(entitlement.sources?.map((s) => s.kind)).toEqual([
+				"provider",
+				"free",
+			]);
+		} finally {
+			free.webhooks = original;
+		}
+	});
+
+	it("two subscriptions of the same plan merge into that plan once", async () => {
+		mockGetActiveSubscriptionForUser.mockResolvedValue(PRO_PURCHASE);
+		mockGetActiveSubscriptionsForOwner.mockResolvedValue([
+			PRO_PURCHASE,
+			{ ...ENTERPRISE_PURCHASE, productId: "test-pro-yearly", priceId: "x" },
+		]);
+
+		const entitlement = await getUserEntitlement("user_two");
+
+		expect(entitlement.planId).toBe("pro");
+		expect(entitlement.limits).toEqual(LIMITS.pro);
+		expect(
+			entitlement.sources?.filter((s) => s.kind === "provider"),
+		).toHaveLength(2);
+	});
+
+	it("does not ask for the other subscriptions of an owner without one (one query)", async () => {
+		mockGetActiveSubscriptionForUser.mockResolvedValue(null);
+		await getUserEntitlement("user_free");
+		expect(mockGetActiveSubscriptionsForOwner).not.toHaveBeenCalled();
+	});
+
+	const manual = {
+		id: "purchase_manual",
+		provider: "manual",
+		status: "ACTIVE",
+		// Manual purchases carry their plan as `manual:<planId>`.
+		productId: null,
+		priceId: "manual:pro",
+	};
+
+	it("a manual plan source is flagged for the badge", async () => {
+		const { paymentsConfig } = await import("../config");
+		const kit = paymentsConfig.manualBilling;
+		paymentsConfig.manualBilling = { ...kit, enabled: true };
+		try {
+			mockGetActiveSubscriptionForOrganization.mockResolvedValue(manual);
+			mockGetActiveSubscriptionsForOwner.mockResolvedValue([manual]);
+
+			const entitlement = await getOrgEntitlement("org_manual");
+
+			expect(entitlement.hasManual).toBe(true);
+			expect(entitlement.sources?.[0]?.kind).toBe("manual");
+			expect(entitlement.sources?.[0]?.planId).toBe("pro");
+		} finally {
+			paymentsConfig.manualBilling = kit;
+		}
+	});
+
+	// Regression: switching the module off left existing manual plans
+	// granting their limits, features and credits.
+	it("a manual plan grants nothing while manualBilling is off (the default)", async () => {
+		const { paymentsConfig } = await import("../config");
+		expect(paymentsConfig.manualBilling.enabled).toBe(false);
+		mockGetActiveSubscriptionForOrganization.mockResolvedValue(manual);
+		mockGetActiveSubscriptionsForOwner.mockResolvedValue([manual]);
+
+		const entitlement = await getOrgEntitlement("org_manual_off");
+
+		expect(entitlement.hasManual).toBe(false);
+		expect(entitlement.planId).toBe("free");
+		expect(entitlement.sources?.map((s) => s.kind)).toEqual(["free"]);
+	});
+
+	it("the seat cap follows the merged membersPerOrg", async () => {
+		const free = LIMITS.free as Record<string, unknown>;
+		const original = free.membersPerOrg;
+		free.membersPerOrg = "unlimited";
+		try {
+			mockGetActiveSubscriptionForOrganization.mockResolvedValue(PRO_PURCHASE);
+			mockGetActiveSubscriptionsForOwner.mockResolvedValue([PRO_PURCHASE]);
+			const entitlement = await getOrgEntitlement("org_seats");
+			expect(entitlement.seatsTotal).toBeNull();
+		} finally {
+			free.membersPerOrg = original;
+		}
 	});
 });

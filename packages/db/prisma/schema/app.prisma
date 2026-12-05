@@ -278,6 +278,34 @@ model Contact {
 
 // ─── Credits ──────────────────────────────────────────────────────────────────
 
+/// Per-member credit usage of an organization meter for one recurring period
+/// (`periodEnd` = the org balance's `recurringPeriodEnd`). Created lazily on
+/// a member's first consume; a new period resets `consumed` and `included`,
+/// `cap` stays. `included`: the member's share under "perMember" allocation
+/// (0 under "pool"); `cap`: an org admin's limit (null = none).
+model CreditMemberUsage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meterKey       String
+  periodEnd      DateTime
+  /// Extra share an org admin gave this member for the period ("give
+  /// more"), on top of the default share computed live at consume time.
+  extra          Int          @default(0) @map("included")
+  consumed       Int          @default(0)
+  cap            Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId, meterKey])
+  @@index([organizationId, meterKey])
+  @@index([userId])
+  @@map("credit_member_usage")
+  @@schema("app")
+}
+
 model CreditBalance {
   id             String        @id @default(cuid())
   // Polymorphic owner: exactly one of userId / organizationId must be set —
@@ -327,6 +355,14 @@ model CreditPackage {
   purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
   priority   Int       @default(10) // lower = consumed first; recurring has implicit priority 0
 
+  // Manual grants (support credits): why, for the history ("support",
+  // "goodwill", "refund", "promotion", "other"); null for purchased
+  // top-ups. `customerNote` is shown to the customer. `revokedAt`: an
+  // admin took the unused rest back (the package also expires then).
+  category     String?
+  customerNote String?
+  revokedAt    DateTime?
+
   events CreditEvent[]
 
   createdAt DateTime @default(now())
@@ -344,9 +380,14 @@ model CreditPackage {
 model CreditEvent {
   id             String         @id @default(cuid())
   userId         String?
-  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?          @relation("CreditEventOwner", fields: [userId], references: [id], onDelete: SetNull)
   organizationId String?
   organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  // Who triggered the event — the acting member on an org-owned event,
+  // the user on a personal one, null for system events (grants, resets).
+  // Independent of the owner XOR above.
+  actorUserId    String?
+  actorUser      User?          @relation("CreditEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   meterKey       String
   amount         Int // positive = consumption, negative = credit/refund
   source         String // "recurring" | "topup" | "overage" | "refund" | "admin_grant" | "reset"
@@ -366,6 +407,7 @@ model CreditEvent {
   @@index([meterKey])
   @@index([packageId])
   @@index([createdAt])
+  @@index([organizationId, actorUserId, createdAt])
   @@map("credit_event")
   @@schema("app")
 }

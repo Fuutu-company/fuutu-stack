@@ -18,6 +18,7 @@ import { orpc } from "@/utils/orpc";
 import { TopUpDialog } from "./topup-dialog";
 import { useTopupPackages } from "./use-topup-packages";
 import { useTopupReturn } from "./use-topup-return";
+import { CreditEventLabel } from "./credit-event-label";
 
 const log = createLogger({ scope: "credit-balance-view" });
 
@@ -202,12 +203,8 @@ export function CreditBalanceView({
 									key={event.id}
 									className="flex items-center justify-between rounded-xl bg-muted/60 p-3"
 								>
-									<div>
-										<p className="font-medium text-sm">
-											{t.has(`source.${event.source}`)
-												? t(`source.${event.source}`)
-												: event.source}
-										</p>
+									<div className="min-w-0">
+										<CreditEventLabel event={event} />
 										<p className="text-muted-foreground text-xs" data-volatile>
 											{new Date(event.createdAt).toLocaleString(locale)}
 										</p>

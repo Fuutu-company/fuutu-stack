@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardContent } from "@fuutu/ui";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { RoleBadge, TwoFactorBadge, VerifiedBadge } from "../admin-badges";
+import { ManualBillingSection } from "../manual-billing-section";
 import { OrgPlan } from "../org-plan";
 import type { AdminUserDetailData } from "./types";
 
@@ -475,6 +476,7 @@ export function BillingSection({ user }: { user: AdminUserDetailData }) {
 					)}
 				</CardContent>
 			</Card>
+			<ManualBillingSection owner={{ userId: user.id }} />
 		</div>
 	);
 }

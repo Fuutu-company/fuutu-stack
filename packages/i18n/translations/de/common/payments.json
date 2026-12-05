@@ -129,6 +129,41 @@
 					"support_sla": "Individuelle SLA"
 				}
 			}
+		},
+		"manualBilling": {
+			"notices": {
+				"unlimited": "ohne Enddatum",
+				"planAssigned": {
+					"title": "Plan {plan} hinzugefügt",
+					"body": "Der Support hat deinem Konto den Plan {plan} hinzugefügt, gültig bis {date}."
+				},
+				"planChanged": {
+					"title": "Dein Plan {plan} wurde geändert",
+					"body": "Der Support hat deinen Plan {plan} geändert. Er ist jetzt gültig bis {date}."
+				},
+				"planRemoved": {
+					"title": "Plan {plan} beendet",
+					"body": "Der Support hat den Plan {plan} in deinem Konto beendet."
+				},
+				"planEndingSoon": {
+					"title": "Plan {plan} endet bald",
+					"body": "Dein Plan {plan} vom Support endet am {date}."
+				},
+				"creditsGranted": {
+					"title": "Credits hinzugefügt",
+					"body": "Der Support hat deinem Konto {amount} {meter} hinzugefügt."
+				},
+				"creditsRevoked": {
+					"title": "Credits entfernt",
+					"body": "Der Support hat {amount} ungenutzte {meter} aus deinem Konto entfernt."
+				}
+			},
+			"banner": {
+				"title": "{plan}-Plan vom {appName}-Support",
+				"until": "Gültig bis {date}. Er verlängert sich nicht.",
+				"unlimited": "Ohne Enddatum."
+			},
+			"switcherLabel": "{plan} · manuell"
 		}
 	}
 }

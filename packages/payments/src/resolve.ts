@@ -1,5 +1,5 @@
 import { createLogger } from "@fuutu/logs";
-import { paymentsConfig } from "./config";
+import { MANUAL_PROVIDER_ID, paymentsConfig } from "./config";
 import { creemPaymentProvider } from "./providers/creem";
 import { polarPaymentProvider } from "./providers/polar";
 import { noopPaymentProvider } from "./providers/skeletons";
@@ -33,6 +33,11 @@ export function resolvePaymentProvider(): PaymentProvider {
 					'[payments] provider is "custom" but paymentsConfig.customProvider is not set. Pass your PaymentProvider implementation.',
 				);
 			}
+			if (paymentsConfig.customProvider.id === MANUAL_PROVIDER_ID) {
+				throw new WebhookConfigError(
+					`[payments] the custom provider may not use the reserved id "${MANUAL_PROVIDER_ID}" (admin-assigned plans)`,
+				);
+			}
 			return paymentsConfig.customProvider;
 		case "noop":
 			return noopPaymentProvider;
@@ -61,6 +66,9 @@ export function resolvePaymentProviderById(
 	providerId: string,
 ): PaymentProvider | null {
 	switch (providerId) {
+		// Admin-assigned plans have no provider — never call one for them.
+		case MANUAL_PROVIDER_ID:
+			return null;
 		case polarPaymentProvider.id:
 			return polarPaymentProvider;
 		case stripePaymentProvider.id:

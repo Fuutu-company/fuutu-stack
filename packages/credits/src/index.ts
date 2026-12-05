@@ -18,19 +18,25 @@ export {
 	grantManualCredits,
 	grantRecurringCredits,
 	grantTopUpCredits,
+	MANUAL_GRANT_CATEGORIES,
 	MANUAL_GRANT_REASON,
+	type ManualGrantCategory,
 } from "./grant";
 export {
 	CREDIT_METERS,
 	type CreditMeter,
 	getMeter,
+	type MeterOrganizationConfig,
+	meterOrganizationConfig,
 } from "./meters";
 export {
 	ResetRecurringCreditsSchema,
 	resetRecurringCredits,
 } from "./reset";
 export {
+	MANUAL_REVOKE_REASON,
 	RevokeRecurringCreditsSchema,
+	revokeManualCredits,
 	revokeRecurringCredits,
 	revokeTopUpCredits,
 } from "./revoke";

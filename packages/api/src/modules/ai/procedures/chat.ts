@@ -2,15 +2,22 @@ import { randomUUID } from "node:crypto";
 import { resolveAIProvider } from "@fuutu/ai";
 import { aiConfig } from "@fuutu/ai/config";
 import { createLogger } from "@fuutu/logs";
+import { paymentsConfig } from "@fuutu/payments/config";
 import { PERMISSIONS } from "@fuutu/rbac";
-import { eventIterator } from "@orpc/server";
+import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
+import { requireOrgPermissionAccess } from "../../../orpc/org-access";
 import {
 	denyImpersonation,
 	permissionProcedure,
 } from "../../../orpc/procedures";
-import { assertAiCredits, estimateTokens, recordAiUsage } from "../metering";
+import {
+	type AiCreditOwner,
+	assertAiCredits,
+	estimateTokens,
+	recordAiUsage,
+} from "../metering";
 import { textChunks } from "../text-chunks";
 
 const log = createLogger({ scope: "ai-chat" });
@@ -32,7 +39,20 @@ const chatInputSchema = z.object({
 				aiConfig.maxPromptChars,
 			{ message: "Prompt too long" },
 		),
+	/**
+	 * Organization that pays (organization billing only). Default: the
+	 * org an org-scoped API key belongs to, else the session's active
+	 * organization, else the caller personally.
+	 */
+	organizationId: z.string().min(1).max(64).optional(),
 });
+
+function activeOrganizationOf(session: unknown): string | undefined {
+	const inner = (session as { session?: { activeOrganizationId?: unknown } })
+		?.session;
+	const id = inner?.activeOrganizationId;
+	return typeof id === "string" && id.length > 0 ? id : undefined;
+}
 
 export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 	.use(denyImpersonation)
@@ -43,16 +63,16 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["AI"],
 		summary: "Chat with AI",
 		description:
-			"Send messages to AI and receive streaming responses. Event stream: one `message` event per text chunk (JSON string data), then `done`. Billed to the caller on the `ai_tokens` credit meter; 402 when the meter blocks.",
+			"Send messages to AI and receive streaming responses. Event stream: one `message` event per text chunk (JSON string data), then `done`. Billed on the `ai_tokens` credit meter — with organization billing to `organizationId` (default: the API key's organization, else the active organization; the caller must be a member with chat access), otherwise to the caller; 402 when the meter blocks.",
 	})
 	.input(chatInputSchema)
 	.output(eventIterator(z.string()))
 	.handler(async ({ input, context }) => {
-		const owner = { userId: context.user.id };
+		const owner = await resolveChatOwner(input.organizationId, context);
 		const promptTokens = estimateTokens(
 			input.messages.map((m) => m.content).join(""),
 		);
-		const spend = await assertAiCredits(owner, promptTokens);
+		const spend = await assertAiCredits(owner, promptTokens, context.user.id);
 
 		const provider = resolveAIProvider();
 		const stream = await provider.stream(input.messages);
@@ -78,9 +98,47 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 					idempotencyKey,
 					reason: "ai.chat",
 					spend,
+					actorUserId: context.user.id,
 				});
 			}
 		}
 
 		return reply();
 	});
+
+/**
+ * Who pays for a stateless chat call. Organization billing: the given
+ * org, else the API key's org, else the session's active org — always
+ * after a membership + `CHAT.CREATE` check. User billing: the caller;
+ * an `organizationId` is rejected there.
+ */
+async function resolveChatOwner(
+	organizationId: string | undefined,
+	context: {
+		user: { id: string };
+		session: unknown;
+		headers: Headers;
+		apiKey: { organizationId: string | null } | null;
+	},
+): Promise<AiCreditOwner> {
+	if (paymentsConfig.billingAttachedTo !== "organization") {
+		if (organizationId) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "organizationId requires organization billing",
+			});
+		}
+		return { userId: context.user.id };
+	}
+	const orgId =
+		organizationId ??
+		context.apiKey?.organizationId ??
+		(context.apiKey ? undefined : activeOrganizationOf(context.session));
+	if (!orgId) return { userId: context.user.id };
+	await requireOrgPermissionAccess(
+		orgId,
+		context.user.id,
+		PERMISSIONS.CHAT.CREATE,
+		context,
+	);
+	return { organizationId: orgId };
+}

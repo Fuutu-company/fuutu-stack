@@ -39,10 +39,14 @@ vi.mock("@fuutu/db", () => ({
 	listDeliveries: vi.fn(),
 	countDeliveries: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
+	// The other subscriptions of an owner that has one (entitlement merge).
+	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
+	// No one-time (lifetime) plans configured.
+	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 
 vi.mock("@fuutu/auth", () => ({

@@ -1,6 +1,10 @@
 import { getOrganizationById } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
-import type { PlanId } from "@fuutu/payments/config";
+import {
+	MANUAL_PROVIDER_ID,
+	type PlanId,
+	planIdOfManualPrice,
+} from "@fuutu/payments/config";
 import { getPlanIdForProductId } from "@fuutu/payments/config.server";
 import { type DispatchEventInput, dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
@@ -23,14 +27,21 @@ export async function loadTargetOrganization(organizationId: string) {
 	return { id: org.id, name: org.name, slug: org.slug };
 }
 
-/** The plan a purchase's product maps to — `null` for top-ups and unknown products. */
+/**
+ * The plan a purchase's product maps to — `null` for top-ups and unknown
+ * products. A plan support assigned by hand (`provider: "manual"`) has no
+ * product; its price id names the plan.
+ */
 export function withPlanId<
-	T extends { priceId: string; productId: string | null },
+	T extends { priceId: string; productId: string | null; provider?: string },
 >(purchase: T): T & { planId: PlanId | null } {
 	return {
 		...purchase,
 		planId:
-			getPlanIdForProductId(purchase.productId ?? purchase.priceId) ?? null,
+			purchase.provider === MANUAL_PROVIDER_ID
+				? planIdOfManualPrice(purchase.priceId)
+				: (getPlanIdForProductId(purchase.productId ?? purchase.priceId) ??
+					null),
 	};
 }
 

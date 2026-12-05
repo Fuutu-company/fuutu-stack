@@ -25,6 +25,8 @@ const mockGetCreditBalance = vi.fn(
 );
 
 vi.mock("@fuutu/db", () => ({
+	// Live subscriptions for the credit merge (leading plan per meter).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,
 	getPurchaseByProviderSubscriptionId: mockGetPurchaseByProviderSubscriptionId,
@@ -2062,5 +2064,132 @@ describe("status guards for late or out-of-order events", () => {
 			}),
 		]);
 		expect(written().currentPeriodEnd).toEqual(monthly);
+	});
+});
+
+const leadershipDb = await import("@fuutu/db");
+const leadershipCredits = (await import("../config")).CREDITS as Record<
+	string,
+	Record<string, unknown>
+>;
+
+describe("credits with several held plans — a subscription grants only the meters it leads", () => {
+	const db = leadershipDb;
+	const credits = leadershipCredits;
+	const kitFree = structuredClone(credits.free ?? {});
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetCreditBalance.mockReset().mockResolvedValue(null);
+		mockGrantRecurringCredits.mockReset();
+		mockResetRecurringCredits.mockReset();
+		// The org holds the activating pro subscription; its free baseline
+		// grants more api_calls (2M) than pro (50k) — free leads that meter.
+		credits.free = { ...kitFree, api_calls: 2_000_000 };
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
+			id: "purchase_1",
+			subscriptionId: "sub_123",
+			provider: PROVIDER_ID,
+			status: "ACTIVE",
+			productId: "test-pro-price",
+			priceId: "test-pro-price",
+			currentPeriodEnd: null,
+			quantity: 1,
+		} as never);
+	});
+	afterEach(() => {
+		credits.free = kitFree;
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockReset();
+	});
+
+	it("activation grants the meters the subscription leads and skips one another plan leads", async () => {
+		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
+		mockGetPurchasesByOrganizationId.mockResolvedValue([]);
+		mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
+
+		await processWebhookEvents(PROVIDER_ID, [
+			makeSubscriptionEvent({ productId: "test-pro-price" }),
+		]);
+
+		expect(mockGrantRecurringCredits).toHaveBeenCalledTimes(1);
+		expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
+			expect.objectContaining({ meterKey: "ai_tokens", amount: 500_000 }),
+		);
+	});
+
+	it("a per-seat grant follows the billed seats on activation and renewal", async () => {
+		// 3,000 × 5 seats = 15,000 — above the free baseline (10,000), so pro leads.
+		const kitPro = credits.pro ?? {};
+		credits.pro = { ...kitPro, ai_tokens: { perSeat: 3_000 } };
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
+			id: "purchase_1",
+			subscriptionId: "sub_123",
+			provider: PROVIDER_ID,
+			status: "ACTIVE",
+			productId: "test-pro-price",
+			priceId: "test-pro-price",
+			currentPeriodEnd: null,
+			quantity: 5,
+		} as never);
+		try {
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
+			mockGetPurchasesByOrganizationId.mockResolvedValue([]);
+			mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({ productId: "test-pro-price", units: 5 }),
+			]);
+			expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ meterKey: "ai_tokens", amount: 15_000 }),
+			);
+
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+				id: "purchase_1",
+				status: "ACTIVE",
+				organizationId: "org_123",
+			});
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({
+					type: "subscription.renewed",
+					productId: "test-pro-price",
+					units: 5,
+					currentPeriodEnd: new Date("2027-01-01"),
+				}),
+			]);
+			expect(mockResetRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ newGranted: { ai_tokens: 15_000 } }),
+			);
+		} finally {
+			credits.pro = kitPro;
+		}
+	});
+
+	it("renewal resets only the led meters (a lazily granted meter keeps its period)", async () => {
+		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+			id: "purchase_1",
+			status: "ACTIVE",
+			organizationId: "org_123",
+		});
+
+		await processWebhookEvents(PROVIDER_ID, [
+			makeSubscriptionEvent({
+				type: "subscription.renewed",
+				productId: "test-pro-price",
+				currentPeriodEnd: new Date("2027-01-01"),
+			}),
+		]);
+
+		expect(mockResetRecurringCredits).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org_123",
+				newGranted: { ai_tokens: 500_000 },
+			}),
+		);
+		// pro leads ai_tokens (and its unlimited documents); free leads api_calls.
+		const call = mockResetRecurringCredits.mock.calls[0]?.[0] as
+			| { meterKeys: string[] }
+			| undefined;
+		const meterKeys = call?.meterKeys;
+		expect(meterKeys).toContain("ai_tokens");
+		expect(meterKeys).not.toContain("api_calls");
 	});
 });

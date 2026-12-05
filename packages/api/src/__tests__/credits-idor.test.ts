@@ -5,9 +5,10 @@ import type { Context } from "../context";
 import { creditsRouter } from "../modules/credits/router";
 
 vi.mock("@fuutu/db", () => ({
-	getCreditEventsForMeter: vi.fn(),
-	getCreditEventsForOrganization: vi.fn(),
-	getCreditEventsForUser: vi.fn(),
+	getCreditEventsForMeter: vi.fn().mockResolvedValue([]),
+	getCreditEventsForOrganization: vi.fn().mockResolvedValue([]),
+	getCreditEventsForUser: vi.fn().mockResolvedValue([]),
+	getCreditPackageLabels: vi.fn().mockResolvedValue([]),
 	getCreditPackagesForOrganization: vi.fn(),
 	getCreditPackagesForUser: vi.fn(),
 	// ensurePlanCredits runs before the balance read — free owner, no grant due.
@@ -20,7 +21,8 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@fuutu/credits", () => ({
+vi.mock("@fuutu/credits", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/credits")>()),
 	getCreditBalanceSummary: vi.fn(),
 }));
 

@@ -13,7 +13,13 @@ import {
 	getPurchasesCheckedOutByUser,
 	type PurchaseOwner,
 } from "@fuutu/db";
-import { PLANS, type Plan, type PlanId } from "./config";
+import {
+	MANUAL_PROVIDER_ID,
+	PLANS,
+	type Plan,
+	type PlanId,
+	planIdOfManualPrice,
+} from "./config";
 import { getPlanForProductId, getPlanIdForProductId } from "./config.server";
 import {
 	type ActivatedSubscription,
@@ -55,7 +61,13 @@ export function isAddonPlan(planId: PlanId | null | undefined): boolean {
 export function planIdOfPurchase(purchase: {
 	productId: string | null;
 	priceId: string;
+	provider?: string;
 }): PlanId | null {
+	// Manual purchases carry their plan in the price id (`manual:<planId>`);
+	// only a manual row may — a provider product id never maps that way.
+	if (purchase.provider === MANUAL_PROVIDER_ID) {
+		return planIdOfManualPrice(purchase.priceId);
+	}
 	return getPlanIdForProductId(purchase.productId ?? purchase.priceId) ?? null;
 }
 
@@ -90,6 +102,25 @@ export async function getPlanSubscription(owner: PurchaseOwner) {
 	if (!newest || !isAddonPlan(planIdOfPurchase(newest))) return newest;
 	const all = await getActiveSubscriptionsForOwner(owner);
 	return all.find((sub) => !isAddonPlan(planIdOfPurchase(sub))) ?? null;
+}
+
+/**
+ * The plan subscription the customer manages at their payment provider:
+ * like `getPlanSubscription`, but never a plan support assigned by hand
+ * (provider `"manual"`, `manualBilling` module) — that one has no provider
+ * portal, no cancel and no plan change.
+ */
+export async function getProviderPlanSubscription(owner: PurchaseOwner) {
+	const newest = await getPlanSubscription(owner);
+	if (!newest || newest.provider !== MANUAL_PROVIDER_ID) return newest;
+	const all = await getActiveSubscriptionsForOwner(owner);
+	return (
+		all.find(
+			(sub) =>
+				sub.provider !== MANUAL_PROVIDER_ID &&
+				!isAddonPlan(planIdOfPurchase(sub)),
+		) ?? null
+	);
 }
 
 function grantsAccess(

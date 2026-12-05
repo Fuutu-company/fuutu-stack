@@ -133,11 +133,23 @@ export async function grantTopUpCredits(params: {
 /** `CreditEvent.reason` of an operator's manual grant (`grantManualCredits`). */
 export const MANUAL_GRANT_REASON = "manual_grant";
 
+/** Why a manual grant was made — the label in the credit history. */
+export const MANUAL_GRANT_CATEGORIES = [
+	"support",
+	"goodwill",
+	"refund",
+	"promotion",
+	"other",
+] as const;
+
+export type ManualGrantCategory = (typeof MANUAL_GRANT_CATEGORIES)[number];
+
 /**
  * An operator's manual grant (support credit, goodwill): a separate
  * credit package on top of the plan's allowance — plan grants, renewals
  * and resets never replace or zero it. Spent after the recurring
- * allowance; `expiresAt` null = never expires.
+ * allowance, soonest-expiring first; `expiresAt` null = until used.
+ * Returns the package id (revoke it with `revokeManualCredits`).
  */
 export async function grantManualCredits(params: {
 	userId?: string;
@@ -145,6 +157,38 @@ export async function grantManualCredits(params: {
 	meterKey: string;
 	amount: number;
 	expiresAt?: Date | null;
-}): Promise<void> {
-	await grantTopUpCredits({ ...params, reason: MANUAL_GRANT_REASON });
+	/** Default "support". */
+	category?: ManualGrantCategory;
+	/** Shown to the customer in the credit history. */
+	customerNote?: string | null;
+	/** The admin who granted it (ledger metadata). */
+	grantedById?: string;
+}): Promise<string> {
+	const { userId, organizationId, meterKey, amount, expiresAt } =
+		GrantTopUpCreditsSchema.parse(params);
+	if (!getMeter(meterKey)) {
+		throw new Error(`grantManualCredits: unknown meter key "${meterKey}"`);
+	}
+	const packageId = await grantTopUpCreditsTx({
+		userId,
+		organizationId,
+		meterKey,
+		amount,
+		expiresAt,
+		reason: MANUAL_GRANT_REASON,
+		category: params.category ?? "support",
+		customerNote: params.customerNote ?? null,
+		...(params.grantedById && {
+			metadata: { grantedById: params.grantedById },
+		}),
+	});
+	if (!packageId) throw new Error("grantManualCredits: no package created");
+	log.info("granted manual credits", {
+		userId,
+		organizationId,
+		meterKey,
+		amount,
+		expiresAt,
+	});
+	return packageId;
 }

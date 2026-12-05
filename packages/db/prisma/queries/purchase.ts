@@ -6,6 +6,7 @@ import type {
 	PurchaseType,
 } from "../generated/client";
 import { assertSingleOwner } from "./owner";
+import { withSerializationRetry } from "./transaction";
 
 const ACTIVE_STATUSES: PurchaseStatus[] = ["ACTIVE", "TRIALING"];
 
@@ -288,6 +289,61 @@ export const createPurchase = (
 	});
 };
 
+/**
+ * Create a subscription purchase of `provider` unless the owner already
+ * holds a live one of that provider (ACTIVE / TRIALING, or
+ * SCHEDULED_CANCEL before its end) — `null` then. Serializable and
+ * retried on conflict, so two parallel calls never both create one (one
+ * manual plan per owner).
+ */
+export const createExclusiveSubscriptionPurchase = (
+	input: CreatePurchaseInput,
+	now: Date = new Date(),
+): Promise<Purchase | null> => {
+	assertSingleOwner(input);
+	return withSerializationRetry(() =>
+		db.$transaction(
+			async (tx) => {
+				const live = await tx.purchase.count({
+					where: {
+						...(input.organizationId
+							? { organizationId: input.organizationId }
+							: { userId: input.userId }),
+						type: "SUBSCRIPTION",
+						provider: input.provider,
+						OR: [
+							{ status: { in: ["ACTIVE", "TRIALING"] } },
+							{
+								status: "SCHEDULED_CANCEL",
+								currentPeriodEnd: { gt: now },
+							},
+						],
+					},
+				});
+				if (live > 0) return null;
+				return tx.purchase.create({
+					data: {
+						type: input.type,
+						status: input.status,
+						provider: input.provider,
+						priceId: input.priceId,
+						productId: input.productId ?? null,
+						subscriptionId: input.subscriptionId ?? null,
+						customerId: input.customerId ?? null,
+						quantity: input.quantity ?? 1,
+						currentPeriodEnd: input.currentPeriodEnd ?? null,
+						userId: input.userId ?? null,
+						organizationId: input.organizationId ?? null,
+						metadata: input.metadata as Prisma.InputJsonValue,
+						checkoutEventId: input.checkoutEventId ?? null,
+					},
+				});
+			},
+			{ isolationLevel: "Serializable" },
+		),
+	);
+};
+
 export type UpdatePurchaseInput = {
 	id: string;
 	status?: PurchaseStatus;
@@ -337,3 +393,70 @@ export const updatePaymentsCustomerId = (
 			data: { paymentsCustomerId: customerId },
 		})
 		.then(() => undefined);
+
+/** One purchase by id. */
+export const getPurchaseById = (id: string) =>
+	db.purchase.findUnique({ where: { id } });
+
+/** Purchases of an owner stored under one provider id, newest first. */
+export const getPurchasesForOwnerByProvider = (
+	owner: PurchaseOwner,
+	provider: string,
+) =>
+	db.purchase.findMany({
+		where: {
+			provider,
+			...("organizationId" in owner
+				? { organizationId: owner.organizationId }
+				: { userId: owner.userId }),
+		},
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+	});
+
+/**
+ * Timed subscriptions of one provider whose access ends inside
+ * `[from, until)` — e.g. manual plans to remind their owners about.
+ */
+export const getSubscriptionsEndingBetween = (params: {
+	provider: string;
+	from: Date;
+	until: Date;
+}) =>
+	db.purchase.findMany({
+		where: {
+			type: "SUBSCRIPTION",
+			provider: params.provider,
+			status: "SCHEDULED_CANCEL",
+			currentPeriodEnd: { gte: params.from, lt: params.until },
+		},
+		orderBy: { currentPeriodEnd: "asc" },
+	});
+
+/**
+ * Who hears about an owner's billing: the user, or the organization's
+ * members holding the owner or admin role (exact role match — the
+ * Better Auth role string may hold several roles, "admin,owner").
+ */
+export const getBillingNoticeRecipients = async (
+	owner: PurchaseOwner,
+): Promise<{ userId: string; locale: string | null }[]> => {
+	if ("userId" in owner) {
+		const user = await db.user.findUnique({
+			where: { id: owner.userId },
+			select: { id: true, locale: true },
+		});
+		return user ? [{ userId: user.id, locale: user.locale }] : [];
+	}
+	const members = await db.member.findMany({
+		where: { organizationId: owner.organizationId },
+		select: { role: true, user: { select: { id: true, locale: true } } },
+	});
+	return members
+		.filter((m) =>
+			m.role
+				.split(",")
+				.map((r) => r.trim())
+				.some((r) => r === "owner" || r === "admin"),
+		)
+		.map((m) => ({ userId: m.user.id, locale: m.user.locale }));
+};

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { paymentsRouter } from "../modules/payments/router";
 
-vi.mock("@fuutu/payments/plans", () => ({
+vi.mock("@fuutu/payments/plans", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments/plans")>()),
 	buildPricingTiers: vi
 		.fn()
 		.mockReturnValue([
@@ -52,14 +53,23 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 		...actual,
 		PLANS: {
 			...actual.PLANS,
-			pro: new Proxy(actual.PLANS.pro, {
-				get(target, prop, receiver) {
-					if (typeof prop === "string" && prop in proPlanOverrides.current) {
-						return proPlanOverrides.current[prop];
-					}
-					return Reflect.get(target, prop, receiver);
+			// Open to both owner kinds: these tests exercise checkout
+			// mechanics for personal and org checkouts alike — the audience
+			// rule itself is covered in checkout-audience.test.ts.
+			pro: new Proxy(
+				{
+					...actual.PLANS.pro,
+					audience: { purchase: ["user", "organization"] },
 				},
-			}),
+				{
+					get(target, prop, receiver) {
+						if (typeof prop === "string" && prop in proPlanOverrides.current) {
+							return proPlanOverrides.current[prop];
+						}
+						return Reflect.get(target, prop, receiver);
+					},
+				},
+			),
 		},
 	};
 });
@@ -70,6 +80,13 @@ vi.mock("@fuutu/payments", async () => {
 		planIdOfPurchase: () => null,
 		// Same lookup the kit does for a catalog without add-ons.
 		getPlanSubscription: (
+			owner: { userId: string } | { organizationId: string },
+		) =>
+			"organizationId" in owner
+				? db.getActiveSubscriptionForOrganization(owner.organizationId)
+				: db.getActiveSubscriptionForUser(owner.userId),
+		// No manual plans in these fixtures: the same lookup.
+		getProviderPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },
 		) =>
 			"organizationId" in owner

@@ -58,6 +58,43 @@
 					"description": "Top up your API call balance"
 				}
 			}
+		},
+		"members": {
+			"title": "Usage per member",
+			"description": "Credits each member used this period. Caps and shares limit one member; the organization's credits still limit everyone together.",
+			"mode": {
+				"pool": "Shared pool",
+				"perMember": {
+					"block": "Per member",
+					"shared": "Per member, then shared"
+				}
+			},
+			"resets": "Resets {date}",
+			"used": "{used} used",
+			"capBadge": "Cap {cap}",
+			"setCap": "Set cap",
+			"giveMore": "Give more",
+			"capHelp": "Most credits {email} may use per period. Leave empty to remove the cap.",
+			"giveMoreHelp": "{email}'s share for this period. It can only go up and resets with the next period.",
+			"capLabel": "Cap per period",
+			"shareLabel": "Share this period",
+			"invalidAmount": "Enter a whole number of 0 or more.",
+			"shareTooLow": "The share can only go up.",
+			"cancel": "Cancel",
+			"save": "Save",
+			"saved": "Allowance saved",
+			"saveError": "The allowance could not be saved."
+		},
+		"manualGrant": {
+			"granted": "Credits from support · {category}",
+			"revoked": "Credits taken back · {category}",
+			"category": {
+				"support": "Support",
+				"goodwill": "Goodwill",
+				"refund": "Refund",
+				"promotion": "Promotion",
+				"other": "Other"
+			}
 		}
 	}
 }
