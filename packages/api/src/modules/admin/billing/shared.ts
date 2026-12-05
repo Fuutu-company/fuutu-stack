@@ -1,9 +1,13 @@
-import type { getCreditPackageById, PurchaseOwner } from "@fuutu/db";
+import {
+	type getCreditPackageById,
+	getOrganizationMemberRole,
+	type PurchaseOwner,
+} from "@fuutu/db";
 import { ManualBillingError, type ManualPlan } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { loadTargetOrganization } from "../organizations/shared";
-import { adminIdSchema, loadTargetUser } from "../shared";
+import { adminIdSchema, assertNotSelf, loadTargetUser } from "../shared";
 
 /** Exactly one target: a user or an organization. */
 export const ownerSchema = z.union([
@@ -32,6 +36,28 @@ export async function loadTarget(input: {
 	throw new ORPCError("BAD_REQUEST", {
 		message: "Choose a user or an organization",
 	});
+}
+
+/**
+ * No self-dealing: a system admin never assigns plans or credits to their
+ * own account or to an organization they belong to — another admin does.
+ */
+export async function assertNotOwnBilling(
+	actorId: string,
+	owner: PurchaseOwner,
+): Promise<void> {
+	if ("userId" in owner && owner.userId) {
+		assertNotSelf(actorId, owner.userId, "You cannot bill your own account");
+		return;
+	}
+	if ("organizationId" in owner && owner.organizationId) {
+		const role = await getOrganizationMemberRole(owner.organizationId, actorId);
+		if (role !== null) {
+			throw new ORPCError("FORBIDDEN", {
+				message: "You cannot bill an organization you belong to",
+			});
+		}
+	}
 }
 
 /** Map a refused manual billing change to an API error (message is safe). */
