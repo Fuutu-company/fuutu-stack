@@ -72,24 +72,26 @@ export function AppHeader({ actions }: AppHeaderProps) {
 					/>
 				</>
 			)}
-			<Breadcrumb label={t("breadcrumb.ariaLabel")}>
-				<BreadcrumbList className="font-semibold text-sm">
+			{/* One line at any width (QA N13): the crumbs shrink and truncate,
+			    the current page keeps its full name. */}
+			<Breadcrumb label={t("breadcrumb.ariaLabel")} className="min-w-0 flex-1">
+				<BreadcrumbList className="flex-nowrap font-semibold text-sm">
 					{crumbs.map((crumb, index) => {
 						const isLast = index === crumbs.length - 1;
 						return (
 							<React.Fragment key={`crumb-${index}`}>
 								{index > 0 && (
-									<BreadcrumbSeparator className="hidden md:block" />
+									<BreadcrumbSeparator className="hidden shrink-0 md:block" />
 								)}
 								<BreadcrumbItem
-									className={index > 0 ? "hidden md:flex" : undefined}
+									className={`${index > 0 ? "hidden md:flex" : ""} ${isLast ? "shrink-0" : "min-w-0"}`}
 								>
 									{isLast || !crumb.href ? (
-										<BreadcrumbPage>
+										<BreadcrumbPage className={isLast ? undefined : "truncate"}>
 											<BreadcrumbLabel crumbs={crumb} t={t} />
 										</BreadcrumbPage>
 									) : (
-										<BreadcrumbLink asChild>
+										<BreadcrumbLink asChild className="truncate">
 											<Link href={crumb.href}>
 												<BreadcrumbLabel crumbs={crumb} t={t} />
 											</Link>

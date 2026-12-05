@@ -491,6 +491,53 @@ test.describe("organization settings — invite & members", () => {
 	});
 });
 
+// Regression (QA N13): at 768px a deep org route's breadcrumb wrapped onto
+// two lines and rose above the header.
+test("at 768px a long org breadcrumb stays on one line inside the header", async ({
+	page,
+	browser,
+	baseURL,
+	isMobile,
+}) => {
+	test.skip(isMobile, "the header breadcrumb is hidden on phones");
+	const slug = `e2e-crumb-long-${Date.now()}`;
+	const name = "Crumb Labs International Holding and Ventures GmbH";
+	const org = await createThrowawayOrg({
+		browser,
+		baseURL: baseURL ?? new URL(page.url()).origin,
+		admin: page.request,
+		name,
+		slug,
+		joinAsOwner: true,
+	});
+	try {
+		await page.setViewportSize({ width: 768, height: 900 });
+		await page.goto(`/organizations/${slug}/settings/members`);
+		const crumbs = page.getByRole("navigation", { name: /breadcrumb/i });
+		await expect(crumbs.getByText(/members/i)).toBeVisible({
+			timeout: 10_000,
+		});
+		const list = crumbs.getByRole("list");
+		const header = page.locator("header").filter({ has: crumbs });
+		const [listBox, headerBox, itemBox] = await Promise.all([
+			list.boundingBox(),
+			header.boundingBox(),
+			crumbs.getByRole("listitem").first().boundingBox(),
+		]);
+		if (!listBox || !headerBox || !itemBox) throw new Error("no layout");
+		expect(listBox.height, "one line").toBeLessThanOrEqual(itemBox.height + 1);
+		expect(listBox.y).toBeGreaterThanOrEqual(headerBox.y);
+		expect(listBox.y + listBox.height).toBeLessThanOrEqual(
+			headerBox.y + headerBox.height,
+		);
+		expect(listBox.x + listBox.width).toBeLessThanOrEqual(
+			headerBox.x + headerBox.width,
+		);
+	} finally {
+		await org.cleanup();
+	}
+});
+
 test("the org breadcrumb shows the organization's name, not its slug", async ({
 	page,
 	browser,
