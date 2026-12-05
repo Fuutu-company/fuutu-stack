@@ -45,3 +45,22 @@ export function shouldFlashSuccess(
 ): boolean {
 	return wasPending && !pending && succeeded;
 }
+
+/**
+ * How long a skeleton waits before it shows. A load that finishes sooner
+ * never flashes one (matches `--skeleton-delay` in motion.css).
+ */
+export const SKELETON_DELAY_MS = 150;
+
+/**
+ * A skeleton mounting this soon after a visible one left shows at once: route skeleton → the page's own skeleton is one
+ * continuous placeholder, not skeleton → blank → skeleton.
+ */
+export const SKELETON_HANDOFF_MS = 200;
+
+/**
+ * After a skeleton that was on screen leaves, content mounting within this
+ * window fades in (`motion-reveal`). Content that arrives without a visible
+ * skeleton — a cached page — appears without animation.
+ */
+export const REVEAL_WINDOW_MS = 300;

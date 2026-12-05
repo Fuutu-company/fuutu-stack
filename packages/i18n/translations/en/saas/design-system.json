@@ -738,7 +738,7 @@
 					"instant": "Press, hover, focus",
 					"fast": "Exits, small state changes",
 					"base": "Enters, overlays, crossfades",
-					"slow": "Route content",
+					"slow": "Sheets, drawers",
 					"spring": "Tab indicator (soft spring)",
 					"spring-bouncy": "Switch thumb, success check"
 				}
@@ -756,17 +756,18 @@
 				"description": "The active tab pill slides on the soft spring; the switch thumb overshoots a little, like a physical toggle."
 			},
 			"reveal": {
-				"title": "Skeleton, reveal and page transition",
-				"description": "Route skeletons have the page's geometry and fade out with <code>SkeletonExit</code>; content arrives with <code>motion-reveal</code>. <code>PageTransition</code> is opt-in per page."
+				"title": "Skeleton and reveal",
+				"description": "Route skeletons have the page's geometry and show only after 150ms, without an entrance animation. Content that replaces a visible skeleton fades in with <code>motion-reveal</code>; a fast load just swaps. Navigations never animate the shell."
 			},
 			"demos": {
 				"invite": "Invite",
 				"sending": "Sending…",
 				"replay": "Play again",
 				"switch": "Email notifications",
-				"next": "Next page",
+				"next": "Next page (slow)",
+				"nextFast": "Fast load",
 				"pageTitle": "Page {page}",
-				"pageBody": "Arrived with a short rise.",
+				"pageBody": "Faded in after a visible skeleton.",
 				"tabs": {
 					"overview": "Overview",
 					"activity": "Activity",

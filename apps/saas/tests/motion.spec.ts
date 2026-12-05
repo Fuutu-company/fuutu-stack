@@ -154,4 +154,81 @@ test.describe("motion system", () => {
 			});
 		});
 	}
+
+	// Owner feedback (round 2): route transition + skeleton + reveal stacked
+	// up. Navigations must not start a View Transition (it snapshots and
+	// crossfades the whole page, shell included).
+	test("a sidebar navigation swaps the page without a View Transition", async ({
+		page,
+	}) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { __vt: number };
+			w.__vt = 0;
+			const orig = Document.prototype.startViewTransition;
+			if (orig) {
+				Document.prototype.startViewTransition = function (
+					...args: Parameters<typeof orig>
+				) {
+					w.__vt++;
+					return orig.apply(this, args);
+				};
+			}
+		});
+		await page.goto("/dashboard");
+		await expect(page.locator("main h1").first()).toBeVisible({
+			timeout: 10_000,
+		});
+		// The dashboard used to opt into a route transition: leaving it
+		// started one.
+		await page
+			.locator("[data-sidebar='sidebar'] a[href='/notifications']")
+			.click();
+		await page.waitForURL(/\/notifications/);
+		await expect(page.locator("main h1").first()).toBeVisible();
+		expect(
+			await page.evaluate(() => (window as unknown as { __vt: number }).__vt),
+		).toBe(0);
+	});
+
+	test("a skeleton stays hidden for its delay: a fast load never flashes it", async ({
+		page,
+	}) => {
+		await page.goto("/design");
+		const section = page.locator("section#motion");
+		const fast = section.getByRole("button", { name: "Fast load" });
+		await expect(fast).toBeVisible({ timeout: 10_000 });
+		await fast.scrollIntoViewIfNeeded();
+		// Let the page's own loading skeletons settle: a skeleton mounting
+		// right after a visible one left (a handoff) shows at once by design.
+		await page.waitForTimeout(500);
+		// Watch every skeleton the demo mounts, every frame, until it settles.
+		const seen = await fast.evaluate(async (button: HTMLElement) => {
+			const box = button.closest("div.space-y-3");
+			let mounted = 0;
+			let shown = 0;
+			button.click();
+			const start = performance.now();
+			await new Promise<void>((done) => {
+				const frame = () => {
+					const sk = box?.querySelector("[data-slot='skeleton']");
+					if (sk) {
+						mounted++;
+						if (getComputedStyle(sk).visibility === "visible") shown++;
+					}
+					if (performance.now() - start < 600) requestAnimationFrame(frame);
+					else done();
+				};
+				requestAnimationFrame(frame);
+			});
+			return { mounted, shown };
+		});
+		expect(seen.mounted).toBeGreaterThan(0);
+		expect(seen.shown).toBe(0);
+
+		// A slow load shows the skeleton after the delay.
+		await section.getByRole("button", { name: "Next page (slow)" }).click();
+		await expect(
+			section.locator("[data-slot='skeleton']").first(),
+		).toBeVisible();
+	});
 });

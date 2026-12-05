@@ -738,7 +738,7 @@
 					"instant": "Drücken, Hover, Fokus",
 					"fast": "Ausblenden, kleine Zustandswechsel",
 					"base": "Einblenden, Overlays, Überblendungen",
-					"slow": "Seiteninhalt",
+					"slow": "Sheets, Drawer",
 					"spring": "Tab-Indikator (weiche Feder)",
 					"spring-bouncy": "Schalterknopf, Erfolgshaken"
 				}
@@ -756,17 +756,18 @@
 				"description": "Die aktive Tab-Pille gleitet auf der weichen Feder; der Schalterknopf schwingt leicht über, wie ein echter Schalter."
 			},
 			"reveal": {
-				"title": "Skeleton, Einblenden und Seitenübergang",
-				"description": "Routen-Skeletons haben die Geometrie der Seite und blenden mit <code>SkeletonExit</code> aus; Inhalt kommt mit <code>motion-reveal</code>. <code>PageTransition</code> ist pro Seite opt-in."
+				"title": "Skeleton und Einblenden",
+				"description": "Routen-Skeletons haben die Geometrie der Seite und erscheinen erst nach 150 ms, ohne eigene Einblendung. Inhalt, der ein sichtbares Skeleton ersetzt, blendet mit <code>motion-reveal</code> kurz ein; ein schneller Load wechselt einfach. Navigationen animieren die App-Hülle nie."
 			},
 			"demos": {
 				"invite": "Einladen",
 				"sending": "Wird gesendet…",
 				"replay": "Nochmal abspielen",
 				"switch": "E-Mail-Benachrichtigungen",
-				"next": "Nächste Seite",
+				"next": "Nächste Seite (langsam)",
+				"nextFast": "Schneller Load",
 				"pageTitle": "Seite {page}",
-				"pageBody": "Mit kurzem Aufsteigen angekommen.",
+				"pageBody": "Nach sichtbarem Skeleton eingeblendet.",
 				"tabs": {
 					"overview": "Übersicht",
 					"activity": "Aktivität",

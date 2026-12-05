@@ -82,13 +82,11 @@ describe("motion tokens (motion.css)", () => {
 		}
 	});
 
-	it("turns route transitions off for reduced motion and data-motion=off", () => {
-		expect(MOTION_CSS).toMatch(
-			/prefers-reduced-motion: reduce\)\s*\{\s*::view-transition-old\(\*\)/,
-		);
-		expect(MOTION_CSS).toContain(
-			':root[data-motion="off"]::view-transition-old(*)',
-		);
+	it("has no route transitions to turn off: navigations swap, the shell stays put", () => {
+		// Route View Transitions were removed (owner feedback: transition +
+		// skeleton + reveal stacked up). skeleton-presence.test.ts covers the
+		// delayed skeleton and the conditional reveal.
+		expect(MOTION_CSS).not.toMatch(/::view-transition/);
 	});
 
 	it("never animates with a raw duration", () => {

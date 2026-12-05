@@ -1,4 +1,4 @@
-import { Card, CardContent, Skeleton, SkeletonExit } from "@fuutu/ui";
+import { Card, CardContent, Skeleton } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
 import type { ReactNode } from "react";
 
@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
  * content moves nothing. A route's `loading.tsx` and its client component's
  * pending branch render the same parts: one skeleton, one swap, no
  * "skeleton → Loading… → content" double jump. The content then arrives
- * with `motion-reveal` (DESIGN.md §Motion).
+ * with `motion-reveal` (DESIGN.md §Motion). `Skeleton` itself waits 150ms
+ * before it shows, so a fast navigation never flashes one.
  */
 
 const WIDTHS = {
@@ -18,11 +19,7 @@ const WIDTHS = {
 	full: "",
 } as const;
 
-/**
- * A route's `loading.tsx` body: the page's width and vertical rhythm, and
- * `SkeletonExit`, so the skeleton fades out as the page arrives during a
- * navigation (reduced motion: instant).
- */
+/** A route's `loading.tsx` body: the page's width and vertical rhythm. */
 export function RouteSkeleton({
 	width = "4xl",
 	className,
@@ -38,9 +35,7 @@ export function RouteSkeleton({
 			data-testid="route-skeleton"
 			className={cn("mx-auto w-full", WIDTHS[width])}
 		>
-			<SkeletonExit>
-				<div className={cn("space-y-6", className)}>{children}</div>
-			</SkeletonExit>
+			<div className={cn("space-y-6", className)}>{children}</div>
 		</div>
 	);
 }

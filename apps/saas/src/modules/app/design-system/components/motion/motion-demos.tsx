@@ -4,9 +4,7 @@ import {
 	Button,
 	Card,
 	Label,
-	PageTransition,
 	Skeleton,
-	SkeletonExit,
 	SuccessCheck,
 	Switch,
 	Tabs,
@@ -23,10 +21,12 @@ import {
 import { cn } from "@fuutu/utils/cn";
 import { Mail } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { startTransition, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 /** A fake request, long enough to see the pending state. */
 const FAKE_LATENCY_MS = 900;
+/** Faster than the skeleton delay: no skeleton, no animation. */
+const FAST_LATENCY_MS = 60;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Duration tokens as the browser resolves them right now (0 under reduced motion). */
@@ -187,45 +187,55 @@ export function TabsSwitchDemo() {
 }
 
 /**
- * Skeleton → content, and an opt-in page transition: inside a React
- * transition the skeleton leaves (`SkeletonExit`) and the next "page"
- * rises in (`PageTransition`), as a route does.
+ * Skeleton → content, as a route loads: the skeleton waits 150ms before it
+ * shows (a fast load never flashes it), and content that replaces a
+ * visible skeleton fades in briefly (`motion-reveal`). A fast load just
+ * swaps.
  */
 export function RevealDemo() {
 	const t = useTranslations("designSystem.motion.demos");
 	const [page, setPage] = useState(1);
 	const [loading, setLoading] = useState(false);
-	const next = async () => {
-		startTransition(() => setLoading(true));
-		await wait(FAKE_LATENCY_MS);
-		startTransition(() => {
-			setPage((p) => p + 1);
-			setLoading(false);
-		});
+	const next = async (latency: number) => {
+		setLoading(true);
+		await wait(latency);
+		setPage((p) => p + 1);
+		setLoading(false);
 	};
 	return (
 		<div className="space-y-3">
 			<div className="h-24 max-w-sm">
 				{loading ? (
-					<SkeletonExit>
-						<div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/5">
-							<Skeleton className="h-4 w-28" />
-							<Skeleton className="h-3 w-full" />
-							<Skeleton className="h-3 w-1/2" />
-						</div>
-					</SkeletonExit>
+					<div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/5">
+						<Skeleton className="h-4 w-28" />
+						<Skeleton className="h-3 w-full" />
+						<Skeleton className="h-3 w-1/2" />
+					</div>
 				) : (
-					<PageTransition key={page}>
-						<Card className="motion-reveal gap-1 p-4">
-							<p className="font-bold text-sm">{t("pageTitle", { page })}</p>
-							<p className="text-muted-foreground text-xs">{t("pageBody")}</p>
-						</Card>
-					</PageTransition>
+					<Card key={page} className="motion-reveal gap-1 p-4">
+						<p className="font-bold text-sm">{t("pageTitle", { page })}</p>
+						<p className="text-muted-foreground text-xs">{t("pageBody")}</p>
+					</Card>
 				)}
 			</div>
-			<Button size="sm" variant="outline" onClick={next} disabled={loading}>
-				{t("next")}
-			</Button>
+			<div className="flex gap-2">
+				<Button
+					size="sm"
+					variant="outline"
+					onClick={() => next(FAKE_LATENCY_MS)}
+					disabled={loading}
+				>
+					{t("next")}
+				</Button>
+				<Button
+					size="sm"
+					variant="ghost"
+					onClick={() => next(FAST_LATENCY_MS)}
+					disabled={loading}
+				>
+					{t("nextFast")}
+				</Button>
+			</div>
 		</div>
 	);
 }

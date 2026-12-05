@@ -77,9 +77,11 @@ export function DashboardOverview({
 				description={
 					description ??
 					(overview.isError ? null : (
+						// Inline (inside the header's <p>), so not a <Skeleton> div —
+						// same delayed appearance via `motion-skeleton`.
 						<span
 							aria-hidden="true"
-							className="inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle"
+							className="motion-skeleton inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle motion-reduce:animate-none"
 						/>
 					))
 				}

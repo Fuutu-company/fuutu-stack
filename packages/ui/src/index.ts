@@ -27,7 +27,6 @@ export * from "./components/logo-rail";
 export * from "./components/media-frame";
 export * from "./components/mesh-gradient";
 export * from "./components/page-header";
-export * from "./components/page-transition";
 export * from "./components/pricing";
 export * from "./components/progress";
 export * from "./components/radio-group";

@@ -2,8 +2,8 @@
  * Fuutu Stack — motion.css (@fuutu/ui)
  *
  * One motion system for every app: duration and easing tokens, the
- * keyframes the components use, and the View Transition classes for
- * opt-in route transitions. Import it once per app after `tw-animate-css`:
+ * keyframes the components use, and the skeleton → content handoff.
+ * Import it once per app after `tw-animate-css`:
  *
  *   @import "@fuutu/ui/motion.css";
  *
@@ -94,7 +94,7 @@
 	--duration-instant: 100ms; /* press, hover, focus: feedback < 100ms */
 	--duration-fast: 150ms; /* exits, small state changes */
 	--duration-base: 220ms; /* enters, overlays, crossfades */
-	--duration-slow: 320ms; /* route content, larger surfaces */
+	--duration-slow: 320ms; /* larger surfaces: sheets, drawers */
 	--duration-spring: 380ms; /* pairs with --ease-spring */
 	--duration-spring-bouncy: 480ms; /* pairs with --ease-spring-bouncy */
 }
@@ -154,11 +154,12 @@
 
 /* ── Utilities ─────────────────────────────────────────────────────── */
 
-/* Content replacing its skeleton: a short fade and a 6px rise, so the
- * swap reads as "arrived", not "popped". The skeleton has the content's
- * geometry, so nothing below moves (CLS 0). */
+/* Content replacing a visible skeleton: a short fade (≤150ms, no rise) —
+ * 0ms unless a skeleton just left (see "Loading" below). The skeleton has
+ * the content's geometry, so nothing moves (CLS 0). */
 @utility motion-reveal {
-	animation: motion-rise-in var(--duration-base) var(--ease-enter) both;
+	animation: motion-fade-in var(--motion-reveal-duration) var(--ease-standard)
+		both;
 }
 
 @utility motion-fade {
@@ -176,38 +177,35 @@
 		calc(var(--duration-fast) / 2) forwards;
 }
 
-/* ── Route transitions (opt-in: <PageTransition>, <SkeletonExit>) ──── */
+/* ── Loading: skeleton → content ──────────────────────────────────── */
 
-/* Clicks during a transition reach the live page, not the snapshot. */
-::view-transition {
-	pointer-events: none;
+/* A skeleton waits before it shows, then appears in one step (no fade):
+ * a fast load never flashes one (it holds its space while hidden). `Skeleton` sets `data-instant` when it
+ * takes over from another skeleton. Not zeroed by reduced motion — it is a
+ * delay, not movement. Route changes do not animate (no View Transitions):
+ * the shell stays put, the content area swaps. */
+:root {
+	--skeleton-delay: 150ms;
+	--motion-reveal-duration: 0ms;
 }
-
-/* Page content: old fades out fast, new rises in after it. */
-::view-transition-old(.motion-page) {
-	animation: motion-fade-out var(--duration-fast) var(--ease-exit) both;
-}
-::view-transition-new(.motion-page) {
-	animation: motion-rise-in var(--duration-base) var(--ease-enter)
-		var(--duration-fast) both;
-}
-
-/* A route skeleton leaving when its page arrives. */
-::view-transition-old(.motion-skeleton) {
-	animation: motion-fade-out var(--duration-fast) var(--ease-exit) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	::view-transition-old(*),
-	::view-transition-new(*),
-	::view-transition-group(*) {
-		animation-duration: 0s !important;
-		animation-delay: 0s !important;
+@utility motion-skeleton {
+	/* visibility, not opacity: the pulse animates opacity, and a running
+	 * animation blocks transitions on the same property. Layout is kept. */
+	transition-property: visibility;
+	transition-duration: 0s;
+	transition-delay: var(--skeleton-delay);
+	@starting-style {
+		visibility: hidden;
+	}
+	&[data-instant] {
+		transition: none;
 	}
 }
-:root[data-motion="off"]::view-transition-old(*),
-:root[data-motion="off"]::view-transition-new(*),
-:root[data-motion="off"]::view-transition-group(*) {
-	animation-duration: 0s !important;
-	animation-delay: 0s !important;
+
+/* Content that replaces a skeleton which was on screen fades in briefly;
+ * `Skeleton` sets `data-motion-reveal` on <html> for that short window.
+ * Everything else — a cached page, data that was already there — appears
+ * at once. */
+:root[data-motion-reveal] {
+	--motion-reveal-duration: var(--duration-fast);
 }
