@@ -38,6 +38,18 @@ const demoPlanInCatalog = new RegExp(`^\\t${DEMO_PLAN_ID}:\\s*\\{`, "m").test(
 	plansBlock,
 );
 
+/** `CREDITS.<DEMO_PLAN_ID>.<meter>` when it is a number, else undefined. */
+function demoPlanCredits(meter: string): number | undefined {
+	return toNumber(
+		payments.match(
+			new RegExp(
+				`export const CREDITS[^=]*=\\s*\\{[\\s\\S]*?\\b${DEMO_PLAN_ID}:\\s*\\{[^}]*?\\b${meter}:\\s*([\\d_]+)`,
+			),
+		)?.[1],
+	);
+}
+const demoApiCalls = demoPlanCredits("api_calls");
+
 /** `PLANS.<DEMO_PLAN_ID>.priceIdEnvVars.month` from the payments config. */
 function demoPlanEnvVar(): string | undefined {
 	const at = plansBlock.search(new RegExp(`^\\t${DEMO_PLAN_ID}:\\s*\\{`, "m"));
@@ -78,6 +90,33 @@ describe("seed demo data guard", () => {
 			expect(toNumber(granted)).toBe(toNumber(credits));
 			expect(seed).toMatch(/recurringGranted:\s*DEMO_AI_TOKENS_GRANTED/);
 		});
+
+		// QA B31: Acme (Pro) showed "API Calls 0 of 0" — its subscription's
+		// credits come from webhooks, which never run for seed data, and the
+		// seed granted ai_tokens only.
+		it.skipIf(demoApiCalls === undefined)(
+			"seeded api_calls grant equals CREDITS.<demo plan>.api_calls, gated like ai_tokens",
+			() => {
+				const granted = seed.match(
+					/const DEMO_API_CALLS_GRANTED\s*=\s*([\d_]+)/,
+				)?.[1];
+				expect(
+					granted,
+					"DEMO_API_CALLS_GRANTED not found in seed",
+				).toBeDefined();
+				expect(toNumber(granted)).toBe(demoApiCalls);
+
+				const at = seed.indexOf("recurringGranted: DEMO_API_CALLS_GRANTED");
+				expect(at, "api_calls balance not seeded").toBeGreaterThan(-1);
+				const before = seed.slice(0, at);
+				const guard = before.slice(before.lastIndexOf("if ("));
+				const condition = /^if \(([^)]*)\)\s*\{/.exec(guard)?.[1] ?? "";
+				// Only while Acme is on the demo plan, never over a real balance.
+				expect(condition).toMatch(/\bacmeOnPro\b/);
+				expect(condition).toMatch(/!\s*apiCallsBalance\b/);
+				expect(guard).toMatch(/meterKey:\s*"api_calls"/);
+			},
+		);
 
 		it("Acme's seeded purchase uses the demo plan's price id the app resolves plans from", () => {
 			const envVar = demoPlanEnvVar();
@@ -147,7 +186,8 @@ describe("seed demo data guard", () => {
 				seed.indexOf("\n\t}\n", grantAt),
 			);
 			expect(block).toMatch(/db\.creditEvent\.createMany/);
-			expect(seed.match(/db\.creditBalance\.create\(/g)).toHaveLength(1);
+			// ai_tokens (here) and api_calls (guard checked in its own test).
+			expect(seed.match(/db\.creditBalance\.create\(/g)).toHaveLength(2);
 			expect(seed.match(/db\.creditEvent\.createMany/g)).toHaveLength(1);
 		});
 	});

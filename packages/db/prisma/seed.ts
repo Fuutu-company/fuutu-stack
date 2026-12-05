@@ -55,6 +55,10 @@ const DEMO_PLAN_ID = "pro";
 // = CREDITS.pro.ai_tokens (@fuutu/payments/config) — the seed cannot import
 // payments; seed-demo-data-guard keeps the two aligned.
 const DEMO_AI_TOKENS_GRANTED = 500_000;
+// = CREDITS.pro.api_calls — Acme's purchase is a provider subscription whose
+// credits only its webhooks grant (never for seed data), so every counted
+// meter of the plan is seeded; seed-demo-data-guard keeps it aligned.
+const DEMO_API_CALLS_GRANTED = 50_000;
 const DAY_MS = 1000 * 60 * 60 * 24;
 // = BILLING_CURRENCY (@fuutu/payments/config) — kit default or the app's
 // `appSeedConfig.invoiceCurrency`; seed-currency-guard keeps them aligned.
@@ -402,6 +406,25 @@ async function main() {
 				})),
 			}),
 		]);
+	}
+
+	// The plan's API-call allowance, same rules as the AI tokens above —
+	// without it Acme on Pro showed "API Calls 0 of 0". Checked on its own,
+	// so databases seeded before it get the balance on the next seed run.
+	const apiCallsBalance = await db.creditBalance.findFirst({
+		where: { organizationId: acme.id, meterKey: "api_calls" },
+		select: { id: true },
+	});
+	if (acmeOnPro && !apiCallsBalance) {
+		await db.creditBalance.create({
+			data: {
+				organizationId: acme.id,
+				meterKey: "api_calls",
+				recurringGranted: DEMO_API_CALLS_GRANTED,
+				recurringConsumed: 0,
+				recurringPeriodEnd: new Date(seedStart + 18 * DAY_MS),
+			},
+		});
 	}
 
 	// Sample purchase — pretend the org bought the "pro" plan (see proPriceId).
