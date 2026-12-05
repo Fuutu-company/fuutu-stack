@@ -565,7 +565,9 @@ describe("webhook mutations: admin tier, session only", () => {
 		},
 	);
 
-	it("lets a member list the org's webhooks", async () => {
+	it("keeps a member out of the org's webhooks and their deliveries", async () => {
+		// Endpoint URLs and delivery logs are org integration secrets —
+		// admins and owners only (WEBHOOK.VIEW left the member tier).
 		vi.mocked(listWebhooks).mockResolvedValue([] as never);
 		vi.mocked(countWebhooks).mockResolvedValue(0);
 		await expect(
@@ -574,6 +576,7 @@ describe("webhook mutations: admin tier, session only", () => {
 				{ organizationId: "org-1" },
 				{ context: memberContext },
 			),
-		).resolves.toMatchObject({ items: [] });
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(listWebhooks).not.toHaveBeenCalled();
 	});
 });

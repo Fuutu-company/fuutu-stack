@@ -214,9 +214,12 @@ describe("ORG_POLICY", () => {
 		);
 	});
 	// A webhook keeps receiving org events after its creator leaves —
-	// members see them, admins and owners manage them.
-	it("member can view webhooks but not create, update or delete them", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.VIEW)).toBe(true);
+	// admins and owners see and manage them; members see none (endpoint
+	// URLs and delivery logs are the org's integration secrets).
+	it("member cannot view, create, update or delete webhooks", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.VIEW)).toBe(
+			false,
+		);
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.CREATE)).toBe(
 			false,
 		);
@@ -229,6 +232,7 @@ describe("ORG_POLICY", () => {
 	});
 	it("admin and owner manage webhooks", () => {
 		for (const role of ["admin", "owner"] as const) {
+			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.VIEW)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.CREATE)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.UPDATE)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.DELETE)).toBe(true);
@@ -258,8 +262,15 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	it("member can view payments", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.PAYMENT.VIEW)).toBe(true);
+	it("member cannot view the org's payments (plan, invoices)", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.PAYMENT.VIEW)).toBe(
+			false,
+		);
+	});
+	it("admin and owner view the org's payments", () => {
+		for (const role of ["admin", "owner"] as const) {
+			expect(hasOrgPermission(ac, role, PERMISSIONS.PAYMENT.VIEW)).toBe(true);
+		}
 	});
 	it("member cannot update organization (admin-only)", () => {
 		expect(

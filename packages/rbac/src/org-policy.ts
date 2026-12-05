@@ -13,8 +13,8 @@ import { crud, PERMISSIONS } from "./permissions";
  * for resources that exist in both scopes. The admin/owner tiers add management, not
  * more resource access.
  *
- * - member: full CRUD on org resources (chat, storage, crm) + view/create/update api-key + view webhook/credit/activity/payment
- * - admin:  everything member has + create/update/delete webhooks, revoke/delete any org api-key, manage members, update org, manage billing (checkout, portal, cancel), manage member credit caps/shares
+ * - member: full CRUD on org resources (chat, storage, crm) + view/create/update api-key + view credit/activity
+ * - admin:  everything member has + view/create/update/delete webhooks, view payments, revoke/delete any org api-key, manage members, update org, manage billing (checkout, portal, cancel), manage member credit caps/shares
  * - admin also sees every org settings section (`PERMISSIONS.ORG_SETTINGS.*`)
  * - owner:  everything admin has + delete org
  *
@@ -34,11 +34,11 @@ export const ORG_POLICY: OrgAccessPolicy = Object.freeze({
 		// and deletes need ORGANIZATION.UPDATE.
 		...crud("storage"),
 		...crud("crm"),
-		// View-only resources
-		PERMISSIONS.WEBHOOK.VIEW,
+		// View-only resources. Webhooks and the org's payments (plan,
+		// invoices) are admin-tier: members manage neither, and endpoint
+		// URLs, delivery logs and invoices are not theirs to read.
 		PERMISSIONS.CREDIT.VIEW,
 		PERMISSIONS.ACTIVITY.VIEW,
-		PERMISSIONS.PAYMENT.VIEW,
 		// Organization — view only (update/delete gated by admin/owner below)
 		PERMISSIONS.ORGANIZATION.VIEW,
 	]),
@@ -46,6 +46,7 @@ export const ORG_POLICY: OrgAccessPolicy = Object.freeze({
 		// Revoke/delete any org API key, an admin's included
 		PERMISSIONS.API_KEY.DELETE,
 		// Webhooks keep receiving org events after their creator leaves
+		PERMISSIONS.WEBHOOK.VIEW,
 		PERMISSIONS.WEBHOOK.CREATE,
 		PERMISSIONS.WEBHOOK.UPDATE,
 		PERMISSIONS.WEBHOOK.DELETE,
@@ -53,7 +54,9 @@ export const ORG_POLICY: OrgAccessPolicy = Object.freeze({
 		PERMISSIONS.ORGANIZATION.UPDATE,
 		PERMISSIONS.INVITE_MEMBER,
 		PERMISSIONS.REMOVE_MEMBER,
-		// Payment management (checkouts, billing portal, cancel subscription)
+		// The org's plan and invoices, and payment management (checkouts,
+		// billing portal, cancel subscription)
+		PERMISSIONS.PAYMENT.VIEW,
 		PERMISSIONS.PAYMENT.CREATE,
 		PERMISSIONS.PAYMENT.UPDATE,
 		// Org audit log is sensitive — admin-only within the org
