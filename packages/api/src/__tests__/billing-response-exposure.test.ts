@@ -184,6 +184,9 @@ describe("credits.packages — explicit view", () => {
 				expiresAt: null,
 				purchaseId: "pur-9",
 				priority: 10,
+				category: "support",
+				customerNote: "Sorry for the outage",
+				revokedAt: null,
 				createdAt: new Date("2026-12-01T00:00:00Z"),
 				updatedAt: new Date("2026-12-01T00:00:00Z"),
 			},
@@ -196,6 +199,10 @@ describe("credits.packages — explicit view", () => {
 				amount: 500,
 				consumed: 120,
 				expiresAt: null,
+				// Manual grants: why and the note meant for the customer.
+				category: "support",
+				customerNote: "Sorry for the outage",
+				revokedAt: null,
 				createdAt: new Date("2026-12-01T00:00:00Z"),
 			},
 		]);

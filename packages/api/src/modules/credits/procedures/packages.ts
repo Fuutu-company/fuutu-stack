@@ -19,6 +19,9 @@ const toPackageView = (pkg: CreditPackageRow) => ({
 	amount: pkg.amount,
 	consumed: pkg.consumed,
 	expiresAt: pkg.expiresAt,
+	category: pkg.category,
+	customerNote: pkg.customerNote,
+	revokedAt: pkg.revokedAt,
 	createdAt: pkg.createdAt,
 });
 
