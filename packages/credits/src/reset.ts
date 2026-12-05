@@ -14,6 +14,7 @@ export const ResetRecurringCreditsSchema = ownerXorCheck(
 		newGranted: z
 			.record(z.string(), z.number().int().nonnegative().max(2_147_483_647))
 			.optional(),
+		meterKeys: z.array(z.string().min(1)).optional(),
 	}),
 );
 
@@ -30,8 +31,14 @@ export async function resetRecurringCredits(params: {
 	organizationId?: string;
 	newPeriodEnd: Date;
 	newGranted?: Record<string, number>; // meterKey -> new amount (if plan changed)
+	/**
+	 * Reset only these meters (default: every meter of the owner) — the
+	 * ones the renewing subscription leads when the owner holds several
+	 * plans.
+	 */
+	meterKeys?: string[];
 }): Promise<void> {
-	const { userId, organizationId, newPeriodEnd, newGranted } =
+	const { userId, organizationId, newPeriodEnd, newGranted, meterKeys } =
 		ResetRecurringCreditsSchema.parse(params);
 
 	for (const meterKey of Object.keys(newGranted ?? {})) {
@@ -45,6 +52,7 @@ export async function resetRecurringCredits(params: {
 		organizationId,
 		newPeriodEnd,
 		newGranted,
+		...(meterKeys && { meterKeys }),
 	});
 
 	for (const balance of balances) {

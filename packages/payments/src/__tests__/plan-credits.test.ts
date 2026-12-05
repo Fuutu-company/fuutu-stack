@@ -29,6 +29,11 @@ vi.mock("../billing-policy", () => ({
 	planIdOfPurchase: (p: { planId?: string }) => p.planId ?? null,
 	isAddonPlan: (planId: string | null) => planId === "seats_addon",
 }));
+// Env-backed product mapping is not needed: purchases carry planId above.
+vi.mock("../config.server", () => ({
+	getOneTimePlanPriceIds: () => [],
+	getPlanIdForProductId: () => undefined,
+}));
 vi.mock("../entitlements", () => ({
 	getUserEntitlement: mocks.getUserEntitlement,
 	getOrgEntitlement: mocks.getOrgEntitlement,
@@ -112,6 +117,7 @@ describe("ensurePlanCredits — free owners", () => {
 			planId: "free",
 			unlimitedMeters: [],
 			managedBySubscription: false,
+			overageEligible: false,
 			granted: ["ai_tokens", "api_calls"],
 			capped: [],
 		});
@@ -217,6 +223,16 @@ describe("ensurePlanCredits — subscription owners", () => {
 		},
 	);
 
+	it("a live subscription of an unknown product still owns the credits (no free grant, overage allowed)", async () => {
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
+			sub("ACTIVE", { planId: undefined }),
+		]);
+		const state = await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		expect(state.managedBySubscription).toBe(true);
+		expect(state.overageEligible).toBe(true);
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+	});
+
 	it("an add-on subscription alone does not manage plan credits", async () => {
 		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
 			sub("ACTIVE", { planId: "seats_addon" }),
@@ -292,7 +308,7 @@ describe("ensureCreditsBeforeConsume", () => {
 	it("works on the consumed meter only and tells whether it is unlimited", async () => {
 		expect(
 			await ensureCreditsBeforeConsume({ userId: "u-1" }, "ai_tokens"),
-		).toEqual({ unlimited: false, planId: "free" });
+		).toEqual({ unlimited: false, planId: "free", overageEligible: false });
 		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(1);
 
 		setFreeCredits({ ai_tokens: "unlimited" });
@@ -344,5 +360,111 @@ describe("planPeriodEnd", () => {
 		expect(planPeriodEnd("ai_tokens", NOW)).toEqual(
 			new Date("2027-01-04T10:00:00Z"),
 		);
+	});
+});
+
+describe("ensurePlanCredits — several plans: max per meter, granted once by its leader", () => {
+	const kitPro = structuredClone(CREDITS.pro);
+	afterEach(() => {
+		CREDITS.pro = kitPro;
+	});
+
+	const source = (
+		kind: string,
+		planId: string,
+		extra: Record<string, unknown> = {},
+	) => ({ kind, planId, tier: planId, ...extra });
+
+	it("a manual (lazy) plan above the free baseline is granted lazily at its amount", async () => {
+		CREDITS.pro = { ai_tokens: 500_000 };
+		mocks.getUserEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [
+				source("manual", "pro", { purchaseId: "p-man", status: "ACTIVE" }),
+				source("free", "free"),
+			],
+		});
+		const state = await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(1);
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				meterKey: "ai_tokens",
+				amount: 500_000,
+				metadata: { planId: "pro" },
+			}),
+		);
+		expect(state.overageEligible).toBe(false);
+	});
+
+	it("a meter a provider subscription leads stays with its webhooks (no lazy grant)", async () => {
+		CREDITS.pro = { ai_tokens: 500_000 };
+		const live = sub("ACTIVE", { id: "p-pro" });
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([live]);
+		mocks.getUserEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [
+				source("provider", "pro", { purchaseId: "p-pro", status: "ACTIVE" }),
+				source("free", "free"),
+			],
+		});
+		const state = await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+		expect(state.overageEligible).toBe(true);
+	});
+
+	it("the free baseline leads a meter the paid plan grants less of — merged, not the paid plan's value", async () => {
+		CREDITS.pro = { ai_tokens: 500_000, api_calls: 100 };
+		setFreeCredits({ ai_tokens: 10_000, api_calls: 1_000 });
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
+			sub("ACTIVE", { id: "p-pro" }),
+		]);
+		mocks.getUserEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [
+				source("provider", "pro", { purchaseId: "p-pro", status: "ACTIVE" }),
+				source("free", "free"),
+			],
+		});
+		await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		// ai_tokens: pro leads (webhooks). api_calls: free's 1,000 > pro's 100.
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledTimes(1);
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ meterKey: "api_calls", amount: 1_000 }),
+		);
+	});
+
+	it("any held plan with an unlimited meter makes it unlimited", async () => {
+		CREDITS.pro = { ai_tokens: "unlimited" };
+		mocks.getUserEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [source("manual", "pro"), source("free", "free")],
+		});
+		const state = await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(state.unlimitedMeters).toEqual(["ai_tokens"]);
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("a trialing provider plan is not overage-eligible", async () => {
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([
+			sub("TRIALING", { id: "p-pro" }),
+		]);
+		mocks.getUserEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [
+				source("provider", "pro", { purchaseId: "p-pro", status: "TRIALING" }),
+				source("free", "free"),
+			],
+		});
+		const state = await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		expect(state.overageEligible).toBe(false);
 	});
 });

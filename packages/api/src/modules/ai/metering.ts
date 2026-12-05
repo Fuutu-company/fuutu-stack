@@ -1,9 +1,6 @@
 import { checkCredits, consumeCredits, getMeter } from "@fuutu/credits";
 import { createLogger } from "@fuutu/logs";
-import {
-	ensureCreditsBeforeConsume,
-	getPlanSubscription,
-} from "@fuutu/payments";
+import { ensureCreditsBeforeConsume } from "@fuutu/payments";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { ORPCError } from "@orpc/server";
 
@@ -42,16 +39,6 @@ export type AiSpend = {
 };
 
 /**
- * Overage on the AI meter needs an active paid plan subscription of the
- * paying owner: the free plan and trials stop at their balance.
- */
-async function ownerMayOverage(owner: AiCreditOwner): Promise<boolean> {
-	if (getMeter(AI_TOKENS_METER)?.allowOverage !== true) return false;
-	const subscription = await getPlanSubscription(owner);
-	return subscription !== null && subscription.status !== "TRIALING";
-}
-
-/**
  * Throws `PAYMENT_REQUIRED` (402, data `{ meterKey }`) when the owner cannot
  * spend `promptTokens` on the AI meter. A meter with `allowOverage` (the
  * kit's `ai_tokens`) lets an owner with an active paid plan go past the
@@ -65,12 +52,16 @@ export async function assertAiCredits(
 	promptTokens: number,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
-	const { unlimited } = await ensureCreditsBeforeConsume(
+	const { unlimited, overageEligible } = await ensureCreditsBeforeConsume(
 		owner,
 		AI_TOKENS_METER,
 	);
 	if (unlimited) return { allowOverage: false, unlimited: true };
-	const allowOverage = await ownerMayOverage(owner);
+	// Overage needs an access-granting, non-trial paid provider plan of the
+	// paying owner (any of its plans): free plans and trials stop at their
+	// balance.
+	const allowOverage =
+		overageEligible && getMeter(AI_TOKENS_METER)?.allowOverage === true;
 	const { allowed } = await checkCredits({
 		...ownerParams(owner),
 		meterKey: AI_TOKENS_METER,

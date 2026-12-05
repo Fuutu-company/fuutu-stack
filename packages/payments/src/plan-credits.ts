@@ -10,6 +10,10 @@
  * or a balance read, on a rolling period (`now` → +1 month, or +1 year for
  * a `resetOn: "year"` meter).
  *
+ * An owner holding several plans gets, per meter, the most generous grant
+ * of them — once, from the leading plan (`./credit-sources`), never the
+ * sum. Meters a provider subscription leads stay with its webhooks.
+ *
  * Owners with a live subscription (incl. dunning: PAST_DUE, PAUSED) are
  * never treated as free. Their ended balance self-heals to the
  * subscription's current period when the provider row already shows it.
@@ -33,18 +37,19 @@ import { getMeter } from "@fuutu/credits/meters";
 import {
 	ensurePlanRecurringCreditsTx,
 	getCreditBalance,
-	getCreditManagingSubscriptionsForOwner,
 	getOrganizationOwnerUserId,
 	type PurchaseOwner,
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
+import { LIMITS, PLANS, type PlanId, paymentsConfig } from "./config";
 import {
-	getPlanSubscription,
-	isAddonPlan,
-	planIdOfPurchase,
-} from "./billing-policy";
-import { CREDITS, LIMITS, PLANS, type PlanId, paymentsConfig } from "./config";
-import { getOrgEntitlement, getUserEntitlement } from "./entitlements";
+	type CreditPurchase,
+	isAccessGating,
+	isManagedSource,
+	leaderOf,
+	loadCreditSources,
+} from "./credit-sources";
+import { getUserEntitlement } from "./entitlements";
 
 const log = createLogger({ scope: "payments:plan-credits" });
 
@@ -59,6 +64,11 @@ export type PlanCreditsState = {
 	 * manages the credits — no lazy plan grant.
 	 */
 	managedBySubscription: boolean;
+	/**
+	 * The owner holds an access-granting provider subscription that is not
+	 * a trial — the condition for overage on a meter that allows it.
+	 */
+	overageEligible: boolean;
 	/** Meters this call granted a fresh period for (plan grant or self-heal). */
 	granted: string[];
 	/** Meters whose free organization grant the per-creator cap refused. */
@@ -87,14 +97,6 @@ function planPeriodStart(meterKey: string, now: Date): Date {
 	return start;
 }
 
-async function planIdForOwner(owner: PlanCreditsOwner): Promise<PlanId> {
-	const entitlement =
-		"organizationId" in owner
-			? await getOrgEntitlement(owner.organizationId)
-			: await getUserEntitlement(owner.userId);
-	return entitlement.planId;
-}
-
 const ownerParams = (owner: PlanCreditsOwner) =>
 	"organizationId" in owner
 		? { organizationId: owner.organizationId }
@@ -102,19 +104,6 @@ const ownerParams = (owner: PlanCreditsOwner) =>
 
 const ownerScope = (owner: PlanCreditsOwner) =>
 	"organizationId" in owner ? "organization" : "user";
-
-function numericGrants(
-	planId: PlanId | null,
-	keys: string[],
-): { key: string; grant: number }[] {
-	const planCredits = (planId ? CREDITS[planId] : undefined) ?? {};
-	return keys.flatMap((key) => {
-		const grant = planCredits[key];
-		return typeof grant === "number" && grant > 0 && getMeter(key)
-			? [{ key, grant }]
-			: [];
-	});
-}
 
 /** Organizations a creator may hold a free plan grant for, per period. */
 function orgGrantCapFor(creatorPlanId: PlanId): number {
@@ -124,55 +113,45 @@ function orgGrantCapFor(creatorPlanId: PlanId): number {
 }
 
 /**
- * Self-heal for a managed owner: an access-gating subscription whose
- * provider row already carries a new period (`currentPeriodEnd` in the
- * future) while the balance still holds an ended one — the renewal webhook
- * was lost or is late. Grants that period; the later webhook for the same
- * period is a no-op (compare-and-swap on the period end).
+ * Self-heal for a meter a provider subscription leads: the subscription
+ * already carries a new period (`currentPeriodEnd` in the future) while
+ * the balance still holds an ended one — the renewal webhook was lost or
+ * is late. Grants that period; the later webhook for the same period is a
+ * no-op (compare-and-swap on the period end).
  */
-async function selfHealSubscriptionPeriod(
+async function selfHealMeter(
 	owner: PlanCreditsOwner,
-	keys: string[],
+	meterKey: string,
+	amount: number,
+	subscription: CreditPurchase,
 	now: Date,
-): Promise<string[]> {
-	const subscription = await getPlanSubscription(owner);
-	const periodEnd = subscription?.currentPeriodEnd ?? null;
-	if (!subscription || !periodEnd || periodEnd <= now) return [];
-	const healed: string[] = [];
-	for (const { key, grant } of numericGrants(
-		planIdOfPurchase(subscription),
-		keys,
-	)) {
-		const balance = await getCreditBalance({
-			...ownerParams(owner),
-			meterKey: key,
-		});
-		if (balance && balance.recurringPeriodEnd > now) continue;
-		await grantRecurringCredits({
-			...ownerParams(owner),
-			meterKey: key,
-			amount: grant,
-			periodEnd,
-		});
-		healed.push(key);
+): Promise<boolean> {
+	const periodEnd = subscription.currentPeriodEnd;
+	if (!periodEnd || periodEnd <= now || !isAccessGating(subscription, now)) {
+		return false;
 	}
-	if (healed.length > 0) {
-		log.warn("self-healed subscription credits (renewal not synced)", {
-			meters: healed,
-			scope: ownerScope(owner),
-		});
-	}
-	return healed;
+	const balance = await getCreditBalance({ ...ownerParams(owner), meterKey });
+	if (balance && balance.recurringPeriodEnd > now) return false;
+	await grantRecurringCredits({
+		...ownerParams(owner),
+		meterKey,
+		amount,
+		periodEnd,
+	});
+	return true;
 }
 
 /**
- * Make sure the owner's recurring balances reflect its effective plan:
- * - live subscription (ACTIVE, TRIALING, PAST_DUE, PAUSED, SCHEDULED_CANCEL
- *   in period): the provider sync manages the credits — no plan grant;
- *   self-heals a missed renewal (no grace for an ended period);
- * - otherwise grants `CREDITS[planId]` for a new period when the current
- *   one is missing, ended, or not a grant of this plan (a running manual
- *   grant stays); free organizations are capped per creator.
+ * Make sure the owner's recurring balances reflect the plans it holds.
+ * Per meter the most generous grant of all held plans applies, granted
+ * once from its leading plan (`./credit-sources`):
+ * - led by a provider subscription (also PAST_DUE / PAUSED): its webhooks
+ *   manage the credits — no plan grant; a missed renewal self-heals to
+ *   the subscription's current period (no grace for an ended period);
+ * - led by any other plan (free, lifetime, manual): grants that amount
+ *   for a new rolling period when the current one is missing, ended, or
+ *   not a grant of this amount (a running manual grant stays); free
+ *   organizations are capped per creator.
  * Idempotent and safe under concurrent calls (one grant per period).
  *
  * `meterKeys` limits the work to the meters about to be consumed.
@@ -182,71 +161,109 @@ export async function ensurePlanCredits(
 	owner: PlanCreditsOwner,
 	options: { meterKeys?: string[]; now?: Date } = {},
 ): Promise<PlanCreditsState> {
-	const planId = await planIdForOwner(owner);
-	const planCredits = CREDITS[planId] ?? {};
-	const keys = options.meterKeys ?? Object.keys(planCredits);
+	const now = options.now ?? new Date();
+	const credits = await loadCreditSources(owner, {
+		now,
+		...(options.meterKeys && { meterKeys: options.meterKeys }),
+	});
+	const { merged } = credits;
+	const keys = options.meterKeys ?? Object.keys(merged);
 	const state: PlanCreditsState = {
-		planId,
-		unlimitedMeters: keys.filter((key) => planCredits[key] === "unlimited"),
-		managedBySubscription: false,
+		planId: credits.planId,
+		unlimitedMeters: keys.filter((key) => merged[key]?.amount === "unlimited"),
+		managedBySubscription: credits.managing.length > 0,
+		overageEligible:
+			credits.access.some(
+				(s) => isManagedSource(s) && s.status !== "TRIALING",
+			) ||
+			credits.unmapped.some(
+				(sub) => isAccessGating(sub, now) && sub.status !== "TRIALING",
+			),
 		granted: [],
 		capped: [],
 	};
 	if (!paymentsConfig.creditsEnabled) return state;
-	const now = options.now ?? new Date();
 
-	const managing = (
-		await getCreditManagingSubscriptionsForOwner(owner, now)
-	).filter((sub) => !isAddonPlan(planIdOfPurchase(sub)));
-	if (managing.length > 0) {
-		state.managedBySubscription = true;
-		state.granted = await selfHealSubscriptionPeriod(owner, keys, now);
-		return state;
+	const lazy: { key: string; amount: number; planId: PlanId }[] = [];
+	for (const key of keys) {
+		const entry = merged[key];
+		const leader = leaderOf(credits, key);
+		if (!entry || !leader || entry.amount === "unlimited") continue;
+		if (!getMeter(key)) continue;
+		if (isManagedSource(leader)) {
+			const subscription = credits.managing.find(
+				(sub) => sub.id === leader.purchaseId,
+			);
+			if (
+				subscription &&
+				(await selfHealMeter(owner, key, entry.amount, subscription, now))
+			) {
+				state.granted.push(key);
+			}
+			continue;
+		}
+		lazy.push({ key, amount: entry.amount, planId: leader.planId });
 	}
-
-	const numeric = numericGrants(planId, keys);
-	if (numeric.length === 0) return state;
+	if (state.granted.length > 0) {
+		log.warn("self-healed subscription credits (renewal not synced)", {
+			meters: state.granted,
+			scope: ownerScope(owner),
+		});
+	}
+	// A live subscription of an unknown product owns the credits (the
+	// pre-merge rule) — never grant a plan period on top of it.
+	if (lazy.length === 0 || credits.unmapped.length > 0) return state;
 
 	// Free organizations: capped per creator (the org's owner).
 	let creator: { userId: string; cap: number } | null = null;
-	if ("organizationId" in owner && PLANS[planId]?.billingType === "free") {
+	const freeLed = lazy.some((m) => PLANS[m.planId]?.billingType === "free");
+	if ("organizationId" in owner && freeLed) {
 		const creatorUserId = await getOrganizationOwnerUserId(
 			owner.organizationId,
 		);
 		if (!creatorUserId) {
-			state.capped = numeric.map((m) => m.key);
+			state.capped = lazy
+				.filter((m) => PLANS[m.planId]?.billingType === "free")
+				.map((m) => m.key);
 			log.warn("organization has no owner — free credits not granted");
-			return state;
+		} else {
+			creator = {
+				userId: creatorUserId,
+				cap: orgGrantCapFor((await getUserEntitlement(creatorUserId)).planId),
+			};
 		}
-		creator = {
-			userId: creatorUserId,
-			cap: orgGrantCapFor((await getUserEntitlement(creatorUserId)).planId),
-		};
 	}
 
-	for (const { key, grant } of numeric) {
+	const lazyGranted: string[] = [];
+	for (const { key, amount, planId } of lazy) {
+		const isFree = PLANS[planId]?.billingType === "free";
+		if (isFree && "organizationId" in owner && !creator) continue;
 		const result = await ensurePlanRecurringCreditsTx({
 			...ownerParams(owner),
 			meterKey: key,
-			amount: grant,
+			amount,
 			periodEnd: planPeriodEnd(key, now),
 			now,
 			metadata: { planId },
-			...(creator && {
-				orgGrantCap: {
-					creatorUserId: creator.userId,
-					cap: creator.cap,
-					since: planPeriodStart(key, now),
-				},
-			}),
+			...(isFree &&
+				creator && {
+					orgGrantCap: {
+						creatorUserId: creator.userId,
+						cap: creator.cap,
+						since: planPeriodStart(key, now),
+					},
+				}),
 		});
-		if (result === "granted") state.granted.push(key);
+		if (result === "granted") {
+			state.granted.push(key);
+			lazyGranted.push(key);
+		}
 		if (result === "capped") state.capped.push(key);
 	}
-	if (state.granted.length > 0) {
+	if (lazyGranted.length > 0) {
 		log.info("granted plan credits", {
-			planId,
-			meters: state.granted,
+			planId: credits.planId,
+			meters: lazyGranted,
 			scope: ownerScope(owner),
 		});
 	}
@@ -262,16 +279,20 @@ export async function ensurePlanCredits(
 /**
  * The one helper every meter consumer calls before `consumeCredits` /
  * `checkCredits`: grants a due plan period and tells whether the meter is
- * unlimited for this owner (pass it on as `unlimited`).
+ * unlimited for this owner (pass it on as `unlimited`) and whether the
+ * owner may go into overage (an access-granting, non-trial provider
+ * subscription — pass it on as `allowOverage`; the meter must allow it
+ * too).
  */
 export async function ensureCreditsBeforeConsume(
 	owner: PlanCreditsOwner,
 	meterKey: string,
-): Promise<{ unlimited: boolean; planId: PlanId }> {
+): Promise<{ unlimited: boolean; planId: PlanId; overageEligible: boolean }> {
 	const state = await ensurePlanCredits(owner, { meterKeys: [meterKey] });
 	return {
 		unlimited: state.unlimitedMeters.includes(meterKey),
 		planId: state.planId,
+		overageEligible: state.overageEligible,
 	};
 }
 

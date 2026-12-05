@@ -888,12 +888,18 @@ export const resetRecurringBalancesTx = (params: {
 	organizationId?: string | null;
 	newPeriodEnd: Date;
 	newGranted?: Record<string, number>;
+	/** Only these meters (default: every meter of the owner). */
+	meterKeys?: string[];
 }): Promise<CreditBalance[]> => {
-	const { userId, organizationId, newPeriodEnd, newGranted } = params;
+	const { userId, organizationId, newPeriodEnd, newGranted, meterKeys } =
+		params;
 
 	return db.$transaction(async (tx) => {
 		const balances = await tx.creditBalance.findMany({
-			where: ownerWhere(userId, organizationId),
+			where: {
+				...ownerWhere(userId, organizationId),
+				...(meterKeys && { meterKey: { in: meterKeys } }),
+			},
 		});
 		const reset: CreditBalance[] = [];
 		for (const balance of balances) {

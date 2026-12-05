@@ -1,0 +1,206 @@
+/**
+ * Credit sources — which held plan grants each meter's recurring credits.
+ *
+ * An owner may hold several plans (`./plan-sources`). Per meter the most
+ * generous grant applies, granted ONCE from the "leading" plan
+ * (`mergeCredits` in `./merge`): a provider subscription leads through its
+ * webhooks (activation grant, renewal reset); any other leader (free
+ * baseline, lifetime, manual plan) is granted lazily on a rolling period
+ * by `ensurePlanCredits`. A plan that does not lead a meter never grants
+ * or resets it. Server-only.
+ */
+
+import {
+	getCreditManagingSubscriptionsForOwner,
+	type PurchaseOwner,
+} from "@fuutu/db";
+import { isAddonPlan, planIdOfPurchase } from "./billing-policy";
+import type { PlanId } from "./config";
+import { getOrgEntitlement, getUserEntitlement } from "./entitlements";
+import { planIdToTier } from "./features";
+import { type MergedCredit, mergeCredits } from "./merge";
+import { type EntitlementSource, toSubscriptionSource } from "./plan-sources";
+
+/** A stored subscription row, as far as credits are concerned. */
+export type CreditPurchase = {
+	id: string;
+	subscriptionId?: string | null;
+	provider?: string;
+	status: string;
+	productId: string | null;
+	priceId: string;
+	currentPeriodEnd: Date | null;
+	quantity?: number;
+};
+
+export type CreditSources = {
+	/** The display plan (highest tier of the access-granting plans). */
+	planId: PlanId;
+	/** Every plan that counts for credits — access-granting plus dunning subscriptions. */
+	sources: EntitlementSource[];
+	/** Access-granting sources only (gates, overage). */
+	access: EntitlementSource[];
+	/** Live provider-managed subscriptions (incl. PAST_DUE / PAUSED), add-ons excluded. */
+	managing: CreditPurchase[];
+	/** Per meter: most generous recurring grant + the index of its leading source. */
+	merged: Record<string, MergedCredit>;
+	/**
+	 * Live provider subscriptions whose product maps to no catalog plan
+	 * (a retired or misconfigured product). They keep the pre-merge rule:
+	 * the provider owns the owner's credits — no lazy plan grant.
+	 */
+	unmapped: CreditPurchase[];
+};
+
+/** Whether a stored subscription grants access right now. */
+export function isAccessGating(
+	purchase: { status: string; currentPeriodEnd: Date | null },
+	now: Date,
+): boolean {
+	if (purchase.status === "ACTIVE" || purchase.status === "TRIALING") {
+		return true;
+	}
+	return (
+		purchase.status === "SCHEDULED_CANCEL" &&
+		purchase.currentPeriodEnd !== null &&
+		purchase.currentPeriodEnd > now
+	);
+}
+
+/** A source whose credits a provider's webhooks grant and renew. */
+export function isManagedSource(source: EntitlementSource): boolean {
+	return source.kind === "provider";
+}
+
+/**
+ * Combine the entitlement's sources with the live provider subscriptions.
+ * Dunning subscriptions (PAST_DUE, PAUSED) grant no access but still own
+ * their credits — they count as managed credit sources. An entitlement a
+ * registered resolver built without sources counts as one plan, managed
+ * when the owner has a live provider subscription (the pre-merge rule).
+ */
+export function buildCreditSources(
+	entitlement: { planId: PlanId; sources?: EntitlementSource[] },
+	managingRows: readonly CreditPurchase[],
+	now: Date,
+	meterKeys?: readonly string[],
+): CreditSources {
+	const managing = managingRows.filter(
+		(sub) => !isAddonPlan(planIdOfPurchase(sub)),
+	);
+	const unmapped = managing.filter((sub) => planIdOfPurchase(sub) === null);
+	let access: EntitlementSource[];
+	if (entitlement.sources && entitlement.sources.length > 0) {
+		access = entitlement.sources;
+	} else {
+		// A resolver-built entitlement: one plan, the live subscription's
+		// when there is one (its webhooks own the credits), else the
+		// entitlement's plan granted lazily.
+		const live =
+			managing.find((sub) => isAccessGating(sub, now)) ?? managing[0];
+		access = [
+			live
+				? {
+						kind: "provider",
+						planId: planIdOfPurchase(live) ?? entitlement.planId,
+						tier: planIdToTier(planIdOfPurchase(live) ?? entitlement.planId),
+						purchaseId: live.id,
+						subscriptionId: live.subscriptionId ?? null,
+						provider: live.provider,
+						status: live.status,
+						periodEnd: live.currentPeriodEnd,
+					}
+				: {
+						kind: "free",
+						planId: entitlement.planId,
+						tier: planIdToTier(entitlement.planId),
+					},
+		];
+	}
+	const known = new Set(access.map((s) => s.purchaseId).filter(Boolean));
+	const dunning = managing
+		.filter((sub) => !known.has(sub.id) && !isAccessGating(sub, now))
+		.map((sub) =>
+			toSubscriptionSource({
+				...sub,
+				provider: sub.provider ?? "provider",
+				quantity: sub.quantity ?? 1,
+			}),
+		)
+		.filter((s): s is EntitlementSource => s !== null);
+	const sources = [...access, ...dunning];
+	const merged = mergeCredits(
+		sources.map((s) => ({
+			planId: s.planId,
+			managed: isManagedSource(s),
+			seats: s.quantity,
+		})),
+		meterKeys,
+	);
+	return {
+		planId: entitlement.planId,
+		sources,
+		access,
+		managing,
+		merged,
+		unmapped,
+	};
+}
+
+/** Load the credit sources of an owner (entitlement + live subscriptions). */
+export async function loadCreditSources(
+	owner: PurchaseOwner,
+	options: { now?: Date; meterKeys?: readonly string[] } = {},
+): Promise<CreditSources> {
+	const now = options.now ?? new Date();
+	const [entitlement, managing] = await Promise.all([
+		"organizationId" in owner
+			? getOrgEntitlement(owner.organizationId)
+			: getUserEntitlement(owner.userId),
+		getCreditManagingSubscriptionsForOwner(owner, now),
+	]);
+	return buildCreditSources(entitlement, managing, now, options.meterKeys);
+}
+
+/** The leading source of a meter, if any plan grants it. */
+export function leaderOf(
+	state: CreditSources,
+	meterKey: string,
+): EntitlementSource | undefined {
+	const entry = state.merged[meterKey];
+	return entry ? state.sources[entry.leader] : undefined;
+}
+
+/**
+ * Meters whose recurring credits the given subscription leads — the only
+ * meters its webhook grant or renewal reset may touch. A subscription the
+ * sources do not know (the merge has no entry for it yet) leads nothing.
+ */
+export function metersLedBy(
+	state: CreditSources,
+	subscriptionPurchaseId: string,
+): string[] {
+	return Object.keys(state.merged).filter(
+		(key) => leaderOf(state, key)?.purchaseId === subscriptionPurchaseId,
+	);
+}
+
+/**
+ * Meters a provider subscription (by its provider subscription id) leads.
+ * `null` when the owner's plans do not include it (yet) — the caller then
+ * applies the subscription's own plan, the single-plan rule.
+ */
+export function metersLedBySubscription(
+	state: CreditSources,
+	subscriptionId: string,
+): Set<string> | null {
+	const index = state.sources.findIndex(
+		(s) => s.subscriptionId === subscriptionId,
+	);
+	if (index < 0) return null;
+	return new Set(
+		Object.entries(state.merged)
+			.filter(([, entry]) => entry.leader === index)
+			.map(([key]) => key),
+	);
+}

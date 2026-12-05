@@ -24,6 +24,8 @@ const mockGetPurchaseByProviderSubscriptionId = vi.fn();
 const mockGetPurchasesByOrganizationId = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
+	// Live subscriptions for the credit merge (leading plan per meter).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,
 	getPurchaseByProviderSubscriptionId: mockGetPurchaseByProviderSubscriptionId,

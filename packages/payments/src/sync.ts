@@ -51,6 +51,7 @@ import {
 	getOneTimePlanPriceIds,
 	getPlanIdForProductId,
 } from "./config.server";
+import { loadCreditSources, metersLedBySubscription } from "./credit-sources";
 import { notifyPurchaseChanged } from "./extensions";
 import { resolvePaymentProviderById } from "./resolve";
 import {
@@ -1342,6 +1343,28 @@ function numericGrantsForPlan(planId: PlanId): Record<string, number> {
  * Looks up the plan from the product/price ID, then grants credits
  * for all meters configured for that plan.
  */
+/**
+ * Meters the event's subscription leads among every plan the owner holds
+ * (most generous grant per meter wins, granted once — see
+ * ./credit-sources). `null` when the merge does not see the subscription:
+ * its own plan applies, the single-plan rule.
+ */
+async function metersLedByEvent(
+	event: ProviderEvent,
+	userId: string | null,
+	organizationId: string | null,
+): Promise<Set<string> | null> {
+	if (!event.subscriptionId) return null;
+	const owner: PurchaseOwner | null = organizationId
+		? { organizationId }
+		: userId
+			? { userId }
+			: null;
+	if (!owner) return null;
+	const state = await loadCreditSources(owner);
+	return metersLedBySubscription(state, event.subscriptionId);
+}
+
 async function grantCreditsForSubscription(
 	event: ProviderEvent,
 	userId: string | null,
@@ -1360,10 +1383,13 @@ async function grantCreditsForSubscription(
 
 	const periodEnd =
 		event.currentPeriodEnd ?? new Date(Date.now() + DEFAULT_PERIOD_MS);
+	const led = await metersLedByEvent(event, userId, organizationId);
 
 	for (const [meterKey, grant] of Object.entries(
 		numericGrantsForPlan(planId),
 	)) {
+		// Another held plan grants more of this meter — it leads, not us.
+		if (led && !led.has(meterKey)) continue;
 		// Idempotency: activation events are redelivered on retry. Skip
 		// meters whose balance already reflects this exact grant — the
 		// set-absolute write would be harmless, but the ledger must not
@@ -1411,13 +1437,23 @@ async function resetCreditsOnRenewal(
 	const planId = event.productId
 		? getPlanIdForProductId(event.productId)
 		: undefined;
-	const newGranted = planId ? numericGrantsForPlan(planId) : undefined;
+	const led = await metersLedByEvent(event, userId, organizationId);
+	const planGrants = planId ? numericGrantsForPlan(planId) : undefined;
+	// Only the meters this subscription leads renew with it; a meter another
+	// held plan leads keeps that plan's period.
+	const newGranted =
+		planGrants && led
+			? Object.fromEntries(
+					Object.entries(planGrants).filter(([key]) => led.has(key)),
+				)
+			: planGrants;
 
 	await resetRecurringCredits({
 		userId: userId ?? undefined,
 		organizationId: organizationId ?? undefined,
 		newPeriodEnd: new Date(event.currentPeriodEnd),
 		newGranted,
+		...(led && { meterKeys: [...led] }),
 	});
 
 	log.info("reset credits on renewal", { userId, organizationId });

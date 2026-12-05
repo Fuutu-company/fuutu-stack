@@ -49,10 +49,18 @@ export {
 	TIER_ORDER,
 } from "./config";
 export { getPlanIdForProductId } from "./config.server";
+export {
+	buildCreditSources,
+	type CreditSources,
+	loadCreditSources,
+	metersLedBy,
+} from "./credit-sources";
 export { createCustomerForUser } from "./customers";
 export {
 	type Entitlement,
 	type EntitlementScope,
+	type EntitlementSource,
+	entitlementFromSources,
 	getOrgEntitlement,
 	getUserEntitlement,
 	hasFeature,
@@ -90,6 +98,19 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	type CreditGrant,
+	type CreditSourceInput,
+	grantValue,
+	highestTier,
+	type MergedCredit,
+	mergeCredits,
+	mergeFeatureIds,
+	mergeLimits,
+	mostGenerous,
+	type PlanSourceKind,
+	pickDisplaySource,
+} from "./merge";
+export {
 	getOrganizationQuota,
 	type OrganizationQuota,
 } from "./organization-quota";
@@ -110,6 +131,7 @@ export {
 	type ResolvedPlan,
 	resolveActivePlan,
 } from "./plan-resolver";
+export { resolvePlanSources } from "./plan-sources";
 export {
 	type BuildPricingTiersOptions,
 	type BuiltPricingTier,

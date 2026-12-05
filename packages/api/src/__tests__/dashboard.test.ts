@@ -57,6 +57,8 @@ vi.mock("@fuutu/db", () => ({
 	countOrganizationMembers: vi.fn(),
 	countOwnedOrganizationsForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
+	// The other subscriptions of an owner that has one (entitlement merge).
+	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveOneTimePlanPurchase: vi.fn(),
 	countApiKeys: vi.fn(),

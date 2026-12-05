@@ -40,10 +40,14 @@ vi.mock("@fuutu/db", () => ({
 	createWebhookWithinLimit: vi.fn(),
 	countWebhooks: vi.fn().mockResolvedValue(0),
 	getActiveSubscriptionForOrganization: vi.fn(),
+	// The other subscriptions of an owner that has one (entitlement merge).
+	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
+	// No one-time (lifetime) plans configured.
+	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 
 vi.mock("@fuutu/auth", () => ({
