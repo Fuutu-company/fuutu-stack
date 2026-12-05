@@ -299,7 +299,9 @@ export function canHashAuditIdentifiers(env: HashEnv = process.env): boolean {
 
 /**
  * Secret for pseudonyms: `AUDIT_HASH_SECRET` (read directly — @fuutu/logs
- * never imports @fuutu/env, see config.ts). Production never falls back:
+ * never imports @fuutu/env, see config.ts). `process.env` and the
+ * `console.warn` below are explicit exceptions with their reasons in the
+ * code-patterns guard (packages/test-utils/src/arch/code-patterns-guard.test.ts). Production never falls back:
  * a missing secret throws. Development uses a fixed dev secret and warns.
  */
 function auditHashSecret(): string {
