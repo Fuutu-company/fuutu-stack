@@ -15,6 +15,7 @@ import { Building2, CircleAlert, Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { OrganizationsContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 import { CreateOrganizationDialog } from "./create-organization-dialog";
@@ -140,9 +141,9 @@ export function OrganizationsList({
 			/>
 
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<OrganizationsContentSkeleton />
 			) : orgs.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="p-10 text-center">
 						<div className="mb-4 flex items-center justify-center">
 							<Building2 className="size-6 text-muted-foreground" />
@@ -164,7 +165,7 @@ export function OrganizationsList({
 					</CardContent>
 				</Card>
 			) : (
-				<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				<div className="motion-reveal grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 					{orgs.map((org) => (
 						<Link
 							key={org.id}

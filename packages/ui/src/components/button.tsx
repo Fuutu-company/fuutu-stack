@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
 import { cn } from "../lib/utils";
+import { SuccessCheck } from "./success-check";
 
 const buttonVariants = cva(
 	"inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold text-sm outline-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 motion-reduce:transition-none motion-reduce:active:scale-100 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -38,27 +39,114 @@ const buttonVariants = cva(
 	},
 );
 
+/**
+ * Async feedback for a button that starts work. `pending` swaps the label
+ * for a spinner and `success` for a drawn check; the label stays in the
+ * layout (invisible), so the button never changes width. A pending button
+ * keeps focus (aria-disabled, not disabled) and ignores clicks;
+ * `pendingLabel` ("Saving…") is read to screen readers while it works.
+ * Leave `status` unset for a plain button: the markup is then unchanged.
+ * `useButtonStatus` derives the status from a pending flag.
+ */
+type ButtonStatus = "idle" | "pending" | "success";
+
 function Button({
 	className,
 	variant = "default",
 	size = "default",
 	asChild = false,
+	status,
+	pendingLabel,
+	children,
+	onClick,
 	...props
 }: React.ComponentProps<"button"> &
 	VariantProps<typeof buttonVariants> & {
 		asChild?: boolean;
+		status?: ButtonStatus;
+		/** Read to screen readers while `status` is "pending". */
+		pendingLabel?: string;
 	}) {
 	const Comp = asChild ? Slot : "button";
+	const withStatus = status !== undefined && !asChild;
+	const busy = withStatus && status !== "idle";
 
 	return (
 		<Comp
 			data-slot="button"
 			data-variant={variant}
 			data-size={size}
-			className={cn(buttonVariants({ variant, size, className }))}
 			{...props}
-		/>
+			data-status={withStatus ? status : undefined}
+			aria-busy={busy && status === "pending" ? true : undefined}
+			aria-disabled={busy ? true : props["aria-disabled"]}
+			className={cn(
+				buttonVariants({ variant, size, className }),
+				withStatus && "relative",
+			)}
+			onClick={
+				busy
+					? (event: React.MouseEvent<HTMLButtonElement>) =>
+							event.preventDefault()
+					: onClick
+			}
+		>
+			{withStatus ? (
+				<>
+					<span
+						className={cn(
+							"inline-flex items-center justify-center gap-[inherit] transition-[opacity,transform] duration-(--duration-fast) ease-standard",
+							busy && "scale-95 opacity-0",
+						)}
+					>
+						{children}
+					</span>
+					{status === "pending" && pendingLabel && (
+						<span className="sr-only">{pendingLabel}</span>
+					)}
+					<span
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-0 flex items-center justify-center"
+					>
+						{status === "pending" && (
+							<span className="motion-fade">
+								<ButtonSpinner />
+							</span>
+						)}
+						{status === "success" && <SuccessCheck className="size-4" />}
+					</span>
+				</>
+			) : (
+				children
+			)}
+		</Comp>
 	);
 }
 
-export { Button, buttonVariants };
+function ButtonSpinner() {
+	return (
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			aria-hidden="true"
+			className="size-4 animate-spin [animation-duration:700ms] motion-reduce:animate-none"
+		>
+			<circle
+				cx="8"
+				cy="8"
+				r="6.5"
+				stroke="currentColor"
+				strokeOpacity="0.25"
+				strokeWidth="2"
+			/>
+			<path
+				d="M14.5 8A6.5 6.5 0 0 0 8 1.5"
+				stroke="currentColor"
+				strokeWidth="2"
+				strokeLinecap="round"
+			/>
+		</svg>
+	);
+}
+
+export { Button, type ButtonStatus, buttonVariants };

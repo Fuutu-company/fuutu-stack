@@ -24,6 +24,7 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	useButtonStatus,
 } from "@fuutu/ui";
 import { Mail, Sparkles, UserMinus } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ import {
 	type SeatLimit,
 	seatLimitFromError,
 } from "@/lib/api-error";
+import { MembersSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,
@@ -86,6 +88,10 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	// pre-counted here; the auth seat hook is the single source of truth.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
+	const inviteStatus = useButtonStatus(
+		inviting,
+		inviteError === null && seatLimit === null,
+	);
 
 	const currentUserId = session?.user?.id;
 	const currentUserRole = org?.members?.find(
@@ -228,7 +234,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<MembersSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -236,7 +244,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.members")}
@@ -293,11 +301,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 									</SelectItem>
 								</SelectContent>
 							</Select>
-							<Button type="submit" disabled={inviting || !inviteEmail}>
-								<Mail className="mr-2 size-4" />
-								{inviting
-									? t("organizations.settings.sending")
-									: t("organizations.settings.sendInvite")}
+							<Button
+								type="submit"
+								status={inviteStatus}
+								pendingLabel={t("organizations.settings.sending")}
+								disabled={!inviting && !inviteEmail}
+							>
+								<Mail className="size-4" />
+								{t("organizations.settings.sendInvite")}
 							</Button>
 						</form>
 					)}

@@ -12,6 +12,7 @@ const SECTION_IDS = [
 	"foundations",
 	"components",
 	"patterns",
+	"motion",
 	"do-dont",
 	"example",
 ];
@@ -335,6 +336,9 @@ test.describe("/design", () => {
 		const checkbox = await style("[data-slot='checkbox']");
 		expect(checkbox.radius).toBe(4);
 
+		// The press transition exists with motion allowed (the config default
+		// is reduced motion) and goes away under reduce.
+		await page.emulateMedia({ reducedMotion: "no-preference" });
 		const transitioned = () =>
 			button.evaluate((el) =>
 				getComputedStyle(el)

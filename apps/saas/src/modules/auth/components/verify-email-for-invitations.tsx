@@ -54,9 +54,10 @@ export function VerifyEmailForInvitations({
 						size="sm"
 						variant="outline"
 						onClick={send}
-						disabled={state === "sending"}
+						status={state === "sending" ? "pending" : "idle"}
+						pendingLabel={t("sending")}
 					>
-						{state === "sending" ? t("sending") : t("send")}
+						{t("send")}
 					</Button>
 				)}
 				{state === "failed" && (

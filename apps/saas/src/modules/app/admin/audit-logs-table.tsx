@@ -22,6 +22,7 @@ import {
 	useAuditCursor,
 } from "@/modules/app/audit-log/components/audit-pager";
 import { downloadCsv } from "@/modules/app/audit-log/download-csv";
+import { AdminTableRowsSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	auditReason,
@@ -265,12 +266,14 @@ export function AuditLogsTable() {
 						{t("loadError")}
 					</p>
 				) : !data ? (
-					<p className="text-muted-foreground text-sm">{tCommon("loading")}</p>
+					<AdminTableRowsSkeleton />
 				) : data.items.length === 0 ? (
-					<p className="text-muted-foreground text-sm">{t("empty")}</p>
+					<p className="motion-reveal text-muted-foreground text-sm">
+						{t("empty")}
+					</p>
 				) : (
 					<>
-						<div className="-mx-6 overflow-x-auto border-t">
+						<div className="motion-reveal -mx-6 overflow-x-auto border-t">
 							<table className="w-full text-sm">
 								<caption className="sr-only">{t("title")}</caption>
 								<thead className="bg-muted/50">

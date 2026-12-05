@@ -22,6 +22,10 @@ export interface PricingTier {
 	/** Receives the billing interval the toggle was set to ("year" only when the tier has a yearlyPrice). */
 	onCtaClick?: (interval?: BillingInterval) => void;
 	disabled?: boolean;
+	/** The CTA's action is in flight: spinner at the same width. */
+	ctaPending?: boolean;
+	/** Read to screen readers while `ctaPending` ("Redirecting…"). */
+	ctaPendingLabel?: string;
 	/** Optional Lucide-style icon rendered as plan identity mark. */
 	icon?: React.ComponentType<{ className?: string }>;
 	/** Seat count for seat-based plans (e.g. "5 seats"). */

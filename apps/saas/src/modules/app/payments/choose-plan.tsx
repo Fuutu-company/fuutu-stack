@@ -71,8 +71,7 @@ export function ChoosePlan() {
 		priceSuffix: t(`plans.${id}.priceSuffix`),
 		yearlyPriceSuffix: t(`plans.${id}.yearlyPriceSuffix`),
 		featureLabels: t.raw(`plans.${id}.featureLabels`) as Record<string, string>,
-		ctaLabel:
-			loading === id ? t("choosePlan.redirecting") : t(`plans.${id}.ctaLabel`),
+		ctaLabel: t(`plans.${id}.ctaLabel`),
 	});
 
 	const tiers = buildPricingTiers({
@@ -80,6 +79,7 @@ export function ChoosePlan() {
 		t: resolve,
 		onCtaClick: checkout,
 		loadingId: loading,
+		pendingLabel: t("choosePlan.redirecting"),
 		allDisabled: loading !== null || impersonating,
 		seatCountFor: (id) =>
 			(PLANS[id] as Plan).seatBased ? seatCount : undefined,

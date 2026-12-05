@@ -239,12 +239,12 @@ export function ContactForm({
 								{t("cancel")}
 							</Button>
 						</DialogClose>
-						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting
-								? initialValues
-									? t("saving")
-									: t("creating")
-								: t("save")}
+						<Button
+							type="submit"
+							status={isSubmitting ? "pending" : "idle"}
+							pendingLabel={initialValues ? t("saving") : t("creating")}
+						>
+							{t("save")}
 						</Button>
 					</DialogFooter>
 				</form>

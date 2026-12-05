@@ -21,11 +21,11 @@ import {
 import { CreditCard, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-
 import { paymentsErrorKey } from "@/lib/api-error";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
 import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
+import { BillingSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 
 const log = createLogger({ scope: "user-billing" });
@@ -146,7 +146,9 @@ export function UserSettingsBilling({
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<BillingSkeleton />
+			</div>
 		);
 	}
 
@@ -160,11 +162,9 @@ export function UserSettingsBilling({
 			string
 		>,
 		ctaLabel:
-			checkoutLoading === id
-				? tp("choosePlan.redirecting")
-				: activePlanId === id
-					? t("organizations.settings.billingCurrent")
-					: tp(`plans.${id}.ctaLabel`),
+			activePlanId === id
+				? t("organizations.settings.billingCurrent")
+				: tp(`plans.${id}.ctaLabel`),
 	});
 
 	const tiers = buildPricingTiers({
@@ -172,6 +172,7 @@ export function UserSettingsBilling({
 		t: resolve,
 		onCtaClick: checkout,
 		loadingId: checkoutLoading,
+		pendingLabel: tp("choosePlan.redirecting"),
 		allDisabled: checkoutLoading !== null || impersonating,
 	});
 
@@ -185,7 +186,7 @@ export function UserSettingsBilling({
 	}));
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<ManualPlanNotice />
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">

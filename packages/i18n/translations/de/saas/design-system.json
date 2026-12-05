@@ -40,6 +40,10 @@
 				"title": "Muster",
 				"description": "Kit-Kompositionen aus diesen Primitiven, gespeist mit echter Konfiguration: Kennzahlen, Preise, Auth-Karte, Media-Frames, Logo-Leiste und der Mesh-Verlauf."
 			},
+			"motion": {
+				"title": "Bewegung",
+				"description": "Sofortiges Feedback, ruhiges Warten, nichts springt: Dauer- und Kurven-Tokens und die animierten Komponenten, live. Reduzierte Bewegung oder <code>data-motion=\"off\"</code> schaltet alles ab."
+			},
 			"doDont": {
 				"title": "Richtig & falsch",
 				"description": "Die Regeln aus <code>DESIGN.md</code>, dargestellt als Paare aus richtig und falsch."
@@ -702,6 +706,56 @@
 				"userEmail": "ada@example.com",
 				"orgName": "Acme",
 				"secondOrgName": "Globex"
+			}
+		},
+		"motion": {
+			"tokens": {
+				"durations": "Dauern",
+				"curves": "Kurven",
+				"description": "Aus <code>@fuutu/ui/motion.css</code>, live aus dem laufenden CSS gelesen: null bei reduzierter Bewegung oder <code>data-motion=\"off\"</code>. Verwende sie als <code>duration-(--duration-base)</code>, nie als feste Zahl.",
+				"curvesDescription": "<code>ease-enter</code> fürs Ankommen, <code>ease-exit</code> fürs Gehen, Federn (CSS <code>linear()</code>) für Bewegung; die federnde Kurve nur für kleine Schalter.",
+				"slowed": "Auf eine Sekunde verlangsamt, damit die Kurve sichtbar wird.",
+				"play": "Abspielen",
+				"notes": {
+					"instant": "Drücken, Hover, Fokus",
+					"fast": "Ausblenden, kleine Zustandswechsel",
+					"base": "Einblenden, Overlays, Überblendungen",
+					"slow": "Sheets, Drawer",
+					"spring": "Tab-Indikator (weiche Feder)",
+					"spring-bouncy": "Schalterknopf, Erfolgshaken"
+				}
+			},
+			"button": {
+				"title": "Button-Status",
+				"description": "<code>status=\"pending\"</code> ersetzt die Beschriftung durch einen Spinner, <code>\"success\"</code> durch einen gezeichneten Haken. Gleiche Breite, Fokus bleibt, <code>pendingLabel</code> wird Screenreadern vorgelesen. <code>useButtonStatus(pending, succeeded)</code> leitet ihn ab."
+			},
+			"check": {
+				"title": "Erfolgshaken",
+				"description": "<code>SuccessCheck</code>: Der Kreis springt auf der federnden Kurve auf, dann zeichnet sich der Haken."
+			},
+			"tabs": {
+				"title": "Tab-Indikator und Schalter",
+				"description": "Die aktive Tab-Pille gleitet auf der weichen Feder; der Schalterknopf schwingt leicht über, wie ein echter Schalter."
+			},
+			"reveal": {
+				"title": "Skeleton und Einblenden",
+				"description": "Routen-Skeletons haben die Geometrie der Seite und erscheinen erst nach 150 ms, ohne eigene Einblendung. Inhalt, der ein sichtbares Skeleton ersetzt, blendet mit <code>motion-reveal</code> kurz ein; ein schneller Load wechselt einfach. Navigationen animieren die App-Hülle nie."
+			},
+			"demos": {
+				"invite": "Einladen",
+				"sending": "Wird gesendet…",
+				"replay": "Nochmal abspielen",
+				"switch": "E-Mail-Benachrichtigungen",
+				"next": "Nächste Seite (langsam)",
+				"nextFast": "Schneller Load",
+				"pageTitle": "Seite {page}",
+				"pageBody": "Nach sichtbarem Skeleton eingeblendet.",
+				"tabs": {
+					"overview": "Übersicht",
+					"activity": "Aktivität",
+					"settings": "Einstellungen",
+					"panel": "Inhalt von {tab}"
+				}
 			}
 		}
 	}

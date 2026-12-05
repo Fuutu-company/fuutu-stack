@@ -1,9 +1,10 @@
-import { Skeleton } from "@fuutu/ui";
+import { CrmSkeleton } from "@/modules/app/components/route-skeletons";
+import { RouteSkeleton } from "@/modules/app/components/skeletons";
 
 export default function Loading() {
 	return (
-		<div className="space-y-4">
-			<Skeleton className="h-[400px] w-full" />
-		</div>
+		<RouteSkeleton width="full">
+			<CrmSkeleton />
+		</RouteSkeleton>
 	);
 }

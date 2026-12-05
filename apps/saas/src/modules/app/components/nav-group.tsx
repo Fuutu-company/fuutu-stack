@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { isNavItemActive, isPathWithin, type NavSubItem } from "./nav-config";
 import { useShellPathname, useShellTab } from "./shell-preview";
+import { PendingLabel } from "./pending-label";
 
 /** Expanded groups mark the active leaf with the ink pill; the trigger stays soft. */
 const SOFT_ACTIVE =
@@ -126,7 +127,7 @@ export function NavGroup({
 											href={item.href}
 											aria-current={active ? "page" : undefined}
 										>
-											<span>{t(item.titleKey)}</span>
+											<PendingLabel>{t(item.titleKey)}</PendingLabel>
 										</Link>
 									</SidebarMenuSubButton>
 								</SidebarMenuSubItem>

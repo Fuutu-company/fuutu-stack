@@ -30,6 +30,7 @@ import {
 } from "./nav-config";
 import { NavGroup } from "./nav-group";
 import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { PendingLabel } from "./pending-label";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
@@ -64,7 +65,7 @@ export function NavMain() {
 			>
 				<Link href={item.url}>
 					<item.icon />
-					<span>{t(`navigation.${item.titleKey}`)}</span>
+					<PendingLabel>{t(`navigation.${item.titleKey}`)}</PendingLabel>
 				</Link>
 			</SidebarMenuButton>
 		</SidebarMenuItem>

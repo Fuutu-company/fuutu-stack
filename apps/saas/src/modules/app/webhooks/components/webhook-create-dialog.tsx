@@ -126,9 +126,11 @@ export function WebhookCreateDialog({
 					<DialogFooter>
 						<Button
 							type="submit"
-							disabled={creating || !url.trim() || events.length === 0}
+							status={creating ? "pending" : "idle"}
+							pendingLabel={t("creating")}
+							disabled={!creating && (!url.trim() || events.length === 0)}
 						>
-							{creating ? t("creating") : t("createDialog.submit")}
+							{t("createDialog.submit")}
 						</Button>
 					</DialogFooter>
 				</form>

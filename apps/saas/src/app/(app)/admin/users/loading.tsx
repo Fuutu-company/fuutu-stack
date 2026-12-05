@@ -1,9 +1,10 @@
-import { Skeleton } from "@fuutu/ui";
+import { AdminTableSkeleton } from "@/modules/app/components/route-skeletons";
+import { RouteSkeleton } from "@/modules/app/components/skeletons";
 
 export default function Loading() {
 	return (
-		<div className="mx-auto max-w-6xl space-y-6">
-			<Skeleton className="h-[400px] w-full" />
-		</div>
+		<RouteSkeleton width="full">
+			<AdminTableSkeleton />
+		</RouteSkeleton>
 	);
 }

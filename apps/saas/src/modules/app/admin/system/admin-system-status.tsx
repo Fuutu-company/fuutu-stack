@@ -1,9 +1,10 @@
 "use client";
 
-import { Badge, Button, Card, CardContent, Skeleton } from "@fuutu/ui";
+import { Badge, Button, Card, CardContent } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, CircleX, RefreshCw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { AdminSystemSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import type { AdminSystemStatusData } from "./types";
 
@@ -313,15 +314,14 @@ export function AdminSystemStatus() {
 	const data = query.data;
 	if (!data) {
 		return (
-			<div className="space-y-6" aria-busy="true">
-				<Skeleton className="h-28 w-full" />
-				<Skeleton className="h-72 w-full" />
+			<div aria-busy="true">
+				<AdminSystemSkeleton />
 			</div>
 		);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<div className="flex justify-end">
 				<Button
 					variant="outline"

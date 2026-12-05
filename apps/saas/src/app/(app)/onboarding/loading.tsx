@@ -1,10 +1,13 @@
-import { Skeleton } from "@fuutu/ui";
+import { OnboardingSkeleton } from "@/modules/app/components/route-skeletons";
+import { RouteSkeleton } from "@/modules/app/components/skeletons";
 
 export default function Loading() {
 	return (
-		<div className="container mx-auto space-y-6 px-4 py-12 md:py-20">
-			<Skeleton className="h-8 w-48" />
-			<Skeleton className="h-[400px] w-full" />
-		</div>
+		<RouteSkeleton
+			width="full"
+			className="container mx-auto px-4 py-12 md:py-20"
+		>
+			<OnboardingSkeleton />
+		</RouteSkeleton>
 	);
 }

@@ -33,7 +33,8 @@ import { useTranslations } from "next-intl";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
-import { DashboardLoadError, DashboardSkeleton } from "./dashboard-overview";
+import { DashboardLoadError } from "./dashboard-overview";
+import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
 import { PlanUsage } from "./plan-usage";
 

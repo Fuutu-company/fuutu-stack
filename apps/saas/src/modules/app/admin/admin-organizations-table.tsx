@@ -14,6 +14,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { AdminTableRowsSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import { AdminPagination } from "./admin-pagination";
 import { initials } from "./admin-user-utils";
@@ -127,12 +128,14 @@ export function AdminOrganizationsTable() {
 						{t("loadError")}
 					</p>
 				) : !data ? (
-					<p className="text-muted-foreground text-sm">{t("loading")}</p>
+					<AdminTableRowsSkeleton />
 				) : data.items.length === 0 ? (
-					<p className="text-muted-foreground text-sm">{t("empty")}</p>
+					<p className="motion-reveal text-muted-foreground text-sm">
+						{t("empty")}
+					</p>
 				) : (
 					<>
-						<div className="-mx-6 overflow-x-auto border-t">
+						<div className="motion-reveal -mx-6 overflow-x-auto border-t">
 							<table className="w-full text-sm">
 								<caption className="sr-only">{t("title")}</caption>
 								<thead className="bg-muted/50">

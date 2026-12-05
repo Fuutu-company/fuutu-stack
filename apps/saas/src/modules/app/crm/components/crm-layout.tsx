@@ -12,6 +12,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+	CrmRowsSkeleton,
+	CrmSkeleton,
+} from "@/modules/app/components/route-skeletons";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { client, orpc } from "@/utils/orpc";
 
@@ -178,6 +182,14 @@ export function CrmLayout({ slug }: { slug: string }) {
 
 	const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
+	if (!organizationId && orgQuery.isPending && slug) {
+		return (
+			<div className="space-y-6" aria-busy="true">
+				<CrmSkeleton />
+			</div>
+		);
+	}
+
 	if (!organizationId) {
 		return (
 			<div className="space-y-4">
@@ -217,16 +229,16 @@ export function CrmLayout({ slug }: { slug: string }) {
 					</div>
 
 					{isPending ? (
-						<p className="text-muted-foreground text-sm">
-							{t("loadingContacts")}
-						</p>
+						<CrmRowsSkeleton />
 					) : (
-						<ContactList
-							contacts={contacts}
-							loading={false}
-							onEdit={handleEditContact}
-							onDelete={(contact) => setDeleteTarget(contact)}
-						/>
+						<div className="motion-reveal">
+							<ContactList
+								contacts={contacts}
+								loading={false}
+								onEdit={handleEditContact}
+								onDelete={(contact) => setDeleteTarget(contact)}
+							/>
+						</div>
 					)}
 				</CardContent>
 			</Card>

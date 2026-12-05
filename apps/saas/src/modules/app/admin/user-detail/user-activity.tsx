@@ -4,6 +4,7 @@ import { Card, CardContent } from "@fuutu/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { AdminActivityRowsSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import { auditReason } from "../admin-audit-utils";
 import { AdminPagination } from "../admin-pagination";
@@ -31,12 +32,14 @@ export function UserActivity({ userId }: { userId: string }) {
 						{t("loadError")}
 					</p>
 				) : !data ? (
-					<p className="text-muted-foreground text-sm">{tCommon("loading")}</p>
+					<AdminActivityRowsSkeleton />
 				) : data.items.length === 0 ? (
-					<p className="text-muted-foreground text-sm">{t("empty")}</p>
+					<p className="motion-reveal text-muted-foreground text-sm">
+						{t("empty")}
+					</p>
 				) : (
 					<>
-						<ol className="space-y-4">
+						<ol className="motion-reveal space-y-4">
 							{data.items.map((log) => {
 								const reason = auditReason(log.metadata);
 								return (
