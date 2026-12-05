@@ -146,25 +146,45 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(balance?.recurringConsumed).toBe(550);
 		});
 
-		it("perMember + shared: beyond the share a member spends top-ups only, never others' recurring share", async () => {
+		it("perMember + shared: beyond the share a member spends the pool, then top-ups, then overage", async () => {
 			expect((await consume(ada, 300, PER_MEMBER_SHARED)).ok).toBe(true);
-			// No top-ups: beyond the share is blocked although recurring is left.
-			expect((await consume(ada, 1, PER_MEMBER_SHARED)).error).toBe(
-				"credits_exceeded",
-			);
+			// Past the share: what is left of the pool comes first.
+			expect(await consume(ada, 600, PER_MEMBER_SHARED)).toMatchObject({
+				ok: true,
+				source: "recurring",
+			});
 			await grantTopUpCreditsTx({
 				organizationId,
 				meterKey,
 				amount: 50,
 				expiresAt: null,
 			});
-			const result = await consume(ada, 50, PER_MEMBER_SHARED);
-			expect(result).toMatchObject({ ok: true, source: "topup" });
+			// The last 100 of the pool, then 50 from the top-up.
+			const mixed = await consume(ada, 150, PER_MEMBER_SHARED);
+			expect(mixed.ok).toBe(true);
 			const balance = await db.creditBalance.findFirst({
 				where: { organizationId, meterKey },
 			});
-			expect(balance?.recurringConsumed).toBe(300);
-			expect((await usage(ada))?.consumed).toBe(350);
+			expect(balance?.recurringConsumed).toBe(1_000);
+			expect((await usage(ada))?.consumed).toBe(1_050);
+			// Nothing left and no overage allowed: blocked.
+			expect((await consume(ada, 1, PER_MEMBER_SHARED)).error).toBe(
+				"credits_exceeded",
+			);
+		});
+
+		// Regression: past the share with no top-ups, an overage-allowed
+		// consume was recorded as overage while the pool still had credits.
+		it("perMember + shared: overage only once the pool is used up", async () => {
+			expect((await consume(ada, 300, PER_MEMBER_SHARED)).ok).toBe(true);
+			const beyond = await consume(ada, 100, PER_MEMBER_SHARED, true);
+			expect(beyond).toMatchObject({ ok: true, source: "recurring" });
+			expect(
+				await db.creditEvent.count({ where: { meterKey, source: "overage" } }),
+			).toBe(0);
+			await consume(bob, 600, PER_MEMBER_SHARED, true);
+			const over = await consume(ada, 50, PER_MEMBER_SHARED, true);
+			expect(over).toMatchObject({ ok: true, source: "overage" });
 		});
 
 		it("give more raises a member's share for the current period only; a new period resets it", async () => {
@@ -200,9 +220,67 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect((await consume(ada, 1, PER_MEMBER_BLOCK)).ok).toBe(false);
 			expect(await usage(ada)).toMatchObject({
 				consumed: 300,
-				included: 300,
+				extra: 0,
 				cap: 1_000,
 			});
+		});
+
+		// Regression: the share was frozen at a member's first consume, so a
+		// member who started early kept a bigger share after seats joined.
+		it("the share follows the live default: seats joining mid-period shrink it for everyone", async () => {
+			const twoSeats = { ...PER_MEMBER_BLOCK, included: 500 };
+			expect((await consume(ada, 100, twoSeats)).ok).toBe(true);
+			// A third member joins: the default share is now 333.
+			const threeSeats = { ...PER_MEMBER_BLOCK, included: 333 };
+			expect((await consume(ada, 233, threeSeats)).ok).toBe(true);
+			expect((await consume(ada, 1, threeSeats)).error).toBe(
+				"member_limit_exceeded",
+			);
+			// The late joiner gets the same share.
+			expect((await consume(bob, 333, threeSeats)).ok).toBe(true);
+			expect((await consume(bob, 1, threeSeats)).ok).toBe(false);
+			// Only the admin's extra is stored, on top of the live default.
+			await updateCreditMemberAllowance({
+				organizationId,
+				userId: ada,
+				meterKey,
+				periodEnd,
+				defaultIncluded: 333,
+				included: 400,
+			});
+			expect((await usage(ada))?.extra).toBe(67);
+			expect((await consume(ada, 67, threeSeats)).ok).toBe(true);
+		});
+
+		// Regression: the allowance update wrote back the consumed value it
+		// read — a consume committing in between was lost (cap bypass).
+		it("allowance updates never lose a concurrent consume", async () => {
+			await consume(ada, 1, POOL);
+			let okTotal = 1;
+			for (let round = 0; round < 6; round++) {
+				await Promise.all([
+					...Array.from({ length: 12 }, async () => {
+						const result = await consume(ada, 1, POOL).catch(() => null);
+						if (result?.ok) okTotal += 1;
+					}),
+					...Array.from({ length: 12 }, (_v, i) =>
+						updateCreditMemberAllowance({
+							organizationId,
+							userId: ada,
+							meterKey,
+							periodEnd,
+							defaultIncluded: 0,
+							cap: 900 + i,
+						}),
+					),
+				]);
+			}
+			expect((await usage(ada))?.consumed).toBe(okTotal);
+			const events = await db.creditEvent.aggregate({
+				where: { meterKey, actorUserId: ada, amount: { gt: 0 } },
+				_sum: { amount: true },
+			});
+			expect(events._sum.amount).toBe(okTotal);
 		});
 
 		it("concurrent consumes of one member never pass the cap together", async () => {
