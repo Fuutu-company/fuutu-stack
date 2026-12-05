@@ -1,6 +1,7 @@
+import { LIMITS } from "@fuutu/payments/config";
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { organizationsRouter } from "../modules/organizations/router";
 
@@ -351,13 +352,28 @@ describe("organizations.create", () => {
 // Regression: a member of a Pro org who owns one free org got "Limit
 // exceeded (1/1)" — the cap counted joined orgs against the personal
 // free plan's 1. Now it counts owned orgs only, against LIMITS.free = 5.
+/**
+ * The free plan's owned-org cap these tests count against (5), set here so
+ * an app with other plan values runs them unchanged.
+ */
+const freeLimits = LIMITS.free as { organizations: unknown };
+const appFreeOrganizations = freeLimits.organizations;
+function useFreeOrgCap() {
+	freeLimits.organizations = 5;
+}
+function restoreFreeOrgCap() {
+	freeLimits.organizations = appFreeOrganizations;
+}
+
 describe("organizations.create — per-user organization cap", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		useFreeOrgCap();
 		vi.mocked(auth.api.createOrganization).mockResolvedValue(
 			orgFixture as never,
 		);
 	});
+	afterEach(restoreFreeOrgCap);
 
 	/** Owns `owned` orgs, belongs to `joined` more (one of them on Pro). */
 	function given({ owned, joined }: { owned: number; joined: number }) {
@@ -404,7 +420,9 @@ describe("organizations.create — per-user organization cap", () => {
 describe("organizations.quota", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		useFreeOrgCap();
 	});
+	afterEach(restoreFreeOrgCap);
 
 	it("reports owned orgs against the personal plan cap", async () => {
 		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(2);
