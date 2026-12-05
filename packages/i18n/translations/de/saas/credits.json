@@ -96,6 +96,7 @@
 				"other": "Sonstiges"
 			}
 		},
-		"usage": "Verbrauch"
+		"usage": "Verbrauch",
+		"fromSupport": "Credits vom Support"
 	}
 }
