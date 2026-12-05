@@ -216,6 +216,40 @@ test.describe("navigation", () => {
 		});
 	}
 
+	// Regression: the root layout sets <html lang> on the server only, so a
+	// client-side switch kept announcing the previous language.
+	for (const locale of OTHER_LOCALES) {
+		test(`<html lang> follows a client-side switch to ${locale} and back`, async ({
+			page,
+		}) => {
+			const html = page.locator("html");
+			const switchTo = async (target: string) => {
+				await page
+					.getByRole("button", { name: /switch language|sprache wechseln/i })
+					.first()
+					.click();
+				const name = new RegExp(localeLabel(target), "i");
+				await page
+					.getByRole("menuitem", { name })
+					.or(page.getByRole("menuitemradio", { name }))
+					.click();
+			};
+
+			await page.goto(`${localePrefix(DEFAULT_LOCALE)}/pricing`);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
+
+			await switchTo(locale);
+			await expect(page).toHaveURL(new RegExp(`/${locale}/pricing`));
+			await expect(html).toHaveAttribute("lang", locale);
+
+			await switchTo(DEFAULT_LOCALE);
+			await expect(page).toHaveURL(
+				new RegExp(`${localePrefix(DEFAULT_LOCALE)}/pricing$`),
+			);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
+		});
+	}
+
 	test("404 page renders for unknown route", async ({ page }) => {
 		const res = await page.goto(`/${DEFAULT_LOCALE}/this-page-does-not-exist`);
 		expect(res?.status()).toBe(404);
