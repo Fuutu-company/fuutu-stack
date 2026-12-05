@@ -70,13 +70,6 @@ test.describe("signed-in hint", () => {
 			}),
 		).toHaveCount(0);
 
-		// Hero and closing call to action follow.
-		const main = page.locator("main");
-		await expect(
-			main.getByRole("link", { name: "Go to dashboard" }),
-		).toHaveCount(2);
-		await expect(main.getByRole("link", { name: "Start free" })).toHaveCount(0);
-
 		// Signed out in the app (cookie cleared) → back on the next visit.
 		await context.clearCookies({ name: `${authCookiePrefix()}.signed_in` });
 		await page.reload();
@@ -91,6 +84,20 @@ test.describe("signed-in hint", () => {
 		await expect(
 			header.getByRole("link", { name: "Go to dashboard" }),
 		).toHaveCount(0);
+	});
+
+	// The kit demo landing's hero and closing call to action follow the
+	// hint too — an app with its own home page has its own CTAs.
+	test("the demo landing's hero and closing CTA link to the dashboard", {
+		tag: "@kit-demo",
+	}, async ({ page, context, baseURL }) => {
+		await setHint(context, baseURL, authCookiePrefix());
+		await page.goto("/");
+		const main = page.locator("main");
+		await expect(
+			main.getByRole("link", { name: "Go to dashboard" }),
+		).toHaveCount(2);
+		await expect(main.getByRole("link", { name: "Start free" })).toHaveCount(0);
 	});
 
 	test("another project's hint (port slot) is ignored", async ({
