@@ -50,7 +50,7 @@ function endOfDay(day: string): Date {
 	return new Date(`${day}T23:59:59`);
 }
 
-/** An ISO date → the `yyyy-mm-dd` an `<input type="date">` shows. */
+/** An ISO date → the `yyyy-mm-dd` a date field (`Input type="date"`) shows. */
 function toDayInput(iso: string | null): string {
 	if (!iso) return "";
 	const date = new Date(iso);
