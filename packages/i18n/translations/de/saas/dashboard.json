@@ -119,6 +119,7 @@
 			"team": "Team",
 			"manageMembers": "Mitglieder verwalten",
 			"moreMembers": "{count, plural, one {und # weiteres Mitglied} other {und # weitere Mitglieder}}",
+			"teamCount": "{count, plural, one {# Mitglied} other {# Mitglieder}} in dieser Organisation",
 			"quickActions": "Schnellaktionen",
 			"actions": {
 				"billing": "Abrechnung",

@@ -24,6 +24,7 @@ import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 import { CreditEventLabel } from "./credit-event-label";
 import { MemberUsageSection } from "./member-usage-section";
 import { TopUpDialog } from "./topup-dialog";
@@ -152,7 +153,12 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${balance.total} ${balance.unit}`}
+											: formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.total,
+												)}
 									</Badge>
 								</div>
 
@@ -198,7 +204,12 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 												{t("remainingLabel")}
 											</span>
 											<span className="font-medium">
-												{balance.topups.remaining} {balance.unit}
+												{formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.topups.remaining,
+												)}
 											</span>
 										</div>
 									</div>
