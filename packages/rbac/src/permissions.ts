@@ -12,8 +12,11 @@ const CUSTOM_PERMISSIONS = {
 	// Org settings sections — who SEES a section in the org settings
 	// (nav + route guard). Reading or changing its data still needs the
 	// domain permissions (`PAYMENT.VIEW`, `WEBHOOK.CREATE`, …), checked
-	// server-side. Granted to org admins; give one to a custom role to
-	// open that section for it.
+	// server-side. Two widen what the domain permission returns, because
+	// their section lists the whole org: `API_KEYS` shows every member's
+	// org keys (`apiKeys.list`, dashboard feed) and `CREDITS` every
+	// member's credit events and the org's pool. Granted to org admins;
+	// give one to a custom role to open that section for it.
 	ORG_SETTINGS: {
 		GENERAL: "view:org-settings-general",
 		MEMBERS: "view:org-settings-members",

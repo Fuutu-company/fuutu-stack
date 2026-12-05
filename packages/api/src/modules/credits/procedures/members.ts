@@ -11,6 +11,7 @@ import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
 import { loadOrgMeterAllocation } from "../member-allocation";
 import { canChangeMemberAllowance } from "../member-rank";
+import { seesOrgCreditPool } from "../pool-visibility";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
@@ -89,7 +90,12 @@ export const getMemberUsage = authProcedure({
 			memberCaps: allocation.config.memberCaps,
 			unlimited: allocation.unlimited,
 			periodEnd: allocation.periodEnd?.toISOString() ?? null,
-			pool: allocation.pool,
+			// The org pool only for those who may see it (memberSeesPoolRemaining).
+			pool: seesOrgCreditPool((permission) =>
+				hasOrgPermission(orgAC, context.orgRole, permission),
+			)
+				? allocation.pool
+				: null,
 			canManage,
 			members,
 		};
