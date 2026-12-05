@@ -181,6 +181,21 @@ test.describe("not found", () => {
 	});
 });
 
+test.describe("search index", () => {
+	test("results show page text, never raw component props (QA B23)", async ({
+		request,
+	}) => {
+		for (const query of ["Getting", "Card", "start", "guide", "api"]) {
+			const res = await request.get(`/api/search?query=${query}`);
+			expect(res.status()).toBe(200);
+			const hits = (await res.json()) as { content: string }[];
+			for (const hit of hits) {
+				expect(hit.content, query).not.toMatch(/<\w+[^>]*\s(href|icon)=/);
+			}
+		}
+	});
+});
+
 test.describe("console", () => {
 	test("home, docs pages and the 404 page log no console errors", async ({
 		page,

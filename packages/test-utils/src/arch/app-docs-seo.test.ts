@@ -262,12 +262,12 @@ describe("docs OG image", () => {
 
 describe("docs code themes", () => {
 	it("adds no MDX options by default and sets the rehype-code themes when given", () => {
-		expect(config.docsMdxOptions({})).toEqual({});
+		expect(config.docsMdxOptions({})).not.toHaveProperty("rehypeCodeOptions");
 		expect(
 			config.docsMdxOptions({
 				codeThemes: { light: "vitesse-light", dark: "vitesse-dark" },
 			}),
-		).toEqual({
+		).toMatchObject({
 			rehypeCodeOptions: {
 				themes: { light: "vitesse-light", dark: "vitesse-dark" },
 			},
@@ -278,6 +278,53 @@ describe("docs code themes", () => {
 		expect(read("apps/docs/source.config.ts")).toMatch(
 			/mdxOptions: docsMdxOptions\(appDocsSource\)/,
 		);
+	});
+});
+
+describe("docs search index (QA B23)", () => {
+	const jsx = (
+		name: string,
+		attributes: { name: string; value: unknown }[],
+		children: unknown[] = [],
+	) => ({
+		type: "mdxJsxFlowElement",
+		name,
+		attributes: attributes.map((a) => ({ type: "mdxJsxAttribute", ...a })),
+		children,
+	});
+	const options = config.docsMdxOptions({}).remarkStructureOptions;
+	const stringify =
+		typeof options?.stringify === "object" ? options.stringify : undefined;
+
+	it("indexes a leaf <Card> by its title, not as raw JSX props", () => {
+		const card = jsx("Card", [
+			{ name: "title", value: "Getting Started" },
+			{ name: "href", value: "../getting-started/introduction" },
+			{ name: "icon", value: "rocket" },
+		]);
+		expect(
+			stringify?.stringify?.(
+				card as never,
+				undefined,
+				{} as never,
+				{} as never,
+				{} as never,
+			),
+		).toBe("Getting Started");
+	});
+
+	it("drops other leaf components (File, TypeTable, Callout) instead of printing their tags", () => {
+		for (const name of ["File", "TypeTable", "Callout", "Card"]) {
+			const leaf = jsx(name, [{ name: "title", value: "x" }]);
+			expect(stringify?.filterElement?.(leaf as never), name).toBe(
+				name === "Card" ? true : "children-only",
+			);
+		}
+	});
+
+	it("keeps a component that wraps content: its children are the text", () => {
+		const callout = jsx("Callout", [], [{ type: "paragraph", children: [] }]);
+		expect(stringify?.filterElement?.(callout as never)).toBe(true);
 	});
 });
 
