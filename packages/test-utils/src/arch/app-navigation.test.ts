@@ -80,9 +80,25 @@ describe("main nav (Platform group)", () => {
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
-			"/organizations/acme/crm",
 			"/notifications",
+			"/organizations/acme/crm",
 		]);
+	});
+
+	// Switching personal ↔ org must not move shared items: kit items shown in
+	// both contexts come first, context-only kit items (CRM) after them.
+	it("keeps every shared kit item at the same index in both contexts", () => {
+		const personal = keys(nav.getMainItems(null));
+		const inOrg = keys(nav.getMainItems("acme"));
+		const shared = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
+			.filter(([, scope]) => scope === "both")
+			.map(([key]) => key);
+		for (const key of shared) {
+			expect(inOrg.indexOf(key), key).toBe(personal.indexOf(key));
+		}
+		expect(inOrg.slice(0, shared.length)).toEqual(
+			personal.slice(0, shared.length),
+		);
 	});
 
 	it("drops the demo modules whose flag is off; an anchor on them appends", () => {
@@ -129,9 +145,9 @@ describe("main nav (Platform group)", () => {
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
+			"/notifications",
 			"/organizations/acme/crm",
 			"/releases",
-			"/notifications",
 			"/organizations/acme/reports",
 		]);
 		const inOrg = nav.getMainItems("acme");
@@ -701,7 +717,7 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 	// A colliding key throws while the sidebar renders — every app page
 	// would fail. This catches it in CI instead, incl. gated-off items.
 	const KIT_KEYS = {
-		appMainNavItems: ["dashboard", "aiChat", "crm", "notifications"],
+		appMainNavItems: ["dashboard", "aiChat", "notifications", "crm"],
 		appOrgSettingsNavItems: [
 			"general",
 			"members",

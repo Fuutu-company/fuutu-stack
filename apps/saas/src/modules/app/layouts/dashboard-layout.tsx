@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { appSlots } from "@/app-slots";
+import { viewerSeesAdmin } from "@/lib/auth-server";
 import { AppHeader } from "../components/app-header";
 import { ErrorToast } from "../components/error-toast";
 import { ImpersonationBanner } from "../components/impersonation-banner";
@@ -19,6 +20,7 @@ export async function DashboardLayout({ children }: DashboardLayoutProps) {
 	const sidebarCookie = cookieStore.get("sidebar_state");
 	const defaultOpen = sidebarCookie?.value !== "false";
 	const t = await getTranslations("navigation");
+	const seesAdmin = await viewerSeesAdmin();
 	// Rendered here (server) so a server component works in the client header;
 	// unset, AppHeader gets no prop at all — its RSC props stay as before.
 	const headerActions = renderSlot(appSlots.headerActions, {});
@@ -32,7 +34,7 @@ export async function DashboardLayout({ children }: DashboardLayoutProps) {
 				toggle: t("aria.toggleNavigation"),
 			}}
 		>
-			<AppSidebar />
+			<AppSidebar initialSeesAdmin={seesAdmin} />
 			<Suspense>
 				<ErrorToast />
 			</Suspense>

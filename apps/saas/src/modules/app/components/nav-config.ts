@@ -247,14 +247,16 @@ export function getMainItems(
 			icon: MessageSquare,
 		});
 	}
-	if (config.features.crm) {
-		kitItems.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
-	}
 	kitItems.push({
 		titleKey: "notifications",
 		url: "/notifications",
 		icon: Bell,
 	});
+	// Context-only items after the shared ones: switching personal ↔ org
+	// never moves Dashboard, AI Chat or Notifications.
+	if (config.features.crm) {
+		kitItems.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
+	}
 	const items: MainNavItem[] = kitItems.filter((item) =>
 		isInNavScope(KIT_MAIN_NAV_SCOPES[item.titleKey], inOrg),
 	);

@@ -34,7 +34,16 @@ import { ThemeToggle } from "./theme-toggle";
 
 const ac = new SystemAccessControl(SYSTEM_POLICY);
 
-export function AppSidebar() {
+export function AppSidebar({
+	initialSeesAdmin = false,
+}: {
+	/**
+	 * Server-side admin flag for the first paint, until the client session
+	 * has loaded — the Administration group must not pop in and move the
+	 * bottom-anchored Account group.
+	 */
+	initialSeesAdmin?: boolean;
+} = {}) {
 	const t = useTranslations();
 	const preview = useShellPreview();
 	const { data: session } = authClient.useSession();
@@ -43,7 +52,7 @@ export function AppSidebar() {
 		: (session?.user as UserWithRole | undefined);
 	const userIsAdmin = user
 		? userHasPermission(ac, user, PERMISSIONS.VIEW_ADMIN)
-		: false;
+		: !preview && initialSeesAdmin;
 	const { isMobile, setOpenMobile } = useSidebar();
 	const pathname = useShellPathname();
 

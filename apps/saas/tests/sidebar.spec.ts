@@ -350,3 +350,129 @@ test.describe("sidebar navigation", () => {
 		);
 	});
 });
+
+/** Top edge of each shared sidebar item, by its visible label. */
+async function sharedPositions(
+	page: import("@playwright/test").Page,
+	labels: string[],
+): Promise<Record<string, number | null>> {
+	return page.evaluate((names) => {
+		const buttons = [
+			...document.querySelectorAll(
+				"[data-sidebar=sidebar] [data-sidebar=menu-button]",
+			),
+		];
+		return Object.fromEntries(
+			names.map((name) => {
+				const el = buttons.find((b) => b.textContent?.trim() === name);
+				return [name, el ? Math.round(el.getBoundingClientRect().y) : null];
+			}),
+		);
+	}, labels);
+}
+
+test.describe("sidebar stays put across personal and org", () => {
+	// Items shown in both contexts; Admin and Design system: seeded admin.
+	const SHARED = [
+		"Dashboard",
+		"AI Chat",
+		"Notifications",
+		"Account settings",
+		"Admin",
+	];
+
+	test("switching personal ↔ org never moves a shared item", async ({
+		page,
+		request,
+		baseURL,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The sidebar is a sheet on mobile");
+		const headers = { origin: new URL(baseURL ?? "").origin };
+		const session = await request.get(
+			"/api/auth/get-session?disableCookieCache=true",
+		);
+		const before = (
+			(await session.json()) as {
+				session?: { activeOrganizationId?: string | null };
+			}
+		).session?.activeOrganizationId;
+		try {
+			await page.goto("/dashboard");
+			await expect(page.getByTestId("personal-home")).toBeVisible();
+			const personal = await sharedPositions(page, SHARED);
+			for (const label of SHARED) expect(personal[label], label).not.toBeNull();
+
+			const header = page.locator('[data-sidebar="header"]');
+			await header.getByRole("button").first().click();
+			await page.getByRole("menuitem", { name: /^acme/i }).click();
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			// The org-only group is there…
+			await expect(
+				page.locator("[data-sidebar=sidebar]").getByText("Organization", {
+					exact: true,
+				}),
+			).toBeVisible();
+			// …and the shared items did not move for it.
+			expect(await sharedPositions(page, SHARED)).toEqual(personal);
+
+			await header.getByRole("button").first().click();
+			await page.getByRole("menuitem", { name: /personal account/i }).click();
+			await expect(page).toHaveURL(/\/dashboard$/);
+			expect(await sharedPositions(page, SHARED)).toEqual(personal);
+		} finally {
+			await request.post(
+				"/api/auth/organization/set-active?disableCookieCache=true",
+				{ data: { organizationId: before ?? null }, headers },
+			);
+		}
+	});
+
+	test("no sidebar item shifts while the page loads", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The sidebar is a sheet on mobile");
+		await page.addInitScript(() => {
+			const w = window as Window & { __sidebarShifts?: string[] };
+			w.__sidebarShifts = [];
+			new PerformanceObserver((list) => {
+				for (const entry of list.getEntries() as (PerformanceEntry & {
+					sources: {
+						node: Node | null;
+						previousRect: DOMRectReadOnly;
+						currentRect: DOMRectReadOnly;
+					}[];
+				})[]) {
+					for (const source of entry.sources) {
+						const node = source.node;
+						const el =
+							node instanceof Element ? node : (node?.parentElement ?? null);
+						if (!el?.closest("[data-sidebar=sidebar]")) continue;
+						// Regression: the Administration group popped in after the
+						// client session loaded and moved the Account group up.
+						if (source.previousRect.y !== source.currentRect.y) {
+							w.__sidebarShifts?.push(
+								`${(el.textContent ?? "").trim().slice(0, 40)}: ${source.previousRect.y} -> ${source.currentRect.y}`,
+							);
+						}
+					}
+				}
+			}).observe({ type: "layout-shift", buffered: true });
+		});
+		for (const path of ["/dashboard", "/organizations/acme/dashboard"]) {
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			await expect(
+				page
+					.getByRole("link", { name: /^admin$/i })
+					.or(page.getByRole("button", { name: /^admin$/i })),
+			).toBeVisible();
+			const shifts = await page.evaluate(
+				() =>
+					(window as Window & { __sidebarShifts?: string[] }).__sidebarShifts,
+			);
+			expect(shifts, path).toEqual([]);
+		}
+	});
+});

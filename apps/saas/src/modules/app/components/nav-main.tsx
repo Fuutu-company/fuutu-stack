@@ -96,7 +96,10 @@ export function NavMain() {
 				</SidebarGroup>
 			)}
 
-			<SidebarGroup>
+			{/* Account (and Administration after it) sit at the bottom, so the
+			    Organization group appears in free space instead of pushing them
+			    down when switching personal ↔ org. */}
+			<SidebarGroup className="mt-auto">
 				<SidebarGroupLabel>{t("navigation.groupAccount")}</SidebarGroupLabel>
 				<SidebarMenu>
 					<NavGroup
