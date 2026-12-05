@@ -22,6 +22,7 @@ Every coding session has one visible browser the developer watches: `pnpm dev:se
 - The session browser is Playwright's Chrome for Testing (started with `--disable-infobars`); set `FUUTU_SESSION_BROWSER` to another Chromium-based binary to use that instead.
 - **Never stop** the apps or the browser at the end — the developer reviews afterwards (see *Hand over for review*); they stop only in `close-work`.
 - E2E suites (`pnpm test:e2e:*`) stay headless and separate from the session browser.
+- **Never take focus** — the developer may be in another app: browsers start in the background (macOS) and tabs open unselected; never bring a page or window to the front. Your own checks run headless or in a background tab. `FUUTU_BROWSER_FOREGROUND=1` restores windows that take focus.
 
 ## Steps
 
@@ -44,7 +45,7 @@ Every task — feature, fix, prototype, fix round — ends with the apps running
    `{ "title": "Audit log", "windows": [{ "persona": "admin", "tabs": [{ "id": "1", "label": "Admin audit log", "url": "/admin/audit-logs", "check": "Filter by actor narrows the list." }] }, { "persona": "guest", "tabs": [ … ] }] }`
    Personas: `admin`, `member`, `guest` (signed out) or `{ "email": "…" }`. Per tab: `app` (`marketing`, `docs`, `mailPreview`; default SaaS), `viewport: "mobile"`, `click: { role, name }`. `lang: "de"` prints a German table.
 2. `pnpm dev:session review .fuutu/review.json` — one named browser per persona ("Review · Audit log · Member" in the Dock), tabs titled `[1 Admin audit log] …`, and the check table (also in `.fuutu/session/review.md`). Re-running replaces the set.
-3. Put the table in your final report. Apps and review browsers stay open until the developer accepts — `close-work` closes them.
+3. The set opens in the background (macOS: a notification, no focus change) — tell the user it is ready and put the table in your final report. Apps and review browsers stay open until the developer accepts — `close-work` closes them.
 
 ## No browser tool available?
 

@@ -41,6 +41,7 @@ The design conversation itself (`brainstorm-feature`) stays with you — you are
 
 ## Rules that keep the team reliable
 
+- **Never take focus.** Agents' browsers and tabs open in the background (`check-in-browser`); only the review set is for the user, and you tell them when it is ready.
 - **One writer per task.** Only one agent edits files at a time. Read-only agents (`scout`, `reviewer`, `security`) may run in parallel.
 - **Only you spawn agents.** Team agents never delegate further.
 - **Compact, self-contained briefs** — the agent has no memory of this conversation. Give goal, task block or question, file paths (not pasted contents), spec/plan path, constraints, check command, report format; about 30 lines. Never "as discussed".

@@ -290,3 +290,36 @@ export function checkTable(review) {
 		: "\n";
 	return `${rows.join("\n")}\n${footer}`;
 }
+
+/** `FUUTU_BROWSER_FOREGROUND=1` brings back windows that take focus. */
+export const wantsForeground = (env = process.env) =>
+	env.FUUTU_BROWSER_FOREGROUND === "1";
+
+/**
+ * How to start a headful browser without taking focus. macOS: Chrome
+ * activates itself when it opens its first window, even under `open -g` —
+ * so it starts through LaunchServices in the background (`open -g -n -a`)
+ * with no startup window, and every window is created later over CDP with
+ * `background: true` (see targetParams). Elsewhere, or with
+ * FUUTU_BROWSER_FOREGROUND=1: the direct launch with a first window.
+ */
+export function launchCommand({ executable, args, platform, foreground }) {
+	const app = /^(.*?\.app)\/Contents\/MacOS\/[^/]+$/.exec(executable)?.[1];
+	if (platform === "darwin" && !foreground && app) {
+		return {
+			command: "open",
+			args: ["-g", "-n", "-a", app, "--args", ...args, "--no-startup-window"],
+			background: true,
+		};
+	}
+	return {
+		command: executable,
+		args: [...args, "about:blank"],
+		background: false,
+	};
+}
+
+/** `Target.createTarget` params — background unless foreground is asked for. */
+export function targetParams({ url, newWindow = false, foreground = false }) {
+	return { url, newWindow, background: !foreground };
+}

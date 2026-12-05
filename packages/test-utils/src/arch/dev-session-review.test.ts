@@ -283,6 +283,84 @@ describe("review check table", () => {
 	});
 });
 
+describe("browsers never take focus", () => {
+	const APP = "/x/Review · A.app";
+	const EXE = `${APP}/Contents/MacOS/Google Chrome for Testing`;
+
+	it("macOS: launches through LaunchServices in the background, without a startup window", () => {
+		expect(
+			lib.launchCommand({
+				executable: EXE,
+				args: ["--user-data-dir=/p"],
+				platform: "darwin",
+				foreground: false,
+			}),
+		).toEqual({
+			command: "open",
+			args: [
+				"-g",
+				"-n",
+				"-a",
+				APP,
+				"--args",
+				"--user-data-dir=/p",
+				"--no-startup-window",
+			],
+			background: true,
+		});
+	});
+
+	it("FUUTU_BROWSER_FOREGROUND=1, other platforms or a bare binary: the old direct launch", () => {
+		const direct = {
+			command: EXE,
+			args: ["--a", "about:blank"],
+			background: false,
+		};
+		for (const o of [
+			{ platform: "darwin", foreground: true },
+			{ platform: "linux", foreground: false },
+			{ platform: "win32", foreground: false },
+		]) {
+			expect(
+				lib.launchCommand({ executable: EXE, args: ["--a"], ...o }),
+			).toEqual(direct);
+		}
+		expect(
+			lib.launchCommand({
+				executable: "/usr/bin/chromium",
+				args: [],
+				platform: "darwin",
+				foreground: false,
+			}).command,
+		).toBe("/usr/bin/chromium");
+	});
+
+	it("CDP targets open in the background unless foreground is asked for", () => {
+		expect(lib.targetParams({ url: "about:blank" })).toEqual({
+			url: "about:blank",
+			newWindow: false,
+			background: true,
+		});
+		expect(
+			lib.targetParams({
+				url: "about:blank",
+				newWindow: true,
+				foreground: true,
+			}),
+		).toEqual({ url: "about:blank", newWindow: true, background: false });
+	});
+
+	it("the review and session scripts never bring a page to the front", () => {
+		for (const f of ["dev-session.mjs", "dev-session-review.mjs"]) {
+			const src = readFileSync(join(REPO_ROOT, "tooling/scripts", f), "utf8");
+			expect(src, f).not.toMatch(
+				/bringToFront|Page\.bringToFront|activateTarget/,
+			);
+			expect(src, f).not.toMatch(/context\.newPage\(/);
+		}
+	});
+});
+
 describe("review wiring", () => {
 	it("`pnpm dev:session review` and `--close` are wired, stop closes reviews", () => {
 		const script = readFileSync(

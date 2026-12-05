@@ -31,7 +31,10 @@ import { basename, join } from "node:path";
 import {
 	browserName,
 	checkTable,
+	launchCommand,
 	parseManifest,
+	targetParams,
+	wantsForeground,
 	windowNameFor,
 } from "./dev-session-review-lib.mjs";
 
@@ -42,6 +45,7 @@ const PERSONA_COLORS = {
 	guest: "#6b7280",
 };
 const MOBILE_BOUNDS = { width: 500, height: 900 }; // Chrome's minimum width
+const DESKTOP_BOUNDS = { width: 1440, height: 960 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => {
@@ -216,6 +220,64 @@ async function badgeIcons({ root, executable, chromium, badges, log }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Never take focus                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Starts a headful browser detached — on macOS in the background with no
+ * window (launchCommand), so the developer's frontmost app keeps focus.
+ * @returns {boolean} true when the browser starts without a window
+ */
+export function spawnBrowser(executable, args) {
+	const cmd = launchCommand({
+		executable,
+		args,
+		platform: process.platform,
+		foreground: wantsForeground(),
+	});
+	spawn(cmd.command, cmd.args, { detached: true, stdio: "ignore" }).unref();
+	return cmd.background;
+}
+
+/**
+ * A new tab (or window) created over CDP in the background, unselected —
+ * Playwright's newPage selects the tab; never bring a page to the front.
+ */
+export async function openPage(
+	context,
+	cdp,
+	{ newWindow = false, bounds } = {},
+) {
+	const pageEvent = context.waitForEvent("page");
+	const { targetId } = await cdp.send(
+		"Target.createTarget",
+		targetParams({
+			url: "about:blank",
+			newWindow,
+			foreground: wantsForeground(),
+		}),
+	);
+	const page = await pageEvent;
+	if (newWindow && bounds) {
+		const { windowId } = await cdp.send("Browser.getWindowForTarget", {
+			targetId,
+		});
+		await cdp.send("Browser.setWindowBounds", { windowId, bounds });
+	}
+	return page;
+}
+
+/** macOS notification — shows a banner, never changes focus. */
+export function notify(title, message) {
+	if (process.platform !== "darwin") return;
+	const q = (s) => JSON.stringify(String(s));
+	spawnSync("osascript", [
+		"-e",
+		`display notification ${q(message)} with title ${q(title)}`,
+	]);
+}
+
+/* ------------------------------------------------------------------ */
 /* Review browsers                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -242,15 +304,12 @@ async function launch({ root, executable, name, key }) {
 		"--window-size=1440,960",
 	];
 	if (process.platform === "linux") args.push(`--class=${name}`);
-	const child = spawn(executable, [...args, "about:blank"], {
-		detached: true,
-		stdio: "ignore",
-	});
-	child.unref();
+	spawnBrowser(executable, args);
 	for (let i = 0; i < 300; i++) {
 		if (existsSync(portFile)) {
 			const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
-			if (port) return { name, key, pid: child.pid, port, profile };
+			// pid: read over CDP (SystemInfo) once connected — `open` is not it.
+			if (port) return { name, key, pid: null, port, profile };
 		}
 		await sleep(100);
 	}
@@ -343,36 +402,33 @@ async function fillBrowser({ chromium, entry, windows, saasUrl, seed, log }) {
 	try {
 		const context = browser.contexts()[0];
 		const cdp = await browser.newBrowserCDPSession();
-		const [first] = context.pages();
+		const info = await cdp.send("SystemInfo.getProcessInfo").catch(() => null);
+		entry.pid =
+			info?.processInfo?.find((p) => p.type === "browser")?.id ?? null;
+		// Started without a window (macOS background launch): create the main
+		// window over CDP, in the background.
+		const first =
+			context.pages()[0] ??
+			(await openPage(context, cdp, {
+				newWindow: true,
+				bounds: DESKTOP_BOUNDS,
+			}));
 		const ok = await authenticate(first, saasUrl, windows[0].persona, seed);
 		if (!ok)
 			log(
 				`  ${entry.name}: sign-in as ${windows[0].persona.email} failed — sign in manually`,
 			);
 		let reuse = first;
-		const newWindowPage = async (bounds) => {
-			const pageEvent = context.waitForEvent("page");
-			const { targetId } = await cdp.send("Target.createTarget", {
-				url: "about:blank",
-				newWindow: true,
-			});
-			const page = await pageEvent;
-			if (bounds) {
-				const { windowId } = await cdp.send("Browser.getWindowForTarget", {
-					targetId,
-				});
-				await cdp.send("Browser.setWindowBounds", { windowId, bounds });
-			}
-			return page;
-		};
+		const newWindowPage = (bounds) =>
+			openPage(context, cdp, { newWindow: true, bounds });
 		for (const [w, { tabs }] of windows.entries()) {
 			const desktop = tabs.filter((t) => t.viewport === "desktop");
 			for (const [i, tab] of desktop.entries()) {
 				const page =
 					reuse ??
 					(w > 0 && i === 0
-						? await newWindowPage(null)
-						: await context.newPage());
+						? await newWindowPage(DESKTOP_BOUNDS)
+						: await openPage(context, cdp));
 				reuse = null;
 				await openTab(page, tab, log);
 				log(`  ok ${entry.name} ${tab.tag}`);
@@ -386,8 +442,6 @@ async function fillBrowser({ chromium, entry, windows, saasUrl, seed, log }) {
 				log(`  ok ${entry.name} ${tab.tag} (mobile)`);
 			}
 		}
-		// Bring the first review tab of the main window to the front.
-		await first.bringToFront().catch(() => {});
 	} finally {
 		await browser.close(); // disconnects only — the review browser stays open
 	}
@@ -496,6 +550,11 @@ export async function runReview(manifestPath, ctx) {
 			log,
 		});
 	}
+	// Now with the browser pids (read over CDP) for `--close`.
+	writeFileSync(
+		stateFile(root),
+		JSON.stringify({ title: review.title, browsers: entries }, null, "\t"),
+	);
 	const table = checkTable(review);
 	writeFileSync(
 		join(root, ".fuutu/session/review.md"),
@@ -504,6 +563,12 @@ export async function runReview(manifestPath, ctx) {
 	process.stdout.write(`\n${table}\n`);
 	log(
 		"review open — the table is also in .fuutu/session/review.md; `pnpm dev:session review --close` closes it",
+	);
+	// Everything opened in the background — tell the human it is ready.
+	const tabs = review.windows.reduce((n, w) => n + w.tabs.length, 0);
+	notify(
+		review.lang === "de" ? "Review bereit" : "Review ready",
+		`${review.title} · ${tabs} ${review.lang === "de" ? "Tabs" : "tabs"} · ${entries.map((e) => e.name).join(", ")}`,
 	);
 	return review;
 }

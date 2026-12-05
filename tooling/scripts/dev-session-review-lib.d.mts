@@ -39,3 +39,17 @@ export function browserName(
 export function windowNameFor(tag: string): string;
 export function tagFromWindowName(name: unknown): string | null;
 export function checkTable(review: Review): string;
+export function wantsForeground(
+	env?: Record<string, string | undefined>,
+): boolean;
+export function launchCommand(o: {
+	executable: string;
+	args: string[];
+	platform: string;
+	foreground: boolean;
+}): { command: string; args: string[]; background: boolean };
+export function targetParams(o: {
+	url: string;
+	newWindow?: boolean;
+	foreground?: boolean;
+}): { url: string; newWindow: boolean; background: boolean };

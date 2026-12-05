@@ -49,7 +49,13 @@ import {
 	readProject,
 	slotEnv,
 } from "../ports/index.mjs";
-import { closeReview, namedBrowser, runReview } from "./dev-session-review.mjs";
+import {
+	closeReview,
+	namedBrowser,
+	openPage,
+	runReview,
+	spawnBrowser,
+} from "./dev-session-review.mjs";
 import { collectOpenWork } from "./open-work.mjs";
 
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
@@ -246,38 +252,43 @@ async function ensureBrowser() {
 			id: `s${PROJECT.slot}.session`,
 			log,
 		});
-		const child = spawn(
-			executable,
-			[
-				`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
-				`--remote-debugging-port=${CDP_PORT}`,
-				`--user-data-dir=${PROFILE_DIR}`,
-				// Own app copy → own bundle id: no macOS keychain prompt.
-				"--use-mock-keychain",
-				// Hides the "Chrome for Testing … only for automated testing" bar
-				// (CfT honors this for infobars without buttons).
-				"--disable-infobars",
-				"--no-first-run",
-				"--no-default-browser-check",
-				"--window-size=1440,960",
-				"about:blank",
-			],
-			{ detached: true, stdio: "ignore" },
-		);
-		child.unref();
+		// Never takes focus: on macOS it starts in the background without a
+		// window (FUUTU_BROWSER_FOREGROUND=1 restores the old launch).
+		spawnBrowser(executable, [
+			`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
+			`--remote-debugging-port=${CDP_PORT}`,
+			`--user-data-dir=${PROFILE_DIR}`,
+			// Own app copy → own bundle id: no macOS keychain prompt.
+			"--use-mock-keychain",
+			// Hides the "Chrome for Testing … only for automated testing" bar
+			// (CfT honors this for infobars without buttons).
+			"--disable-infobars",
+			"--no-first-run",
+			"--no-default-browser-check",
+			"--window-size=1440,960",
+		]);
 		await waitFor(() => portOpen(CDP_PORT), "session browser", 30_000);
 	}
 
 	const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
 	const context = browser.contexts()[0];
+	const cdp = await browser.newBrowserCDPSession();
 	const pages = context.pages();
+	let hasWindow = pages.length > 0;
 	for (const app of APPS) {
 		const origin = new URL(app.url).origin;
 		let page = pages.find((p) => p.url().startsWith(origin));
 		if (!page) {
 			const blank = pages.find((p) => p.url() === "about:blank");
 			if (blank) pages.splice(pages.indexOf(blank), 1);
-			page = blank ?? (await context.newPage());
+			// Background tab (or the first window) over CDP — never selected.
+			page =
+				blank ??
+				(await openPage(context, cdp, {
+					newWindow: !hasWindow,
+					bounds: { width: 1440, height: 960 },
+				}));
+			hasWindow = true;
 			await page.goto(app.url, { waitUntil: "domcontentloaded" });
 		}
 		if (app.name === "SaaS") await signIn(page, app.url);
