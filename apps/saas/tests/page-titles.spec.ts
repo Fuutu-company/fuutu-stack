@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { featureOff, routeOff } from "./features";
@@ -101,4 +103,48 @@ test.describe("page titles", () => {
 		});
 		expect(Math.abs(columnRight - actionsRight)).toBeLessThanOrEqual(1);
 	});
+});
+
+/** The 404 page's title in `locale`, as the root title template renders it. */
+function notFoundTitle(locale: "en" | "de"): string {
+	const messages = JSON.parse(
+		readFileSync(
+			resolve(
+				__dirname,
+				`../../../packages/i18n/translations/${locale}/common/common.json`,
+			),
+			"utf-8",
+		),
+	) as { common: { notFound: { title: string } } };
+	return `${messages.common.notFound.title} — ${config.app.name}`;
+}
+
+// Regression (QA B25): a 404 thrown inside the app layout (an org the user
+// cannot see) kept the app's default title instead of the 404 page's.
+test.describe("404 page title", () => {
+	const ROUTES = [
+		"/organizations/no-such-org/dashboard",
+		"/this-page-does-not-exist",
+	];
+	for (const locale of ["en", "de"] as const) {
+		for (const route of ROUTES) {
+			test(`${route} is titled as not found (${locale})`, async ({
+				page,
+				context,
+				baseURL,
+			}) => {
+				test.skip(
+					route.startsWith("/organizations") &&
+						config.features.organizationsMode === "off",
+					"Organizations are off",
+				);
+				await context.addCookies([
+					{ name: "NEXT_LOCALE", value: locale, url: baseURL },
+				]);
+				const response = await page.goto(route);
+				expect(response?.status()).toBe(404);
+				await expect(page).toHaveTitle(notFoundTitle(locale));
+			});
+		}
+	}
 });

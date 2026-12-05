@@ -71,6 +71,14 @@ export function disabledFeatureForPath(
  * own `notFound()` still applies.
  */
 export async function notFoundIfFeatureOff(): Promise<void> {
+	if (await isFeatureOffRoute()) notFound();
+}
+
+/**
+ * Whether `notFoundIfFeatureOff` answers 404 for this request, without
+ * throwing — for the `(app)` layout's 404 title (QA B25).
+ */
+export async function isFeatureOffRoute(): Promise<boolean> {
 	const pathname = (await headers()).get("x-pathname");
-	if (pathname && disabledFeatureForPath(pathname)) notFound();
+	return Boolean(pathname && disabledFeatureForPath(pathname));
 }
