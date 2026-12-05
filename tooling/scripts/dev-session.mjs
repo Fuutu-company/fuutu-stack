@@ -57,6 +57,7 @@ import {
 	spawnBrowser,
 } from "./dev-session-review.mjs";
 import { collectOpenWork } from "./open-work.mjs";
+import { devGroupIsOurs } from "./process-identity.mjs";
 
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const STATE_DIR = join(ROOT, ".fuutu/session");
@@ -330,17 +331,34 @@ async function status() {
 	);
 }
 
+/**
+ * Stops the `pnpm dev` process group this checkout started — only after
+ * proving dev.pid still is that group (macOS reuses PIDs within hours; a
+ * blind kill(-pid) hits whatever owns the PID now). Stale → just drop it.
+ */
+function stopApps() {
+	if (!existsSync(PID_FILE)) return false;
+	const pid = Number(readFileSync(PID_FILE, "utf8"));
+	const identity = devGroupIsOurs({ pid, root: ROOT });
+	rmSync(PID_FILE, { force: true });
+	if (!identity.ok) {
+		log(
+			`not stopping anything: ${identity.reason} — removed the stale dev.pid`,
+		);
+		return false;
+	}
+	try {
+		process.kill(-pid, "SIGTERM");
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 async function stop() {
 	await closeReview({ root: ROOT, chromium: playwright().chromium, log });
-	if (existsSync(PID_FILE)) {
-		const pid = Number(readFileSync(PID_FILE, "utf8"));
-		try {
-			process.kill(-pid, "SIGTERM");
-			log("stopped the apps");
-		} catch {
-			log("apps were not started by dev:session (or already stopped)");
-		}
-	}
+	if (stopApps()) log("stopped the apps");
+	else log("apps were not started by dev:session (or already stopped)");
 	if (await portOpen(CDP_PORT)) {
 		const { chromium } = playwright();
 		const browser = await chromium.connectOverCDP(
@@ -358,12 +376,7 @@ async function stop() {
  * ran), the browser reloads endlessly and a plain restart does not help.
  */
 async function reset() {
-	if (existsSync(PID_FILE)) {
-		const pid = Number(readFileSync(PID_FILE, "utf8"));
-		try {
-			process.kill(-pid, "SIGTERM");
-		} catch {}
-	}
+	stopApps();
 	for (let i = 0; i < 30; i++) {
 		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
 		if (!open.some(Boolean)) break;

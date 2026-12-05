@@ -37,6 +37,7 @@ import {
 	wantsForeground,
 	windowNameFor,
 } from "./dev-session-review-lib.mjs";
+import { browserIsOurs, bundlePlistEdits } from "./process-identity.mjs";
 
 const EXTENSION_DIR = join(import.meta.dirname, "dev-session-review-extension");
 const PERSONA_COLORS = {
@@ -62,14 +63,8 @@ const alive = (pid) => {
 /* ------------------------------------------------------------------ */
 
 const appsDir = (root) => join(root, ".fuutu/browser/apps");
-const plist = (app, key, value) =>
-	spawnSync("plutil", [
-		"-replace",
-		key,
-		"-string",
-		value,
-		join(app, "Contents/Info.plist"),
-	]).status === 0;
+const LSREGISTER =
+	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
 /**
  * Executable of a copy of the browser app named `name` (Dock, ⌘-Tab) —
@@ -92,7 +87,7 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 		mkdirSync(dir, { recursive: true });
 		// Keep Spotlight / Launchpad from listing the clones.
 		writeFileSync(join(dir, ".metadata_never_index"), "");
-		const stamp = `${source}\n${statSync(join(source, "Contents/Info.plist")).mtimeMs}\n${icon ?? ""}`;
+		const stamp = `v2\n${source}\n${statSync(join(source, "Contents/Info.plist")).mtimeMs}\n${icon ?? ""}`;
 		const stampFile = join(app, "Contents/.fuutu-source");
 		const fresh =
 			existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp;
@@ -101,12 +96,15 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 			// -c: APFS clone (copy-on-write) — no extra disk space, a fraction of a second.
 			if (spawnSync("cp", ["-cR", source, app]).status !== 0)
 				throw new Error("cp -c failed (not APFS?)");
-			const ok =
-				plist(app, "CFBundleName", name) &&
-				plist(app, "CFBundleDisplayName", name) &&
-				plist(app, "CFBundleIdentifier", `dev.fuutu.browser.${id}`);
-			if (!ok) throw new Error("could not rename the app");
-			if (icon && existsSync(icon)) {
+			const withIcon = Boolean(icon && existsSync(icon));
+			const infoPlist = join(app, "Contents/Info.plist");
+			for (const edit of bundlePlistEdits({ name, id, icon: withIcon })) {
+				const r = spawnSync("plutil", [...edit, infoPlist]);
+				// -remove of a key the browser does not have is fine.
+				if (r.status !== 0 && edit[0] !== "-remove")
+					throw new Error("could not rename the app");
+			}
+			if (withIcon) {
 				const iconFile =
 					spawnSync(
 						"plutil",
@@ -129,6 +127,9 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 			// Info.plist is sealed by the signature — re-sign the outer app ad hoc.
 			if (spawnSync("codesign", ["--force", "--sign", "-", app]).status !== 0)
 				throw new Error("codesign failed");
+			// Register the new name and icon so the Dock / ⌘-Tab pick them up.
+			spawnSync(LSREGISTER, ["-f", app]);
+			spawnSync("touch", [app]);
 			writeFileSync(stampFile, stamp);
 		}
 		return join(app, "Contents/MacOS", basename(executable));
@@ -453,17 +454,33 @@ export async function closeReview({ root, chromium, log }) {
 	if (!existsSync(file)) return false;
 	const state = JSON.parse(readFileSync(file, "utf8"));
 	for (const entry of state.browsers ?? []) {
+		// The stored port and pid may belong to someone else by now (random
+		// CDP port, macOS reuses PIDs): only touch a browser running with
+		// this review's profile.
+		let closed = false;
 		try {
 			const browser = await chromium.connectOverCDP(
 				`http://127.0.0.1:${entry.port}`,
 				{ timeout: 3000 },
 			);
 			const cdp = await browser.newBrowserCDPSession();
-			await cdp.send("Browser.close").catch(() => {});
-		} catch {
-			if (entry.pid && alive(entry.pid)) process.kill(entry.pid, "SIGTERM");
+			const info = await cdp
+				.send("SystemInfo.getProcessInfo")
+				.catch(() => null);
+			const pid = info?.processInfo?.find((p) => p.type === "browser")?.id;
+			if (browserIsOurs({ pid, profile: entry.profile }).ok) {
+				await cdp.send("Browser.close").catch(() => {});
+				closed = true;
+			} else await browser.close();
+		} catch {}
+		const identity = browserIsOurs({ pid: entry.pid, profile: entry.profile });
+		if (!closed && identity.ok) {
+			process.kill(entry.pid, "SIGTERM");
+			closed = true;
+		} else if (!closed && entry.pid) {
+			log(`  ${entry.name}: ${identity.reason} — nothing to close`);
 		}
-		for (let i = 0; i < 50 && entry.pid && alive(entry.pid); i++)
+		for (let i = 0; i < 50 && closed && entry.pid && alive(entry.pid); i++)
 			await sleep(100);
 	}
 	// Remove the apps the closed review created (the session browser's stays).
