@@ -45,6 +45,10 @@ vi.mock("@fuutu/db", () => ({
 		priceId: "price-pro",
 	})),
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
+	// The same paying owner, as the credit sync sees it (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => [
+		{ status: "ACTIVE", productId: "prod-pro", priceId: "price-pro" },
+	]),
 	getActiveCreditPackages: mocks.getActiveCreditPackages,
 	consumeCreditsTx: mocks.consumeCreditsTx,
 }));

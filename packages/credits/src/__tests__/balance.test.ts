@@ -90,7 +90,7 @@ describe("getCreditBalanceSummary", () => {
 				meterKey: "ai_tokens",
 				recurringGranted: 500,
 				recurringConsumed: 120,
-				recurringPeriodEnd: new Date("2026-12-31"),
+				recurringPeriodEnd: new Date("2099-12-31"),
 			},
 		] as never);
 
@@ -101,7 +101,7 @@ describe("getCreditBalanceSummary", () => {
 			granted: 500,
 			consumed: 120,
 			remaining: 380,
-			periodEnd: new Date("2026-12-31"),
+			periodEnd: new Date("2099-12-31"),
 		});
 	});
 
@@ -185,5 +185,22 @@ describe("getCreditBalanceSummary", () => {
 				userId: undefined,
 			});
 		}
+	});
+});
+
+describe("getCreditBalanceSummary — ended period", () => {
+	it("shows nothing remaining from a recurring period that has ended", async () => {
+		vi.mocked(getCreditBalancesForUser).mockResolvedValue([
+			{
+				meterKey: "ai_tokens",
+				recurringGranted: 10_000,
+				recurringConsumed: 2_000,
+				recurringPeriodEnd: new Date(Date.now() - 1000),
+			},
+		] as never);
+		const summaries = await getCreditBalanceSummary({ userId: "user-1" });
+		const ai = summaries.find((s) => s.meterKey === "ai_tokens");
+		expect(ai?.recurring.remaining).toBe(0);
+		expect(ai?.total).toBe(0);
 	});
 });

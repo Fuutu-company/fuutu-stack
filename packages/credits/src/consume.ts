@@ -5,6 +5,7 @@ import {
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { z } from "zod";
+import { recurringRemainingOf } from "./balance";
 import { type CreditMeter, getMeter } from "./meters";
 import { ownerXorCheck } from "./owner";
 
@@ -28,6 +29,7 @@ export const ConsumeCreditsSchema = ownerXorCheck(
 		metadata: z.record(z.string(), z.unknown()).optional(),
 		idempotencyKey: z.string().min(1).max(255).optional(),
 		allowOverage: z.boolean().optional(),
+		unlimited: z.boolean().optional(),
 	}),
 );
 
@@ -45,13 +47,20 @@ export interface ConsumeCreditsParams {
 	 * true. Default false.
 	 */
 	allowOverage?: boolean;
+	/**
+	 * The owner's plan grants this meter "unlimited" (decided by the
+	 * caller, e.g. `ensurePlanCredits` in @fuutu/payments): the usage is
+	 * recorded with `source: "unlimited"` and never blocked. Default false.
+	 */
+	unlimited?: boolean;
 }
 
 export interface ConsumeCreditsResult {
 	ok: boolean;
 	consumed: number;
+	/** Not meaningful for `source: "unlimited"` (always 0). */
 	remaining: number;
-	source: "recurring" | "topup" | "overage";
+	source: "recurring" | "topup" | "overage" | "unlimited";
 	error?: "credits_exceeded";
 	deduplicated?: boolean;
 }
@@ -64,6 +73,9 @@ export interface ConsumeCreditsResult {
  * 2. Top-up packages — oldest/lowest-priority first, until exhausted
  * 3. Overage — only if meter.allowOverage and params.allowOverage are true
  * 4. If none of the above: return { ok: false, error: "credits_exceeded" }
+ *
+ * A recurring balance whose period has ended counts as 0. With
+ * `params.unlimited` the usage is only recorded (`source: "unlimited"`).
  */
 export async function consumeCredits(
 	params: ConsumeCreditsParams,
@@ -77,6 +89,7 @@ export async function consumeCredits(
 		metadata,
 		idempotencyKey,
 		allowOverage,
+		unlimited,
 	} = ConsumeCreditsSchema.parse(params);
 
 	const meter = getMeter(meterKey);
@@ -93,6 +106,7 @@ export async function consumeCredits(
 		metadata,
 		idempotencyKey,
 		allowOverage: overageAllowed(meter, allowOverage),
+		unlimited: unlimited === true,
 	});
 
 	if (result.ok) {
@@ -154,9 +168,7 @@ export async function checkCredits(
 	if (!meter) throw new Error(`checkCredits: unknown meter key "${meterKey}"`);
 
 	const balance = await getBalance({ userId, organizationId, meterKey });
-	const recurringRemaining = balance
-		? Math.max(0, balance.recurringGranted - balance.recurringConsumed)
-		: 0;
+	const recurringRemaining = recurringRemainingOf(balance);
 	const packages = await getActiveCreditPackages({
 		userId,
 		organizationId,
