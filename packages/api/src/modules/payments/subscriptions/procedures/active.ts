@@ -4,6 +4,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { requireOrgPermissionAccess } from "../../../../orpc/org-access";
 import { protectedProcedure } from "../../../../orpc/procedures";
+import { toSubscriptionView } from "../subscription-view";
 
 const activeSubscriptionSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -40,7 +41,7 @@ export const getActiveSubscription = protectedProcedure
 			subscription.productId ?? subscription.priceId,
 		);
 		return {
-			...subscription,
+			...toSubscriptionView(subscription),
 			planId: plan?.planId ?? null,
 			interval: plan?.interval ?? null,
 		};

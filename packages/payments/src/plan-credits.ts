@@ -116,6 +116,29 @@ function numericGrants(
 	});
 }
 
+/**
+ * The creator (owner) of an organization and their free-org grant cap —
+ * looked up once, on first use.
+ */
+function memoizeCreator(
+	organizationId: string,
+): () => Promise<{ creatorUserId: string; cap: number } | null> {
+	let pending: Promise<{ creatorUserId: string; cap: number } | null> | null =
+		null;
+	return () => {
+		pending ??= (async () => {
+			const creatorUserId = await getOrganizationOwnerUserId(organizationId);
+			if (!creatorUserId) {
+				log.warn("organization has no owner — free credits not granted");
+				return null;
+			}
+			const { planId } = await getUserEntitlement(creatorUserId);
+			return { creatorUserId, cap: orgGrantCapFor(planId) };
+		})();
+		return pending;
+	};
+}
+
 /** Organizations a creator may hold a free plan grant for, per period. */
 function orgGrantCapFor(creatorPlanId: PlanId): number {
 	const limit = LIMITS[creatorPlanId]?.organizations;
@@ -207,22 +230,12 @@ export async function ensurePlanCredits(
 	const numeric = numericGrants(planId, keys);
 	if (numeric.length === 0) return state;
 
-	// Free organizations: capped per creator (the org's owner).
-	let creator: { userId: string; cap: number } | null = null;
-	if ("organizationId" in owner && PLANS[planId]?.billingType === "free") {
-		const creatorUserId = await getOrganizationOwnerUserId(
-			owner.organizationId,
-		);
-		if (!creatorUserId) {
-			state.capped = numeric.map((m) => m.key);
-			log.warn("organization has no owner — free credits not granted");
-			return state;
-		}
-		creator = {
-			userId: creatorUserId,
-			cap: orgGrantCapFor((await getUserEntitlement(creatorUserId)).planId),
-		};
-	}
+	// Free organizations: capped per creator (the org's owner). Looked up
+	// only when a grant is actually due — never on the consume fast path.
+	const creatorResolver =
+		"organizationId" in owner && PLANS[planId]?.billingType === "free"
+			? memoizeCreator(owner.organizationId)
+			: null;
 
 	for (const { key, grant } of numeric) {
 		const result = await ensurePlanRecurringCreditsTx({
@@ -232,11 +245,10 @@ export async function ensurePlanCredits(
 			periodEnd: planPeriodEnd(key, now),
 			now,
 			metadata: { planId },
-			...(creator && {
+			...(creatorResolver && {
 				orgGrantCap: {
-					creatorUserId: creator.userId,
-					cap: creator.cap,
 					since: planPeriodStart(key, now),
+					resolve: creatorResolver,
 				},
 			}),
 		});
@@ -253,7 +265,6 @@ export async function ensurePlanCredits(
 	if (state.capped.length > 0) {
 		log.warn("free organization credits capped for the creator", {
 			meters: state.capped,
-			cap: creator?.cap,
 		});
 	}
 	return state;
