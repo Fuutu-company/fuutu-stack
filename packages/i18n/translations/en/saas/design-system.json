@@ -460,6 +460,16 @@
 			"slider": {
 				"aria": "Storage limit"
 			},
+			"inputGroup": {
+				"aria": "Website",
+				"value": "acme.com",
+				"textareaAria": "Message",
+				"textareaPlaceholder": "Ask anything…",
+				"send": "Send"
+			},
+			"spinner": {
+				"aria": "Loading"
+			},
 			"otp": {
 				"title": "One-time code",
 				"aria": "Verification code"

@@ -23,13 +23,260 @@
 		"deleteConfirmation": "Möchtest du diese Konversation wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
 		"cancel": "Abbrechen",
 		"confirmDelete": "Löschen",
-		"conversations": "Konversationen",
-		"closeConversations": "Konversationen schließen",
-		"loadingConversations": "Konversationen werden geladen…",
-		"noConversations": "Noch keine Konversationen",
-		"deleteConversationAria": "Konversation löschen",
 		"sendError": "Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.",
 		"deleteError": "Konversation konnte nicht gelöscht werden. Bitte erneut versuchen.",
-		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten."
+		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten.",
+		"emptyState": {
+			"title": "Wie kann ich helfen?",
+			"description": "Frag einfach – oder schalte unten Nachdenken, Websuche oder Bilderzeugung ein."
+		},
+		"suggestions": {
+			"label": "Vorschläge",
+			"plan": "Plane den Launch unseres neuen Features",
+			"search": "Was ist neu bei KI-Chat-Oberflächen?",
+			"image": "Ein ruhiger Bergsee bei Sonnenuntergang",
+			"html": "Bau eine Landingpage in HTML",
+			"time": "Wie spät ist es?",
+			"rename": "Benenne diesen Chat in Produktideen um"
+		},
+		"composer": {
+			"placeholder": "Nachricht an den Assistenten…",
+			"submit": "Nachricht senden",
+			"stop": "Antwort stoppen",
+			"attach": "Fotos oder Dateien hinzufügen",
+			"fileInput": "Dateien hochladen",
+			"removeAttachment": "{name} entfernen",
+			"model": "Modell",
+			"disclaimer": "KI kann Fehler machen. Prüfe wichtige Informationen.",
+			"shortcuts": "Enter zum Senden · Umschalt + Enter für eine neue Zeile",
+			"errors": {
+				"accept": "Dieser Dateityp wird nicht unterstützt.",
+				"max_file_size": "Die Datei ist zu groß (max. {size}).",
+				"max_files": "Zu viele Dateien – einige wurden nicht hinzugefügt."
+			},
+			"demo": "Demo",
+			"voice": {
+				"start": "Diktieren",
+				"stop": "Diktat beenden",
+				"demoText": "Plane den Launch unseres neuen Features"
+			},
+			"context": {
+				"trigger": "Kontext belegt: {percent}",
+				"title": "Kontextfenster",
+				"input": "Eingabe",
+				"output": "Ausgabe"
+			},
+			"capabilities": {
+				"trigger": "Werkzeuge",
+				"title": "Für diesen Chat verwenden",
+				"hint": "Beliebig kombinierbar. Sie bleiben für diesen Chat aktiv.",
+				"effort": "Denkaufwand",
+				"efforts": {
+					"low": "Niedrig",
+					"medium": "Mittel",
+					"high": "Hoch"
+				},
+				"unsupported": "Mit {model} nicht verfügbar",
+				"turnOff": "{capability} ausschalten",
+				"chip": {
+					"reasoning": "Nachdenken · {effort}"
+				},
+				"reasoning": {
+					"label": "Nachdenken",
+					"description": "Denkt Schritt für Schritt, bevor es antwortet"
+				},
+				"search": {
+					"label": "Websuche",
+					"description": "Antwortet aus dem Web mit Quellen",
+					"surcharge": "+{credits, number} Credits pro Suche (Anbietergebühr)"
+				},
+				"image": {
+					"label": "Bilderzeugung",
+					"description": "Lässt die KI Bilder erstellen",
+					"surcharge": "+{credits, number} Credits pro Bild"
+				}
+			},
+			"placeholders": {
+				"search": "Im Web suchen…",
+				"image": "Beschreibe das Bild…"
+			}
+		},
+		"message": {
+			"copy": "Kopieren",
+			"copied": "In die Zwischenablage kopiert",
+			"regenerate": "Neu generieren",
+			"edit": "Nachricht bearbeiten",
+			"saveEdit": "Senden",
+			"cancelEdit": "Abbrechen",
+			"editLabel": "Nachricht bearbeiten",
+			"attachment": "Anhang",
+			"like": "Gute Antwort",
+			"dislike": "Schlechte Antwort",
+			"feedbackDemo": "Demo: wird nicht gespeichert",
+			"feedbackThanks": "Danke für dein Feedback",
+			"readAloud": "Vorlesen",
+			"generatedImage": "Erstelltes Bild",
+			"previousVersion": "Vorherige Version",
+			"nextVersion": "Nächste Version",
+			"versionPosition": "Version {index} von {total}",
+			"versionsDemo": "Demo: frühere Versionen bleiben bis zum Neuladen erhalten",
+			"generatingImage": "Bild wird erstellt…",
+			"imageFailed": "Das Bild konnte nicht erstellt werden."
+		},
+		"reasoning": {
+			"thinking": "Denkt nach…",
+			"thoughtBriefly": "Kurz nachgedacht",
+			"thoughtFor": "{seconds, plural, one {# Sekunde} other {# Sekunden}} nachgedacht"
+		},
+		"tool": {
+			"parameters": "Parameter",
+			"result": "Ergebnis",
+			"error": "Fehler",
+			"status": {
+				"approval-requested": "Wartet auf Freigabe",
+				"approval-responded": "Beantwortet",
+				"input-available": "Läuft",
+				"input-streaming": "Wird vorbereitet",
+				"output-available": "Erledigt",
+				"output-denied": "Abgelehnt",
+				"output-error": "Fehler"
+			},
+			"approvalTitle": "Der Assistent möchte „{tool}“ ausführen. Erlauben?",
+			"approve": "Erlauben",
+			"deny": "Ablehnen",
+			"approved": "Du hast diese Aktion erlaubt.",
+			"denied": "Du hast diese Aktion abgelehnt.",
+			"names": {
+				"getCurrentTime": "Aktuelle Uhrzeit",
+				"renameConversation": "Unterhaltung umbenennen",
+				"createPlan": "Plan"
+			}
+		},
+		"errors": {
+			"generic": "Beim Antworten ist etwas schiefgelaufen.",
+			"retry": "Erneut versuchen",
+			"creditsTitle": "Deine KI-Credits sind aufgebraucht",
+			"creditsAction": "Credits aufladen",
+			"conflict": "Diese Unterhaltung kann nicht fortgesetzt werden. Starte eine neue.",
+			"busy": "In diesem Chat wird gerade noch eine Antwort geschrieben. Versuche es gleich noch einmal.",
+			"dismiss": "Schließen"
+		},
+		"scrollToBottom": "Zur neuesten Nachricht",
+		"loadingMessages": "Nachrichten werden geladen…",
+		"markdown": {
+			"close": "Schließen",
+			"copied": "Kopiert",
+			"copyCode": "Code kopieren",
+			"copyLink": "Link kopieren",
+			"copyTable": "Tabelle kopieren",
+			"copyTableAsCsv": "Tabelle als CSV kopieren",
+			"copyTableAsMarkdown": "Tabelle als Markdown kopieren",
+			"copyTableAsTsv": "Tabelle als TSV kopieren",
+			"downloadFile": "Datei herunterladen",
+			"downloadImage": "Bild herunterladen",
+			"downloadTable": "Tabelle herunterladen",
+			"downloadTableAsCsv": "Tabelle als CSV herunterladen",
+			"downloadTableAsMarkdown": "Tabelle als Markdown herunterladen",
+			"exitFullscreen": "Vollbild beenden",
+			"externalLinkWarning": "Du verlässt diese Seite und öffnest eine externe Website.",
+			"imageNotAvailable": "Bild nicht verfügbar",
+			"openExternalLink": "Externen Link öffnen?",
+			"openLink": "Link öffnen",
+			"viewFullscreen": "Vollbild anzeigen"
+		},
+		"menu": {
+			"newChat": "Neuer Chat",
+			"newChatShortcut": "⇧⌘O",
+			"searchChats": "Chats durchsuchen",
+			"searchShortcut": "⌘K"
+		},
+		"search": {
+			"title": "Chats durchsuchen",
+			"description": "Finde einen Chat, öffne, benenne ihn um oder lösche ihn.",
+			"placeholder": "Chats durchsuchen…",
+			"results": "Chats",
+			"newChat": "Neuer Chat",
+			"newChatShortcut": "⇧⌘O",
+			"loading": "Chats werden geladen…",
+			"empty": "Noch keine Chats",
+			"noResults": "Keine Chats passen zu deiner Suche",
+			"groups": {
+				"today": "Heute",
+				"yesterday": "Gestern",
+				"previous7": "Letzte 7 Tage",
+				"previous30": "Letzte 30 Tage",
+				"older": "Älter"
+			},
+			"renameLabel": "Neuer Titel",
+			"save": "Speichern",
+			"rename": "„{title}“ umbenennen",
+			"deleteLabel": "„{title}“ löschen",
+			"confirmDelete": "„{title}“ löschen?",
+			"cancel": "Abbrechen",
+			"delete": "Löschen",
+			"deleted": "Chat gelöscht",
+			"renameError": "Der Chat konnte nicht umbenannt werden. Bitte versuch es erneut.",
+			"deleteError": "Der Chat konnte nicht gelöscht werden. Bitte versuch es erneut.",
+			"close": "Schließen",
+			"hints": {
+				"navigate": "↑↓ navigieren",
+				"open": "↵ öffnen",
+				"rename": "F2 umbenennen",
+				"delete": "⌘⌫ löschen"
+			}
+		},
+		"models": {
+			"trigger": "Modell: {model}",
+			"title": "Modell wählen",
+			"description": "Durchsuche die Modelle, die dieser Chat anbietet.",
+			"search": "Modelle suchen…",
+			"empty": "Keine Modelle gefunden",
+			"close": "Schließen",
+			"demoGroup": "Demo (Mock-Provider)",
+			"demoDescription": "Skriptierte Demo-Ausgabe, ohne API-Key",
+			"reasoning": "Reasoning",
+			"vision": "Bilder & PDFs",
+			"textOnly": "Nur Text"
+		},
+		"audio": {
+			"title": "Wird vorgelesen",
+			"pause": "Pause",
+			"resume": "Fortsetzen",
+			"stop": "Vorlesen beenden"
+		},
+		"plan": {
+			"title": "Plan",
+			"toggle": "Schritte ein- oder ausblenden",
+			"step": "{number}. {title}"
+		},
+		"chain": {
+			"thinking": "Denkt Schritt für Schritt…",
+			"title": "In {count, plural, one {# Schritt} other {# Schritten}} durchdacht"
+		},
+		"sources": {
+			"used": "{count, plural, one {# Quelle genutzt} other {# Quellen genutzt}}"
+		},
+		"artifact": {
+			"kind": "HTML · Code und Vorschau",
+			"open": "Artefakt öffnen",
+			"panel": "Artefakt: {title}",
+			"preview": "Vorschau",
+			"code": "Code",
+			"copy": "Code kopieren",
+			"copied": "Code kopiert",
+			"copyError": "Der Code konnte nicht kopiert werden",
+			"download": "Herunterladen",
+			"close": "Vorschau schließen",
+			"previewTitle": "Vorschau der erstellten Seite",
+			"scriptsWarning": "Statische Vorschau – Skripte sind aus. Beim Ausführen läuft von der KI geschriebener Code; er kann Daten an andere Websites senden.",
+			"runScripts": "Skripte ausführen",
+			"scriptsRunning": "Skripte laufen – von der KI geschriebener Code; er kann Daten an andere Websites senden.",
+			"stopScripts": "Skripte stoppen"
+		},
+		"loadError": {
+			"title": "Dieser Chat konnte nicht geladen werden",
+			"description": "Prüfe die Verbindung und versuche es erneut.",
+			"retry": "Erneut versuchen"
+		}
 	}
 }

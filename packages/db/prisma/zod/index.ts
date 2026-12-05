@@ -104,13 +104,13 @@ export type NotificationScalarFieldEnum = z.infer<typeof NotificationScalarField
 
 // File: ChatConversationScalarFieldEnum.schema.ts
 
-export const ChatConversationScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'title', 'createdAt', 'updatedAt'])
+export const ChatConversationScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'title', 'createdAt', 'updatedAt', 'replyStartedAt'])
 
 export type ChatConversationScalarFieldEnum = z.infer<typeof ChatConversationScalarFieldEnumSchema>;
 
 // File: ChatMessageScalarFieldEnum.schema.ts
 
-export const ChatMessageScalarFieldEnumSchema = z.enum(['id', 'conversationId', 'role', 'content', 'createdAt'])
+export const ChatMessageScalarFieldEnumSchema = z.enum(['id', 'conversationId', 'role', 'content', 'parts', 'metadata', 'createdAt'])
 
 export type ChatMessageScalarFieldEnum = z.infer<typeof ChatMessageScalarFieldEnumSchema>;
 
@@ -1061,6 +1061,7 @@ const chatconversationwhereinputSchema = z.object({
   title: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
   updatedAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  replyStartedAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   user: z.union([z.lazy(() => UserScalarRelationFilterObjectSchema), z.lazy(() => UserWhereInputObjectSchema)]).optional(),
   organization: z.union([z.lazy(() => OrganizationNullableScalarRelationFilterObjectSchema), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional(),
   messages: z.lazy(() => ChatMessageListRelationFilterObjectSchema).optional()
@@ -1077,6 +1078,7 @@ const __makeSchema_ChatConversationOrderByWithRelationInput_schema = () => z.obj
   title: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional(),
   updatedAt: SortOrderSchema.optional(),
+  replyStartedAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   user: z.lazy(() => UserOrderByWithRelationInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationOrderByWithRelationInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageOrderByRelationAggregateInputObjectSchema).optional()
@@ -1101,6 +1103,7 @@ const __makeSchema_ChatConversationOrderByWithAggregationInput_schema = () => z.
   title: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional(),
   updatedAt: SortOrderSchema.optional(),
+  replyStartedAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   _count: z.lazy(() => ChatConversationCountOrderByAggregateInputObjectSchema).optional(),
   _max: z.lazy(() => ChatConversationMaxOrderByAggregateInputObjectSchema).optional(),
   _min: z.lazy(() => ChatConversationMinOrderByAggregateInputObjectSchema).optional()
@@ -1120,7 +1123,8 @@ const chatconversationscalarwherewithaggregatesinputSchema = z.object({
   organizationId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   title: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
   createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional(),
-  updatedAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional()
+  updatedAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional(),
+  replyStartedAt: z.union([z.lazy(() => DateTimeNullableWithAggregatesFilterObjectSchema), z.coerce.date()]).optional().nullable()
 }).strict();
 export const ChatConversationScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma.ChatConversationScalarWhereWithAggregatesInput> = chatconversationscalarwherewithaggregatesinputSchema as unknown as z.ZodType<Prisma.ChatConversationScalarWhereWithAggregatesInput>;
 export const ChatConversationScalarWhereWithAggregatesInputObjectZodSchema = chatconversationscalarwherewithaggregatesinputSchema;
@@ -1136,6 +1140,8 @@ const chatmessagewhereinputSchema = z.object({
   conversationId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   role: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   content: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  parts: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
+  metadata: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
   conversation: z.union([z.lazy(() => ChatConversationScalarRelationFilterObjectSchema), z.lazy(() => ChatConversationWhereInputObjectSchema)]).optional()
 }).strict();
@@ -1149,6 +1155,8 @@ const __makeSchema_ChatMessageOrderByWithRelationInput_schema = () => z.object({
   conversationId: SortOrderSchema.optional(),
   role: SortOrderSchema.optional(),
   content: SortOrderSchema.optional(),
+  parts: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  metadata: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
   conversation: z.lazy(() => ChatConversationOrderByWithRelationInputObjectSchema).optional()
 }).strict();
@@ -1170,6 +1178,8 @@ const __makeSchema_ChatMessageOrderByWithAggregationInput_schema = () => z.objec
   conversationId: SortOrderSchema.optional(),
   role: SortOrderSchema.optional(),
   content: SortOrderSchema.optional(),
+  parts: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  metadata: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
   _count: z.lazy(() => ChatMessageCountOrderByAggregateInputObjectSchema).optional(),
   _max: z.lazy(() => ChatMessageMaxOrderByAggregateInputObjectSchema).optional(),
@@ -1189,6 +1199,8 @@ const chatmessagescalarwherewithaggregatesinputSchema = z.object({
   conversationId: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
   role: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
   content: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  parts: z.lazy(() => JsonNullableWithAggregatesFilterObjectSchema).optional(),
+  metadata: z.lazy(() => JsonNullableWithAggregatesFilterObjectSchema).optional(),
   createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional()
 }).strict();
 export const ChatMessageScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma.ChatMessageScalarWhereWithAggregatesInput> = chatmessagescalarwherewithaggregatesinputSchema as unknown as z.ZodType<Prisma.ChatMessageScalarWhereWithAggregatesInput>;
@@ -4363,6 +4375,7 @@ const __makeSchema_ChatConversationCreateInput_schema = () => z.object({
   id: z.string().optional(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   user: z.lazy(() => UserCreateNestedOneWithoutChatConversationsInputObjectSchema),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutChatConversationsInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageCreateNestedManyWithoutConversationInputObjectSchema).optional()
@@ -4378,6 +4391,7 @@ const __makeSchema_ChatConversationUncheckedCreateInput_schema = () => z.object(
   organizationId: z.string().optional().nullable(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedCreateNestedManyWithoutConversationInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedCreateInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedCreateInput> = __makeSchema_ChatConversationUncheckedCreateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedCreateInput>;
@@ -4390,6 +4404,7 @@ const __makeSchema_ChatConversationUpdateInput_schema = () => z.object({
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   user: z.lazy(() => UserUpdateOneRequiredWithoutChatConversationsNestedInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutChatConversationsNestedInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageUpdateManyWithoutConversationNestedInputObjectSchema).optional()
@@ -4406,6 +4421,7 @@ const __makeSchema_ChatConversationUncheckedUpdateInput_schema = () => z.object(
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedUpdateManyWithoutConversationNestedInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedUpdateInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateInput> = __makeSchema_ChatConversationUncheckedUpdateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateInput>;
@@ -4419,7 +4435,8 @@ const __makeSchema_ChatConversationCreateManyInput_schema = () => z.object({
   organizationId: z.string().optional().nullable(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
-  updatedAt: z.coerce.date().optional()
+  updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable()
 }).strict();
 export const ChatConversationCreateManyInputObjectSchema: z.ZodType<Prisma.ChatConversationCreateManyInput> = __makeSchema_ChatConversationCreateManyInput_schema() as unknown as z.ZodType<Prisma.ChatConversationCreateManyInput>;
 export const ChatConversationCreateManyInputObjectZodSchema = __makeSchema_ChatConversationCreateManyInput_schema();
@@ -4430,7 +4447,8 @@ const __makeSchema_ChatConversationUpdateManyMutationInput_schema = () => z.obje
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const ChatConversationUpdateManyMutationInputObjectSchema: z.ZodType<Prisma.ChatConversationUpdateManyMutationInput> = __makeSchema_ChatConversationUpdateManyMutationInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUpdateManyMutationInput>;
 export const ChatConversationUpdateManyMutationInputObjectZodSchema = __makeSchema_ChatConversationUpdateManyMutationInput_schema();
@@ -4443,7 +4461,8 @@ const __makeSchema_ChatConversationUncheckedUpdateManyInput_schema = () => z.obj
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const ChatConversationUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateManyInput> = __makeSchema_ChatConversationUncheckedUpdateManyInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateManyInput>;
 export const ChatConversationUncheckedUpdateManyInputObjectZodSchema = __makeSchema_ChatConversationUncheckedUpdateManyInput_schema();
@@ -4454,6 +4473,8 @@ const __makeSchema_ChatMessageCreateInput_schema = () => z.object({
   id: z.string().optional(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional(),
   conversation: z.lazy(() => ChatConversationCreateNestedOneWithoutMessagesInputObjectSchema)
 }).strict();
@@ -4467,6 +4488,8 @@ const __makeSchema_ChatMessageUncheckedCreateInput_schema = () => z.object({
   conversationId: z.string(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const ChatMessageUncheckedCreateInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedCreateInput> = __makeSchema_ChatMessageUncheckedCreateInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedCreateInput>;
@@ -4478,6 +4501,8 @@ const __makeSchema_ChatMessageUpdateInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   conversation: z.lazy(() => ChatConversationUpdateOneRequiredWithoutMessagesNestedInputObjectSchema).optional()
 }).strict();
@@ -4491,6 +4516,8 @@ const __makeSchema_ChatMessageUncheckedUpdateInput_schema = () => z.object({
   conversationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUncheckedUpdateInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedUpdateInput> = __makeSchema_ChatMessageUncheckedUpdateInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedUpdateInput>;
@@ -4503,6 +4530,8 @@ const __makeSchema_ChatMessageCreateManyInput_schema = () => z.object({
   conversationId: z.string(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const ChatMessageCreateManyInputObjectSchema: z.ZodType<Prisma.ChatMessageCreateManyInput> = __makeSchema_ChatMessageCreateManyInput_schema() as unknown as z.ZodType<Prisma.ChatMessageCreateManyInput>;
@@ -4514,6 +4543,8 @@ const __makeSchema_ChatMessageUpdateManyMutationInput_schema = () => z.object({
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUpdateManyMutationInputObjectSchema: z.ZodType<Prisma.ChatMessageUpdateManyMutationInput> = __makeSchema_ChatMessageUpdateManyMutationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUpdateManyMutationInput>;
@@ -4526,6 +4557,8 @@ const __makeSchema_ChatMessageUncheckedUpdateManyInput_schema = () => z.object({
   conversationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedUpdateManyInput> = __makeSchema_ChatMessageUncheckedUpdateManyInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedUpdateManyInput>;
@@ -8526,7 +8559,8 @@ const __makeSchema_ChatConversationCountOrderByAggregateInput_schema = () => z.o
   organizationId: SortOrderSchema.optional(),
   title: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional(),
-  updatedAt: SortOrderSchema.optional()
+  updatedAt: SortOrderSchema.optional(),
+  replyStartedAt: SortOrderSchema.optional()
 }).strict();
 export const ChatConversationCountOrderByAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationCountOrderByAggregateInput> = __makeSchema_ChatConversationCountOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationCountOrderByAggregateInput>;
 export const ChatConversationCountOrderByAggregateInputObjectZodSchema = __makeSchema_ChatConversationCountOrderByAggregateInput_schema();
@@ -8539,7 +8573,8 @@ const __makeSchema_ChatConversationMaxOrderByAggregateInput_schema = () => z.obj
   organizationId: SortOrderSchema.optional(),
   title: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional(),
-  updatedAt: SortOrderSchema.optional()
+  updatedAt: SortOrderSchema.optional(),
+  replyStartedAt: SortOrderSchema.optional()
 }).strict();
 export const ChatConversationMaxOrderByAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationMaxOrderByAggregateInput> = __makeSchema_ChatConversationMaxOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationMaxOrderByAggregateInput>;
 export const ChatConversationMaxOrderByAggregateInputObjectZodSchema = __makeSchema_ChatConversationMaxOrderByAggregateInput_schema();
@@ -8552,7 +8587,8 @@ const __makeSchema_ChatConversationMinOrderByAggregateInput_schema = () => z.obj
   organizationId: SortOrderSchema.optional(),
   title: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional(),
-  updatedAt: SortOrderSchema.optional()
+  updatedAt: SortOrderSchema.optional(),
+  replyStartedAt: SortOrderSchema.optional()
 }).strict();
 export const ChatConversationMinOrderByAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationMinOrderByAggregateInput> = __makeSchema_ChatConversationMinOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationMinOrderByAggregateInput>;
 export const ChatConversationMinOrderByAggregateInputObjectZodSchema = __makeSchema_ChatConversationMinOrderByAggregateInput_schema();
@@ -8573,6 +8609,8 @@ const __makeSchema_ChatMessageCountOrderByAggregateInput_schema = () => z.object
   conversationId: SortOrderSchema.optional(),
   role: SortOrderSchema.optional(),
   content: SortOrderSchema.optional(),
+  parts: SortOrderSchema.optional(),
+  metadata: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional()
 }).strict();
 export const ChatMessageCountOrderByAggregateInputObjectSchema: z.ZodType<Prisma.ChatMessageCountOrderByAggregateInput> = __makeSchema_ChatMessageCountOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatMessageCountOrderByAggregateInput>;
@@ -17095,6 +17133,8 @@ const __makeSchema_ChatMessageCreateWithoutConversationInput_schema = () => z.ob
   id: z.string().optional(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const ChatMessageCreateWithoutConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageCreateWithoutConversationInput> = __makeSchema_ChatMessageCreateWithoutConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageCreateWithoutConversationInput>;
@@ -17106,6 +17146,8 @@ const __makeSchema_ChatMessageUncheckedCreateWithoutConversationInput_schema = (
   id: z.string().optional(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const ChatMessageUncheckedCreateWithoutConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedCreateWithoutConversationInput> = __makeSchema_ChatMessageUncheckedCreateWithoutConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedCreateWithoutConversationInput>;
@@ -17344,6 +17386,8 @@ const chatmessagescalarwhereinputSchema = z.object({
   conversationId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   role: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   content: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  parts: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
+  metadata: z.lazy(() => JsonNullableFilterObjectSchema).optional(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional()
 }).strict();
 export const ChatMessageScalarWhereInputObjectSchema: z.ZodType<Prisma.ChatMessageScalarWhereInput> = chatmessagescalarwhereinputSchema as unknown as z.ZodType<Prisma.ChatMessageScalarWhereInput>;
@@ -17356,6 +17400,7 @@ const __makeSchema_ChatConversationCreateWithoutMessagesInput_schema = () => z.o
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   user: z.lazy(() => UserCreateNestedOneWithoutChatConversationsInputObjectSchema),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutChatConversationsInputObjectSchema).optional()
 }).strict();
@@ -17370,7 +17415,8 @@ const __makeSchema_ChatConversationUncheckedCreateWithoutMessagesInput_schema = 
   organizationId: z.string().optional().nullable(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
-  updatedAt: z.coerce.date().optional()
+  updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable()
 }).strict();
 export const ChatConversationUncheckedCreateWithoutMessagesInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutMessagesInput> = __makeSchema_ChatConversationUncheckedCreateWithoutMessagesInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutMessagesInput>;
 export const ChatConversationUncheckedCreateWithoutMessagesInputObjectZodSchema = __makeSchema_ChatConversationUncheckedCreateWithoutMessagesInput_schema();
@@ -17410,6 +17456,7 @@ const __makeSchema_ChatConversationUpdateWithoutMessagesInput_schema = () => z.o
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   user: z.lazy(() => UserUpdateOneRequiredWithoutChatConversationsNestedInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutChatConversationsNestedInputObjectSchema).optional()
 }).strict();
@@ -17424,7 +17471,8 @@ const __makeSchema_ChatConversationUncheckedUpdateWithoutMessagesInput_schema = 
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const ChatConversationUncheckedUpdateWithoutMessagesInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutMessagesInput> = __makeSchema_ChatConversationUncheckedUpdateWithoutMessagesInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutMessagesInput>;
 export const ChatConversationUncheckedUpdateWithoutMessagesInputObjectZodSchema = __makeSchema_ChatConversationUncheckedUpdateWithoutMessagesInput_schema();
@@ -19450,6 +19498,7 @@ const __makeSchema_ChatConversationCreateWithoutUserInput_schema = () => z.objec
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutChatConversationsInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageCreateNestedManyWithoutConversationInputObjectSchema).optional()
 }).strict();
@@ -19464,6 +19513,7 @@ const __makeSchema_ChatConversationUncheckedCreateWithoutUserInput_schema = () =
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedCreateNestedManyWithoutConversationInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedCreateWithoutUserInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutUserInput> = __makeSchema_ChatConversationUncheckedCreateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutUserInput>;
@@ -20512,7 +20562,8 @@ const chatconversationscalarwhereinputSchema = z.object({
   organizationId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   title: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
-  updatedAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional()
+  updatedAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  replyStartedAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable()
 }).strict();
 export const ChatConversationScalarWhereInputObjectSchema: z.ZodType<Prisma.ChatConversationScalarWhereInput> = chatconversationscalarwhereinputSchema as unknown as z.ZodType<Prisma.ChatConversationScalarWhereInput>;
 export const ChatConversationScalarWhereInputObjectZodSchema = chatconversationscalarwhereinputSchema;
@@ -21776,6 +21827,7 @@ const __makeSchema_ChatConversationCreateWithoutOrganizationInput_schema = () =>
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   user: z.lazy(() => UserCreateNestedOneWithoutChatConversationsInputObjectSchema),
   messages: z.lazy(() => ChatMessageCreateNestedManyWithoutConversationInputObjectSchema).optional()
 }).strict();
@@ -21790,6 +21842,7 @@ const __makeSchema_ChatConversationUncheckedCreateWithoutOrganizationInput_schem
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
   updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedCreateNestedManyWithoutConversationInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedCreateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutOrganizationInput> = __makeSchema_ChatConversationUncheckedCreateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedCreateWithoutOrganizationInput>;
@@ -26257,6 +26310,8 @@ const __makeSchema_ChatMessageCreateManyConversationInput_schema = () => z.objec
   id: z.string().optional(),
   role: z.string(),
   content: z.string(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const ChatMessageCreateManyConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageCreateManyConversationInput> = __makeSchema_ChatMessageCreateManyConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageCreateManyConversationInput>;
@@ -26268,6 +26323,8 @@ const __makeSchema_ChatMessageUpdateWithoutConversationInput_schema = () => z.ob
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUpdateWithoutConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageUpdateWithoutConversationInput> = __makeSchema_ChatMessageUpdateWithoutConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUpdateWithoutConversationInput>;
@@ -26279,6 +26336,8 @@ const __makeSchema_ChatMessageUncheckedUpdateWithoutConversationInput_schema = (
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUncheckedUpdateWithoutConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedUpdateWithoutConversationInput> = __makeSchema_ChatMessageUncheckedUpdateWithoutConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedUpdateWithoutConversationInput>;
@@ -26290,6 +26349,8 @@ const __makeSchema_ChatMessageUncheckedUpdateManyWithoutConversationInput_schema
   id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   role: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   content: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  parts: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
+  metadata: z.union([NullableJsonNullValueInputSchema, jsonSchema]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const ChatMessageUncheckedUpdateManyWithoutConversationInputObjectSchema: z.ZodType<Prisma.ChatMessageUncheckedUpdateManyWithoutConversationInput> = __makeSchema_ChatMessageUncheckedUpdateManyWithoutConversationInput_schema() as unknown as z.ZodType<Prisma.ChatMessageUncheckedUpdateManyWithoutConversationInput>;
@@ -26554,7 +26615,8 @@ const __makeSchema_ChatConversationCreateManyUserInput_schema = () => z.object({
   organizationId: z.string().optional().nullable(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
-  updatedAt: z.coerce.date().optional()
+  updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable()
 }).strict();
 export const ChatConversationCreateManyUserInputObjectSchema: z.ZodType<Prisma.ChatConversationCreateManyUserInput> = __makeSchema_ChatConversationCreateManyUserInput_schema() as unknown as z.ZodType<Prisma.ChatConversationCreateManyUserInput>;
 export const ChatConversationCreateManyUserInputObjectZodSchema = __makeSchema_ChatConversationCreateManyUserInput_schema();
@@ -27274,6 +27336,7 @@ const __makeSchema_ChatConversationUpdateWithoutUserInput_schema = () => z.objec
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutChatConversationsNestedInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageUpdateManyWithoutConversationNestedInputObjectSchema).optional()
 }).strict();
@@ -27288,6 +27351,7 @@ const __makeSchema_ChatConversationUncheckedUpdateWithoutUserInput_schema = () =
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedUpdateManyWithoutConversationNestedInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedUpdateWithoutUserInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutUserInput> = __makeSchema_ChatConversationUncheckedUpdateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutUserInput>;
@@ -27300,7 +27364,8 @@ const __makeSchema_ChatConversationUncheckedUpdateManyWithoutUserInput_schema = 
   organizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const ChatConversationUncheckedUpdateManyWithoutUserInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateManyWithoutUserInput> = __makeSchema_ChatConversationUncheckedUpdateManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateManyWithoutUserInput>;
 export const ChatConversationUncheckedUpdateManyWithoutUserInputObjectZodSchema = __makeSchema_ChatConversationUncheckedUpdateManyWithoutUserInput_schema();
@@ -28061,7 +28126,8 @@ const __makeSchema_ChatConversationCreateManyOrganizationInput_schema = () => z.
   userId: z.string(),
   title: z.string().optional(),
   createdAt: z.coerce.date().optional(),
-  updatedAt: z.coerce.date().optional()
+  updatedAt: z.coerce.date().optional(),
+  replyStartedAt: z.coerce.date().optional().nullable()
 }).strict();
 export const ChatConversationCreateManyOrganizationInputObjectSchema: z.ZodType<Prisma.ChatConversationCreateManyOrganizationInput> = __makeSchema_ChatConversationCreateManyOrganizationInput_schema() as unknown as z.ZodType<Prisma.ChatConversationCreateManyOrganizationInput>;
 export const ChatConversationCreateManyOrganizationInputObjectZodSchema = __makeSchema_ChatConversationCreateManyOrganizationInput_schema();
@@ -28470,6 +28536,7 @@ const __makeSchema_ChatConversationUpdateWithoutOrganizationInput_schema = () =>
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   user: z.lazy(() => UserUpdateOneRequiredWithoutChatConversationsNestedInputObjectSchema).optional(),
   messages: z.lazy(() => ChatMessageUpdateManyWithoutConversationNestedInputObjectSchema).optional()
 }).strict();
@@ -28484,6 +28551,7 @@ const __makeSchema_ChatConversationUncheckedUpdateWithoutOrganizationInput_schem
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   messages: z.lazy(() => ChatMessageUncheckedUpdateManyWithoutConversationNestedInputObjectSchema).optional()
 }).strict();
 export const ChatConversationUncheckedUpdateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutOrganizationInput> = __makeSchema_ChatConversationUncheckedUpdateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateWithoutOrganizationInput>;
@@ -28496,7 +28564,8 @@ const __makeSchema_ChatConversationUncheckedUpdateManyWithoutOrganizationInput_s
   userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
-  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  replyStartedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable()
 }).strict();
 export const ChatConversationUncheckedUpdateManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.ChatConversationUncheckedUpdateManyWithoutOrganizationInput> = __makeSchema_ChatConversationUncheckedUpdateManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.ChatConversationUncheckedUpdateManyWithoutOrganizationInput>;
 export const ChatConversationUncheckedUpdateManyWithoutOrganizationInputObjectZodSchema = __makeSchema_ChatConversationUncheckedUpdateManyWithoutOrganizationInput_schema();
@@ -29617,6 +29686,7 @@ const __makeSchema_ChatConversationCountAggregateInput_schema = () => z.object({
   title: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
   updatedAt: z.literal(true).optional(),
+  replyStartedAt: z.literal(true).optional(),
   _all: z.literal(true).optional()
 }).strict();
 export const ChatConversationCountAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationCountAggregateInputType> = __makeSchema_ChatConversationCountAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationCountAggregateInputType>;
@@ -29630,7 +29700,8 @@ const __makeSchema_ChatConversationMinAggregateInput_schema = () => z.object({
   organizationId: z.literal(true).optional(),
   title: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
-  updatedAt: z.literal(true).optional()
+  updatedAt: z.literal(true).optional(),
+  replyStartedAt: z.literal(true).optional()
 }).strict();
 export const ChatConversationMinAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationMinAggregateInputType> = __makeSchema_ChatConversationMinAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationMinAggregateInputType>;
 export const ChatConversationMinAggregateInputObjectZodSchema = __makeSchema_ChatConversationMinAggregateInput_schema();
@@ -29643,7 +29714,8 @@ const __makeSchema_ChatConversationMaxAggregateInput_schema = () => z.object({
   organizationId: z.literal(true).optional(),
   title: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
-  updatedAt: z.literal(true).optional()
+  updatedAt: z.literal(true).optional(),
+  replyStartedAt: z.literal(true).optional()
 }).strict();
 export const ChatConversationMaxAggregateInputObjectSchema: z.ZodType<Prisma.ChatConversationMaxAggregateInputType> = __makeSchema_ChatConversationMaxAggregateInput_schema() as unknown as z.ZodType<Prisma.ChatConversationMaxAggregateInputType>;
 export const ChatConversationMaxAggregateInputObjectZodSchema = __makeSchema_ChatConversationMaxAggregateInput_schema();
@@ -29655,6 +29727,8 @@ const __makeSchema_ChatMessageCountAggregateInput_schema = () => z.object({
   conversationId: z.literal(true).optional(),
   role: z.literal(true).optional(),
   content: z.literal(true).optional(),
+  parts: z.literal(true).optional(),
+  metadata: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
   _all: z.literal(true).optional()
 }).strict();
@@ -31668,6 +31742,7 @@ const __makeSchema_ChatConversationSelect_schema = () => z.object({
   title: z.boolean().optional(),
   createdAt: z.boolean().optional(),
   updatedAt: z.boolean().optional(),
+  replyStartedAt: z.boolean().optional(),
   messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
   _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
 }).strict();
@@ -31682,6 +31757,8 @@ const __makeSchema_ChatMessageSelect_schema = () => z.object({
   conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
   role: z.boolean().optional(),
   content: z.boolean().optional(),
+  parts: z.boolean().optional(),
+  metadata: z.boolean().optional(),
   createdAt: z.boolean().optional()
 }).strict();
 export const ChatMessageSelectObjectSchema: z.ZodType<Prisma.ChatMessageSelect> = __makeSchema_ChatMessageSelect_schema() as unknown as z.ZodType<Prisma.ChatMessageSelect>;
@@ -34357,6 +34434,7 @@ export const ChatConversationFindFirstSelectSchema__findFirstChatConversation_sc
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatConversationSelect>;
@@ -34370,6 +34448,7 @@ export const ChatConversationFindFirstSelectZodSchema__findFirstChatConversation
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
@@ -34392,6 +34471,7 @@ export const ChatConversationFindFirstOrThrowSelectSchema__findFirstOrThrowChatC
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatConversationSelect>;
@@ -34405,6 +34485,7 @@ export const ChatConversationFindFirstOrThrowSelectZodSchema__findFirstOrThrowCh
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
@@ -34427,6 +34508,7 @@ export const ChatConversationFindManySelectSchema__findManyChatConversation_sche
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatConversationSelect>;
@@ -34440,6 +34522,7 @@ export const ChatConversationFindManySelectZodSchema__findManyChatConversation_s
     title: z.boolean().optional(),
     createdAt: z.boolean().optional(),
     updatedAt: z.boolean().optional(),
+    replyStartedAt: z.boolean().optional(),
     messages: z.union([z.boolean(), z.lazy(() => ChatMessageFindManySchema)]).optional(),
     _count: z.union([z.boolean(), z.lazy(() => ChatConversationCountOutputTypeArgsObjectSchema)]).optional()
   }).strict();
@@ -34543,6 +34626,8 @@ export const ChatMessageFindFirstSelectSchema__findFirstChatMessage_schema: z.Zo
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatMessageSelect>;
 
@@ -34552,6 +34637,8 @@ export const ChatMessageFindFirstSelectZodSchema__findFirstChatMessage_schema = 
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict();
 
@@ -34570,6 +34657,8 @@ export const ChatMessageFindFirstOrThrowSelectSchema__findFirstOrThrowChatMessag
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatMessageSelect>;
 
@@ -34579,6 +34668,8 @@ export const ChatMessageFindFirstOrThrowSelectZodSchema__findFirstOrThrowChatMes
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict();
 
@@ -34597,6 +34688,8 @@ export const ChatMessageFindManySelectSchema__findManyChatMessage_schema: z.ZodT
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict() as unknown as z.ZodType<Prisma.ChatMessageSelect>;
 
@@ -34606,6 +34699,8 @@ export const ChatMessageFindManySelectZodSchema__findManyChatMessage_schema = z.
     conversation: z.union([z.boolean(), z.lazy(() => ChatConversationArgsObjectSchema)]).optional(),
     role: z.boolean().optional(),
     content: z.boolean().optional(),
+    parts: z.boolean().optional(),
+    metadata: z.boolean().optional(),
     createdAt: z.boolean().optional()
   }).strict();
 
@@ -39559,6 +39654,7 @@ export const ChatConversationSchema = z.object({
   title: z.string().default("New conversation"),
   createdAt: z.date(),
   updatedAt: z.date(),
+  replyStartedAt: z.date().nullish(),
 });
 
 export type ChatConversationType = z.infer<typeof ChatConversationSchema>;
@@ -39571,6 +39667,8 @@ export const ChatMessageSchema = z.object({
   conversationId: z.string(),
   role: z.string(),
   content: z.string(),
+  parts: z.unknown().refine((val) => { const getDepth = (obj: unknown, depth: number = 0): number => { if (depth > 10) return depth; if (obj === null || typeof obj !== 'object') return depth; const values = Object.values(obj as Record<string, unknown>); if (values.length === 0) return depth; return Math.max(...values.map(v => getDepth(v, depth + 1))); }; return getDepth(val) <= 10; }, "JSON nesting depth exceeds maximum of 10").nullish(),
+  metadata: z.unknown().refine((val) => { const getDepth = (obj: unknown, depth: number = 0): number => { if (depth > 10) return depth; if (obj === null || typeof obj !== 'object') return depth; const values = Object.values(obj as Record<string, unknown>); if (values.length === 0) return depth; return Math.max(...values.map(v => getDepth(v, depth + 1))); }; return getDepth(val) <= 10; }, "JSON nesting depth exceeds maximum of 10").nullish(),
   createdAt: z.date(),
 });
 

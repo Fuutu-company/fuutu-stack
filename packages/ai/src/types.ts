@@ -6,8 +6,16 @@
  * that throw on call so a misconfigured deploy fails loudly.
  */
 
+import type { LanguageModel } from "ai";
+
 export interface AIProvider {
 	readonly id: string;
+	/**
+	 * The AI SDK language model for `modelId` (default: the provider's
+	 * configured model). The chat streams UI messages through this —
+	 * tools, reasoning and attachments need the model, not raw text.
+	 */
+	languageModel(modelId?: string): LanguageModel;
 	chat(messages: AIMessage[], options?: AIChatOptions): Promise<AIChatResponse>;
 	/**
 	 * Streams the completion as raw UTF-8 text chunks (not SSE/UI-message
@@ -39,4 +47,5 @@ export type AIProviderId =
 	| "google"
 	| "openai"
 	| "anthropic"
+	| "mock"
 	| "noop";

@@ -23,13 +23,260 @@
 		"deleteConfirmation": "Are you sure you want to delete this conversation? This action cannot be undone.",
 		"cancel": "Cancel",
 		"confirmDelete": "Delete",
-		"conversations": "Conversations",
-		"closeConversations": "Close conversations",
-		"loadingConversations": "Loading conversations…",
-		"noConversations": "No conversations yet",
-		"deleteConversationAria": "Delete conversation",
 		"sendError": "Failed to send message. Please try again.",
 		"deleteError": "Failed to delete conversation. Please try again.",
-		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting."
+		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting.",
+		"emptyState": {
+			"title": "How can I help?",
+			"description": "Ask anything — switch on reasoning, web search or image generation below."
+		},
+		"suggestions": {
+			"label": "Suggestions",
+			"plan": "Plan the launch of our new feature",
+			"search": "What's new in AI chat interfaces?",
+			"image": "A calm lake at sunset in the mountains",
+			"html": "Build a landing page in HTML",
+			"time": "What time is it?",
+			"rename": "Rename this chat to Product ideas"
+		},
+		"composer": {
+			"placeholder": "Message the assistant…",
+			"submit": "Send message",
+			"stop": "Stop generating",
+			"attach": "Add photos or files",
+			"fileInput": "Upload files",
+			"removeAttachment": "Remove {name}",
+			"model": "Model",
+			"disclaimer": "AI can make mistakes. Check important information.",
+			"shortcuts": "Enter to send · Shift + Enter for a new line",
+			"errors": {
+				"accept": "This file type is not supported.",
+				"max_file_size": "The file is too large (max {size}).",
+				"max_files": "Too many files — some were not added."
+			},
+			"demo": "Demo",
+			"voice": {
+				"start": "Dictate",
+				"stop": "Stop dictation",
+				"demoText": "Plan the launch of our new feature"
+			},
+			"context": {
+				"trigger": "Context used: {percent}",
+				"title": "Context window",
+				"input": "Input",
+				"output": "Output"
+			},
+			"capabilities": {
+				"trigger": "Tools",
+				"title": "Use for this chat",
+				"hint": "Combine them as you like. They stay on for this chat.",
+				"effort": "Reasoning effort",
+				"efforts": {
+					"low": "Low",
+					"medium": "Medium",
+					"high": "High"
+				},
+				"unsupported": "Not available with {model}",
+				"turnOff": "Turn off {capability}",
+				"chip": {
+					"reasoning": "Reasoning · {effort}"
+				},
+				"reasoning": {
+					"label": "Reasoning",
+					"description": "Thinks step by step before it answers"
+				},
+				"search": {
+					"label": "Web search",
+					"description": "Answers from the web with sources",
+					"surcharge": "+{credits, number} credits per search (provider fee)"
+				},
+				"image": {
+					"label": "Image generation",
+					"description": "Lets the AI create images",
+					"surcharge": "+{credits, number} credits per image"
+				}
+			},
+			"placeholders": {
+				"search": "Search the web…",
+				"image": "Describe the image…"
+			}
+		},
+		"message": {
+			"copy": "Copy",
+			"copied": "Copied to clipboard",
+			"regenerate": "Regenerate",
+			"edit": "Edit message",
+			"saveEdit": "Send",
+			"cancelEdit": "Cancel",
+			"editLabel": "Edit your message",
+			"attachment": "Attachment",
+			"like": "Good response",
+			"dislike": "Bad response",
+			"feedbackDemo": "Demo: not saved",
+			"feedbackThanks": "Thanks for your feedback",
+			"readAloud": "Read aloud",
+			"generatedImage": "Generated image",
+			"previousVersion": "Previous version",
+			"nextVersion": "Next version",
+			"versionPosition": "Version {index} of {total}",
+			"versionsDemo": "Demo: earlier versions are kept until you reload",
+			"generatingImage": "Creating the image…",
+			"imageFailed": "The image could not be created."
+		},
+		"reasoning": {
+			"thinking": "Thinking…",
+			"thoughtBriefly": "Thought for a few seconds",
+			"thoughtFor": "Thought for {seconds, plural, one {# second} other {# seconds}}"
+		},
+		"tool": {
+			"parameters": "Parameters",
+			"result": "Result",
+			"error": "Error",
+			"status": {
+				"approval-requested": "Awaiting approval",
+				"approval-responded": "Responded",
+				"input-available": "Running",
+				"input-streaming": "Preparing",
+				"output-available": "Completed",
+				"output-denied": "Denied",
+				"output-error": "Error"
+			},
+			"approvalTitle": "The assistant wants to run “{tool}”. Allow it?",
+			"approve": "Approve",
+			"deny": "Deny",
+			"approved": "You approved this action.",
+			"denied": "You denied this action.",
+			"names": {
+				"getCurrentTime": "Current time",
+				"renameConversation": "Rename conversation",
+				"createPlan": "Plan"
+			}
+		},
+		"errors": {
+			"generic": "Something went wrong while answering.",
+			"retry": "Retry",
+			"creditsTitle": "You are out of AI credits",
+			"creditsAction": "Top up credits",
+			"conflict": "This conversation can no longer be continued. Start a new one.",
+			"busy": "Another reply is still being written in this conversation. Try again in a moment.",
+			"dismiss": "Dismiss"
+		},
+		"scrollToBottom": "Scroll to the latest message",
+		"loadingMessages": "Loading messages…",
+		"markdown": {
+			"close": "Close",
+			"copied": "Copied",
+			"copyCode": "Copy code",
+			"copyLink": "Copy link",
+			"copyTable": "Copy table",
+			"copyTableAsCsv": "Copy table as CSV",
+			"copyTableAsMarkdown": "Copy table as Markdown",
+			"copyTableAsTsv": "Copy table as TSV",
+			"downloadFile": "Download file",
+			"downloadImage": "Download image",
+			"downloadTable": "Download table",
+			"downloadTableAsCsv": "Download table as CSV",
+			"downloadTableAsMarkdown": "Download table as Markdown",
+			"exitFullscreen": "Exit fullscreen",
+			"externalLinkWarning": "You are about to visit an external website.",
+			"imageNotAvailable": "Image not available",
+			"openExternalLink": "Open external link?",
+			"openLink": "Open link",
+			"viewFullscreen": "View fullscreen"
+		},
+		"menu": {
+			"newChat": "New chat",
+			"newChatShortcut": "⇧⌘O",
+			"searchChats": "Search chats",
+			"searchShortcut": "⌘K"
+		},
+		"search": {
+			"title": "Search chats",
+			"description": "Find a chat, open, rename or delete it.",
+			"placeholder": "Search chats…",
+			"results": "Chats",
+			"newChat": "New chat",
+			"newChatShortcut": "⇧⌘O",
+			"loading": "Loading chats…",
+			"empty": "No chats yet",
+			"noResults": "No chats match your search",
+			"groups": {
+				"today": "Today",
+				"yesterday": "Yesterday",
+				"previous7": "Previous 7 days",
+				"previous30": "Previous 30 days",
+				"older": "Older"
+			},
+			"renameLabel": "New title",
+			"save": "Save",
+			"rename": "Rename “{title}”",
+			"deleteLabel": "Delete “{title}”",
+			"confirmDelete": "Delete “{title}”?",
+			"cancel": "Cancel",
+			"delete": "Delete",
+			"deleted": "Chat deleted",
+			"renameError": "Could not rename the chat. Please try again.",
+			"deleteError": "Could not delete the chat. Please try again.",
+			"close": "Close",
+			"hints": {
+				"navigate": "↑↓ navigate",
+				"open": "↵ open",
+				"rename": "F2 rename",
+				"delete": "⌘⌫ delete"
+			}
+		},
+		"models": {
+			"trigger": "Model: {model}",
+			"title": "Choose a model",
+			"description": "Search the models this chat offers.",
+			"search": "Search models…",
+			"empty": "No models found",
+			"close": "Close",
+			"demoGroup": "Demo (mock provider)",
+			"demoDescription": "Scripted demo output, no API key",
+			"reasoning": "Reasoning",
+			"vision": "Images & PDFs",
+			"textOnly": "Text only"
+		},
+		"audio": {
+			"title": "Reading aloud",
+			"pause": "Pause",
+			"resume": "Resume",
+			"stop": "Stop reading"
+		},
+		"plan": {
+			"title": "Plan",
+			"toggle": "Show or hide the steps",
+			"step": "{number}. {title}"
+		},
+		"chain": {
+			"thinking": "Thinking step by step…",
+			"title": "Reasoned in {count, plural, one {# step} other {# steps}}"
+		},
+		"sources": {
+			"used": "{count, plural, one {Used # source} other {Used # sources}}"
+		},
+		"artifact": {
+			"kind": "HTML · code and preview",
+			"open": "Open artifact",
+			"panel": "Artifact: {title}",
+			"preview": "Preview",
+			"code": "Code",
+			"copy": "Copy code",
+			"copied": "Code copied",
+			"copyError": "Could not copy the code",
+			"download": "Download",
+			"close": "Close preview",
+			"previewTitle": "Preview of the generated page",
+			"scriptsWarning": "Static preview — scripts are off. Running them runs code written by the AI; it can send data to other websites.",
+			"runScripts": "Run scripts",
+			"scriptsRunning": "Scripts are running — code written by the AI; it can send data to other websites.",
+			"stopScripts": "Stop scripts"
+		},
+		"loadError": {
+			"title": "This chat could not be loaded",
+			"description": "Check your connection and try again.",
+			"retry": "Try again"
+		}
 	}
 }

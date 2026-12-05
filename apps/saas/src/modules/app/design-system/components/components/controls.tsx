@@ -3,6 +3,12 @@ import {
 	Button,
 	Checkbox,
 	Input,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+	InputGroupText,
+	InputGroupTextarea,
 	RadioGroup,
 	RadioGroupItem,
 	Select,
@@ -11,10 +17,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Slider,
+	Spinner,
 	Switch,
 	Textarea,
 } from "@fuutu/ui";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, ArrowUp, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { richCode } from "../design-section";
 import { DesignSubsection } from "../design-subsection";
@@ -164,6 +171,53 @@ export async function Controls() {
 						disabled={state === "disabled"}
 					/>
 				) : null,
+		},
+		{
+			id: "input-group",
+			label: "InputGroup",
+			cell: (state) => (
+				<InputGroup>
+					<InputGroupAddon>
+						<InputGroupText>https://</InputGroupText>
+					</InputGroupAddon>
+					<InputGroupInput
+						aria-label={t("inputGroup.aria")}
+						defaultValue={t("inputGroup.value")}
+						{...previewProps(state)}
+					/>
+				</InputGroup>
+			),
+		},
+		{
+			id: "input-group-textarea",
+			label: "InputGroupTextarea",
+			cell: (state) => (
+				<InputGroup>
+					<InputGroupTextarea
+						rows={2}
+						aria-label={t("inputGroup.textareaAria")}
+						placeholder={t("inputGroup.textareaPlaceholder")}
+						{...previewProps(state)}
+					/>
+					<InputGroupAddon align="block-end" className="justify-end">
+						<InputGroupButton
+							aria-label={t("inputGroup.send")}
+							size="icon-sm"
+							variant="default"
+							disabled={state === "disabled"}
+						>
+							<ArrowUp />
+						</InputGroupButton>
+					</InputGroupAddon>
+				</InputGroup>
+			),
+		},
+		{
+			id: "spinner",
+			label: "Spinner",
+			// No interactive states: it is a status indicator.
+			cell: (state) =>
+				state === "default" ? <Spinner aria-label={t("spinner.aria")} /> : null,
 		},
 	];
 

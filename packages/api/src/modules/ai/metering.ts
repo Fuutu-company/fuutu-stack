@@ -89,7 +89,11 @@ export async function assertAiCredits(
 
 /**
  * Records a finished — or partial — reply: prompt + reply tokens, once per
- * `idempotencyKey`. The prompt is billed even when the reply is empty. A
+ * `idempotencyKey`. `reportedTokens` (the provider's total usage, all
+ * steps) replaces the estimate when given; `surcharge` (flat credits for
+ * non-token provider fees, e.g. web search) is added on top. The prompt
+ * and the surcharge are billed even when
+ * the reply is empty. A
  * reply that overshoots the balance without overage drains what is left.
  * Never throws: the reply has already been sent, a failed consume is
  * logged instead.
@@ -102,10 +106,16 @@ export async function recordAiUsage(
 		idempotencyKey: string;
 		reason: string;
 		spend: AiSpend;
+		reportedTokens?: number;
+		surcharge?: number;
 	},
 ): Promise<void> {
 	if (!paymentsConfig.creditsEnabled) return;
-	const amount = Math.max(1, usage.promptTokens + estimateTokens(usage.reply));
+	const amount =
+		Math.max(
+			1,
+			usage.reportedTokens ?? usage.promptTokens + estimateTokens(usage.reply),
+		) + Math.max(0, Math.round(usage.surcharge ?? 0));
 	const consume = (tokens: number) =>
 		consumeCredits({
 			...ownerParams(owner),

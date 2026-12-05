@@ -14,7 +14,11 @@ vi.mock("@ai-sdk/google", () => ({
 	})),
 }));
 vi.mock("@ai-sdk/openai", () => ({
-	createOpenAI: vi.fn(() => (model: string) => ({ modelId: model })),
+	createOpenAI: vi.fn(() =>
+		Object.assign((model: string) => ({ modelId: model }), {
+			chat: (model: string) => ({ modelId: model }),
+		}),
+	),
 }));
 vi.mock("ai", () => ({
 	wrapLanguageModel: vi.fn(({ model }) => model),
