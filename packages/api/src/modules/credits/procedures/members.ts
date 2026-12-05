@@ -84,7 +84,7 @@ export const getMemberUsage = authProcedure({
 			periodEnd: allocation.periodEnd?.toISOString() ?? null,
 			// The org pool only for those who may see it (memberSeesPoolRemaining).
 			pool: seesOrgCreditPool((permission) =>
-				hasOrgPermission(orgAC, context.orgRole, permission),
+				orgCan(context.membership?.role, permission),
 			)
 				? allocation.pool
 				: null,

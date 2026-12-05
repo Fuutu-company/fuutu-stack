@@ -19,7 +19,9 @@ import type { KnownPermission } from "./permissions";
  * permission check (`orgCan`) honours it. Open an org settings section to
  * it by granting the section's `view` permission plus what the section
  * reads (`requires` in `settings-sections.ts`) — the arch test fails when
- * a role sees a section it cannot read.
+ * a role sees a section it cannot read. `ORG_SETTINGS.API_KEYS` and
+ * `ORG_SETTINGS.CREDITS` also let the role read every member's org keys
+ * or credit events, as those sections list them.
  *
  * ```ts
  * import { PERMISSIONS } from "./permissions";
