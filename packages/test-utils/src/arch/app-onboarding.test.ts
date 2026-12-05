@@ -199,6 +199,46 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 		);
 	});
 
+	// The tab's progress lives in sessionStorage: a closed tab or another
+	// tab loses it. An org membership proves the org step done (QA B12).
+	it("resumes after the org step once the user belongs to an org, even in a new tab", () => {
+		expect(
+			resumeOnboardingStep(kit, ["organization"], null, "organization"),
+		).toBe("done");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], null, "organization"),
+		).toBe("tour");
+		// A step saved before the org step (accepted invitation from step 2).
+		expect(
+			resumeOnboardingStep(
+				flow,
+				["organization"],
+				"organization",
+				"organization",
+			),
+		).toBe("tour");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "role", "organization"),
+		).toBe("tour");
+	});
+
+	it("keeps a later step the tab had reached", () => {
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "done", "organization"),
+		).toBe("done");
+	});
+
+	it("ignores a reached step the flow does not have (forced mode drops it)", () => {
+		expect(
+			resumeOnboardingStep(
+				onboardingStepsFor("forced", true, []),
+				["organization"],
+				null,
+				"organization",
+			),
+		).toBe("profile");
+	});
+
 	it("ignores a stored step the flow no longer has", () => {
 		expect(resumeOnboardingStep(kit, [], "removed-app-step")).toBe("profile");
 		// Org step dropped because the user now belongs to one.

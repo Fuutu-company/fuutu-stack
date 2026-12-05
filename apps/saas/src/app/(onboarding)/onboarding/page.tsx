@@ -37,11 +37,14 @@ export default async function OnboardingPage() {
 				role: inv.role ?? "member",
 			}))
 		: [];
-	// Forced mode: an org is required, so one membership completes the org
-	// step — a reload or second visit never offers "Create" again.
-	const hasOrganization =
-		config.features.organizationsMode === "forced" &&
+	// One membership (created here or an accepted invitation) completes the
+	// org step — a reload, new tab or second visit never offers "Create"
+	// again (QA B12). Forced mode leaves the step out entirely.
+	const belongsToOrganization =
+		config.features.organizationsMode !== "off" &&
 		(await countOrganizationsForUser(session.user.id)) > 0;
+	const hasOrganization =
+		config.features.organizationsMode === "forced" && belongsToOrganization;
 	return (
 		<div className="container mx-auto px-4 py-12 md:py-20">
 			<OnboardingWizard
@@ -52,6 +55,7 @@ export default async function OnboardingPage() {
 				pendingInvitations={pendingInvitations}
 				emailVerified={emailVerified}
 				hasOrganization={hasOrganization}
+				belongsToOrganization={belongsToOrganization}
 				impersonating={Boolean(
 					(session.session as { impersonatedBy?: string | null })
 						.impersonatedBy,

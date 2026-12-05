@@ -527,6 +527,15 @@ test.describe("invitations need a verified email", () => {
 			await expect(page).not.toHaveURL(/\/auth\/accept-invitation/, {
 				timeout: 15_000,
 			});
+			// Not onboarded yet: back on the wizard (no RSC loop, QA B01),
+			// past the org step the accepted invitation completed (QA B12).
+			await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
+			if (config.features.organizationsMode === "on") {
+				await expect(
+					page.getByRole("button", { name: /go to dashboard/i }),
+				).toBeVisible({ timeout: 10_000 });
+				await expect(page.getByLabel(/full name/i)).toBeHidden();
+			}
 			const orgs = (await (
 				await context.request.get("/api/auth/organization/list")
 			).json()) as { slug: string }[];
