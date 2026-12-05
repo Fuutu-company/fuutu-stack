@@ -93,9 +93,45 @@ export interface PaymentsConfig {
 	 * "self" — everyone only themselves; "off" — no member usage view.
 	 */
 	memberUsageVisibility: MemberUsageVisibility;
+	/**
+	 * Optional module: system admins assign plans by hand (partners,
+	 * internal accounts, sales deals) — stored as `provider: "manual"`
+	 * purchases. Off by default; every admin billing route is NOT_FOUND
+	 * while it is off.
+	 */
+	manualBilling: ManualBillingConfig;
 }
 
 export type MemberUsageVisibility = "orgAdmins" | "self" | "off";
+
+export interface ManualBillingConfig {
+	enabled: boolean;
+	/** Days before a timed manual plan ends that its owner is reminded. Default 7. */
+	reminderDays: number;
+	/** Channels for manual billing notices. Default in-app only (no email). */
+	notificationChannels: readonly ("in-app" | "email")[];
+}
+
+/**
+ * `Purchase.provider` of an admin-assigned plan. Never a payment provider:
+ * no checkout, no incoming webhook and no provider call resolves to it.
+ */
+export const MANUAL_PROVIDER_ID = "manual";
+
+/** Prefix of a manual purchase's `priceId` (`manual:<planId>`). */
+const MANUAL_PRICE_PREFIX = "manual:";
+
+/** The `priceId` a manual purchase of `planId` stores. */
+export function manualPriceId(planId: PlanId): string {
+	return `${MANUAL_PRICE_PREFIX}${planId}`;
+}
+
+/** Plan of a manual purchase's `priceId`; null for any other price or an unknown plan. */
+export function planIdOfManualPrice(priceId: string): PlanId | null {
+	if (!priceId.startsWith(MANUAL_PRICE_PREFIX)) return null;
+	const planId = priceId.slice(MANUAL_PRICE_PREFIX.length);
+	return Object.hasOwn(PLANS, planId) ? (planId as PlanId) : null;
+}
 
 export const paymentsConfig: PaymentsConfig = {
 	// Active payment provider — edit this to switch between "polar", "stripe",
@@ -123,6 +159,11 @@ export const paymentsConfig: PaymentsConfig = {
 	seatSync: "members",
 	creemUpdateBehavior: "proration-charge-immediately",
 	memberUsageVisibility: "orgAdmins",
+	manualBilling: {
+		enabled: false,
+		reminderDays: 7,
+		notificationChannels: ["in-app"],
+	},
 };
 
 /** Seat-limit upgrade target for an org — one source for API and UI. */

@@ -45,7 +45,12 @@ import { createLogger } from "@fuutu/logs";
 import { dispatchEvent, type WebhookEventType } from "@fuutu/webhooks";
 import { z } from "zod";
 import { getPlanSubscription, shouldSupersede } from "./billing-policy";
-import { CREDIT_TOPUPS, CREDITS, type PlanId } from "./config";
+import {
+	CREDIT_TOPUPS,
+	CREDITS,
+	MANUAL_PROVIDER_ID,
+	type PlanId,
+} from "./config";
 import {
 	getCreditTopupPriceId,
 	getOneTimePlanPriceIds,
@@ -134,6 +139,13 @@ export async function processWebhookEvents(
 	providerId: string,
 	events: ProviderEvent[],
 ): Promise<void> {
+	// Admin-assigned plans are written by `./manual-billing`, never by an
+	// event: nothing may sync events under the reserved manual id.
+	if (providerId === MANUAL_PROVIDER_ID) {
+		throw new Error(
+			`[payments] "${MANUAL_PROVIDER_ID}" is not a payment provider — events are rejected`,
+		);
+	}
 	const failures: Error[] = [];
 	for (const event of events) {
 		try {
@@ -767,7 +779,10 @@ async function cancelOldSubscriptionsForOwner(
 			old.type !== "SUBSCRIPTION" ||
 			!old.subscriptionId ||
 			old.subscriptionId === newSubscriptionId ||
-			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral)
+			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral) ||
+			// A manual plan is never superseded by a purchase: plans merge,
+			// and an admin ends a manual plan explicitly.
+			old.provider === MANUAL_PROVIDER_ID
 		) {
 			continue;
 		}

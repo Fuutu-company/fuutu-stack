@@ -1,4 +1,5 @@
 import { createAuditLogger } from "@fuutu/logs";
+import type { ManualPlanChange } from "@fuutu/payments";
 import { getClientIp } from "../../client-ip";
 
 const audit = createAuditLogger({ scope: "admin" });
@@ -19,6 +20,11 @@ export type AdminAuditEntry = {
 	changedFields?: string[];
 	/** How an action ended when it has more than one way to, e.g. `signed_out`. */
 	outcome?: string;
+	/**
+	 * `admin.billing.*`: what a manual billing change did, as typed values
+	 * (plan from → to, end date from → to, term) — the change history.
+	 */
+	billing?: ManualPlanChange;
 };
 
 /**

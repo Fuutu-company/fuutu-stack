@@ -29,6 +29,10 @@ export const CRUD_RESOURCES = [
 	"payment",
 	"admin",
 	"admin-organization",
+	// Manual billing (paymentsConfig.manualBilling): assign plans and
+	// credits by hand — a separate resource so support access to accounts
+	// does not imply changing what they pay for.
+	"admin-billing",
 ] as const;
 
 export type CrudResource = (typeof CRUD_RESOURCES)[number];

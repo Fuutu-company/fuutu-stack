@@ -21,7 +21,11 @@ import { CREDITS, type CreditGrant, PLANS, type PlanId } from "./config";
 import { getOrgEntitlement, getUserEntitlement } from "./entitlements";
 import { planIdToTier } from "./features";
 import { type MergedCredit, mergeCredits } from "./merge";
-import { type EntitlementSource, toSubscriptionSource } from "./plan-sources";
+import {
+	type EntitlementSource,
+	subscriptionSourceKind,
+	toSubscriptionSource,
+} from "./plan-sources";
 
 /** A stored subscription row, as far as credits are concerned. */
 export type CreditPurchase = {
@@ -107,7 +111,10 @@ export function buildCreditSources(
 		access = [
 			live
 				? {
-						kind: "provider",
+						// A manual row is granted lazily, never by webhooks.
+						kind: subscriptionSourceKind({
+							provider: live.provider ?? "provider",
+						}),
 						planId: planIdOfPurchase(live) ?? entitlement.planId,
 						tier: planIdToTier(planIdOfPurchase(live) ?? entitlement.planId),
 						purchaseId: live.id,

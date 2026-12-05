@@ -102,6 +102,20 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	assignManualPlan,
+	describeManualPlanChange,
+	getManualPlan,
+	isManualBillingEnabled,
+	listManualPlans,
+	ManualBillingError,
+	type ManualBillingErrorCode,
+	type ManualPlan,
+	type ManualPlanChange,
+	type ManualPlanMetadata,
+	removeManualPlan,
+	updateManualPlan,
+} from "./manual-billing";
+export {
 	type CreditGrant,
 	type CreditSourceInput,
 	creditGrantValue,

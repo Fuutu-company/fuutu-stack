@@ -63,6 +63,22 @@ describe("resolveNotificationProvider", () => {
 		);
 	});
 
+	it("options.channels limits delivery to those configured channels", async () => {
+		inAppSend.mockClear();
+		emailSend.mockClear();
+		noopSend.mockClear();
+
+		const provider = resolveNotificationProvider();
+		// "noop" is not configured — it is never added by the option.
+		await provider.notify("user-1", "billing", "Title", "Body", undefined, {
+			channels: ["in-app", "noop"],
+		});
+
+		expect(inAppSend).toHaveBeenCalledTimes(1);
+		expect(emailSend).not.toHaveBeenCalled();
+		expect(noopSend).not.toHaveBeenCalled();
+	});
+
 	it("rejects after attempting all channels when a channel fails", async () => {
 		inAppSend.mockClear();
 		emailSend.mockClear();

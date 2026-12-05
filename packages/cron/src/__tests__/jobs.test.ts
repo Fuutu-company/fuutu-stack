@@ -21,6 +21,8 @@ vi.mock("@fuutu/webhooks", () => ({
 vi.mock("@fuutu/db", () => ({
 	deleteAuditLogsBefore: vi.fn(),
 	getTrialingSubscriptions: vi.fn(),
+	getSubscriptionsEndingBetween: vi.fn().mockResolvedValue([]),
+	getBillingNoticeRecipients: vi.fn().mockResolvedValue([]),
 	isUniqueViolation: (err: unknown) =>
 		err instanceof Error && "code" in err && err.code === "P2002",
 	notificationExists: vi.fn().mockResolvedValue(false),
@@ -34,6 +36,18 @@ vi.mock("@fuutu/i18n", () => ({
 				body: "Your trial subscription is ending soon.",
 			},
 		},
+		payments: {
+			plans: { pro: { name: "Pro" } },
+			manualBilling: {
+				notices: {
+					unlimited: "no end date",
+					planEndingSoon: {
+						title: "{plan} plan ends soon",
+						body: "Your {plan} plan from support ends on {date}.",
+					},
+				},
+			},
+		},
 	}),
 }));
 
@@ -45,8 +59,20 @@ const mockLimits = vi.hoisted(() => ({
 
 const mockNotify = vi.hoisted(() => vi.fn());
 
+const mockPaymentsConfig = vi.hoisted(() => ({
+	manualBilling: {
+		enabled: false,
+		reminderDays: 7,
+		notificationChannels: ["in-app"] as const,
+	},
+}));
+
 vi.mock("@fuutu/payments/config", () => ({
 	LIMITS: mockLimits,
+	paymentsConfig: mockPaymentsConfig,
+	MANUAL_PROVIDER_ID: "manual",
+	planIdOfManualPrice: (priceId: string) =>
+		priceId.startsWith("manual:") ? priceId.slice(7) : null,
 }));
 
 vi.mock("@fuutu/notifications", () => ({
@@ -62,6 +88,8 @@ vi.mock("@fuutu/telemetry", () => ({
 
 import {
 	deleteAuditLogsBefore,
+	getBillingNoticeRecipients,
+	getSubscriptionsEndingBetween,
 	getTrialingSubscriptions,
 	notificationExists,
 } from "@fuutu/db";
@@ -500,5 +528,81 @@ describe("telemetryPingJob", () => {
 		expect(result.success).toBe(false);
 		expect(result.processed).toBe(0);
 		expect(result.errors).toContain("telemetry not sent: network error");
+	});
+});
+
+describe("subscriptionReminderJob — manual plans ending soon", () => {
+	beforeEach(() => {
+		vi.mocked(getTrialingSubscriptions).mockReset().mockResolvedValue([]);
+		vi.mocked(getSubscriptionsEndingBetween).mockReset().mockResolvedValue([]);
+		vi.mocked(getBillingNoticeRecipients).mockReset();
+		vi.mocked(notificationExists).mockReset().mockResolvedValue(false);
+		mockNotify.mockReset().mockResolvedValue(undefined);
+		mockPaymentsConfig.manualBilling.enabled = true;
+	});
+
+	it("does nothing while manual billing is off", async () => {
+		mockPaymentsConfig.manualBilling.enabled = false;
+		await subscriptionReminderJob.run();
+		expect(getSubscriptionsEndingBetween).not.toHaveBeenCalled();
+		mockPaymentsConfig.manualBilling.enabled = true;
+	});
+
+	it("reminds the owner's admins in-app 7 days ahead, once per end date", async () => {
+		const endsAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+		vi.mocked(getSubscriptionsEndingBetween).mockResolvedValue([
+			{
+				id: "pm1",
+				priceId: "manual:pro",
+				currentPeriodEnd: endsAt,
+				organizationId: "org-1",
+				userId: null,
+			},
+		] as never);
+		vi.mocked(getBillingNoticeRecipients).mockResolvedValue([
+			{ userId: "owner-1", locale: "en" },
+			{ userId: "admin-1", locale: null },
+		]);
+
+		const result = await subscriptionReminderJob.run();
+
+		const [query] =
+			vi.mocked(getSubscriptionsEndingBetween).mock.calls[0] ?? [];
+		expect(query?.provider).toBe("manual");
+		expect((query?.until.getTime() ?? 0) - (query?.from.getTime() ?? 0)).toBe(
+			7 * 24 * 60 * 60 * 1000,
+		);
+		expect(getBillingNoticeRecipients).toHaveBeenCalledWith({
+			organizationId: "org-1",
+		});
+		expect(result.processed).toBe(2);
+		const day = endsAt.toISOString().slice(0, 10);
+		expect(mockNotify).toHaveBeenCalledWith(
+			"owner-1",
+			"billing",
+			"Pro plan ends soon",
+			expect.stringContaining("Your Pro plan from support ends on"),
+			{ notice: "planEndingSoon" },
+			{ id: `pm1-ends-${day}-owner-1`, channels: ["in-app"] },
+		);
+	});
+
+	it("skips a reminder that was already sent", async () => {
+		vi.mocked(getSubscriptionsEndingBetween).mockResolvedValue([
+			{
+				id: "pm1",
+				priceId: "manual:pro",
+				currentPeriodEnd: new Date(Date.now() + 86_400_000),
+				organizationId: null,
+				userId: "u-1",
+			},
+		] as never);
+		vi.mocked(getBillingNoticeRecipients).mockResolvedValue([
+			{ userId: "u-1", locale: "en" },
+		]);
+		vi.mocked(notificationExists).mockResolvedValue(true);
+		const result = await subscriptionReminderJob.run();
+		expect(mockNotify).not.toHaveBeenCalled();
+		expect(result.success).toBe(true);
 	});
 });

@@ -337,3 +337,70 @@ export const updatePaymentsCustomerId = (
 			data: { paymentsCustomerId: customerId },
 		})
 		.then(() => undefined);
+
+/** One purchase by id. */
+export const getPurchaseById = (id: string) =>
+	db.purchase.findUnique({ where: { id } });
+
+/** Purchases of an owner stored under one provider id, newest first. */
+export const getPurchasesForOwnerByProvider = (
+	owner: PurchaseOwner,
+	provider: string,
+) =>
+	db.purchase.findMany({
+		where: {
+			provider,
+			...("organizationId" in owner
+				? { organizationId: owner.organizationId }
+				: { userId: owner.userId }),
+		},
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+	});
+
+/**
+ * Timed subscriptions of one provider whose access ends inside
+ * `[from, until)` — e.g. manual plans to remind their owners about.
+ */
+export const getSubscriptionsEndingBetween = (params: {
+	provider: string;
+	from: Date;
+	until: Date;
+}) =>
+	db.purchase.findMany({
+		where: {
+			type: "SUBSCRIPTION",
+			provider: params.provider,
+			status: "SCHEDULED_CANCEL",
+			currentPeriodEnd: { gte: params.from, lt: params.until },
+		},
+		orderBy: { currentPeriodEnd: "asc" },
+	});
+
+/**
+ * Who hears about an owner's billing: the user, or the organization's
+ * members holding the owner or admin role (exact role match — the
+ * Better Auth role string may hold several roles, "admin,owner").
+ */
+export const getBillingNoticeRecipients = async (
+	owner: PurchaseOwner,
+): Promise<{ userId: string; locale: string | null }[]> => {
+	if ("userId" in owner) {
+		const user = await db.user.findUnique({
+			where: { id: owner.userId },
+			select: { id: true, locale: true },
+		});
+		return user ? [{ userId: user.id, locale: user.locale }] : [];
+	}
+	const members = await db.member.findMany({
+		where: { organizationId: owner.organizationId },
+		select: { role: true, user: { select: { id: true, locale: true } } },
+	});
+	return members
+		.filter((m) =>
+			m.role
+				.split(",")
+				.map((r) => r.trim())
+				.some((r) => r === "owner" || r === "admin"),
+		)
+		.map((m) => ({ userId: m.user.id, locale: m.user.locale }));
+};

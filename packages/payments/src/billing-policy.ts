@@ -13,7 +13,13 @@ import {
 	getPurchasesCheckedOutByUser,
 	type PurchaseOwner,
 } from "@fuutu/db";
-import { PLANS, type Plan, type PlanId } from "./config";
+import {
+	MANUAL_PROVIDER_ID,
+	PLANS,
+	type Plan,
+	type PlanId,
+	planIdOfManualPrice,
+} from "./config";
 import { getPlanForProductId, getPlanIdForProductId } from "./config.server";
 import {
 	type ActivatedSubscription,
@@ -55,7 +61,13 @@ export function isAddonPlan(planId: PlanId | null | undefined): boolean {
 export function planIdOfPurchase(purchase: {
 	productId: string | null;
 	priceId: string;
+	provider?: string;
 }): PlanId | null {
+	// Manual purchases carry their plan in the price id (`manual:<planId>`);
+	// only a manual row may — a provider product id never maps that way.
+	if (purchase.provider === MANUAL_PROVIDER_ID) {
+		return planIdOfManualPrice(purchase.priceId);
+	}
 	return getPlanIdForProductId(purchase.productId ?? purchase.priceId) ?? null;
 }
 

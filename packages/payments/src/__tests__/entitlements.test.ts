@@ -392,8 +392,9 @@ describe("several plans at once — most generous value per key", () => {
 			id: "purchase_manual",
 			provider: "manual",
 			status: "ACTIVE",
-			productId: "test-pro-price",
-			priceId: "test-pro-price",
+			// Manual purchases carry their plan as `manual:<planId>`.
+			productId: null,
+			priceId: "manual:pro",
 		};
 		mockGetActiveSubscriptionForOrganization.mockResolvedValue(manual);
 		mockGetActiveSubscriptionsForOwner.mockResolvedValue([manual]);
@@ -402,6 +403,7 @@ describe("several plans at once — most generous value per key", () => {
 
 		expect(entitlement.hasManual).toBe(true);
 		expect(entitlement.sources?.[0]?.kind).toBe("manual");
+		expect(entitlement.sources?.[0]?.planId).toBe("pro");
 	});
 
 	it("the seat cap follows the merged membersPerOrg", async () => {

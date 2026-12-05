@@ -1,0 +1,82 @@
+import type { PurchaseOwner } from "@fuutu/db";
+import { ManualBillingError, type ManualPlan } from "@fuutu/payments";
+import { ORPCError } from "@orpc/server";
+import { z } from "zod";
+import { loadTargetOrganization } from "../organizations/shared";
+import { adminIdSchema, loadTargetUser } from "../shared";
+
+/** Exactly one target: a user or an organization. */
+export const ownerSchema = z.union([
+	z.object({ userId: adminIdSchema, organizationId: z.undefined().optional() }),
+	z.object({ organizationId: adminIdSchema, userId: z.undefined().optional() }),
+]);
+
+export const customerNoteSchema = z.string().trim().max(500);
+
+/** An end date; null = unlimited. */
+export const endsAtSchema = z.coerce.date().nullable();
+
+/** The owner, after checking it exists. */
+export async function loadTarget(input: {
+	userId?: string;
+	organizationId?: string;
+}): Promise<PurchaseOwner> {
+	if (input.organizationId) {
+		const org = await loadTargetOrganization(input.organizationId);
+		return { organizationId: org.id };
+	}
+	if (input.userId) {
+		const user = await loadTargetUser(input.userId);
+		return { userId: user.id };
+	}
+	throw new ORPCError("BAD_REQUEST", {
+		message: "Choose a user or an organization",
+	});
+}
+
+/** Map a refused manual billing change to an API error (message is safe). */
+export async function withManualBillingErrors<T>(
+	run: () => Promise<T>,
+): Promise<T> {
+	try {
+		return await run();
+	} catch (err) {
+		if (!(err instanceof ManualBillingError)) throw err;
+		switch (err.code) {
+			case "disabled":
+			case "not_found":
+				throw new ORPCError("NOT_FOUND", { message: err.message });
+			case "already_assigned":
+			case "ended":
+				throw new ORPCError("CONFLICT", { message: err.message });
+			default:
+				throw new ORPCError("BAD_REQUEST", { message: err.message });
+		}
+	}
+}
+
+/** A manual plan for the admin API (all fields; the reason is internal). */
+export function toAdminPlan(plan: ManualPlan) {
+	return {
+		purchaseId: plan.purchaseId,
+		owner: plan.owner,
+		planId: plan.planId,
+		status: plan.status,
+		endsAt: plan.endsAt?.toISOString() ?? null,
+		active: plan.active,
+		createdAt: plan.createdAt.toISOString(),
+		assignedById: plan.metadata?.assignedById ?? null,
+		reason: plan.metadata?.reason ?? null,
+		customerNote: plan.metadata?.customerNote ?? null,
+		lastChangedById: plan.metadata?.lastChangedById ?? null,
+		lastChangedAt: plan.metadata?.lastChangedAt ?? null,
+		lastReason: plan.metadata?.lastReason ?? null,
+	};
+}
+
+/** Audit target fields of an owner. */
+export function auditTarget(owner: PurchaseOwner) {
+	return "userId" in owner
+		? { targetUserId: owner.userId }
+		: { targetOrganizationId: owner.organizationId };
+}

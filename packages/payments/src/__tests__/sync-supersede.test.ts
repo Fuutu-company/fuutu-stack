@@ -229,6 +229,38 @@ describe("activation supersedes other subscriptions (default policy)", () => {
 	});
 });
 
+describe("manual plans are never superseded or synced", () => {
+	it("a provider activation leaves an admin-assigned plan untouched, even under a supersede-everything policy", async () => {
+		registerSupersedePolicy(() => true);
+		mockGetPurchasesByOrganizationId.mockResolvedValue([
+			{
+				...stored("manual_abc", "manual:pro"),
+				provider: "manual",
+				productId: null,
+				priceId: "manual:pro",
+			},
+			stored("sub_old", "price_pro"),
+		]);
+
+		await processWebhookEvents("creem", [activation("sub_new", "price_pro")]);
+
+		expect(provider.current?.cancelSubscription).toHaveBeenCalledTimes(1);
+		expect(provider.current?.cancelSubscription).toHaveBeenCalledWith(
+			"sub_old",
+			{ mode: "immediate" },
+		);
+		expect(canceledIds()).toEqual(["purchase_sub_old"]);
+	});
+
+	it('events under the reserved "manual" provider id are rejected before any write', async () => {
+		await expect(
+			processWebhookEvents("manual", [activation("sub_x", "price_pro")]),
+		).rejects.toThrow(/not a payment provider/);
+		expect(mockCreatePurchase).not.toHaveBeenCalled();
+		expect(mockUpdatePurchase).not.toHaveBeenCalled();
+	});
+});
+
 describe("registerSupersedePolicy", () => {
 	it("decides per existing subscription with resolved plan ids", async () => {
 		const policy = vi.fn(() => false);
