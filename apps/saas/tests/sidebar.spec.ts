@@ -375,13 +375,7 @@ async function sharedPositions(
 
 test.describe("sidebar stays put across personal and org", () => {
 	// Items shown in both contexts; Admin and Design system: seeded admin.
-	const SHARED = [
-		"Dashboard",
-		"AI Chat",
-		"Notifications",
-		"Account settings",
-		"Admin",
-	];
+	const SHARED = ["Dashboard", "AI Chat", "Account settings", "Admin"];
 
 	test("switching personal ↔ org never moves a shared item", async ({
 		page,

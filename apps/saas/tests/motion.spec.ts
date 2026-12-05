@@ -180,10 +180,9 @@ test.describe("motion system", () => {
 		});
 		// The dashboard used to opt into a route transition: leaving it
 		// started one.
-		await page
-			.locator("[data-sidebar='sidebar'] a[href='/notifications']")
-			.click();
-		await page.waitForURL(/\/notifications/);
+		// AI Chat: Notifications moved from the sidebar into the bell.
+		await page.locator("[data-sidebar='sidebar'] a[href='/chat']").click();
+		await page.waitForURL(/\/chat/);
 		await expect(page.locator("main h1").first()).toBeVisible();
 		expect(
 			await page.evaluate(() => (window as unknown as { __vt: number }).__vt),
