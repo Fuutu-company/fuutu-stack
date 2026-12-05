@@ -97,7 +97,7 @@ const EXTENSION_POINTS: {
 		wiredInto: [
 			"apps/saas/src/app/(app)/settings/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/settings/billing/page.tsx",
-			"apps/saas/src/app/(app)/dashboard/page.tsx",
+			"apps/saas/src/app/(app)/(org-required)/dashboard/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/dashboard/page.tsx",
 		].map((file) => ({ file, import: /\{ appSlots \} from "@\/app-slots"/ })),
 	},

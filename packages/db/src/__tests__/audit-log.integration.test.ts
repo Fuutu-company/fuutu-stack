@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
 	clearAuditLogPiiBefore,
+	createAuditLog,
 	createAuditLogs,
 	deleteAuditLogsBefore,
 	deleteExpiredAuditLogs,
@@ -19,7 +20,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 
 	afterAll(async () => {
 		await db.auditLog.deleteMany({
-			where: { organizationId: { in: [orgId, `${orgId}_erase`] } },
+			where: {
+				organizationId: {
+					in: [orgId, `${orgId}_erase`, `${orgId}_gone`],
+				},
+			},
+		});
+		await db.user.deleteMany({
+			where: { id: { startsWith: `it_audit_user_${runId}` } },
 		});
 	});
 
@@ -148,6 +156,62 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 	it("keeps rows of an organization id that does not exist (no foreign key)", async () => {
 		const count = await db.auditLog.count({ where: { organizationId: orgId } });
 		expect(count).toBe(25);
+	});
+
+	/**
+	 * Regression (QA B4-2): the writer flushes after the request, so the
+	 * event of an account deleted in it (self-deletion, cleanup) arrives
+	 * after the user row is gone. `userId` references the user: the insert
+	 * failed with a foreign-key error and took the whole batch with it.
+	 */
+	it("writes events of a deleted actor without the user reference, and keeps the batch", async () => {
+		const goneOrgId = `${orgId}_gone`;
+		const newUser = (suffix: string) =>
+			db.user.create({
+				data: {
+					id: `it_audit_user_${runId}_${suffix}`,
+					name: "Audit Test User",
+					email: `it-audit-${runId}-${suffix}@example.com`,
+				},
+			});
+		const gone = await newUser("gone");
+		const alive = await newUser("alive");
+		await db.user.delete({ where: { id: gone.id } });
+
+		await createAuditLogs([
+			{
+				eventId: "user.deleted",
+				organizationId: goneOrgId,
+				actorType: "user",
+				actorId: gone.id,
+				userId: gone.id,
+			},
+			{
+				eventId: "org.updated",
+				organizationId: goneOrgId,
+				actorType: "user",
+				actorId: alive.id,
+				userId: alive.id,
+			},
+		]);
+		await createAuditLog({
+			eventId: "org.member.removed",
+			organizationId: goneOrgId,
+			actorType: "user",
+			actorId: gone.id,
+			userId: gone.id,
+		});
+
+		const rows = await db.auditLog.findMany({
+			where: { organizationId: goneOrgId },
+			select: { eventId: true, userId: true, actorId: true },
+			orderBy: { eventId: "asc" },
+		});
+		expect(rows).toEqual([
+			{ eventId: "org.member.removed", userId: null, actorId: gone.id },
+			{ eventId: "org.updated", userId: alive.id, actorId: alive.id },
+			{ eventId: "user.deleted", userId: null, actorId: gone.id },
+		]);
 	});
 
 	// Review D4: after piiDays the row stays, its personal data goes.

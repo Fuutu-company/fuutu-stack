@@ -51,16 +51,67 @@ function withAction<T extends { eventId: string }>(
 	return { ...row, action: row.eventId };
 }
 
-export const createAuditLog = (input: AuditLogInput) =>
-	db.auditLog.create({ data: toData(input) });
+/** Prisma's foreign-key violation — `userId` is the table's only foreign key. */
+const isForeignKeyViolation = (err: unknown) =>
+	err instanceof Error && "code" in err && err.code === "P2003";
 
-/** Bulk insert — one statement for a batch of audit rows. */
-export const createAuditLogs = (inputs: readonly AuditLogInput[]) =>
-	db.auditLog.createMany({
-		data: inputs.map(
-			(input) => toData(input) as Prisma.AuditLogCreateManyInput,
-		),
-	});
+/**
+ * `userId` of an account that no longer exists becomes NULL — the state
+ * `onDelete: SetNull` gives rows written before the deletion. The writer
+ * flushes after the request, so the events of a deleted account (self-
+ * deletion, cleanup) arrive after its user row is gone; `actorId` keeps
+ * the id like it does on those older rows.
+ */
+async function withoutDeletedUsers<T extends { userId?: string | null }>(
+	rows: T[],
+): Promise<T[]> {
+	const ids = [
+		...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : []))),
+	];
+	if (ids.length === 0) return rows;
+	const existing = new Set(
+		(
+			await db.user.findMany({
+				where: { id: { in: ids } },
+				select: { id: true },
+			})
+		).map((user) => user.id),
+	);
+	return rows.map((row) =>
+		row.userId && !existing.has(row.userId) ? { ...row, userId: null } : row,
+	);
+}
+
+/**
+ * Inserts first; only a foreign-key failure (an acting user deleted in the
+ * meantime) costs the user lookup and a second insert.
+ */
+export async function createAuditLog(input: AuditLogInput) {
+	const data = toData(input);
+	try {
+		return await db.auditLog.create({ data });
+	} catch (err) {
+		if (!isForeignKeyViolation(err)) throw err;
+		const [row] = await withoutDeletedUsers([data]);
+		return db.auditLog.create({ data: row ?? data });
+	}
+}
+
+/**
+ * Bulk insert — one statement for a batch of audit rows. A deleted acting
+ * user no longer fails the whole batch (see `createAuditLog`).
+ */
+export async function createAuditLogs(inputs: readonly AuditLogInput[]) {
+	const data = inputs.map(
+		(input) => toData(input) as Prisma.AuditLogCreateManyInput,
+	);
+	try {
+		return await db.auditLog.createMany({ data });
+	} catch (err) {
+		if (!isForeignKeyViolation(err)) throw err;
+		return db.auditLog.createMany({ data: await withoutDeletedUsers(data) });
+	}
+}
 
 const userSelect = { select: { id: true, email: true, name: true } } as const;
 

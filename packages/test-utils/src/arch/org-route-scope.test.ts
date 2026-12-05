@@ -167,7 +167,10 @@ function sourceFiles(dir: string): string[] {
 
 describe("org scope comes from the URL", () => {
 	it("the personal /crm page only redirects — it renders no CRM", () => {
-		const page = readFileSync(join(SRC, "app/(app)/crm/page.tsx"), "utf8");
+		const page = readFileSync(
+			join(SRC, "app/(app)/(org-required)/crm/page.tsx"),
+			"utf8",
+		);
 		expect(page).toContain('redirectToOrgRoute("crm")');
 		expect(page).not.toMatch(/CrmLayout/);
 	});
@@ -195,7 +198,7 @@ describe("org scope comes from the URL", () => {
 
 	it("/choose-plan never buys for the active org — org billing redirects into the URL's org", () => {
 		const page = readFileSync(
-			join(SRC, "app/(app)/choose-plan/page.tsx"),
+			join(SRC, "app/(app)/(org-required)/choose-plan/page.tsx"),
 			"utf8",
 		);
 		expect(page).toContain('redirectToOrgRoute("settings/billing")');

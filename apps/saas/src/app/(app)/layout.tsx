@@ -2,11 +2,7 @@ import { DashboardLayout } from "@app/layouts/dashboard-layout";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { PropsWithChildren } from "react";
-import {
-	notFoundUnlessOrgMember,
-	requireOnboarded,
-	requireOrg,
-} from "@/lib/auth-server";
+import { notFoundUnlessOrgMember, requireOnboarded } from "@/lib/auth-server";
 import { notFoundIfFeatureOff } from "@/lib/feature-routes";
 
 export default async function AppLayout({ children }: PropsWithChildren) {
@@ -17,8 +13,8 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 	// `requireOnboarded` redirects unfinished users to `/onboarding`, which
 	// lives outside this group (`(onboarding)`) — no loop (QA B01).
 	await requireOnboarded();
-	// Forced-organizations gate — no-op unless organizationsMode is "forced".
-	await requireOrg();
+	// The forced-organizations gate runs in `(org-required)/layout.tsx`:
+	// this layout is shared with /organizations, where it redirects (QA B4-3).
 	// Another org's routes 404 here, before the shell renders.
 	await notFoundUnlessOrgMember();
 

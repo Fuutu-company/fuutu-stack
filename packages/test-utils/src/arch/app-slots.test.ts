@@ -84,7 +84,7 @@ describe("host pages", () => {
 			"orgBillingTop",
 			"orgBillingBottom",
 		],
-		"src/app/(app)/dashboard/page.tsx": ["dashboard"],
+		"src/app/(app)/(org-required)/dashboard/page.tsx": ["dashboard"],
 		"src/app/(app)/organizations/[slug]/dashboard/page.tsx": ["dashboard"],
 	};
 
@@ -96,7 +96,7 @@ describe("host pages", () => {
 		string,
 		{ slot: string; fallback: string; widgets: string[] }
 	> = {
-		"src/app/(app)/dashboard/page.tsx": {
+		"src/app/(app)/(org-required)/dashboard/page.tsx": {
 			slot: "dashboardMain",
 			fallback: "kitHome",
 			widgets: ["<PersonalHome", "<DashboardOverview"],
