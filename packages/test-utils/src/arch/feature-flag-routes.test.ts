@@ -23,6 +23,7 @@ const flags = vi.hoisted(() => ({
 	crm: true,
 	designSystem: true,
 	webhooks: true,
+	organizationsMode: "on" as "off" | "on" | "forced",
 }));
 
 vi.mock("@fuutu/config", async (importOriginal) => {
@@ -63,6 +64,7 @@ afterEach(() => {
 	flags.crm = true;
 	flags.designSystem = true;
 	flags.webhooks = true;
+	flags.organizationsMode = "on";
 	paymentsConfig.creditsEnabled = creditsEnabled;
 	paymentsConfig.billingAttachedTo = billingAttachedTo;
 });
@@ -135,6 +137,22 @@ describe("disabledFeatureForPath", () => {
 	});
 });
 
+// Forced organizations mode bills orgs only — no personal credits (QA N4).
+describe("disabledFeatureForPath — personal credits in forced organizations mode", () => {
+	it("404s /settings/credits, the org credits page stays", () => {
+		flags.organizationsMode = "forced";
+		expect(disabledFeatureForPath("/settings/credits")).toBe("personalCredits");
+		expect(
+			disabledFeatureForPath("/organizations/acme/settings/credits"),
+		).toBeNull();
+		expect(disabledFeatureForPath("/settings")).toBeNull();
+	});
+
+	it("keeps /settings/credits with organizations on", () => {
+		expect(disabledFeatureForPath("/settings/credits")).toBeNull();
+	});
+});
+
 describe("disabledFeatureForPath — org-scoped and personal-only routes", () => {
 	it("/organizations/acme/settings/webhooks is a disabled path when webhooks is off", () => {
 		off("webhooks");
@@ -176,8 +194,9 @@ describe("route guards in the pages", () => {
 			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/crm/page.tsx":
 			/if \(!config\.features\.crm\) notFound\(\);/,
+		// creditsEnabled, and not forced organizations mode (QA N4).
 		"app/(app)/settings/credits/page.tsx":
-			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
+			/if \(!personalCreditsEnabled\(\)\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/credits/page.tsx":
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
 		"app/(app)/(org-required)/design/page.tsx":

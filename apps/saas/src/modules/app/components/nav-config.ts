@@ -1,5 +1,5 @@
 import { config } from "@fuutu/config";
-import { paymentsConfig } from "@fuutu/payments/config";
+import { paymentsConfig, personalCreditsEnabled } from "@fuutu/payments/config";
 import type { KnownPermission } from "@fuutu/rbac";
 import { insertAfter } from "@fuutu/utils/insert-after";
 import {
@@ -428,7 +428,7 @@ export function getAccountItems(): NavSubItem[] {
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=billing`,
 		});
 	}
-	if (paymentsConfig.creditsEnabled) {
+	if (personalCreditsEnabled()) {
 		items.push({
 			titleKey: "credits",
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=credits`,
