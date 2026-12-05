@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures";
 import {
 	createFreshUser,
 	expectActiveOrg,
+	finishOnboardingAsOrgMember,
 	finishOnboardingWithoutOrg,
 	markDocument,
 } from "./fresh-user";
@@ -494,23 +495,30 @@ test.describe("organization settings — invite & members", () => {
 // Regression (QA N13): at 768px a deep org route's breadcrumb wrapped onto
 // two lines and rose above the header.
 test("at 768px a long org breadcrumb stays on one line inside the header", async ({
-	page,
 	browser,
 	baseURL,
+	request,
 	isMobile,
 }) => {
 	test.skip(isMobile, "the header breadcrumb is hidden on phones");
-	const slug = `e2e-crumb-long-${Date.now()}`;
-	const name = "Crumb Labs International Holding and Ventures GmbH";
-	const org = await createThrowawayOrg({
+	// Its own user: the seeded admin's active org is shared by parallel specs.
+	const owner = await createFreshUser({
 		browser,
-		baseURL: baseURL ?? new URL(page.url()).origin,
-		admin: page.request,
-		name,
-		slug,
-		joinAsOwner: true,
+		baseURL: baseURL ?? "",
+		admin: request,
 	});
 	try {
+		const slug = `e2e-crumb-long-${Date.now()}`;
+		const created = await owner.context.request.post("/api/organizations", {
+			data: {
+				name: "Crumb Labs International Holding and Ventures GmbH",
+				slug,
+			},
+			headers: { origin: new URL(baseURL ?? "").origin },
+		});
+		expect(created.ok(), await created.text()).toBe(true);
+		const page = owner.page;
+		await finishOnboardingAsOrgMember(page);
 		await page.setViewportSize({ width: 768, height: 900 });
 		await page.goto(`/organizations/${slug}/settings/members`);
 		const crumbs = page.getByRole("navigation", { name: /breadcrumb/i });
@@ -534,7 +542,7 @@ test("at 768px a long org breadcrumb stays on one line inside the header", async
 			headerBox.x + headerBox.width,
 		);
 	} finally {
-		await org.cleanup();
+		await owner.cleanup();
 	}
 });
 
