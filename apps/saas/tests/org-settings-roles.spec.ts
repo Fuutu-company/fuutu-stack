@@ -332,6 +332,15 @@ test.describe("My membership — API keys and leaving", () => {
 			const card = member.getByTestId("membership-credits");
 			await expect(card).toBeVisible({ timeout: 15_000 });
 			await expect(card.getByRole("button")).toHaveCount(0);
+			// Units are labelled and numbers grouped, never "454850 count".
+			const pools = await card
+				.getByText(/left for the organization/i)
+				.allTextContents();
+			expect(pools.length).toBeGreaterThan(0);
+			for (const text of pools) {
+				expect(text).not.toMatch(/\bcount\b/);
+				expect(text).not.toMatch(/\d{4,}/);
+			}
 		} finally {
 			await context.close();
 		}

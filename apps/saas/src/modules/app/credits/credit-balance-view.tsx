@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 import { CreditEventLabel } from "./credit-event-label";
 import { TopUpDialog } from "./topup-dialog";
 import { useTopupPackages } from "./use-topup-packages";
@@ -123,7 +124,12 @@ export function CreditBalanceView({
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${balance.total} ${balance.unit}`}
+											: formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.total,
+												)}
 									</Badge>
 								</div>
 
@@ -169,7 +175,12 @@ export function CreditBalanceView({
 												{t("remainingLabel")}
 											</span>
 											<span className="font-medium">
-												{balance.topups.remaining} {balance.unit}
+												{formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.topups.remaining,
+												)}
 											</span>
 										</div>
 									</div>
