@@ -62,24 +62,28 @@ export function MobileHeader() {
 
 /**
  * The context the page is in (org or Personal), so "where am I?" is
- * answered without opening the sidebar sheet.
+ * answered without opening the sidebar sheet. Forced organizations mode
+ * has no personal workspace: outside an org route it says "Organizations".
  */
 function MobileContext() {
 	const tNav = useTranslations("navigation");
 	const { routeSlug, active } = useShellContext();
 	const inOrg = routeSlug !== null;
-	const name = inOrg ? (active?.name ?? "") : tNav("personalAccount");
+	const forced = config.features.organizationsMode === "forced";
+	const name = inOrg
+		? (active?.name ?? "")
+		: tNav(forced ? "organizations" : "personalAccount");
 
 	return (
 		<span
 			className="flex min-w-0 items-center gap-2 border-border border-l pl-2.5"
 			data-testid="mobile-context"
-			data-context={inOrg ? "organization" : "personal"}
+			data-context={inOrg ? "organization" : forced ? "none" : "personal"}
 		>
 			{inOrg ? (
 				<OrgMark name={name} logo={active?.logo} size="xs" />
 			) : (
-				<OrgMark name="" personal size="xs" />
+				<OrgMark name="" personal={!forced} none={forced} size="xs" />
 			)}
 			<span className="truncate font-semibold text-foreground text-sm">
 				{name}

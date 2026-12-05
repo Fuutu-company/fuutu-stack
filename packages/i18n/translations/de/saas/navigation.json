@@ -86,6 +86,7 @@
 		"createFirstOrganizationHint": "Arbeite an einem Ort mit deinem Team",
 		"joinOrganization": "Einer Organisation beitreten",
 		"joinOrganizationHint": "Nimm eine Einladung an",
-		"yourRole": "Du · {role}"
+		"yourRole": "Du · {role}",
+		"chooseOrganization": "Organisation wählen"
 	}
 }
