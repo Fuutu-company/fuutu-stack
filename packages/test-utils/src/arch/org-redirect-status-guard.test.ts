@@ -63,8 +63,11 @@ const REDIRECT = /\bredirectToOrgRoute\(/;
 const redirectLayouts = files("layout.tsx").filter((file) =>
 	calls(file, REDIRECT),
 );
+// The forced-mode gate (`requireOrg`, QA B4-3) and the org membership
+// guard (`requireOrgMembership`: a removed member gets a 307 home with the
+// notice, QA N11).
 const gateLayouts = files("layout.tsx").filter((layout) =>
-	calls(layout, /\brequireOrg\(\)/),
+	calls(layout, /\brequireOrg\(\)|\brequireOrgMembership\(/),
 );
 const routes = (list: string[]) =>
 	list.map((file) => [relative(APP, file), file]);
