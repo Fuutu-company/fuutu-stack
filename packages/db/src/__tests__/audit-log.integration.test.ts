@@ -22,7 +22,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		await db.auditLog.deleteMany({
 			where: {
 				organizationId: {
-					in: [orgId, `${orgId}_erase`, `${orgId}_gone`],
+					in: [orgId, `${orgId}_erase`, `${orgId}_gone`, `${orgId}_late`],
 				},
 			},
 		});
@@ -211,6 +211,65 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 			{ eventId: "org.member.removed", userId: null, actorId: gone.id },
 			{ eventId: "org.updated", userId: alive.id, actorId: alive.id },
 			{ eventId: "user.deleted", userId: null, actorId: gone.id },
+		]);
+	});
+
+	/**
+	 * Regression (QA B5-6): the account deletion erases the account from
+	 * the rows written so far (`eraseAuditPersonalData` after a flush);
+	 * an event that arrives after it kept the account id in its details.
+	 * It ends up as the account's earlier rows: no user reference, the
+	 * account id gone from its details, `actorId` kept (ids stay — see
+	 * `scrubAuditMetadata`; a pseudonymizing identity mode already hashed
+	 * it at write time).
+	 */
+	it("a late event of a deleted actor ends up as its rows erased on deletion", async () => {
+		const lateOrgId = `${orgId}_late`;
+		const user = await db.user.create({
+			data: {
+				id: `it_audit_user_${runId}_late`,
+				name: "Audit Test User",
+				email: `it-audit-${runId}-late@example.com`,
+			},
+		});
+		const event = (eventId: string) => ({
+			eventId,
+			organizationId: lateOrgId,
+			actorType: "user",
+			actorId: user.id,
+			userId: user.id,
+			targetType: "member",
+			targetId: `mem_${runId}`,
+			metadata: { memberUserId: user.id, role: "member" },
+		});
+
+		// Written before the deletion — then what the deletion does to it.
+		await createAuditLog(event("org.member.left"));
+		await db.user.delete({ where: { id: user.id } });
+		await eraseAuditPersonalData({ email: user.email, userId: user.id });
+		// Flushed after the deletion.
+		await createAuditLogs([event("org.member.removed")]);
+
+		const rows = await db.auditLog.findMany({
+			where: { organizationId: lateOrgId },
+			select: {
+				eventId: true,
+				userId: true,
+				actorId: true,
+				targetId: true,
+				metadata: true,
+			},
+			orderBy: { eventId: "asc" },
+		});
+		const erased = {
+			userId: null,
+			actorId: user.id,
+			targetId: `mem_${runId}`,
+			metadata: { role: "member" },
+		};
+		expect(rows).toEqual([
+			{ eventId: "org.member.left", ...erased },
+			{ eventId: "org.member.removed", ...erased },
 		]);
 	});
 

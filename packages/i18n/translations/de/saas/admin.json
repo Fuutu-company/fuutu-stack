@@ -336,7 +336,8 @@
 				"remaining": "Verbleibend",
 				"remainingValue": "{remaining} von {granted}",
 				"resets": "Wird zurückgesetzt",
-				"summaryPlanNoSeats": "{members, plural, one {# Mitglied} other {# Mitglieder}} · Plan {plan}, ohne Sitzplatzabrechnung"
+				"summaryPlanNoSeats": "{members, plural, one {# Mitglied} other {# Mitglieder}} · Plan {plan}, ohne Sitzplatzabrechnung",
+				"unlimited": "Unbegrenzt"
 			},
 			"apiKeys": {
 				"empty": "Keine API-Schlüssel.",

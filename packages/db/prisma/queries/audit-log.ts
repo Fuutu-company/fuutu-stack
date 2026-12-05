@@ -60,11 +60,13 @@ const isForeignKeyViolation = (err: unknown) =>
  * `onDelete: SetNull` gives rows written before the deletion. The writer
  * flushes after the request, so the events of a deleted account (self-
  * deletion, cleanup) arrive after its user row is gone; `actorId` keeps
- * the id like it does on those older rows.
+ * the id like it does on those older rows. The account deletion erased
+ * the account id from the details of the rows written up to then
+ * (`eraseAuditPersonalData`) — a late row loses it the same way.
  */
-async function withoutDeletedUsers<T extends { userId?: string | null }>(
-	rows: T[],
-): Promise<T[]> {
+async function withoutDeletedUsers<
+	T extends { userId?: string | null; metadata?: unknown },
+>(rows: T[]): Promise<T[]> {
 	const ids = [
 		...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : []))),
 	];
@@ -77,9 +79,17 @@ async function withoutDeletedUsers<T extends { userId?: string | null }>(
 			})
 		).map((user) => user.id),
 	);
-	return rows.map((row) =>
-		row.userId && !existing.has(row.userId) ? { ...row, userId: null } : row,
-	);
+	return rows.map((row) => {
+		if (!row.userId || existing.has(row.userId)) return row;
+		const { metadata } = scrubAuditMetadata(row.metadata, {
+			userId: row.userId,
+		});
+		return {
+			...row,
+			userId: null,
+			metadata: (metadata ?? undefined) as T["metadata"],
+		};
+	});
 }
 
 /**
@@ -620,6 +630,28 @@ export const listFilteredAuditLogs = async (
 
 export const countFilteredAuditLogs = (opts: AuditLogFilters) =>
 	db.auditLog.count({ where: auditLogWhere(opts) });
+
+/**
+ * `listAuditLogDates` with the audit-log filters — an organization's
+ * activity chart read through `orgAuditScope` (plan window, privacy).
+ * The organization is required: the series must never span tenants.
+ */
+export const listFilteredAuditLogDates = (
+	opts: AuditLogFilters & { organizationId: string; take?: number },
+) => {
+	const { take = 5000, ...filters } = opts;
+	if (!filters.organizationId) {
+		throw new Error("listFilteredAuditLogDates requires organizationId");
+	}
+	return db.auditLog
+		.findMany({
+			where: auditLogWhere(filters),
+			select: { eventId: true, createdAt: true },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take,
+		})
+		.then((rows) => rows.map(withAction));
+};
 
 /** Opaque keyset cursor: the last row's time and id. */
 export function encodeAuditCursor(row: {

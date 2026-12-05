@@ -70,6 +70,7 @@ vi.mock("@fuutu/db", () => ({
 	listAuditLogs: vi.fn(),
 	listOrganizationMemberUserIds: vi.fn(async () => new Set<string>()),
 	listAuditLogDates: vi.fn(),
+	listFilteredAuditLogDates: vi.fn(),
 	listInvoicesByOrg: vi.fn(),
 	listInvoicesByUser: vi.fn(),
 	listOrgApiKeys: vi.fn(),
@@ -96,7 +97,7 @@ const db = await import("@fuutu/db");
 const { getCreditBalanceSummary } = await import("@fuutu/credits");
 const { auth } = await import("@fuutu/auth");
 const { ORG_POLICY, PERMISSIONS } = await import("@fuutu/rbac");
-const { paymentsConfig } = await import("@fuutu/payments/config");
+const { paymentsConfig, LIMITS } = await import("@fuutu/payments/config");
 const { auditConfig, setAuditConfigForTesting } = await import("@fuutu/logs");
 const { dashboardRouter } = await import("../modules/dashboard/router");
 
@@ -289,6 +290,7 @@ const dataQueries = () => [
 	db.listAuditLogsPage,
 	db.listAuditLogs,
 	db.listAuditLogDates,
+	db.listFilteredAuditLogDates,
 	db.listInvoicesByOrg,
 	db.listOrgApiKeys,
 	db.countOrgApiKeys,
@@ -321,13 +323,17 @@ beforeEach(() => {
 		nextCursor: null,
 	} as never);
 	vi.mocked(db.listAuditLogs).mockResolvedValue(ownAuditRows as never);
-	vi.mocked(db.listAuditLogDates).mockResolvedValue([
+	const auditDates = [
 		{ action: "org.invite", createdAt: new Date("2026-11-13T09:00:00Z") },
 		{
 			action: "auth.session_created",
 			createdAt: new Date("2026-11-12T09:00:00Z"),
 		},
-	] as never);
+	];
+	vi.mocked(db.listAuditLogDates).mockResolvedValue(auditDates as never);
+	vi.mocked(db.listFilteredAuditLogDates).mockResolvedValue(
+		auditDates as never,
+	);
 	vi.mocked(db.listInvoicesByOrg).mockResolvedValue(invoices as never);
 	vi.mocked(db.listInvoicesByUser).mockResolvedValue([] as never);
 	vi.mocked(db.listOrgApiKeys).mockResolvedValue(apiKeys as never);
@@ -527,11 +533,83 @@ describe("dashboard.overview — access", () => {
 				withoutApiNet: true,
 			}),
 		);
-		expect(db.listAuditLogDates).toHaveBeenCalledWith({
-			organizationId: "org-1",
-			since: WINDOW_START,
-		});
+		expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+			expect.objectContaining({ organizationId: "org-1", from: WINDOW_START }),
+		);
+		expect(db.listAuditLogDates).not.toHaveBeenCalled();
 		expect(result.feed.map((item) => item.id)).toContain("audit:log-org-1");
+	});
+
+	// QA B5-7: the 30-day chart counted org events the audit log page and
+	// the feed hide — older than the plan's window, member sign-ins,
+	// support while impersonating, system-only and generic `api.*` rows.
+	describe("the org activity chart counts the org log like the audit log page", () => {
+		const proAuditLogDays = LIMITS.pro.auditLogDays;
+		afterEach(() => {
+			setAuditConfigForTesting(null);
+			Object.assign(LIMITS.pro, { auditLogDays: proAuditLogDays });
+		});
+
+		it("leaves out system-only rows, impersonation and the generic api.* rows", async () => {
+			useOrgRole("owner");
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({
+					organizationId: "org-1",
+					scopes: ["org", null],
+					withoutImpersonation: true,
+					withoutApiNet: true,
+				}),
+			);
+		});
+
+		it("starts at the plan's audit window when it is shorter than the chart", async () => {
+			useOrgRole("owner");
+			// A pro plan whose audit log reaches back 7 days, not 30.
+			Object.assign(LIMITS.pro, { auditLogDays: 7 });
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({ from: new Date("2026-11-06T10:00:00Z") }),
+			);
+		});
+
+		it("leaves out member sign-ins while the org's privacy hides them", async () => {
+			useOrgRole("owner");
+			setAuditConfigForTesting({
+				...auditConfig,
+				privacy: {
+					...auditConfig.privacy,
+					org: { ...auditConfig.privacy.org, showMemberSessions: false },
+				},
+			});
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({ excludeEventIds: ["auth.session.created"] }),
+			);
+		});
+
+		it("a plan without audit logs charts only the caller's own rows", async () => {
+			useOrgRole("owner");
+			// No subscription: the fixture's free plan has no audit log.
+			vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue(
+				null,
+			);
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).not.toHaveBeenCalled();
+			expect(db.listAuditLogDates).toHaveBeenCalledWith({
+				organizationId: "org-1",
+				userId: "user-1",
+				since: WINDOW_START,
+			});
+		});
 	});
 
 	// QA B4-4: the feed showed org events the audit log page hides — older

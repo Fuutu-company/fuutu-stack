@@ -23,7 +23,8 @@ test.describe("credits usage history", () => {
 		for (const amount of await usage
 			.getByTestId("credit-event-amount")
 			.allTextContents()) {
-			expect(amount).toMatch(/^−\d+$/);
+			// Formatted for the locale (en: 1,234) — QA N3.
+			expect(amount).toMatch(/^−\d{1,3}(,\d{3})*$/);
 		}
 		// Usage never borrows a grant's label.
 		await expect(

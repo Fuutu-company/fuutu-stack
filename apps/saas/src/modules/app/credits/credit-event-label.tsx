@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@fuutu/ui";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { orpc } from "@/utils/orpc";
 
 type CreditEvent = Awaited<
@@ -55,6 +55,7 @@ export function CreditEventLabel({ event }: { event: CreditEvent }) {
 
 /** The row's amount: negative for usage and removals, positive for grants. */
 export function CreditEventAmount({ event }: { event: CreditEvent }) {
+	const format = useFormatter();
 	const debit = event.signedAmount < 0;
 	return (
 		<Badge
@@ -62,7 +63,7 @@ export function CreditEventAmount({ event }: { event: CreditEvent }) {
 			data-testid="credit-event-amount"
 		>
 			{debit ? "−" : "+"}
-			{Math.abs(event.signedAmount)}
+			{format.number(Math.abs(event.signedAmount))}
 		</Badge>
 	);
 }

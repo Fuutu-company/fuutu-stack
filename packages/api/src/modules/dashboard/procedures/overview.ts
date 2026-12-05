@@ -11,6 +11,7 @@ import {
 	listAuditLogDates,
 	listAuditLogs,
 	listAuditLogsPage,
+	listFilteredAuditLogDates,
 	listInvoicesByOrg,
 	listInvoicesByUser,
 	listOrgApiKeys,
@@ -118,6 +119,27 @@ async function orgFeedAuditRows(
 	return page.items;
 }
 
+/**
+ * The org's audit dates since `since` for the activity chart, read like
+ * the feed (`orgAuditScopeForPlan`: the plan's window when shorter,
+ * privacy, no `api.<procedure>` rows); `null` when the plan has no audit log.
+ */
+async function orgActivityAuditDates(
+	organizationId: string,
+	auditLogDays: AuditLogDaysLimit,
+	since: Date,
+) {
+	const scope = orgAuditScopeForPlan(organizationId, auditLogDays, {
+		from: since,
+	});
+	if (!scope) return null;
+	return listFilteredAuditLogDates({
+		...scope.filters,
+		organizationId,
+		withoutApiNet: true,
+	});
+}
+
 const overviewSchema = z.object({
 	organizationId: z.string().min(1).optional(),
 });
@@ -171,6 +193,8 @@ export const dashboardOverviewProcedure = authProcedure({
 						withoutApiNet: true,
 					})
 				: [];
+		const ownAuditDates = async () =>
+			canOwnActivity ? listAuditLogDates({ ...ownAuditScope, since }) : [];
 
 		const [
 			entitlement,
@@ -213,10 +237,15 @@ export const dashboardOverviewProcedure = authProcedure({
 					)
 				: ownAuditRows(),
 			canAuditOrg && org
-				? listAuditLogDates({ organizationId: org.id, since })
-				: canOwnActivity
-					? listAuditLogDates({ ...ownAuditScope, since })
-					: [],
+				? entitlementPromise.then(
+						async ({ limits }) =>
+							(await orgActivityAuditDates(
+								org.id,
+								limits.auditLogDays,
+								since,
+							)) ?? ownAuditDates(),
+					)
+				: ownAuditDates(),
 			canBilling
 				? org
 					? listInvoicesByOrg(org.id, { take: SERIES_SOURCE_TAKE })
