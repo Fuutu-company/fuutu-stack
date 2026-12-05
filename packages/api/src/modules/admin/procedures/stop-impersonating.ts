@@ -2,6 +2,7 @@ import { auth } from "@fuutu/auth";
 import { authConfig } from "@fuutu/auth/config";
 import { createLogger } from "@fuutu/logs";
 import { ORPCError } from "@orpc/server";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { protectedProcedure } from "../../../orpc/procedures";
 import { recordAdminAction } from "../audit";
@@ -23,6 +24,12 @@ const log = createLogger({ scope: "admin:impersonation" });
  */
 export const stopImpersonatingProcedure = protectedProcedure
 	.use(createRateLimitMiddleware({ endpoint: "adminMutation" }))
+	.use(
+		audited.delegated(
+			"admin.user.impersonate_stop",
+			"handler (recordAdminAction)",
+		),
+	)
 	.route({
 		method: "POST",
 		path: "/admin/impersonation/stop",

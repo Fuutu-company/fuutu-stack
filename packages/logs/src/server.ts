@@ -90,4 +90,12 @@ export function initLogs(options?: {
 	return initPromise;
 }
 
+export {
+	type AuditEventTracker,
+	type AuditRequestContext,
+	getAuditContext,
+	runWithAuditContext,
+	setAuditContext,
+	trackAuditEvents,
+} from "./audit-context";
 export { combineDrains, resetDrains, resolveDrains } from "./drains";

@@ -14,6 +14,7 @@ export { PERMISSIONS } from "@fuutu/rbac";
 import { type EvlogOrpcContext, evlog } from "@fuutu/logs/orpc";
 import { ORPCError, os } from "@orpc/server";
 import type { Context } from "../context";
+import { auditCapture } from "./middleware/audit";
 import {
 	type AuthorizeOptions,
 	assertNotImpersonating,
@@ -35,6 +36,9 @@ const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 export const publicProcedure = os
 	.$context<Context & Partial<EvlogOrpcContext>>()
 	.use(evlog<Context & Partial<EvlogOrpcContext>>())
+	// Audit: the caller on the audit context, `api.<path>` for mutations
+	// without their own event, refused mutations (middleware/audit.ts).
+	.use(auditCapture)
 	.use(({ context, next }) => {
 		// A presented key from an IP over its failed-check budget
 		// (createContext). No Retry-After header: ORPCError carries no
@@ -127,6 +131,24 @@ export const sessionOnly = markPolicy(
 );
 
 /**
+ * Admits an API-key caller only when its key lists `scope` explicitly —
+ * an unscoped key (a full credential elsewhere) is refused too. Session
+ * callers pass.
+ */
+export function requireApiKeyScope(scope: string) {
+	return os
+		.$context<Pick<Context, "apiKey">>()
+		.middleware(({ context, next }) => {
+			if (context.apiKey && !(context.apiKey.scopes ?? []).includes(scope)) {
+				throw new ORPCError("FORBIDDEN", {
+					message: `This API key needs the "${scope}" scope`,
+				});
+			}
+			return next();
+		});
+}
+
+/**
  * Procedure that requires a specific SYSTEM permission.
  * Checks the user's SYSTEM role (context.user.role) against SYSTEM_POLICY.
  *
@@ -165,6 +187,9 @@ export function systemAdminProcedure(permission: KnownPermission) {
 			denyImpersonation: true,
 			sessionOnly: true,
 			systemAdmin: true,
+			// Every admin mutation writes its `admin.*` row itself
+			// (recordAdminAction / runAuditedAdminAction, modules/admin/audit.ts).
+			audit: "admin.*",
 		}),
 	);
 }

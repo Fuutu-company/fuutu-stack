@@ -358,3 +358,21 @@ test.describe("signed-in visitors on sign-in and sign-up", () => {
 		await expect(page).toHaveURL(/\/auth\/two-factor$/);
 	});
 });
+
+test.describe("security activity", () => {
+	test("lists the user's own sign-ins under account settings", async ({
+		page,
+	}) => {
+		await page.goto("/settings?tab=activity");
+		const block = page.getByTestId("security-activity");
+		await expect(
+			block.getByRole("heading", { name: "Security activity" }),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(block.getByText(/signed in$/).first()).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(
+			page.getByRole("link", { name: "Activity", exact: true }).first(),
+		).toHaveAttribute("href", "/settings?tab=activity");
+	});
+});

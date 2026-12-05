@@ -44,12 +44,14 @@
 			"full": "Full",
 			"mcp": "MCP",
 			"versioning": "Versioning",
-			"api": "API"
+			"api": "API",
+			"audit:read": "Audit log (read)"
 		},
 		"scopeDescriptions": {
 			"api": "Call the REST and oRPC API.",
 			"mcp": "Connect AI agents through the MCP server.",
-			"versioning": "Let a release workflow compute the next app version."
+			"versioning": "Let a release workflow compute the next app version.",
+			"audit:read": "Read the organization's audit log through the API (also needs API)."
 		},
 		"createdDialog": {
 			"title": "Your new API key",

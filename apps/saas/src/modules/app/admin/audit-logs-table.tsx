@@ -1,21 +1,39 @@
 "use client";
 
+import { AUDIT_CATEGORIES } from "@fuutu/logs";
 import { Button, Card, CardContent, Input, Label } from "@fuutu/ui";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
+import { toast } from "sonner";
+import { AuditEntry } from "@/modules/app/audit-log/components/audit-entry";
+import { AuditActor } from "@/modules/app/audit-log/components/audit-event";
+import {
+	AuditSelectFilter,
+	parseDay,
+	useCategoryOptions,
+	useOutcomeOptions,
+} from "@/modules/app/audit-log/components/audit-log-filters";
+import {
+	AuditPager,
+	useAuditCursor,
+} from "@/modules/app/audit-log/components/audit-pager";
+import { downloadCsv } from "@/modules/app/audit-log/download-csv";
 import { orpc } from "@/utils/orpc";
 import {
 	auditReason,
 	auditTargetOrganizationId,
 	auditTargetUserId,
 } from "./admin-audit-utils";
-import { AdminPagination } from "./admin-pagination";
 import { useDebouncedCommit } from "./use-debounced-commit";
 
 const FILTER_KEYS = [
+	"category",
+	"outcome",
+	"scope",
 	"action",
 	"actor",
 	"targetUser",
@@ -31,17 +49,13 @@ const SHORT_ID_LENGTH = 8;
 const th =
 	"whitespace-nowrap px-4 py-3 text-left font-semibold text-muted-foreground text-xs";
 
-function parsePage(value: string | null): number {
-	const page = Number.parseInt(value ?? "", 10);
-	return Number.isFinite(page) && page >= 1 ? page : 1;
-}
+type Category = (typeof AUDIT_CATEGORIES)[number];
+type Outcome = "success" | "failure" | "denied";
+type Scope = "system" | "org" | "user";
+const SCOPES: readonly Scope[] = ["system", "org", "user"];
 
-/** `YYYY-MM-DD` from the URL → a valid local-day boundary, or undefined. */
-function parseDay(value: string, endOfDay: boolean): Date | undefined {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-	const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
-	return Number.isNaN(date.getTime()) ? undefined : date;
-}
+const oneOf = <T extends string>(value: string, allowed: readonly T[]) =>
+	(allowed as readonly string[]).includes(value) ? (value as T) : undefined;
 
 function FilterField({
 	label,
@@ -84,7 +98,15 @@ function FilterField({
 
 export function AuditLogsTable() {
 	const t = useTranslations("admin.auditLogs");
+	const tView = useTranslations("audit.view");
 	const tCommon = useTranslations("common");
+	const pager = useAuditCursor();
+	const categoryOptions = useCategoryOptions(AUDIT_CATEGORIES);
+	const outcomeOptions = useOutcomeOptions();
+	const scopeOptions = SCOPES.map((value) => ({
+		value,
+		label: tView(`scopes.${value}`),
+	}));
 	const format = useFormatter();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -93,10 +115,11 @@ export function AuditLogsTable() {
 	const filters = Object.fromEntries(
 		FILTER_KEYS.map((key) => [key, params.get(key) ?? ""]),
 	) as Record<FilterKey, string>;
-	const page = parsePage(params.get("page"));
 	const hasFilters = FILTER_KEYS.some((key) => filters[key] !== "");
 
 	function update(patch: Record<string, string | undefined>) {
+		// New filters start from the newest entry again.
+		pager.reset();
 		const next = new URLSearchParams(params.toString());
 		for (const [key, value] of Object.entries(patch)) {
 			if (value === undefined || value === "") next.delete(key);
@@ -107,22 +130,43 @@ export function AuditLogsTable() {
 	}
 
 	const setFilter = (key: FilterKey) => (value: string) =>
-		update({ [key]: value || undefined, page: undefined });
+		update({ [key]: value || undefined });
+
+	const category = oneOf(filters.category, AUDIT_CATEGORIES);
+	const scope = oneOf(filters.scope, SCOPES);
+	const feedFilters = {
+		categories: category ? [category as Category] : undefined,
+		outcome: oneOf<Outcome>(filters.outcome, ["success", "failure", "denied"]),
+		scopes: scope ? [scope] : undefined,
+		actionPrefix: filters.action || undefined,
+		actorUserId: filters.actor || undefined,
+		targetUserId: filters.targetUser || undefined,
+		targetOrganizationId: filters.targetOrg || undefined,
+		from: parseDay(filters.from, false),
+		to: parseDay(filters.to, true),
+	};
 
 	const query = useQuery({
-		...orpc.admin.auditLogs.list.queryOptions({
-			input: {
-				page,
-				pageSize: PAGE_SIZE,
-				actionPrefix: filters.action || undefined,
-				actorUserId: filters.actor || undefined,
-				targetUserId: filters.targetUser || undefined,
-				targetOrganizationId: filters.targetOrg || undefined,
-				from: parseDay(filters.from, false),
-				to: parseDay(filters.to, true),
-			},
+		...orpc.admin.auditLogs.feed.queryOptions({
+			input: { ...feedFilters, cursor: pager.cursor, take: PAGE_SIZE },
 		}),
 		placeholderData: keepPreviousData,
+	});
+
+	const exportLog = useMutation({
+		...orpc.admin.auditLogs.export.mutationOptions(),
+		onSuccess: (result) => {
+			downloadCsv(
+				result.csv,
+				`audit-log-${new Date().toISOString().slice(0, 10)}.csv`,
+			);
+			if (result.truncated) {
+				toast.warning(tView("exportTruncated", { rows: result.rows }));
+			} else {
+				toast.success(tView("exported", { rows: result.rows }));
+			}
+		},
+		onError: () => toast.error(tView("exportFailed")),
 	});
 
 	const data = query.data;
@@ -130,7 +174,40 @@ export function AuditLogsTable() {
 	return (
 		<Card className="overflow-hidden py-0">
 			<CardContent className="space-y-4 p-6">
+				<div className="flex justify-end">
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={exportLog.isPending}
+						onClick={() => exportLog.mutate(feedFilters)}
+						data-testid="audit-log-export"
+					>
+						<Download />
+						{exportLog.isPending ? tView("exporting") : tView("export")}
+					</Button>
+				</div>
 				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					<AuditSelectFilter
+						label={tView("category")}
+						allLabel={tView("allCategories")}
+						value={filters.category}
+						options={categoryOptions}
+						onChange={setFilter("category")}
+					/>
+					<AuditSelectFilter
+						label={tView("outcome")}
+						allLabel={tView("allOutcomes")}
+						value={filters.outcome}
+						options={outcomeOptions}
+						onChange={setFilter("outcome")}
+					/>
+					<AuditSelectFilter
+						label={tView("scope")}
+						allLabel={tView("allScopes")}
+						value={filters.scope}
+						options={scopeOptions}
+						onChange={setFilter("scope")}
+					/>
 					<FilterField
 						label={t("filters.actionPrefix")}
 						placeholder={t("filters.actionPrefixPlaceholder")}
@@ -176,7 +253,6 @@ export function AuditLogsTable() {
 								...Object.fromEntries(
 									FILTER_KEYS.map((key) => [key, undefined]),
 								),
-								page: undefined,
 							})
 						}
 					>
@@ -218,11 +294,10 @@ export function AuditLogsTable() {
 								</thead>
 								<tbody className="divide-y">
 									{data.items.map((log) => {
-										const reason = auditReason(log.metadata);
-										const targetUserId = auditTargetUserId(log.metadata);
+										const reason = auditReason(log.details);
+										const targetUserId = auditTargetUserId(log);
 										const targetOrgId =
-											auditTargetOrganizationId(log.metadata) ??
-											log.organizationId;
+											auditTargetOrganizationId(log) ?? log.organizationId;
 										return (
 											<tr key={log.id}>
 												<td
@@ -235,9 +310,7 @@ export function AuditLogsTable() {
 													})}
 												</td>
 												<td className="px-4 py-3">
-													<span className="font-mono text-xs">
-														{log.action}
-													</span>
+													<AuditEntry row={log} />
 													{reason ? (
 														<span className="mt-1 block text-muted-foreground text-xs">
 															{t("reason", { reason })}
@@ -260,7 +333,7 @@ export function AuditLogsTable() {
 															) : null}
 														</Link>
 													) : (
-														tCommon("notAvailable")
+														<AuditActor row={log} />
 													)}
 												</td>
 												<td className="px-4 py-3 text-xs">
@@ -297,14 +370,7 @@ export function AuditLogsTable() {
 								</tbody>
 							</table>
 						</div>
-						<AdminPagination
-							page={data.page}
-							totalPages={data.totalPages}
-							total={data.total}
-							onPageChange={(next) =>
-								update({ page: next > 1 ? String(next) : undefined })
-							}
-						/>
+						<AuditPager pager={pager} nextCursor={data.nextCursor} />
 					</>
 				)}
 			</CardContent>

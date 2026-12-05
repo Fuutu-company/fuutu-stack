@@ -3,6 +3,7 @@ import { getCreditTopupPriceId } from "@fuutu/payments/config.server";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../orpc/org-access";
 import {
@@ -32,6 +33,14 @@ export const createTopupCheckout = protectedProcedure
 			"Creates a provider checkout URL for a one-time credit top-up package.",
 	})
 	.input(topupSchema)
+	.use(
+		audited("billing.checkout.started", {
+			details: ({ input }: { input: { topupId: string } }) => ({
+				kind: "topup",
+				packageId: input.topupId,
+			}),
+		}),
+	)
 	.handler(async ({ input, context }) => {
 		if (input.organizationId) {
 			await requireOrgPermissionAccess(

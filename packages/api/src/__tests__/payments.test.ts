@@ -67,6 +67,7 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 vi.mock("@fuutu/payments", async () => {
 	const db = await import("@fuutu/db");
 	return {
+		planIdOfPurchase: () => null,
 		// Same lookup the kit does for a catalog without add-ons.
 		getPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },

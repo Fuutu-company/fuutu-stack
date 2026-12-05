@@ -60,15 +60,10 @@ vi.mock("@fuutu/telemetry", () => ({
 	pingTelemetry: vi.fn(),
 }));
 
-import {
-	deleteAuditLogsBefore,
-	getTrialingSubscriptions,
-	notificationExists,
-} from "@fuutu/db";
+import { getTrialingSubscriptions, notificationExists } from "@fuutu/db";
 import { getMessagesForLocale } from "@fuutu/i18n";
 import { pingTelemetry } from "@fuutu/telemetry";
 import { processPendingDeliveries } from "@fuutu/webhooks";
-import { auditLogCleanupJob } from "../jobs/audit-log-cleanup";
 import { subscriptionReminderJob } from "../jobs/subscription-reminder";
 import { telemetryPingJob } from "../jobs/telemetry-ping";
 import { webhookRetryJob } from "../jobs/webhook-retry";
@@ -105,69 +100,6 @@ describe("webhookRetryJob", () => {
 		} finally {
 			webhooksFlag.on = true;
 		}
-	});
-});
-
-describe("auditLogCleanupJob", () => {
-	beforeEach(() => {
-		vi.mocked(deleteAuditLogsBefore).mockReset();
-		mockLimits.free.auditLogDays = false;
-		mockLimits.pro.auditLogDays = 30;
-		mockLimits.enterprise.auditLogDays = "unlimited";
-	});
-
-	it("does not delete anything when any plan advertises unlimited retention", async () => {
-		// audit_log rows are not tenant-scoped, so per-plan retention cannot
-		// be applied — deleting at a finite cutoff would break the
-		// "unlimited" plan's promise.
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(0);
-		expect(result.skipped).toBe(true);
-		expect(deleteAuditLogsBefore).not.toHaveBeenCalled();
-	});
-
-	it("deletes logs older than the max finite retention when no plan is unlimited", async () => {
-		mockLimits.enterprise.auditLogDays = 90;
-		vi.mocked(deleteAuditLogsBefore).mockResolvedValue({ count: 42 });
-		const before = Date.now();
-		const result = await auditLogCleanupJob.run();
-		const after = Date.now();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(42);
-		expect(deleteAuditLogsBefore).toHaveBeenCalledTimes(1);
-		const cutoff = vi.mocked(deleteAuditLogsBefore).mock.calls[0]?.[0];
-		if (!(cutoff instanceof Date)) {
-			throw new Error("expected deleteAuditLogsBefore to receive a Date");
-		}
-		const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-		expect(cutoff.getTime()).toBeGreaterThanOrEqual(
-			before - ninetyDaysMs - 1_000,
-		);
-		expect(cutoff.getTime()).toBeLessThanOrEqual(after - ninetyDaysMs);
-	});
-
-	it("does nothing when all plans have auditLogDays false", async () => {
-		// `false` means "feature disabled on this plan", not "zero-day
-		// retention" — no plan promises audit logs, but nothing mandates
-		// purging existing rows either, so the job skips (fail-safe).
-		mockLimits.pro.auditLogDays = false;
-		mockLimits.enterprise.auditLogDays = false;
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(0);
-		expect(result.skipped).toBe(true);
-		expect(deleteAuditLogsBefore).not.toHaveBeenCalled();
-	});
-
-	it("returns failure on error", async () => {
-		mockLimits.enterprise.auditLogDays = 90;
-		vi.mocked(deleteAuditLogsBefore).mockRejectedValue(
-			new Error("permission denied"),
-		);
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(false);
-		expect(result.errors).toContain("permission denied");
 	});
 });
 

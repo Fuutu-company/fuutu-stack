@@ -70,11 +70,12 @@
 			"credits": "Credits",
 			"auditLog": {
 				"title": "Audit log",
-				"filterAll": "All events",
-				"filterMember": "Member changes",
-				"filterBilling": "Billing",
-				"filterSettings": "Settings",
-				"filterAuth": "Authentication"
+				"retentionNote": "Events of the last {days, plural, one {# day} other {# days}} — your plan's audit log retention.",
+				"upgrade": {
+					"title": "Audit log is part of a paid plan",
+					"description": "Upgrade to see who changed what in this organization — members, roles, billing and settings.",
+					"cta": "View plans"
+				}
 			},
 			"apiKeys": {
 				"title": "API keys",

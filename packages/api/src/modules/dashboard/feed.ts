@@ -6,7 +6,10 @@
 
 export type DashboardArea = "users" | "billing" | "ai" | "api";
 
-/** Audit actions the kit emits today; anything else is `audit.other`. */
+/**
+ * Feed kinds for audit rows (stable keys of the dashboard's i18n labels);
+ * anything else is `audit.other`. Catalog ids map onto them below.
+ */
 const KNOWN_AUDIT_KINDS = [
 	"auth.sign_up",
 	"auth.session_created",
@@ -39,8 +42,8 @@ export type FeedItem = {
 export const FEED_MAX = 8;
 
 const AREA_PREFIXES: Record<DashboardArea, readonly string[]> = {
-	users: ["auth", "org", "user", "role"],
-	billing: ["payment", "subscription", "invoice"],
+	users: ["auth", "org", "user", "role", "security"],
+	billing: ["payment", "subscription", "invoice", "billing"],
 	ai: ["credits", "ai", "chat"],
 	api: ["api_key", "webhook", "mcp"],
 };
@@ -53,8 +56,20 @@ export function areaForAuditAction(action: string): DashboardArea {
 	return "users";
 }
 
+/** Audit catalog ids (`@fuutu/logs` KIT_AUDIT_EVENTS) → their feed kind. */
+const CATALOG_KINDS: Record<string, AuditFeedKind> = {
+	"auth.session.created": "auth.session_created",
+	"org.created": "org.create",
+	"org.invitation.created": "org.invite",
+	"org.invitation.accepted": "org.invite.accept",
+};
+
 function auditKind(action: string): AuditFeedKind {
-	return KNOWN_AUDIT_KINDS.find((kind) => kind === action) ?? "audit.other";
+	return (
+		CATALOG_KINDS[action] ??
+		KNOWN_AUDIT_KINDS.find((kind) => kind === action) ??
+		"audit.other"
+	);
 }
 
 export function auditFeedItem(row: {

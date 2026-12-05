@@ -49,7 +49,12 @@ import {
 import type { OrganizationOptions } from "better-auth/plugins";
 import { authConfig } from "../config";
 import { beforeUserDelete } from "../hooks/account-deletion";
-import { logApiKeysRevoked } from "../hooks/audit";
+import {
+	logApiKeysRevoked,
+	logPasswordReset,
+	logSignOut,
+	recordAuthRequest,
+} from "../hooks/audit";
 import { assertDeleteUserReauth } from "../hooks/delete-user-reauth";
 import { notifyPreviousEmailAfterChange } from "../hooks/email-change-notice";
 import { assertSessionForEmailVerification } from "../hooks/email-verification-session";
@@ -112,6 +117,18 @@ const getErrorPageUrl = (context: {
 /** Better Auth `hooks`: the request guards and response filters above. */
 export const securityHooks = {
 	before: createAuthMiddleware(async (ctx) => {
+		// The session is gone once the endpoint ran — record it first.
+		if (ctx.path === "/sign-out") {
+			const session = await getSessionFromCtx(ctx).catch(() => null);
+			if (session) {
+				await logSignOut({
+					userId: session.user.id,
+					impersonatedBy: (
+						session.session as { impersonatedBy?: string | null }
+					).impersonatedBy,
+				});
+			}
+		}
 		assertPasswordPolicy(ctx.path, ctx.body);
 		await assertNotImpersonating({
 			path: ctx.path,
@@ -189,6 +206,13 @@ export const securityHooks = {
 		}
 	}),
 	after: createAuthMiddleware(async (ctx) => {
+		// Audit first: the filters below may answer early (hooks/audit.ts).
+		await recordAuthRequest({
+			path: ctx.path,
+			body: ctx.body,
+			returned: ctx.context.returned,
+			user: ctx.context.session?.user,
+		});
 		const withoutInvitations = hideInvitationsFromNonInviters({
 			path: ctx.path,
 			returned: ctx.context.returned,
@@ -362,6 +386,7 @@ export async function revokeCredentialsOnPasswordReset({
 }: {
 	user: { id: string };
 }): Promise<void> {
+	await logPasswordReset(user.id);
 	if (mcpOAuth.active) await revokeOAuthTokensForUser(user.id);
 	await logApiKeysRevoked({
 		userId: user.id,

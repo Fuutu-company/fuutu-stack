@@ -7,7 +7,8 @@ const logMocks = vi.hoisted(() => ({
 	warn: vi.fn(),
 }));
 
-vi.mock("@fuutu/logs", () => ({
+vi.mock("@fuutu/logs", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/logs")>()),
 	createLogger: () => logMocks,
 }));
 

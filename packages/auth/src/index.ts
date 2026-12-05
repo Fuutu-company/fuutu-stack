@@ -2,10 +2,10 @@ import { mcp } from "@better-auth/mcp";
 import { DEFAULT_OAUTH_SCOPES } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { config } from "@fuutu/config";
-import { getUserByEmail, prismaAuditSink } from "@fuutu/db";
+import { getUserByEmail } from "@fuutu/db";
 import { db } from "@fuutu/db/internal/client";
 import { env } from "@fuutu/env/saas";
-import { createLogger, logsConfig, setAuditSink } from "@fuutu/logs";
+import { createLogger } from "@fuutu/logs";
 import { createCustomerForUser } from "@fuutu/payments";
 import { signedInHintCookieName } from "@fuutu/utils/signed-in-hint";
 import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
@@ -28,7 +28,13 @@ import {
 	persistActiveOrganizationChange,
 	restoreActiveOrganization,
 } from "./hooks/active-organization";
-import { logSessionCreated, logSignUp } from "./hooks/audit";
+import {
+	eraseAccountFromAuditLog,
+	logAccountDeleted,
+	logSessionCreated,
+	logSignUp,
+	organizationAuditHooks,
+} from "./hooks/audit";
 import { syncSeatsForOrganization } from "./hooks/payments-sync";
 import {
 	assertInviteSeatAvailable,
@@ -54,17 +60,6 @@ import {
 	securityHooks,
 	securityOrganizationHooks,
 } from "./security";
-
-// Route every `createAuditLogger` call across the monorepo into the canonical
-// Postgres `AuditLog` table — but only when LOG_AUDIT_SINK=db (the default is
-// "console"). Registration lives here because @fuutu/auth owns the @fuutu/db
-// dependency edge; @fuutu/logs stays dependency-free so it can never import
-// the Prisma sink itself (@fuutu/db pulls `pg`, Node-only, and would leak
-// into client bundles). This runs at import time — server contexts that
-// never import @fuutu/auth keep the console sink, which is intentional.
-if (logsConfig.auditSink === "db") {
-	setAuditSink(prismaAuditSink);
-}
 
 const log = createLogger({ scope: "auth" });
 
@@ -369,7 +364,13 @@ const authOptions = {
 					}
 				},
 			},
-			delete: securityDatabaseHooks.user.delete,
+			delete: {
+				...securityDatabaseHooks.user.delete,
+				after: async (user) => {
+					await eraseAccountFromAuditLog(user);
+					await logAccountDeleted(user.id);
+				},
+			},
 			update: securityDatabaseHooks.user.update,
 		},
 		account: securityDatabaseHooks.account,
@@ -482,14 +483,21 @@ const authOptions = {
 							beforeAcceptInvitation: async ({ invitation }) => {
 								await assertSeatAvailable(invitation.organizationId);
 							},
-							afterAddMember: async ({ member }) => {
+							// Audit rows for every member action (hooks/audit.ts); the
+							// hooks below that share a name call them first.
+							...organizationAuditHooks,
+							afterAddMember: async (data) => {
+								const { member } = data;
+								await organizationAuditHooks.afterAddMember(data);
 								await syncSeatsForOrganization(member.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
 									member.organizationId,
 								);
 							},
-							afterAcceptInvitation: async ({ invitation, member }) => {
+							afterAcceptInvitation: async (data) => {
+								const { invitation, member } = data;
+								await organizationAuditHooks.afterAcceptInvitation(data);
 								await syncSeatsForOrganization(invitation.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
@@ -498,8 +506,13 @@ const authOptions = {
 							},
 							// Last owner and API-key revocation (security/index.ts).
 							...securityOrganizationHooks,
-							afterRemoveMember: async ({ member }) => {
-								await syncSeatsForOrganization(member.organizationId);
+							afterUpdateMemberRole: async (data) => {
+								await organizationAuditHooks.afterUpdateMemberRole(data);
+								await securityOrganizationHooks.afterUpdateMemberRole(data);
+							},
+							afterRemoveMember: async (data) => {
+								await organizationAuditHooks.afterRemoveMember(data);
+								await syncSeatsForOrganization(data.member.organizationId);
 							},
 							beforeDeleteOrganization: async ({ organization }) => {
 								// A subscription that cannot be cancelled aborts the delete.

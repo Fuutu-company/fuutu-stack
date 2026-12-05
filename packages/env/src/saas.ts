@@ -196,7 +196,35 @@ const kitServerEnv = {
 			},
 		)
 		.optional(),
-	LOG_AUDIT_SINK: z.enum(["console", "db"]).default("console"),
+	// Keyed hash for audit pseudonyms (failed sign-in identifiers,
+	// auditConfig.privacy.identity "pseudonymize") — read directly by
+	// @fuutu/logs. Required in production while hashing is configured
+	// (registerAuditSinks fails at boot); its own key, never the auth secret.
+	AUDIT_HASH_SECRET: z
+		.string()
+		.min(32)
+		.refine((v) => v !== process.env.BETTER_AUTH_SECRET, {
+			message:
+				"AUDIT_HASH_SECRET must differ from BETTER_AUTH_SECRET (openssl rand -base64 32)",
+		})
+		.optional(),
+	// Comma-separated audit sinks: "db,console" (default when unset), "db",
+	// "console" or "none" — read directly by @fuutu/logs (logsConfig.auditSinks).
+	LOG_AUDIT_SINK: z
+		.string()
+		.refine(
+			(v) =>
+				v.trim() === "" ||
+				v.trim().toLowerCase() === "none" ||
+				v
+					.split(",")
+					.every((s) => ["db", "console"].includes(s.trim().toLowerCase())),
+			{
+				message:
+					'LOG_AUDIT_SINK must be "none" or a comma-separated list of: db, console',
+			},
+		)
+		.optional(),
 	LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 	// Service label for log output — read directly by @fuutu/logs
 	// (documented exception, see top of file); optional, default "fuutu".
@@ -357,6 +385,7 @@ export const env = createEnv({
 		AXIOM_DATASET: process.env.AXIOM_DATASET,
 		LOG_DRAIN: process.env.LOG_DRAIN,
 		LOG_AUDIT_SINK: process.env.LOG_AUDIT_SINK,
+		AUDIT_HASH_SECRET: process.env.AUDIT_HASH_SECRET,
 		LOG_LEVEL: process.env.LOG_LEVEL,
 		SERVICE_NAME: process.env.SERVICE_NAME,
 		FUUTU_LICENSE_KEY: process.env.FUUTU_LICENSE_KEY,

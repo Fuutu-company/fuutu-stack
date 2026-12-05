@@ -7,12 +7,21 @@
  *    structure) reject impersonation sessions and API keys;
  *  - every procedure under a system-admin prefix — reads included — is a
  *    `systemAdminProcedure`;
+ *  - every procedure runs the audit capture (`publicProcedure`), and
+ *    mutations under a sensitive prefix name their own audit event
+ *    (`audited` / `audited.delegated`) — an id the catalog knows;
  *  - every exception names a real procedure and a guard it really lacks.
  *
  * Guards are read from the markers their middlewares carry
  * (`orpc/policy-markers.ts`), so a check inside a handler does not count —
  * use the middleware/option, or list an exception with its reason.
  */
+
+import {
+	auditTargetOf,
+	isKnownAuditEvent,
+	resolveAuditEvent,
+} from "@fuutu/logs";
 import { isProcedure } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -67,6 +76,8 @@ const FIX: Record<ProcedureGuard, string> = {
 		"add `sessionOnly: true` to authProcedure(...) or `.use(sessionOnly)`",
 	systemAdmin:
 		"build it on `systemAdminProcedure(permission)` (orpc/procedures.ts)",
+	audit:
+		'add `.use(audited("<event id>", { target }))` after `.input()`, or `.use(audited.delegated("<event id>", "<where it is recorded>"))` (orpc/middleware/audit.ts)',
 };
 
 function missingGuard(leaf: Leaf, guard: ProcedureGuard): string | null {
@@ -89,9 +100,11 @@ describe("router policy (appRouter)", () => {
 			rateLimit: true,
 			denyImpersonation: true,
 			sessionOnly: true,
+			audit: "billing.portal.opened",
+			auditCapture: true,
 		});
 		const me = leaves.find((leaf) => leaf.path === "users.me");
-		expect(me?.policy).toEqual({});
+		expect(me?.policy).toEqual({ auditCapture: true });
 	});
 
 	it("rate-limits every mutation", () => {
@@ -110,6 +123,49 @@ describe("router policy (appRouter)", () => {
 			])
 			.filter((problem) => problem !== null);
 		expect(problems).toEqual([]);
+	});
+
+	it("runs the audit capture on every procedure (built on publicProcedure)", () => {
+		const missing = leaves
+			.filter((leaf) => !leaf.policy.auditCapture)
+			.map((leaf) => leaf.path);
+		expect(missing).toEqual([]);
+	});
+
+	it("records an own audit event for every sensitive mutation", () => {
+		const problems = mutations
+			.filter((leaf) => isSensitive(leaf.path))
+			.map((leaf) => missingGuard(leaf, "audit"))
+			.filter((problem) => problem !== null);
+		expect(problems).toEqual([]);
+	});
+
+	it("maps the target of every audited() event whose catalog entry has one", () => {
+		// `audited(id)` is the only place that can fill it; a delegated
+		// event is filled where it is recorded (hooks, handler — unit tests).
+		const missing = leaves
+			.filter(
+				(leaf) =>
+					leaf.policy.audit &&
+					!leaf.policy.auditDelegated &&
+					!leaf.policy.systemAdmin &&
+					auditTargetOf(resolveAuditEvent(leaf.policy.audit)) &&
+					!leaf.policy.auditTarget,
+			)
+			.map(
+				(leaf) =>
+					`${leaf.path}: ${leaf.policy.audit} — add \`target: ({ input, result }) => ({ id, label })\` to audited()`,
+			);
+		expect(missing).toEqual([]);
+	});
+
+	it("names only audit events the catalog knows", () => {
+		const unknown = leaves
+			.filter(
+				(leaf) => leaf.policy.audit && !isKnownAuditEvent(leaf.policy.audit),
+			)
+			.map((leaf) => `${leaf.path}: ${leaf.policy.audit}`);
+		expect(unknown).toEqual([]);
 	});
 
 	it("builds every procedure under a system-admin prefix (reads too) on systemAdminProcedure", () => {

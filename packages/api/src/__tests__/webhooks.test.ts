@@ -1,3 +1,9 @@
+import {
+	type AuditEvent,
+	flushAuditLogs,
+	resetAuditSinks,
+	setAuditSinks,
+} from "@fuutu/logs";
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -242,7 +248,21 @@ describe("webhooks.update", () => {
 	});
 
 	it("updates webhook URL and events", async () => {
-		vi.mocked(updateWebhook).mockResolvedValue({ count: 1 } as never);
+		vi.mocked(updateWebhook).mockResolvedValue({
+			webhook: {
+				id: "wh-1",
+				url: "https://example.com/new-webhook",
+				events: ["member.invited", "invoice.paid"],
+				isActive: true,
+			},
+			previous: {
+				url: "https://old.example.com/hook?token=abc",
+				events: ["member.invited"],
+				isActive: true,
+			},
+		} as never);
+		const written: AuditEvent[] = [];
+		setAuditSinks([{ record: async (event) => void written.push(event) }]);
 
 		const result = await call(
 			webhooksRouter.update,
@@ -260,10 +280,33 @@ describe("webhooks.update", () => {
 			events: ["member.invited", "invoice.paid"],
 		});
 		expect(result).toEqual({ success: true });
+
+		await flushAuditLogs();
+		resetAuditSinks();
+		// Host before/after only — the old URL's token never reaches the log.
+		const row = written.find((e) => e.eventId === "webhook.endpoint.updated");
+		expect(row).toMatchObject({
+			targetId: "wh-1",
+			metadata: {
+				targetLabel: "example.com",
+				host: "example.com",
+				changes: {
+					host: { from: "old.example.com", to: "example.com" },
+					events: {
+						from: ["member.invited"],
+						to: ["member.invited", "invoice.paid"],
+					},
+				},
+			},
+		});
+		expect(JSON.stringify(row)).not.toContain("token=abc");
 	});
 
 	it("updates isActive only", async () => {
-		vi.mocked(updateWebhook).mockResolvedValue({ count: 1 } as never);
+		vi.mocked(updateWebhook).mockResolvedValue({
+			webhook: { id: "wh-1", url: "https://a.io", events: [], isActive: false },
+			previous: { url: "https://a.io", events: [], isActive: true },
+		} as never);
 
 		await call(
 			webhooksRouter.update,

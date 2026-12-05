@@ -729,6 +729,7 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 			"profile",
 			"security",
 			"sessions",
+			"activity",
 			"billing",
 			"credits",
 			"apiKeys",

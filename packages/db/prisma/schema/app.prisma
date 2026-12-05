@@ -58,22 +58,49 @@ model Purchase {
   @@schema("app")
 }
 
+/// Append-only audit trail. Written by the @fuutu/logs audit writer
+/// (catalog: packages/logs/src/audit-catalog.ts); read through the query
+/// functions in prisma/queries/audit-log.ts.
 model AuditLog {
-  id             String        @id @default(cuid())
+  id             String    @id @default(cuid())
+  /// Catalog id, e.g. "org.member.removed" (column keeps its first name).
+  eventId        String    @map("action")
+  /// auditConfig category; NULL on rows written before the catalog.
+  category       String?
+  severity       String?
+  /// Who may read it: system | org | user. NULL on rows written before the catalog.
+  scope          String?
+  outcome        String    @default("success")
+  actorType      String?
+  /// Actor id that is not a user (API key, …) or a pseudonym (anonymize.actor).
+  actorId        String?
+  /// The acting user — SetNull on account deletion.
   userId         String?
-  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  impersonatorId String?
+  /// Plain id without a foreign key: rows outlive their organization, keep
+  /// their scope and expire by its retention.
   organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  action         String
+  targetType     String?
+  targetId       String?
+  source         String?
+  requestId      String?
   ip             String?
   userAgent      String?
   metadata       Json?
-  createdAt      DateTime      @default(now())
+  createdAt      DateTime  @default(now())
+  /// Set at write time when the retention is known without a lookup
+  /// (system/user/short rows); NULL = decided by the cleanup job (org plans).
+  expiresAt      DateTime?
 
-  @@index([userId])
-  @@index([organizationId])
-  @@index([action])
-  @@index([createdAt])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([actorId])
+  @@index([eventId])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([expiresAt])
   @@map("audit_log")
   @@schema("app")
 }

@@ -123,6 +123,22 @@ export const isOrganizationMember = async (
 	(await db.member.count({ where: { userId, organizationId } })) > 0;
 
 /**
+ * Which of `userIds` are members of the org right now — one query, for
+ * deciding whose IP and user agent an org's audit log may show.
+ */
+export const listOrganizationMemberUserIds = async (
+	organizationId: string,
+	userIds: readonly string[],
+): Promise<Set<string>> => {
+	if (userIds.length === 0) return new Set();
+	const rows = await db.member.findMany({
+		where: { organizationId, userId: { in: [...userIds] } },
+		select: { userId: true },
+	});
+	return new Set(rows.map((row) => row.userId));
+};
+
+/**
  * The user's member role in an org, or `null` when they are not a member —
  * API-key verification re-checks this on every request so a removed
  * member's org keys stop working immediately.

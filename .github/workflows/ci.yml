@@ -82,6 +82,7 @@ jobs:
           EOF
           # Throwaway per-run secret — never commit a real auth secret to CI.
           echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> .env
       # `migrate deploy`, not `db:push` — integration tests exercise raw-SQL
       # migrations that `prisma db push` does not apply.
       - name: Apply DB migrations
@@ -122,7 +123,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - name: Generate CI auth secret
-        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - run: pnpm build
 
   # Real image build per app (the Dockerfiles Coolify/Railpack/Docker
@@ -220,6 +223,7 @@ jobs:
         run: |
           mkdir -p "$HOME"
           echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           # PRs check out the branch tip — baseline commits must be pushable
@@ -245,6 +249,7 @@ jobs:
           if [ "${{ matrix.app }}" = "saas" ]; then
             echo "FUUTU_DISABLE_RATE_LIMIT=1" >> .env
             echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
+            echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> .env
           fi
       - name: Prepare database
         if: matrix.app == 'saas'

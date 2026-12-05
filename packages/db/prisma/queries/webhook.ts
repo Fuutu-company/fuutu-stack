@@ -97,11 +97,18 @@ export const updateWebhook = async (
 		where: { id, organizationId },
 	});
 	if (!owned) return null;
-	return db.webhook.update({
+	const webhook = await db.webhook.update({
 		where: { id },
 		data,
 		omit: { secret: true },
 	});
+	// The values before the update, for the audit log's before/after.
+	const previous = {
+		url: owned.url,
+		events: owned.events,
+		isActive: owned.isActive,
+	};
+	return { webhook, previous };
 };
 
 export const deleteWebhook = async (id: string, organizationId: string) => {

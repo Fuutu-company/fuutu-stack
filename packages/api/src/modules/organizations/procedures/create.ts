@@ -5,6 +5,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { slugSchema } from "../shared";
@@ -62,6 +63,7 @@ export const createOrganization = authProcedure({
 		description: "Creates a new organization with the current user as owner.",
 	})
 	.input(createOrgSchema)
+	.use(audited.delegated("org.created", "organizationHooks (@fuutu/auth)"))
 	.handler(async ({ input, context }) => {
 		let org: Awaited<ReturnType<typeof auth.api.createOrganization>>;
 		try {

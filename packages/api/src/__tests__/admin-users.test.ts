@@ -49,6 +49,7 @@ vi.mock("@fuutu/db", () => ({
 	revokeOAuthTokensForUser: vi.fn(),
 	listFilteredAuditLogs: vi.fn(),
 	countFilteredAuditLogs: vi.fn(),
+	eraseAuditPersonalData: vi.fn(async () => ({ rows: 0 })),
 }));
 
 const audit = vi.hoisted(() => {
@@ -60,10 +61,23 @@ vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: (productId: string) =>
 		({ prod_pro: "pro", prod_ent: "enterprise" })[productId],
 }));
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => audit,
-}));
+// Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
+// the generic `api.*` capture rows are not what these tests are about.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: async (id: string, input?: object) => {
+				if (!id.startsWith("api.")) await audit.record(asRow(id, input));
+			},
+			recordStrict: (id: string, input?: object) =>
+				audit.recordStrict(asRow(id, input)),
+		},
+	};
+});
 
 // Records every rate-limit bucket checked — proves each procedure is wired
 // to its endpoint budget.
@@ -292,6 +306,12 @@ const ADMIN_PROCEDURES = [
 		name: "auditLogs.list",
 		procedure: adminRouter.auditLogs.list,
 		input: {},
+		endpoint: "adminRead",
+	},
+	{
+		name: "auditLogs.erasePreview",
+		procedure: adminRouter.auditLogs.erasePreview,
+		input: { email: "bob@example.com" },
 		endpoint: "adminRead",
 	},
 ] as const;
@@ -555,10 +575,10 @@ function expectAudit(
 		action,
 		userId: actor,
 		organizationId: null,
-		metadata,
+		details: metadata,
 	});
 	// Ids only — the audit log outlives the user row.
-	expect(JSON.stringify(event?.metadata)).not.toContain("@");
+	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
 
 // ─── update ─────────────────────────────────────────────────────────────────
@@ -902,6 +922,9 @@ describe("admin.users.setRole", () => {
 			targetUserId: "user-2",
 			reason: REASON,
 			changedFields: ["role"],
+		});
+		expect(lastAudit()?.changes).toEqual({
+			role: { from: "user", to: "admin" },
 		});
 	});
 
@@ -1632,5 +1655,65 @@ describe("Set-Cookie on the wire (ResponseHeadersPlugin)", () => {
 		);
 		expect(response?.status).toBe(200);
 		expect(response?.headers.getSetCookie()).toHaveLength(2);
+	});
+});
+
+/**
+ * Regression (security review #2): no way for support to honour an
+ * erasure request for an email stored in audit rows.
+ */
+describe("admin.auditLogs.erase", () => {
+	it("erases the email and audits the request without the erased value", async () => {
+		vi.mocked(db.eraseAuditPersonalData).mockResolvedValue({ rows: 3 });
+		const result = await call(
+			adminRouter.auditLogs.erase,
+			{ email: "bob@example.com", reason: REASON },
+			{ context: adminContext() },
+		);
+		expect(result).toEqual({ rows: 3 });
+		expect(db.eraseAuditPersonalData).toHaveBeenCalledWith({
+			email: "bob@example.com",
+			userId: undefined,
+		});
+		expect(lastAudit()).toMatchObject({
+			action: "admin.audit.erase",
+			userId: ADMIN_ID,
+			organizationId: null,
+			details: { reason: REASON, rows: 3 },
+		});
+		expect(JSON.stringify(lastAudit())).not.toContain("bob@example.com");
+	});
+
+	it("previews the row count without erasing or auditing", async () => {
+		vi.mocked(db.eraseAuditPersonalData).mockResolvedValue({ rows: 4 });
+		const before = vi.mocked(audit.record).mock.calls.length;
+		const result = await call(
+			adminRouter.auditLogs.erasePreview,
+			{ userId: "user_bob" },
+			{ context: adminContext() },
+		);
+		expect(result).toEqual({ rows: 4 });
+		expect(db.eraseAuditPersonalData).toHaveBeenCalledWith(
+			{ email: undefined, userId: "user_bob" },
+			{ dryRun: true },
+		);
+		expect(vi.mocked(audit.record).mock.calls.length).toBe(before);
+	});
+
+	it("previews only for a named email or user id", async () => {
+		await expect(
+			call(adminRouter.auditLogs.erasePreview, {}, { context: adminContext() }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	it("needs an email or a user id", async () => {
+		await expect(
+			call(
+				adminRouter.auditLogs.erase,
+				{ reason: REASON },
+				{ context: adminContext() },
+			),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(db.eraseAuditPersonalData).not.toHaveBeenCalled();
 	});
 });

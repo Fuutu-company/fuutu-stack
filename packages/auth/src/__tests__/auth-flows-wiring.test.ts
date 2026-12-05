@@ -50,7 +50,12 @@ vi.mock("../lib/email", () => ({
 	sendEmail: (...args: unknown[]) => sendEmail(...args),
 }));
 const logSessionCreated = vi.fn();
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: (...args: unknown[]) => logSessionCreated(...args),
 	logApiKeysRevoked: vi.fn(),

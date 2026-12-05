@@ -10,6 +10,7 @@ import { getUserByEmail } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { verifyJWT } from "better-auth/crypto";
 import { sendEmail } from "../lib/email";
+import { logEmailChanged } from "./audit";
 
 const log = createLogger({ scope: "auth:email-change" });
 
@@ -50,6 +51,7 @@ export async function notifyPreviousEmailAfterChange(input: {
 	try {
 		const user = await getUserByEmail(payload.updateTo);
 		if (!user) return;
+		await logEmailChanged(user.id);
 		await sendEmail({
 			to: payload.email,
 			template: "email-changed",

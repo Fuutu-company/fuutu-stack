@@ -67,6 +67,9 @@ export const setUserRoleProcedure = systemAdminProcedure(
 			targetUserId: target.id,
 			reason: input.reason,
 			changedFields: ["role"],
+			changes: {
+				role: { from: target.isAdmin ? "admin" : "user", to: input.role },
+			},
 		};
 		const result = changes
 			? await runAuditedAdminAction(context, audited, setRole)

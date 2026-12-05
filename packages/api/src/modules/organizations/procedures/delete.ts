@@ -1,6 +1,7 @@
 import { auth } from "@fuutu/auth";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { withOrganizationAuthErrors } from "../auth-errors";
@@ -23,6 +24,7 @@ export const deleteOrganization = authProcedure({
 		description: "Permanently deletes an organization. Owner role required.",
 	})
 	.input(deleteOrgSchema)
+	.use(audited.delegated("org.deleted", "organizationHooks (@fuutu/auth)"))
 	.handler(async ({ input, context }) => {
 		await withOrganizationAuthErrors(() =>
 			auth.api.deleteOrganization({

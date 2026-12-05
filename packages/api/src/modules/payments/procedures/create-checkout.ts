@@ -17,6 +17,7 @@ import {
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { sanitizePaymentUrl, throwIfPaymentsDisabled } from "../shared";
@@ -52,6 +53,16 @@ export const createCheckout = authProcedure({
 		description: "Creates a provider checkout URL for the given plan.",
 	})
 	.input(checkoutSchema)
+	.use(
+		audited<z.infer<typeof checkoutSchema>>("billing.checkout.started", {
+			details: ({ input }) => ({
+				planId: input.planId,
+				interval: input.interval,
+				seats: input.seats,
+				kind: "plan",
+			}),
+		}),
+	)
 	.handler(async ({ input, context }) => {
 		// Widened to `Plan`: the `as const` catalog narrows to the shipped
 		// plans, but a kit user may add one-time plans.

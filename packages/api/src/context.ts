@@ -26,6 +26,8 @@ export const API_KEY_HEADER = "x-api-key";
 export type ApiKeyAuth = {
 	id: string;
 	organizationId: string | null;
+	/** The key's scopes (`API_KEY_SCOPES`); empty = unscoped full credential. */
+	scopes?: readonly string[];
 };
 
 type SessionResult = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -113,6 +115,7 @@ export async function createContext({ context }: CreateContextOptions) {
 					apiKey = {
 						id: verified.apiKey.id,
 						organizationId: verified.apiKey.organizationId,
+						scopes: verified.apiKey.scopes,
 					};
 				}
 			}

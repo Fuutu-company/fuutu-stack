@@ -472,7 +472,7 @@
 		"auditLogs": {
 			"sinkNotice": {
 				"title": "Audit-Ereignisse werden nicht gespeichert",
-				"description": "Der Audit-Sink ist „console“ (Standard): Audit-Ereignisse, auch Support-Aktionen von Admins, landen nur im Server-Log. Setze LOG_AUDIT_SINK=db, um sie in der Datenbank zu speichern und hier aufzulisten."
+				"description": "LOG_AUDIT_SINK enthält nicht „db“: Audit-Ereignisse, auch Support-Aktionen von Admins, werden nicht in der Datenbank gespeichert. Entferne LOG_AUDIT_SINK (Standard „db,console“) oder setze es auf „db“, um sie zu speichern und hier aufzulisten."
 			},
 			"title": "Audit-Logs",
 			"col": {
@@ -499,7 +499,27 @@
 			"reason": "Grund: {reason}",
 			"prev": "Zurück",
 			"next": "Weiter",
-			"page": "Seite {page} · {total}"
+			"page": "Seite {page} · {total}",
+			"erase": {
+				"open": "Personendaten löschen",
+				"title": "Personendaten löschen",
+				"description": "Für einen Löschantrag: entfernt die E-Mail-Adresse und/oder Benutzer-ID einer Person aus Bezeichnungen, Details und Änderungen aller Audit-Einträge. Was wann passiert ist, bleibt erhalten.",
+				"email": "E-Mail-Adresse",
+				"emailPlaceholder": "person@beispiel.de",
+				"userId": "Benutzer-ID",
+				"userIdPlaceholder": "z. B. usr_…",
+				"subjectHint": "Gib eine E-Mail-Adresse, eine Benutzer-ID oder beides an.",
+				"invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+				"preview": "Betroffene Einträge anzeigen",
+				"previewing": "Wird gezählt…",
+				"confirmTitle": "Löschung bestätigen",
+				"affected": "{rows, plural, one {# Audit-Eintrag enthält} other {# Audit-Einträge enthalten}} diese Daten und {rows, plural, one {wird} other {werden}} geändert. Das lässt sich nicht rückgängig machen.",
+				"none": "Kein Audit-Eintrag enthält diese Daten — es gibt nichts zu löschen.",
+				"back": "Zurück",
+				"confirm": "Aus {rows, plural, one {# Eintrag} other {# Einträgen}} löschen",
+				"erasing": "Wird gelöscht…",
+				"done": "Personendaten aus {rows, plural, =0 {keinem Audit-Eintrag} one {# Audit-Eintrag} other {# Audit-Einträgen}} gelöscht."
+			}
 		},
 		"sections": {}
 	}

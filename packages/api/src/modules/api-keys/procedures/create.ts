@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { apiConfig } from "../../../config";
+import { audited } from "../../../orpc/middleware/audit";
 import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
@@ -60,6 +61,21 @@ export const createApiKeyProcedure = authProcedure({
 			"Creates a new API key. The plaintext key is returned only once.",
 	})
 	.input(createApiKeySchema)
+	.use(
+		audited<z.infer<typeof createApiKeySchema>, { id: string; prefix: string }>(
+			"api_key.created",
+			{
+				// Name and visible prefix — never the key itself.
+				target: ({ input, result }) => ({ id: result.id, label: input.name }),
+				details: ({ input, result }) => ({
+					name: input.name,
+					prefix: result.prefix,
+					scopes: input.scopes,
+					expiresAt: input.expiresAt,
+				}),
+			},
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertVerifiedEmail(context.user);
 		assertFreshSession(context.session?.session);
