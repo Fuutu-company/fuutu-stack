@@ -62,7 +62,7 @@ catalog:
   "@iconify/icons-circle-flags": ^1.2.41
   "@iconify/react": ^6.0.2
   shadcn: ^4.21.0
-  streamdown: ^1.6.10
+  streamdown: ^2.8.1
   # Data / API
   "@tanstack/react-query": ^5.104.0
   "@tanstack/react-query-devtools": ^5.104.0

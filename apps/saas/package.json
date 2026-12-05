@@ -54,7 +54,7 @@
 		"react-dom": "catalog:",
 		"shiki": "^4.6.0",
 		"sonner": "catalog:",
-		"streamdown": "^2.8.1",
+		"streamdown": "catalog:",
 		"tailwind-merge": "catalog:",
 		"use-stick-to-bottom": "^1.1.6",
 		"zod": "catalog:"
