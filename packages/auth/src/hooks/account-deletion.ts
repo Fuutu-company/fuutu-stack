@@ -13,7 +13,6 @@
  */
 import { listSoleOwnedOrganizations } from "@fuutu/db";
 import { APIError } from "better-auth/api";
-import { defaultRoles } from "better-auth/plugins/admin/access";
 import {
 	cancelActiveSubscriptionsForOrganizationOrThrow,
 	cancelActiveSubscriptionsForUserOrThrow,
@@ -101,21 +100,6 @@ export async function beforeUserRowDelete(
 	guardedDeletes.delete(userId);
 }
 
-type DeletionSession = {
-	user: { id: string; role?: string | null };
-} | null;
-
-/** Mirrors the admin plugin's `user: ["delete"]` check (default roles). */
-function canRemoveUsers(role: string | null | undefined): boolean {
-	return (role || "user").split(",").some((name) => {
-		const key = name.trim();
-		if (!Object.hasOwn(defaultRoles, key)) return false;
-		return defaultRoles[key as keyof typeof defaultRoles].authorize({
-			user: ["delete"],
-		}).success;
-	});
-}
-
 /**
  * `hooks.before`: runs before the endpoint deletes anything.
  * - `/delete-user`, `/delete-user/callback`: refuses a sole owner early
@@ -123,13 +107,17 @@ function canRemoveUsers(role: string | null | undefined): boolean {
  *   cancelled in `deleteUser.beforeDelete`, once Better Auth checked the
  *   password, token or fresh session — never for a request it refuses.
  * - `/admin/remove-user`: Better Auth has no `beforeDelete` there and
- *   deletes the sessions first, so the full guard runs here — only for a
- *   caller the admin plugin will let delete someone else.
+ *   deletes the sessions first, so the full guard runs here — only once
+ *   `canRemoveUsers` (the admin plugin's own permission check, with the
+ *   options Better Auth runs it with) has allowed the caller. Nothing runs
+ *   for a caller the plugin will refuse.
  */
 export async function assertUserDeletionRequest(input: {
 	path: string | undefined;
 	body: unknown;
-	getSession: () => Promise<DeletionSession>;
+	getSession: () => Promise<{ user: { id: string } } | null>;
+	/** The admin plugin's `user: ["delete"]` answer for this caller. */
+	canRemoveUsers: (callerId: string) => Promise<boolean>;
 }): Promise<void> {
 	if (input.path === "/delete-user" || input.path === "/delete-user/callback") {
 		const session = await input.getSession();
@@ -141,8 +129,8 @@ export async function assertUserDeletionRequest(input: {
 	if (typeof targetId !== "string" || !targetId) return;
 	const session = await input.getSession();
 	// The endpoint refuses these itself — nothing may run for them.
-	if (!session || !canRemoveUsers(session.user.role)) return;
-	if (session.user.id === targetId) return;
+	if (!session || session.user.id === targetId) return;
+	if (!(await input.canRemoveUsers(session.user.id))) return;
 	await beforeUserDelete(targetId);
 }
 

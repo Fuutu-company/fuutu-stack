@@ -13,7 +13,7 @@
  * - email-verification-session: a sign-up `/verify-email` link counts only in the same user's session (off with `authConfig.signup.requireEmailVerification`).
  * - delete-user-reauth: `/delete-user` needs the password, or a fresh session without one.
  * - impersonation-session: ends an impersonation past `authConfig.admin.impersonationMinutes` or after the admin lost access.
- * - account-deletion: `/delete-user(/callback)` refuses sole owners; `/admin/remove-user` refuses sole owners and cancels subscriptions (a failed cancel aborts) — before Better Auth deletes sessions or credentials.
+ * - account-deletion: `/delete-user(/callback)` refuses sole owners; `/admin/remove-user` refuses sole owners and cancels subscriptions (a failed cancel aborts) — only for a caller the admin plugin itself allows (`adminPlugin`, `adminPluginOptions`) — before Better Auth deletes sessions or credentials.
  * - mcp-oauth-guards (MCP OAuth on): `/oauth2/register` size caps; `/oauth2/authorize` never redirects to an unverified client without interaction.
  * - mcp-oauth-revocation (MCP OAuth on): `/oauth2/delete-consent` revokes the consent's tokens.
  *
@@ -47,10 +47,12 @@ import { revokeApiKeysForUser, revokeOAuthTokensForUser } from "@fuutu/db";
 import type { BetterAuthOptions } from "better-auth";
 import {
 	createAuthMiddleware,
+	getAuthoritativeSessionFromCtx,
 	getOAuthState,
 	getSessionFromCtx,
 } from "better-auth/api";
 import type { OrganizationOptions } from "better-auth/plugins";
+import { adminPlugin } from "../admin-plugin";
 import { authConfig } from "../config";
 import {
 	assertUserDeletionRequest,
@@ -186,7 +188,23 @@ export const securityHooks = {
 		await assertUserDeletionRequest({
 			path: ctx.path,
 			body: ctx.body,
-			getSession: () => getSessionFromCtx(ctx),
+			// The session `/admin/remove-user` itself authorises with — past
+			// the cookie cache, so a demoted admin's cached role cannot pass.
+			getSession: () => getAuthoritativeSessionFromCtx(ctx),
+			// The admin plugin's own permission check (`/admin/has-permission`,
+			// same instance and options as `removeUser`); it reads the
+			// caller's role from the user row, as the session above did.
+			canRemoveUsers: async (callerId) => {
+				const result = await adminPlugin.endpoints.userHasPermission({
+					body: {
+						userId: callerId,
+						permissions: { user: ["delete"] },
+					},
+					// A copy: the endpoint resets `context.session`.
+					context: { ...ctx.context, session: null },
+				});
+				return result.success === true;
+			},
 		});
 		if (!mcpOAuth.active) return;
 

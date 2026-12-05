@@ -12,7 +12,6 @@ import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
-	admin,
 	jwt,
 	lastLoginMethod,
 	magicLink,
@@ -22,6 +21,7 @@ import {
 	twoFactor,
 	username,
 } from "better-auth/plugins";
+import { adminPlugin } from "./admin-plugin";
 import { authConfig } from "./config";
 import { beforeOrganizationDelete } from "./hooks/account-deletion";
 import {
@@ -100,12 +100,6 @@ const socialCredentials = getSocialCredentials();
 
 /** Lifetime of MCP OAuth access tokens (JWT, not revocable). */
 const MCP_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-
-const adminPlugin = admin({
-	defaultBanReason: authConfig.admin.defaultBanReason,
-	bannedUserMessage: authConfig.admin.bannedUserMessage,
-	impersonationSessionDuration: authConfig.admin.impersonationMinutes * 60,
-});
 
 /** HTTP paths of every admin-plugin endpoint (closed via `disabledPaths`). */
 const adminEndpointPaths = Object.values(adminPlugin.endpoints).map(
