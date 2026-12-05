@@ -8,7 +8,7 @@ import {
 	finishOnboardingWithoutOrg,
 	markDocument,
 } from "./fresh-user";
-import { enCopy, orgSettingsCopy } from "./kit-catalog";
+import { enCopy, messagePattern, orgSettingsCopy } from "./kit-catalog";
 import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
 
@@ -194,6 +194,90 @@ test.describe("organization settings — invite & members", () => {
 		await expect(row).toBeVisible();
 
 		await cancelInvitation(page, inviteEmail);
+		// Regression (QA N5): the row vanished without a confirmation.
+		await expect(
+			page.locator("[data-sonner-toast]", {
+				hasText: orgSettingsCopy("inviteCancelled", { email: inviteEmail }),
+			}),
+		).toBeVisible();
+	});
+
+	// Regression (QA N5): the member's row vanished without a confirmation.
+	test("removing a member after confirming says so in a toast", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		test.skip(
+			config.features.organizationsMode !== "on",
+			"Needs optional organizations: the owner skips the org step",
+		);
+		const origin = new URL(baseURL ?? "").origin;
+		const headers = { origin };
+		const owner = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		const memberContext = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		try {
+			await finishOnboardingWithoutOrg(owner.page);
+			const slug = `e2e-remove-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const created = await owner.context.request.post("/api/organizations", {
+				data: { name: slug, slug },
+				headers,
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			const orgId = ((await created.json()) as { id: string }).id;
+			const invited = await owner.context.request.post(
+				`/api/organizations/${orgId}/members/invite`,
+				{ data: { email: "member@fuutu.local", role: "member" }, headers },
+			);
+			expect(invited.ok(), await invited.text()).toBe(true);
+			const invitationId = ((await invited.json()) as { id: string }).id;
+			const signIn = await memberContext.request.post(
+				"/api/auth/sign-in/email",
+				{
+					data: { email: "member@fuutu.local", password: "DevPassword!2345" },
+					headers,
+				},
+			);
+			expect(signIn.ok()).toBe(true);
+			const accepted = await memberContext.request.post(
+				"/api/auth/organization/accept-invitation",
+				{ data: { invitationId }, headers },
+			);
+			expect(accepted.ok(), await accepted.text()).toBe(true);
+
+			const page = owner.page;
+			await page.goto(`/organizations/${slug}/settings/members`);
+			const memberRow = page
+				.getByRole("main")
+				.getByRole("listitem")
+				.filter({ hasText: "member@fuutu.local" });
+			await memberRow
+				.getByRole("button", { name: orgSettingsCopy("removeMember") })
+				.click();
+			await page
+				.getByRole("dialog")
+				.getByRole("button", { name: orgSettingsCopy("removeMemberConfirm") })
+				.click();
+			await expect(memberRow).toHaveCount(0, { timeout: 10_000 });
+			await expect(
+				page.locator("[data-sonner-toast]", {
+					hasText: messagePattern(
+						"saas/organizations.json",
+						"organizations.settings.memberRemoved",
+					),
+				}),
+			).toBeVisible();
+		} finally {
+			await memberContext.close();
+			await owner.cleanup();
+		}
 	});
 
 	// Regression (QA B04): one click removed a member, no question asked.

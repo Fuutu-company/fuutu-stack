@@ -195,7 +195,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function removeMember(memberId: string) {
+	async function removeMember(memberId: string, name: string) {
 		if (!org) return;
 		setBusy(memberId);
 		setActionError(null);
@@ -204,6 +204,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				organizationId: org.id,
 				memberIdOrEmail: memberId,
 			});
+			toast.success(t("organizations.settings.memberRemoved", { name }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -236,13 +237,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function cancelInvite(id: string) {
+	async function cancelInvite(id: string, email: string) {
 		setBusy(id);
 		setActionError(null);
 		try {
 			await orpc.organizations.invitations.revoke.call({
 				invitationId: id,
 			});
+			toast.success(t("organizations.settings.inviteCancelled", { email }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -255,8 +257,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 
 	function confirmPending() {
 		if (!confirm) return;
-		if (confirm.kind === "removeMember") void removeMember(confirm.memberId);
-		else void cancelInvite(confirm.invitationId);
+		if (confirm.kind === "removeMember") {
+			void removeMember(confirm.memberId, confirm.name);
+		} else void cancelInvite(confirm.invitationId, confirm.email);
 		setConfirmOpen(false);
 	}
 
