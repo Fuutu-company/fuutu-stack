@@ -34,10 +34,8 @@ vi.mock("@fuutu/auth", () => ({
 	},
 }));
 
-const {
-	getCreditEventsForMeter,
-	getCreditEventsForOrganization,
-} = await import("@fuutu/db");
+const { getCreditEventsForMeter, getCreditEventsForOrganization } =
+	await import("@fuutu/db");
 const { getCreditBalanceSummary } = await import("@fuutu/credits");
 const { auth } = await import("@fuutu/auth");
 
