@@ -40,6 +40,10 @@ import {
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
 import {
+	managesOrgCredits,
+	seesOrgCreditPool,
+} from "../../credits/pool-visibility";
+import {
 	type ActivityDay,
 	type ActivityEvent,
 	activityWindowStart,
@@ -127,8 +131,7 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canCredits =
 			paymentsConfig.creditsEnabled && can(PERMISSIONS.CREDIT.VIEW);
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
-		const seeAllCredits =
-			can(PERMISSIONS.CREDIT.UPDATE) || can(PERMISSIONS.ORG_SETTINGS.CREDITS);
+		const seeAllCredits = managesOrgCredits(can);
 		const seeAllApiKeys =
 			can(PERMISSIONS.API_KEY.DELETE) || can(PERMISSIONS.ORG_SETTINGS.API_KEYS);
 		const canWebhooks =
@@ -244,23 +247,25 @@ export const dashboardOverviewProcedure = authProcedure({
 						renewsAt: subscription?.currentPeriodEnd?.toISOString() ?? null,
 					}
 				: null,
-			credits: canCredits
-				? {
-						meterKey: AI_METER,
-						remaining: aiBalance?.total ?? 0,
-						granted:
-							(aiBalance?.recurring.granted ?? 0) +
-							(aiBalance?.topups.total ?? 0),
-						// `{ perSeat }` grants resolve to the org's seats.
-						included: creditGrantValue(
-							CREDITS[planId]?.[AI_METER] ?? 0,
-							seatsOfSource(
-								{ planId, quantity: subscription?.quantity },
-								org ? userCount : null,
+			// In an org, the pool only for those who may see it.
+			credits:
+				canCredits && (!org || seesOrgCreditPool(can))
+					? {
+							meterKey: AI_METER,
+							remaining: aiBalance?.total ?? 0,
+							granted:
+								(aiBalance?.recurring.granted ?? 0) +
+								(aiBalance?.topups.total ?? 0),
+							// `{ perSeat }` grants resolve to the org's seats.
+							included: creditGrantValue(
+								CREDITS[planId]?.[AI_METER] ?? 0,
+								seatsOfSource(
+									{ planId, quantity: subscription?.quantity },
+									org ? userCount : null,
+								),
 							),
-						),
-					}
-				: null,
+						}
+					: null,
 			api:
 				apiKeyCount === null
 					? null

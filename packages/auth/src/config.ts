@@ -77,10 +77,6 @@ export const authConfig = {
 		// (`authClient.admin.*`) again — they bypass the audited `admin.*`
 		// oRPC procedures (reason, audit row, peer and impersonation guards).
 		exposeAuthEndpoints: false as boolean,
-		// `true` opens the members section of the org settings to every
-		// member, read-only (a team directory). Default: owners and admins
-		// only (`PERMISSIONS.ORG_SETTINGS.MEMBERS`).
-		memberDirectory: false as boolean,
 	},
 	features: {
 		emailPassword: true,
