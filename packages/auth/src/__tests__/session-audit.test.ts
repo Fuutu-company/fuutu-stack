@@ -11,6 +11,7 @@ import {
 import { runWithAuditContext } from "@fuutu/logs/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	eraseAccountFromAuditLog,
 	logAccountDeleted,
 	logApiKeysRevoked,
 	logSessionCreated,
@@ -19,7 +20,10 @@ import {
 	recordAuthRequest,
 } from "../hooks/audit";
 
-const db = vi.hoisted(() => ({ getOrganizationById: vi.fn() }));
+const db = vi.hoisted(() => ({
+	getOrganizationById: vi.fn(),
+	eraseAuditPersonalData: vi.fn(),
+}));
 vi.mock("@fuutu/db", () => db);
 
 let written: AuditEvent[];
@@ -124,6 +128,30 @@ describe("logApiKeysRevoked", () => {
 			reason: "mailbox_proof",
 		});
 		expect(await events()).toEqual([]);
+	});
+});
+
+/**
+ * Regression (security review #2): an invitee's email stored in org rows
+ * stayed after the person deleted their account.
+ */
+describe("eraseAccountFromAuditLog", () => {
+	it("erases the account's email and id after writing queued rows", async () => {
+		db.eraseAuditPersonalData.mockResolvedValueOnce({ rows: 2 });
+		await eraseAccountFromAuditLog({ id: "u1", email: "bob@example.com" });
+		expect(db.eraseAuditPersonalData).toHaveBeenCalledWith({
+			email: "bob@example.com",
+			userId: "u1",
+		});
+	});
+
+	it("never fails the account deletion", async () => {
+		const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+		db.eraseAuditPersonalData.mockRejectedValueOnce(new Error("db down"));
+		await expect(
+			eraseAccountFromAuditLog({ id: "u1", email: "bob@example.com" }),
+		).resolves.toBeUndefined();
+		spy.mockRestore();
 	});
 });
 

@@ -17,6 +17,8 @@ export type AdminAuditEntry = {
 	changedFields?: string[];
 	/** How an action ended when it has more than one way to, e.g. `signed_out`. */
 	outcome?: string;
+	/** Rows an action changed (an audit erasure) — a count, never the values. */
+	rows?: number;
 	/** Before/after of the fields the catalog allows for `admin.*` (role, name). */
 	changes?: Record<string, AuditChange>;
 	/** What the log shows for an organization target (its name). */

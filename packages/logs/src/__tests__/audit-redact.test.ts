@@ -3,7 +3,9 @@ import {
 	applyIdentityMode,
 	auditHashSecretProblem,
 	hashAuditIdentifier,
+	isSensitiveAuditKey,
 	redactMetadata,
+	scrubAuditMetadata,
 } from "../audit-redact";
 
 const limits = { maxStringLength: 10, maxMetadataBytes: 200 };
@@ -170,6 +172,78 @@ describe("applyIdentityMode — catalog personal fields", () => {
 	});
 });
 
+describe("isSensitiveAuditKey", () => {
+	it.each([
+		"password",
+		"newPassword",
+		"passwd",
+		"pwd",
+		"clientSecret",
+		"accessToken",
+		"refresh_token",
+		"apiKey",
+		"api-key",
+		"accessKey",
+		"signingKey",
+		"privateKey",
+		"webhookKey",
+		"key",
+		"authorization",
+		"auth",
+		"authHeader",
+		"bearer",
+		"signature",
+		"otp",
+		"otpCode",
+		"jwt",
+		"idJwt",
+		"passwordHash",
+		"hash",
+		"cookie",
+		"sessionId",
+		"credential",
+	])("drops %s", (key) => {
+		expect(isSensitiveAuditKey(key)).toBe(true);
+	});
+
+	it.each([
+		"identifierHash",
+		"impersonatedBy",
+		"displayPrefix",
+		"prefix",
+		"inputKeys",
+		"footprint",
+		"role",
+		"planId",
+		"host",
+		"name",
+		"author",
+	])("keeps %s", (key) => {
+		expect(isSensitiveAuditKey(key)).toBe(false);
+	});
+
+	/**
+	 * Regression (security review #4): schemaless events (`custom.*`,
+	 * `system.*`) and nested json let `otp`, `signature`, `jwt` or
+	 * `*Key` fields through.
+	 */
+	it("drops the wider set top-level and nested on schemaless events", () => {
+		const { metadata } = redactMetadata(
+			{
+				details: {
+					otp: "123456",
+					signingKey: "k",
+					ok: "yes",
+					nested: { jwt: "eyJ", signature: "s", fine: "f" },
+				},
+			},
+			{},
+			{ maxStringLength: 64, maxMetadataBytes: 4096 },
+		);
+		expect(metadata).toEqual({ ok: "yes", nested: { fine: "f" } });
+	});
+});
+
 describe("hashAuditIdentifier", () => {
 	it("is stable, keyed and not the input", async () => {
 		const a = await hashAuditIdentifier("user-1");
@@ -333,5 +407,44 @@ describe("applyIdentityMode", () => {
 			targetType: "user",
 		});
 		expect(out.metadata).toEqual({ role: "member" });
+	});
+});
+
+describe("scrubAuditMetadata", () => {
+	it("removes the email from label, details, lists, nested values and changes", () => {
+		const { metadata, changed } = scrubAuditMetadata(
+			{
+				role: "member",
+				targetLabel: "Bob@Example.com",
+				recipients: ["bob@example.com", "eve@example.com"],
+				nested: { to: " BOB@example.com " },
+				changes: {
+					email: { from: "bob@example.com", to: "new@example.com" },
+					role: { from: "member", to: "admin" },
+				},
+			},
+			{ email: "bob@example.com" },
+		);
+		expect(changed).toBe(true);
+		expect(metadata).toEqual({
+			role: "member",
+			recipients: ["eve@example.com"],
+			nested: {},
+			changes: { role: { from: "member", to: "admin" } },
+		});
+	});
+
+	it("removes values equal to the account id, never substrings", () => {
+		const { metadata } = scrubAuditMetadata(
+			{ targetUserId: "u1", reason: "u1 asked", other: "u10" },
+			{ userId: "u1" },
+		);
+		expect(metadata).toEqual({ reason: "u1 asked", other: "u10" });
+	});
+
+	it("leaves a row without the subject untouched", () => {
+		const input = { role: "admin", targetLabel: "eve@example.com" };
+		const result = scrubAuditMetadata(input, { email: "bob@example.com" });
+		expect(result).toEqual({ metadata: input, changed: false });
 	});
 });

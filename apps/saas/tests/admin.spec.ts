@@ -459,7 +459,7 @@ test.describe("admin audit logs", () => {
 		// The event cell shows the sentence and the id below it.
 		await expect(
 			page
-				.getByRole("cell", { name: /created the organization .* org\.created/ })
+				.getByRole("cell", { name: /created the organization.* org\.created/ })
 				.first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(

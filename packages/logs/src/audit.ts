@@ -1,4 +1,4 @@
-import { SENSITIVE_METADATA_KEY } from "./audit-redact";
+import { isSensitiveAuditKey } from "./audit-redact";
 import { logsConfig } from "./config";
 import type { AuditEvent, AuditSink } from "./types";
 
@@ -9,9 +9,7 @@ function safeMetadata(
 	metadata: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
 	return Object.fromEntries(
-		Object.entries(metadata ?? {}).filter(
-			([key]) => !SENSITIVE_METADATA_KEY.test(key),
-		),
+		Object.entries(metadata ?? {}).filter(([key]) => !isSensitiveAuditKey(key)),
 	);
 }
 

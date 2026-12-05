@@ -49,6 +49,7 @@ vi.mock("@fuutu/db", () => ({
 	revokeOAuthTokensForUser: vi.fn(),
 	listFilteredAuditLogs: vi.fn(),
 	countFilteredAuditLogs: vi.fn(),
+	eraseAuditPersonalData: vi.fn(),
 }));
 
 const audit = vi.hoisted(() => {
@@ -1648,5 +1649,43 @@ describe("Set-Cookie on the wire (ResponseHeadersPlugin)", () => {
 		);
 		expect(response?.status).toBe(200);
 		expect(response?.headers.getSetCookie()).toHaveLength(2);
+	});
+});
+
+/**
+ * Regression (security review #2): no way for support to honour an
+ * erasure request for an email stored in audit rows.
+ */
+describe("admin.auditLogs.erase", () => {
+	it("erases the email and audits the request without the erased value", async () => {
+		vi.mocked(db.eraseAuditPersonalData).mockResolvedValue({ rows: 3 });
+		const result = await call(
+			adminRouter.auditLogs.erase,
+			{ email: "bob@example.com", reason: REASON },
+			{ context: adminContext() },
+		);
+		expect(result).toEqual({ rows: 3 });
+		expect(db.eraseAuditPersonalData).toHaveBeenCalledWith({
+			email: "bob@example.com",
+			userId: undefined,
+		});
+		expect(lastAudit()).toMatchObject({
+			action: "admin.audit.erase",
+			userId: ADMIN_ID,
+			organizationId: null,
+			details: { reason: REASON, rows: 3 },
+		});
+		expect(JSON.stringify(lastAudit())).not.toContain("bob@example.com");
+	});
+
+	it("needs an email or a user id", async () => {
+		await expect(
+			call(
+				adminRouter.auditLogs.erase,
+				{ reason: REASON },
+				{ context: adminContext() },
+			),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(db.eraseAuditPersonalData).not.toHaveBeenCalled();
 	});
 });

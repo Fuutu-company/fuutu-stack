@@ -39,7 +39,9 @@ import type { AuditEventDefinition } from "./audit-catalog";
  *
  * The log views show the label `audit.events.<id>` and, when present, the
  * sentence `audit.sentences.<id>` (ICU; `{actor}`, `{target}` and every
- * detail field as parameters).
+ * detail field as parameters; `actor`, `target`, `changes` and `targetLabel`
+ * are reserved). Add `audit.sentencesShort.<id>` ("{actor} sent an invoice")
+ * for rows that lack a value the sentence names.
  *
  * Your API mutations are audited without an entry here (`api.<procedure>`);
  * add one when you want your own id, a target or details.

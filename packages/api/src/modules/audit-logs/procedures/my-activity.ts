@@ -29,8 +29,17 @@ export const listMySecurityActivityProcedure = protectedProcedure
 		});
 		return {
 			// The user's own requests — their IP and device are theirs to see.
+			// Only the user's own account is named — never another account
+			// a row points at.
 			items: page.items.map((row) =>
-				toAuditLogView(row, { showIp: true, showUserAgent: true }),
+				toAuditLogView(
+					{
+						...row,
+						targetUser:
+							row.targetUser?.id === context.user.id ? row.targetUser : null,
+					},
+					{ showIp: true, showUserAgent: true },
+				),
 			),
 			nextCursor: page.nextCursor,
 		};

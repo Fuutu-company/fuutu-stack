@@ -106,6 +106,9 @@ describe("organizations.auditLogs.list", () => {
 		expect(query).toMatchObject({
 			organizationId: "org-1",
 			categories: ["members"],
+			// Regression (security review #5): a system-scope row naming the
+			// organization stayed visible in its log.
+			scopes: ["org", null],
 			withoutImpersonation: true,
 			take: 25,
 		});
@@ -203,6 +206,84 @@ describe("organizations.auditLogs IP visibility", () => {
 			{ context },
 		);
 		expect(result.csv).not.toContain("203.0.113.4");
+	});
+});
+
+/**
+ * Regression (security review #1): user-target labels were resolved over
+ * all accounts — org admins saw the current name and email of people who
+ * had left, and a mapper could turn any user id into a lookup.
+ */
+describe("organizations.auditLogs user-target labels", () => {
+	const anna = { id: "anna", email: "anna@example.com", name: "Anna" };
+	const gone = { id: "gone", email: "gone@example.com", name: "Gone" };
+
+	it("names current members only; anyone else is a former member", async () => {
+		vi.mocked(listAuditLogsPage).mockResolvedValue({
+			items: [
+				row({ id: "r1", targetId: "anna", targetUser: anna }),
+				row({ id: "r2", targetId: "gone", targetUser: gone }),
+				row({
+					id: "r3",
+					targetId: "gone",
+					targetUser: null,
+					metadata: { targetLabel: "smuggled@example.com" },
+				}),
+			] as never,
+			nextCursor: null,
+		});
+		vi.mocked(listOrganizationMemberUserIds).mockResolvedValue(
+			new Set(["user-1", "anna"]),
+		);
+		const result = await call(
+			listOrgAuditLogsProcedure,
+			{ organizationId: "org-1" },
+			{ context },
+		);
+		const [r1, r2, r3] = result.items;
+		expect(r1?.target).toEqual({ type: "user", id: "anna", label: "Anna" });
+		expect(r1?.targetEmail).toBe("anna@example.com");
+		expect(r2?.target).toEqual({
+			type: "user",
+			id: "gone",
+			label: null,
+			former: true,
+		});
+		expect(r2?.targetEmail).toBeNull();
+		// A stored label never names a user target.
+		expect(r3?.target?.label).toBeNull();
+		expect(JSON.stringify(result)).not.toContain("gone@example.com");
+		expect(JSON.stringify(result)).not.toContain("smuggled@example.com");
+	});
+
+	it("keeps former members' names out of the CSV export", async () => {
+		vi.mocked(listAuditLogsPage).mockResolvedValue({
+			items: [row({ targetId: "gone", targetUser: gone })] as never,
+			nextCursor: null,
+		});
+		vi.mocked(listOrganizationMemberUserIds).mockResolvedValue(new Set());
+		const result = await call(
+			exportOrgAuditLogsProcedure,
+			{ organizationId: "org-1" },
+			{ context },
+		);
+		expect(result.csv).not.toContain("gone@example.com");
+		expect(result.csv).not.toContain('"Gone"');
+	});
+
+	it("names only the user's own account in their activity", async () => {
+		vi.mocked(listAuditLogsPage).mockResolvedValue({
+			items: [
+				row({
+					targetId: "user-1",
+					targetUser: { id: "user-1", email: "me@example.com", name: "Me" },
+				}),
+				row({ targetId: "anna", targetUser: anna }),
+			] as never,
+			nextCursor: null,
+		});
+		const result = await call(listMySecurityActivityProcedure, {}, { context });
+		expect(result.items.map((i) => i.target?.label)).toEqual(["Me", null]);
 	});
 });
 

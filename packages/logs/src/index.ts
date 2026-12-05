@@ -72,14 +72,25 @@ export {
 	orgAuditRetentionDays,
 	orgAuditVisibleDays,
 } from "./audit-config";
-export type { AuditChange, AuditPayload } from "./audit-redact";
+export type {
+	AuditChange,
+	AuditErasureSubject,
+	AuditPayload,
+} from "./audit-redact";
 export {
 	applyIdentityMode,
 	auditHashSecretProblem,
 	hashAuditIdentifier,
+	isSensitiveAuditKey,
 	personalFieldsOf,
 	redactMetadata,
+	scrubAuditMetadata,
 } from "./audit-redact";
+export {
+	auditSentenceValues,
+	icuMessageParams,
+	missingSentenceParams,
+} from "./audit-sentence";
 export type {
 	AuditContextProvider,
 	AuditRecordInput,

@@ -1,4 +1,9 @@
-import { allAuditEvents, auditEventIdVariants } from "@fuutu/logs";
+import {
+	type AuditErasureSubject,
+	allAuditEvents,
+	auditEventIdVariants,
+	scrubAuditMetadata,
+} from "@fuutu/logs";
 import { db, type JsonValue } from "../client";
 import type { Prisma } from "../generated/client";
 
@@ -575,3 +580,63 @@ export const listAuditLogsPage = async (
 		nextCursor: rows.length > take && last ? encodeAuditCursor(last) : null,
 	};
 };
+
+/** `%`, `_` and `\\` as literals in a LIKE pattern. */
+const likeLiteral = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+const ERASE_BATCH = 500;
+
+/**
+ * Erasure of one person's personal data from the audit log: every row
+ * whose stored label, details or changes hold their email
+ * (case-insensitive) or account id loses those values
+ * (`scrubAuditMetadata`); what happened, when, and the ids stay. Runs on
+ * account deletion and for an erasure request (`admin.auditLogs.erase`).
+ * Returns the number of rows changed.
+ */
+export async function eraseAuditPersonalData(
+	subject: AuditErasureSubject,
+): Promise<{ rows: number }> {
+	const email = subject.email?.trim() || null;
+	const userId = subject.userId?.trim() || null;
+	if (!email && !userId) return { rows: 0 };
+	const emailPattern = email ? `%${likeLiteral(email)}%` : null;
+	const idPattern = userId ? `%${likeLiteral(userId)}%` : null;
+	let rows = 0;
+	let after = "";
+	for (;;) {
+		// Candidates only: a text match on the JSON; the exact check is
+		// `scrubAuditMetadata` (whole values, not substrings).
+		const batch = await db.$queryRaw<{ id: string; metadata: unknown }[]>`
+			SELECT id, metadata FROM app.audit_log
+			WHERE metadata IS NOT NULL AND id > ${after}
+			AND (
+				(${emailPattern}::text IS NOT NULL AND metadata::text ILIKE ${emailPattern})
+				OR (${idPattern}::text IS NOT NULL AND metadata::text LIKE ${idPattern})
+			)
+			ORDER BY id
+			LIMIT ${ERASE_BATCH}`;
+		if (batch.length === 0) break;
+		const updates = batch.flatMap((row) => {
+			const result = scrubAuditMetadata(row.metadata, { email, userId });
+			return result.changed
+				? [
+						db.auditLog.update({
+							where: { id: row.id },
+							data: {
+								metadata: (result.metadata ??
+									undefined) as Prisma.InputJsonValue,
+							},
+						}),
+					]
+				: [];
+		});
+		if (updates.length > 0) {
+			await db.$transaction(updates);
+			rows += updates.length;
+		}
+		after = batch[batch.length - 1]?.id ?? after;
+		if (batch.length < ERASE_BATCH) break;
+	}
+	return { rows };
+}

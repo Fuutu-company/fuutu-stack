@@ -5,6 +5,7 @@ import {
 	createAuditLogs,
 	deleteAuditLogsBefore,
 	deleteExpiredAuditLogs,
+	eraseAuditPersonalData,
 	listAuditLogsPage,
 } from "../../prisma/queries/audit-log";
 
@@ -16,7 +17,58 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 	const DAY = 24 * 60 * 60 * 1000;
 
 	afterAll(async () => {
-		await db.auditLog.deleteMany({ where: { organizationId: orgId } });
+		await db.auditLog.deleteMany({
+			where: { organizationId: { in: [orgId, `${orgId}_erase`] } },
+		});
+	});
+
+	/**
+	 * Regression (security review #2): an invitee's email stored in org
+	 * rows had no erasure path.
+	 */
+	it("erases one person's email and id from labels, details and changes", async () => {
+		const eraseOrgId = `${orgId}_erase`;
+		const email = `Erase.${runId}@Example.com`;
+		const userId = `it_user_${runId}`;
+		await createAuditLogs([
+			{
+				eventId: "org.invitation.created",
+				organizationId: eraseOrgId,
+				targetType: "invitation",
+				targetId: "inv_1",
+				metadata: { role: "admin", targetLabel: email.toLowerCase() },
+			},
+			{
+				eventId: "admin.user.update",
+				organizationId: eraseOrgId,
+				metadata: {
+					targetUserId: userId,
+					reason: "ticket",
+					changes: { email: { from: email, to: "new@example.com" } },
+				},
+			},
+			{
+				eventId: "org.invitation.created",
+				organizationId: eraseOrgId,
+				metadata: { role: "member", targetLabel: `x${email}` },
+			},
+		]);
+		const { rows } = await eraseAuditPersonalData({ email, userId });
+		expect(rows).toBe(2);
+		const stored = await db.auditLog.findMany({
+			where: { organizationId: eraseOrgId, eventId: { not: "org.updated" } },
+			orderBy: { createdAt: "asc" },
+			select: { metadata: true, targetId: true },
+		});
+		const text = JSON.stringify(stored);
+		expect(text).not.toContain(email.toLowerCase());
+		expect(text).not.toContain(userId);
+		expect(stored.map((row) => row.metadata)).toContainEqual({ role: "admin" });
+		expect(stored.map((row) => row.metadata)).toContainEqual({
+			reason: "ticket",
+		});
+		// A different address that only contains it is untouched.
+		expect(text).toContain(`x${email}`);
 	});
 
 	it("pages newest-first by cursor without gaps or repeats, ties included", async () => {

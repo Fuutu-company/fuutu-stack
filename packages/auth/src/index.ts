@@ -28,6 +28,7 @@ import {
 	restoreActiveOrganization,
 } from "./hooks/active-organization";
 import {
+	eraseAccountFromAuditLog,
 	logAccountDeleted,
 	logSessionCreated,
 	logSignUp,
@@ -361,6 +362,7 @@ const authOptions = {
 			delete: {
 				...securityDatabaseHooks.user.delete,
 				after: async (user) => {
+					await eraseAccountFromAuditLog(user);
 					await logAccountDeleted(user.id);
 				},
 			},

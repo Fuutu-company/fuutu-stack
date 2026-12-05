@@ -1,6 +1,10 @@
 "use client";
 
-import { canonicalAuditEventId } from "@fuutu/logs";
+import {
+	auditSentenceValues,
+	canonicalAuditEventId,
+	missingSentenceParams,
+} from "@fuutu/logs";
 import { Button } from "@fuutu/ui";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -15,7 +19,13 @@ export type AuditEntryRow = {
 	outcome: string;
 	actorType: string | null;
 	user: { id: string; email: string; name: string | null } | null;
-	target: { type: string; id: string | null; label: string | null } | null;
+	target: {
+		type: string;
+		id: string | null;
+		label: string | null;
+		/** A user target who is no longer a member of the reading organization. */
+		former?: boolean;
+	} | null;
 	targetEmail?: string | null;
 	details: Record<string, unknown>;
 	changes: Record<string, Change> | null;
@@ -24,66 +34,6 @@ export type AuditEntryRow = {
 /** `audit.<group>.<event id, dots as underscores>` (legacy ids as their catalog id). */
 const eventKey = (eventId: string) =>
 	canonicalAuditEventId(eventId).replaceAll(".", "_");
-
-/**
- * Parameters every kit sentence may name — always set, so an older row
- * without a field still renders (`unknown`) instead of failing to format.
- */
-const TEXT_PARAMS = [
-	"role",
-	"roleFrom",
-	"roleTo",
-	"planId",
-	"planIdFrom",
-	"planIdTo",
-	"interval",
-	"kind",
-	"host",
-	"tool",
-	"all",
-	"atPeriodEnd",
-] as const;
-const NUMBER_PARAMS = ["rows", "count"] as const;
-
-const asText = (value: unknown): string | null =>
-	typeof value === "string"
-		? value
-		: typeof value === "number" || typeof value === "boolean"
-			? String(value)
-			: null;
-
-/** ICU values of a row's sentence: actor, target, details and changes. */
-function sentenceValues(
-	row: AuditEntryRow,
-	actor: string,
-	unknown: string,
-): Record<string, string | number> {
-	const values: Record<string, string | number> = { actor };
-	for (const key of TEXT_PARAMS) values[key] = unknown;
-	for (const key of NUMBER_PARAMS) values[key] = 0;
-	for (const [key, value] of Object.entries(row.details)) {
-		if (typeof value === "number") values[key] = value;
-		else {
-			const text = Array.isArray(value)
-				? value.map(asText).filter(Boolean).join(", ")
-				: asText(value);
-			if (text) values[key] = text;
-		}
-	}
-	// Rows before `changes` stored a role change as fromRole/toRole.
-	const legacyFrom = asText(row.details.fromRole);
-	const legacyTo = asText(row.details.toRole);
-	if (legacyFrom) values.roleFrom = legacyFrom;
-	if (legacyTo) values.roleTo = legacyTo;
-	for (const [field, change] of Object.entries(row.changes ?? {})) {
-		const from = asText(change.from);
-		const to = asText(change.to);
-		if (from) values[`${field}From`] = from;
-		if (to) values[`${field}To`] = to;
-	}
-	values.target = row.target?.label ?? unknown;
-	return values;
-}
 
 /** The actor as a sentence names it: the user, else the kind of actor. */
 function useActorName(row: AuditEntryRow): string {
@@ -108,14 +58,26 @@ export function AuditEntry({ row }: { row: AuditEntryRow }) {
 	const [open, setOpen] = useState(false);
 	const panelId = useId();
 	const key = eventKey(row.eventId);
-	const sentence = t.has(`sentences.${key}`)
-		? t(`sentences.${key}`, sentenceValues(row, actor, t("view.unknownValue")))
-		: null;
+	const values = auditSentenceValues({
+		details: row.details,
+		changes: row.changes,
+		actor,
+		target:
+			row.target?.label ?? (row.target?.former ? t("view.formerMember") : null),
+	});
+	// The full sentence when the row has everything it names; else the
+	// neutral short one ("Anna sent an invitation") — never "unknown".
+	const sentenceKey = [`sentences.${key}`, `sentencesShort.${key}`]
+		.filter((id) => t.has(id))
+		.find(
+			(id) => missingSentenceParams(String(t.raw(id)), values).length === 0,
+		);
 	const label = t.has(`events.${key}`) ? t(`events.${key}`) : null;
 	const hasDetails =
 		!!row.target ||
 		Object.keys(row.details).length > 0 ||
 		Object.keys(row.changes ?? {}).length > 0;
+	const sentence = sentenceKey ? t(sentenceKey, values) : null;
 	const title = sentence ?? label;
 
 	return (

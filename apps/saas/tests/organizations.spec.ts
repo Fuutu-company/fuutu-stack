@@ -485,9 +485,7 @@ test.describe("organization audit log", () => {
 		await page.getByRole("option", { name: "Invitations" }).click();
 		// Seeded invitations, written before the catalog (legacy ids) included.
 		await expect(
-			table
-				.getByRole("cell", { name: /invited|accepted the invitation/ })
-				.first(),
+			table.getByRole("cell", { name: /invit/ }).first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(table.getByRole("cell", { name: /signed in/ })).toHaveCount(0);
 

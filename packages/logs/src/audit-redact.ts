@@ -12,12 +12,49 @@ import {
 import type { AuditConfig, AuditIdentityMode } from "./audit-config";
 import type { AuditEvent } from "./types";
 
-/** Keys that never reach a sink, whatever the event allows. */
+/** Keys that never reach a sink, whatever the event allows (substring match). */
 export const SENSITIVE_METADATA_KEY =
-	/password|secret|token|api[-_]?key|credential|session|cookie|private/i;
+	/password|passwd|secret|token|api[-_]?key|access[-_]?key|signing[-_]?key|private[-_]?key|credential|session|cookie|private|authorization|bearer|signature|jwt/i;
 
-/** Keys the kit sets itself that look sensitive but carry ids only. */
-const SAFE_KEYS = new Set(["impersonatedBy"]);
+/** Words of a key (camelCase, snake_case, kebab-case) that mark a secret. */
+const SENSITIVE_KEY_WORDS: ReadonlySet<string> = new Set([
+	"auth",
+	"pwd",
+	"otp",
+	"hash",
+	"key",
+	"pin",
+	"cvc",
+	"cvv",
+]);
+
+/** Keys the kit sets itself that look sensitive but are safe to store. */
+const SAFE_KEYS: ReadonlySet<string> = new Set([
+	"impersonatedBy",
+	// A keyed HMAC of a failed sign-in's identifier — no secret, no email.
+	"identifierHash",
+	"displayPrefix",
+]);
+
+const keyWords = (key: string) =>
+	key
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.split(/[\s_.-]+/)
+		.map((word) => word.toLowerCase())
+		.filter(Boolean);
+
+/**
+ * Whether a metadata/detail key looks like it holds a secret — dropped
+ * before any sink, at every depth and whatever the event's schema says:
+ * passwords, tokens, secrets, key material (`apiKey`, `accessKey`,
+ * `signingKey`, a name ending in `key`), auth headers, signatures, OTPs,
+ * JWTs, hashes, cookies and sessions. `SAFE_KEYS` are known-safe.
+ */
+export function isSensitiveAuditKey(key: string): boolean {
+	if (SAFE_KEYS.has(key)) return false;
+	if (SENSITIVE_METADATA_KEY.test(key)) return true;
+	return keyWords(key).some((word) => SENSITIVE_KEY_WORDS.has(word));
+}
 
 const MAX_DEPTH = 3;
 
@@ -32,9 +69,7 @@ function capValue(value: unknown, maxString: number, depth: number): unknown {
 	}
 	return Object.fromEntries(
 		Object.entries(value as Record<string, unknown>)
-			.filter(
-				([key]) => !SENSITIVE_METADATA_KEY.test(key) || SAFE_KEYS.has(key),
-			)
+			.filter(([key]) => !isSensitiveAuditKey(key))
 			.map(([key, v]) => [key, capValue(v, maxString, depth + 1)]),
 	);
 }
@@ -91,8 +126,7 @@ function coerce(
 	}
 }
 
-const isSensitiveKey = (key: string) =>
-	SENSITIVE_METADATA_KEY.test(key) && !SAFE_KEYS.has(key);
+const isSensitiveKey = isSensitiveAuditKey;
 
 /**
  * Fields of `values` the schema allows, typed and capped. Without a
@@ -399,4 +433,70 @@ export async function applyIdentityMode<T extends AuditEvent>(
 		out.metadata = Object.keys(metadata).length > 0 ? metadata : undefined;
 	}
 	return out;
+}
+
+/** What an erasure request names: a person's email and/or account id. */
+export type AuditErasureSubject = {
+	email?: string | null;
+	userId?: string | null;
+};
+
+/**
+ * A stored row's `metadata` without the subject's personal data: the
+ * target label, detail values (at any depth) and change sides equal to
+ * the email (case-insensitive) or the account id are removed. Returns the
+ * same object when nothing matched. Ids in `actorId`/`targetId` are not
+ * touched here — the row keeps what happened, not who it was.
+ */
+export function scrubAuditMetadata(
+	metadata: unknown,
+	subject: AuditErasureSubject,
+): { metadata: unknown; changed: boolean } {
+	const email = subject.email?.trim().toLowerCase() || null;
+	const userId = subject.userId || null;
+	if (!metadata || typeof metadata !== "object" || (!email && !userId)) {
+		return { metadata, changed: false };
+	}
+	let changed = false;
+	const matches = (value: unknown) =>
+		typeof value === "string" &&
+		((email !== null && value.trim().toLowerCase() === email) ||
+			(userId !== null && value === userId));
+	const scrub = (value: unknown, depth: number): unknown => {
+		if (Array.isArray(value)) {
+			const kept = value.filter((item) => !matches(item));
+			if (kept.length !== value.length) changed = true;
+			return kept.map((item) => scrub(item, depth + 1));
+		}
+		if (!value || typeof value !== "object" || depth > MAX_DEPTH + 1) {
+			return value;
+		}
+		const out: Record<string, unknown> = {};
+		for (const [key, inner] of Object.entries(value)) {
+			if (matches(inner)) {
+				changed = true;
+				continue;
+			}
+			out[key] = scrub(inner, depth + 1);
+		}
+		return out;
+	};
+	const record = { ...(metadata as Record<string, unknown>) };
+	const changes = record.changes;
+	if (changes && typeof changes === "object" && !Array.isArray(changes)) {
+		const kept: Record<string, unknown> = {};
+		for (const [field, change] of Object.entries(
+			changes as Record<string, AuditChange>,
+		)) {
+			if (matches(change?.from) || matches(change?.to)) {
+				changed = true;
+				continue;
+			}
+			kept[field] = change;
+		}
+		if (Object.keys(kept).length > 0) record.changes = kept;
+		else delete record.changes;
+	}
+	const result = scrub(record, 1);
+	return changed ? { metadata: result, changed } : { metadata, changed };
 }

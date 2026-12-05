@@ -113,7 +113,13 @@ export type AuditEventDefinition = {
 };
 
 /** Detail keys the writer reserves in the stored row's `metadata`. */
-export const AUDIT_RESERVED_DETAIL_KEYS = ["changes", "targetLabel"] as const;
+export const AUDIT_RESERVED_DETAIL_KEYS = [
+	"changes",
+	"targetLabel",
+	// Sentence parameters the log views set themselves.
+	"actor",
+	"target",
+] as const;
 
 /** Target types whose id leads to a person. */
 const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
@@ -158,6 +164,7 @@ const ADMIN_DETAILS = {
 	reason: "string",
 	changedFields: "list",
 	outcome: "string",
+	rows: "number",
 } as const satisfies AuditDetailsSchema;
 
 const ADMIN_CHANGES = {

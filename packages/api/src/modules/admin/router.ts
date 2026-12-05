@@ -3,6 +3,7 @@ import {
 	auditLogFeedProcedure,
 	exportAuditLogsProcedure,
 } from "./procedures/audit-log-feed";
+import { eraseAuditPersonalDataProcedure } from "./procedures/erase-audit-personal-data";
 import { listAuditLogsProcedure } from "./procedures/list-audit-logs";
 import { stopImpersonatingProcedure } from "./procedures/stop-impersonating";
 import { adminSystemRouter } from "./system/router";
@@ -13,6 +14,7 @@ export const adminRouter = {
 		list: listAuditLogsProcedure,
 		feed: auditLogFeedProcedure,
 		export: exportAuditLogsProcedure,
+		erase: eraseAuditPersonalDataProcedure,
 	},
 	users: adminUsersRouter,
 	organizations: adminOrganizationsRouter,

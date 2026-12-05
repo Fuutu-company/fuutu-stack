@@ -20,14 +20,17 @@
  * the invitee's email — personal data the catalog marks as such, so
  * `auditConfig.privacy.identity` pseudonymizes or removes it.
  */
-import { getOrganizationById } from "@fuutu/db";
+import { eraseAuditPersonalData, getOrganizationById } from "@fuutu/db";
 import {
 	type AuditChange,
 	type AuditEventIdInput,
 	audit,
+	createLogger,
 	getActiveAuditConfig,
 	hashAuditIdentifier,
 } from "@fuutu/logs";
+
+const log = createLogger({ scope: "auth:audit" });
 
 export type AuditableUser = {
 	id: string;
@@ -128,6 +131,28 @@ export async function logEmailChanged(userId: string): Promise<void> {
 		targetId: userId,
 		source: "auth",
 	});
+}
+
+/**
+ * Account deletion: the person's email and account id leave every audit
+ * row's label, details and changes (`eraseAuditPersonalData`) — e.g. their
+ * email as the invitee of an organization's invitation. Queued rows are
+ * written first so none escapes. Never throws: a failure is logged and the
+ * deletion goes on.
+ */
+export async function eraseAccountFromAuditLog(user: {
+	id: string;
+	email?: string | null;
+}): Promise<void> {
+	try {
+		await audit.flush();
+		await eraseAuditPersonalData({ email: user.email, userId: user.id });
+	} catch (error) {
+		log.error("audit erasure on account deletion failed", {
+			userId: user.id,
+			error: error instanceof Error ? error.message : String(error),
+		});
+	}
 }
 
 /** The account is gone — the row keeps the id only (`userId` would dangle). */

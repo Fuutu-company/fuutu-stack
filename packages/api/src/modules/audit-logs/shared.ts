@@ -56,18 +56,36 @@ export function splitAuditMetadata(metadata: unknown): {
 function auditTargetView(
 	row: Row,
 	targetLabel: string | null,
-): { type: string; id: string | null; label: string | null } | null {
+	former: boolean,
+): {
+	type: string;
+	id: string | null;
+	label: string | null;
+	/** A user target who is not a member of the reading organization (any more). */
+	former?: true;
+} | null {
 	if (!row.targetType) return null;
 	const user = row.targetUser;
+	// A user target is labelled only from the account, never from a
+	// stored label (a mapper must not put a name on someone's id).
 	return {
 		type: row.targetType,
 		id: row.targetId,
-		label: user ? (user.name ?? user.email) : targetLabel,
+		label: user
+			? (user.name ?? user.email)
+			: row.targetType === "user"
+				? null
+				: targetLabel,
+		...(former ? { former: true as const } : {}),
 	};
 }
 
 /** One row as the log views show it — IP and user agent only when allowed. */
-export function toAuditLogView(row: Row, privacy: AuditLogPrivacy) {
+export function toAuditLogView(
+	row: Row,
+	privacy: AuditLogPrivacy,
+	options: { formerTargetUser?: boolean } = {},
+) {
 	const { details, changes, targetLabel } = splitAuditMetadata(row.metadata);
 	return {
 		id: row.id,
@@ -83,7 +101,11 @@ export function toAuditLogView(row: Row, privacy: AuditLogPrivacy) {
 		organizationId: row.organizationId,
 		targetType: row.targetType,
 		targetId: row.targetId,
-		target: auditTargetView(row, targetLabel),
+		target: auditTargetView(
+			row,
+			targetLabel,
+			options.formerTargetUser ?? false,
+		),
 		/** For user targets: the email next to the name (`target.label`). */
 		targetEmail: row.targetUser?.email ?? null,
 		source: row.source,

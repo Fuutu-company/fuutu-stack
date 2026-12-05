@@ -9,6 +9,7 @@ import {
 	KIT_AUDIT_EVENTS,
 	resolveAuditEvent,
 } from "../audit-catalog";
+import { isSensitiveAuditKey } from "../audit-redact";
 
 describe("audit catalog", () => {
 	it("has unique ids", () => {
@@ -37,9 +38,7 @@ describe("audit catalog", () => {
 				.filter(
 					(key) =>
 						(AUDIT_RESERVED_DETAIL_KEYS as readonly string[]).includes(key) ||
-						/password|secret|token|api[-_]?key|credential|session|cookie|private/i.test(
-							key,
-						),
+						isSensitiveAuditKey(key),
 				)
 				.map((key) => `${event.id}: ${key}`),
 		);
