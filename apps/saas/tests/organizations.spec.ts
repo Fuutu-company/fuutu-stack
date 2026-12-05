@@ -525,6 +525,59 @@ test.describe("creating an organization", () => {
 		await expect(dialog).toBeHidden();
 	});
 
+	test("from the switcher's + lands in the new org, active and listed, without a reload", async ({
+		page,
+		request,
+		baseURL,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		const headers = { origin: new URL(baseURL ?? "").origin };
+		const slug = `switcher-org-${Date.now()}`;
+		const session = await request.get(
+			"/api/auth/get-session?disableCookieCache=true",
+		);
+		const before = (
+			(await session.json()) as {
+				session?: { activeOrganizationId?: string | null };
+			}
+		).session?.activeOrganizationId;
+		let createdId: string | null = null;
+		page.on("response", async (res) => {
+			if (res.url().includes("/api/rpc/organizations/create") && res.ok()) {
+				const body = (await res.json()) as { json?: { id?: string } };
+				createdId = body.json?.id ?? null;
+			}
+		});
+		try {
+			await page.goto("/organizations/acme/dashboard");
+			await page.locator('[data-sidebar="header"]').getByRole("button").click();
+			await page
+				.getByRole("menuitem", { name: /create organization/i })
+				.click();
+			const dialog = page.getByTestId("create-organization-dialog");
+			await dialog.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await dialog.getByRole("button", { name: /create and open/i }).click();
+
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			// Owner review 1.06: the switcher kept the old org until a reload.
+			await expectActiveOrg(page, { name: slug, slug });
+		} finally {
+			if (createdId) {
+				await request.delete(`/api/organizations/${createdId}`, { headers });
+			}
+			// The admin session is shared by later tests: give Acme back.
+			await request.post(
+				"/api/auth/organization/set-active?disableCookieCache=true",
+				{ data: { organizationId: before ?? null }, headers },
+			);
+		}
+	});
+
 	test("the dialog takes a custom URL slug", async ({
 		browser,
 		baseURL,
