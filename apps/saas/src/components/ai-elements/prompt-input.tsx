@@ -490,7 +490,11 @@ export const PromptInputButton = ({
 	);
 };
 
-export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
+// `status` is the chat's, not the Button's own pending status.
+export type PromptInputSubmitProps = Omit<
+	ComponentProps<typeof InputGroupButton>,
+	"status"
+> & {
 	status?: ChatStatus;
 	onStop?: () => void;
 	/** Translated accessible names. */
