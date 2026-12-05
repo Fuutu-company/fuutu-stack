@@ -119,8 +119,8 @@ test.describe("docs home", () => {
 test.describe("docs home on a phone", () => {
 	test.use({ viewport: { width: 375, height: 812 } });
 
-	// Below `lg` Fumadocs moves the language select out of the header row
-	// into the navbar's "Toggle Menu" panel; it must stay reachable there.
+	// Below `md` the home header moves the language select out of the bar
+	// into its "Toggle menu" panel; it must stay reachable there.
 	const OTHER = LOCALES.find((locale) => locale !== DEFAULT_LOCALE);
 	test("the language select is reachable from the navbar menu and switches", async ({
 		page,
