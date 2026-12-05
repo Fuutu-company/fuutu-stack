@@ -6,7 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug! Please fill out the information below.
+        Thanks for taking the time to report a bug!
+        **Please use the [Fuutu Community Hub](https://app.fuutustack.com/community) first** — search, vote or start a topic there. This GitHub template is the fallback.
+        Otherwise, please fill out the information below.
         If this is a security vulnerability, **do not file a public issue** — see [SECURITY.md](https://github.com/Fuutu-company/fuutu-stack/blob/main/SECURITY.md).
         Community: sign in at https://app.fuutustack.com (Support).
   - type: textarea
