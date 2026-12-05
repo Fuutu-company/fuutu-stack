@@ -48,6 +48,9 @@ catalogs:
     '@modelcontextprotocol/server':
       specifier: 2.4.0
       version: 2.4.0
+    '@openrouter/ai-sdk-provider':
+      specifier: 3.1.0
+      version: 3.1.0
     '@orpc/client':
       specifier: ^1.15.4
       version: 1.15.5
@@ -804,6 +807,9 @@ importers:
       '@fuutu/logs':
         specifier: workspace:*
         version: link:../logs
+      '@openrouter/ai-sdk-provider':
+        specifier: 'catalog:'
+        version: 3.1.0(ai@7.0.137(zod@4.6.7))(zod@4.6.7)
       ai:
         specifier: 'catalog:'
         version: 7.0.137(zod@4.6.7)
@@ -2747,6 +2753,13 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@openrouter/ai-sdk-provider@3.1.0':
+    resolution: {integrity: sha512-BQy1TA9fKrh47s9ivsO6FY5QimN7GUF0i8Qon3pkxQclEgShso0dClpcWn8OIyPLEZZPFaFKgI8TW4S/O0p0Dw==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      ai: ^7.0.0
+      zod: ^3.25.76 || ^4.1.8
 
   '@orpc/client@1.15.5':
     resolution: {integrity: sha512-0usheWO9w5HRHG20+nGB5AJlOQfea/fEmOX1KKHneBTkLpFTBSTkyJSqAN6ugJbhWm8BKVs9caimFQr8vcI0Ig==}
@@ -9441,6 +9454,11 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
+
+  '@openrouter/ai-sdk-provider@3.1.0(ai@7.0.137(zod@4.6.7))(zod@4.6.7)':
+    dependencies:
+      ai: 7.0.137(zod@4.6.7)
+      zod: 4.6.7
 
   '@orpc/client@1.15.5':
     dependencies:

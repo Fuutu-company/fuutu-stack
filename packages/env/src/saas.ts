@@ -101,6 +101,24 @@ const kitServerEnv = {
 	AI_API_KEY: z.string().optional(),
 	AI_BASE_URL: z.url().optional(),
 	AI_MODEL: z.string().optional(),
+	// Image generation for the chat's image tool — off in production until
+	// set. AI_IMAGE_API_KEY falls back to AI_API_KEY only when the image
+	// provider is the chat provider (same vendor).
+	AI_IMAGE_PROVIDER: z
+		.enum(["openrouter", "google", "mock"])
+		.optional()
+		.refine(
+			(v) =>
+				v !== "mock" ||
+				!isProduction() ||
+				process.env.FUUTU_E2E_MOCK_AI === "1",
+			{
+				message:
+					"AI_IMAGE_PROVIDER=mock is for tests and E2E servers only — set a real image provider (or leave it unset) in production",
+			},
+		),
+	AI_IMAGE_MODEL: z.string().optional(),
+	AI_IMAGE_API_KEY: z.string().optional(),
 	// Cron
 	CRON_PROVIDER: z.enum(["inline", "trigger-dev"]).optional(),
 	// Bearer secret for the /api/cron trigger endpoint (Vercel Cron,
@@ -299,6 +317,9 @@ export const env = createEnv({
 		AI_API_KEY: process.env.AI_API_KEY,
 		AI_BASE_URL: process.env.AI_BASE_URL,
 		AI_MODEL: process.env.AI_MODEL,
+		AI_IMAGE_PROVIDER: process.env.AI_IMAGE_PROVIDER,
+		AI_IMAGE_MODEL: process.env.AI_IMAGE_MODEL,
+		AI_IMAGE_API_KEY: process.env.AI_IMAGE_API_KEY,
 		CRON_PROVIDER: process.env.CRON_PROVIDER,
 		CRON_SECRET: process.env.CRON_SECRET,
 		NODE_ENV: process.env.NODE_ENV,
