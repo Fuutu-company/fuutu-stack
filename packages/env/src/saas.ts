@@ -296,6 +296,12 @@ const kitClientEnv = {
 	NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN: cookieDomainSchema,
 	NEXT_PUBLIC_UMAMI_WEBSITE_ID: z.string().optional(),
 	NEXT_PUBLIC_UMAMI_SCRIPT_URL: z.url().optional(),
+	// The prefix the marketing site reads the signed-in hint with — the app
+	// compares it with FUUTU_AUTH_COOKIE_PREFIX at boot (authConfig.signedInHint).
+	NEXT_PUBLIC_AUTH_COOKIE_PREFIX: z
+		.string()
+		.regex(/^[a-z0-9-]+$/)
+		.optional(),
 };
 
 // App vars (./app-env) join the kit groups; a key the kit already defines
@@ -328,6 +334,7 @@ export const env = createEnv({
 			process.env.NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN,
 		NEXT_PUBLIC_UMAMI_WEBSITE_ID: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID,
 		NEXT_PUBLIC_UMAMI_SCRIPT_URL: process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL,
+		NEXT_PUBLIC_AUTH_COOKIE_PREFIX: process.env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
 		DATABASE_URL: process.env.DATABASE_URL,
 		REDIS_URL: process.env.REDIS_URL,
 		BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
