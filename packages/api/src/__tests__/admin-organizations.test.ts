@@ -183,8 +183,9 @@ beforeEach(() => {
 	vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 		id: ORG_ID,
 		purchases: [],
+		creditBalances: [],
 	} as never);
-	payments.ensurePlanCredits.mockResolvedValue({});
+	payments.ensurePlanCredits.mockResolvedValue({ unlimitedMeters: [] });
 	payments.getOrgEntitlement.mockResolvedValue({
 		planId: "free",
 		hasManual: false,
@@ -507,6 +508,7 @@ describe("admin.organizations.get", () => {
 				{ id: "pur-1", priceId: "price_pro", productId: "prod_pro" },
 				{ id: "pur-2", priceId: "topup", productId: "topup" },
 			],
+			creditBalances: [],
 		} as never);
 		const detail = await call(
 			orgs.get,
@@ -543,6 +545,59 @@ describe("admin.organizations.get", () => {
 			{ context: adminContext() },
 		);
 		expect(detail.id).toBe(ORG_ID);
+	});
+
+	// QA N2: a manual Pro plan grants documents "unlimited" — the customer
+	// sees Unlimited, the admin table showed the free grant's "50 of 50".
+	// Each balance carries the merged plans' unlimited flag, as the
+	// customer's balance read does.
+	it("marks the meters the held plans grant as unlimited", async () => {
+		payments.ensurePlanCredits.mockResolvedValue({
+			unlimitedMeters: ["documents"],
+		});
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "ai_tokens", recurringGranted: 500, recurringConsumed: 0 },
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances.map((c) => [c.meterKey, c.unlimited])).toEqual(
+			[
+				["ai_tokens", false],
+				["documents", true],
+			],
+		);
+	});
+
+	it("marks no meter unlimited when the plan read fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances).toEqual([
+			{
+				meterKey: "documents",
+				recurringGranted: 50,
+				recurringConsumed: 0,
+				unlimited: false,
+			},
+		]);
 	});
 
 	it("carries the plan the organization is on — a manual Pro plan, not Free", async () => {
@@ -582,6 +637,7 @@ describe("admin.organizations.get", () => {
 						currentPeriodEnd: new Date("2026-06-30T23:59:59Z"),
 					},
 				],
+				creditBalances: [],
 			} as never);
 			const detail = await call(
 				orgs.get,
