@@ -1,5 +1,4 @@
 import { DashboardLayout } from "@app/layouts/dashboard-layout";
-import { Providers } from "@shared/providers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { PropsWithChildren } from "react";
@@ -28,9 +27,8 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 
 	return (
 		<NextIntlClientProvider locale={locale} messages={messages}>
-			<Providers>
-				<DashboardLayout>{children}</DashboardLayout>
-			</Providers>
+			{/* The root layout already mounts the client providers (one QueryClient). */}
+			<DashboardLayout>{children}</DashboardLayout>
 		</NextIntlClientProvider>
 	);
 }

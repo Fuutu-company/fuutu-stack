@@ -69,9 +69,17 @@ for (const locale of LOCALES) {
 				.first()
 				.getAttribute("content");
 			expect(ogUrl).toBeTruthy();
-			const res = await request.get(new URL(ogUrl ?? "").pathname);
+			// A direct URL: no redirect on the way (QA B22: `/en/…` → 307).
+			const { pathname } = new URL(ogUrl ?? "");
+			expect(pathname).toBe(`${prefix}/blog/${post.slug}/og`);
+			const res = await request.get(pathname, { maxRedirects: 0 });
 			expect(res.status()).toBe(200);
 			expect(res.headers()["content-type"]).toContain("image/png");
+			// Twitter shows the post's card too, not the generic site image.
+			await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+				"content",
+				ogUrl ?? "",
+			);
 		});
 	}
 

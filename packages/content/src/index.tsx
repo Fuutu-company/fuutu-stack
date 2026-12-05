@@ -55,6 +55,12 @@ export interface PostFrontmatter {
 	tags?: string[];
 	/** Optional cover image — see `PostCover`. */
 	cover?: PostCover;
+	/**
+	 * Title and description per locale, for the locales the post has a body
+	 * in. `title` / `description` above are the canonical (English) text and
+	 * the fallback — a locale without an entry shows them.
+	 */
+	translations?: Record<string, { title: string; description?: string }>;
 }
 
 export {
@@ -226,6 +232,20 @@ export function getPost(slug: string): PostEntry | undefined {
 
 export function getChangelogEntry(slug: string): ChangelogEntry | undefined {
 	return changelog.find((c) => c.slug === slug);
+}
+
+/** Title and description of a post in `locale` — requested → canonical. */
+export function getPostText(
+	entry: PostEntry,
+	locale: string,
+): { title: string; description?: string } {
+	const { translations, title, description } = entry.frontmatter;
+	const own =
+		translations && Object.hasOwn(translations, locale)
+			? translations[locale]
+			: undefined;
+	if (own) return own;
+	return description === undefined ? { title } : { title, description };
 }
 
 /** Resolve a post body component for the given locale (with fallback). */

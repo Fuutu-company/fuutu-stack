@@ -344,6 +344,9 @@ test.describe("org membership guard", () => {
 		const response = await page.goto("/organizations/no-such-org/dashboard");
 		expect(response?.status()).toBe(404);
 		await expect(page.locator("[data-sidebar='sidebar']")).toHaveCount(0);
+		// Its own title, not Next's "404: This page could not be found." (QA B25).
+		await expect(page).not.toHaveTitle(/404: This page could not be found/);
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	});
 
 	test("another org's pages answer 404 to a non-member and never name it", async ({

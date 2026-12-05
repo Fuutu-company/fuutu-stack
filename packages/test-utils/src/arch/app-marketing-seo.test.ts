@@ -199,6 +199,23 @@ describe("kit page SEO metadata (pageMetadata)", () => {
 		expect(meta.openGraph).toMatchObject({ url: "/pricing" });
 	});
 
+	it("takes the page's own share image for Open Graph and Twitter (QA B22)", () => {
+		const meta = pageMetadata({
+			...page,
+			path: "/blog/welcome",
+			ogImage: { url: "/blog/welcome/og", alt: "Welcome" },
+		});
+		expect(meta.openGraph).toMatchObject({
+			images: [
+				{ url: "/blog/welcome/og", width: 1200, height: 630, alt: "Welcome" },
+			],
+		});
+		expect(meta.twitter).toEqual({
+			card: "summary_large_image",
+			images: ["/blog/welcome/og"],
+		});
+	});
+
 	it("drops the kit share image when the app sets openGraph.images: []", async () => {
 		const merged = await withAppMetadata(
 			pageMetadata(page),

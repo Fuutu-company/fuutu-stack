@@ -12,6 +12,9 @@ export function definedFields<T extends object>(value: T): Partial<T> {
 
 const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630 };
 
+/** A page's own share image: a URL path with its locale prefix already applied. */
+export type PageOgImage = { url: string; alt?: string };
+
 /**
  * The kit's SEO metadata for a page: `title`, `description`, a canonical URL,
  * hreflang `alternates.languages` (only while i18n is enabled; one entry per
@@ -19,7 +22,10 @@ const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630 };
  * page URL, title, description, locale and the default share image
  * (a page's `openGraph` replaces the root layout's, so the image is
  * repeated here). A route with its own `opengraph-image` file passes
- * `ogImage: false` — an exported image would hide the file's. `path` is the page path without locale prefix (`""` =
+ * `ogImage: false` — an exported image would hide the file's; a route with
+ * its own image URL passes `ogImage: { url, alt? }`, used for Open Graph and
+ * Twitter alike (build the URL with `localeUrl` — a `/<default locale>/…`
+ * path would redirect). `path` is the page path without locale prefix (`""` =
  * home, `"/pricing"`, `"/blog/my-post"`). URLs are relative —
  * `metadataBase` (`marketingBaseUrl()`) makes them absolute. The root
  * layout appends ` | <app name>` to `title`; `{ absolute }` skips that.
@@ -39,11 +45,15 @@ export function pageMetadata({
 	path: string;
 	title: string | { absolute: string };
 	description?: string;
-	/** `false`: no share image — the route's `opengraph-image` file applies. */
-	ogImage?: boolean;
+	/**
+	 * `false`: no share image — the route's `opengraph-image` file applies.
+	 * `{ url, alt? }`: the page's own image, also as `twitter:image`.
+	 */
+	ogImage?: boolean | PageOgImage;
 }): Metadata {
 	const url = localeUrl("", locale, path) || "/";
 	const plainTitle = typeof title === "string" ? title : title.absolute;
+	const own = typeof ogImage === "object" ? ogImage : null;
 	return {
 		title,
 		...(description === undefined ? {} : { description }),
@@ -56,8 +66,24 @@ export function pageMetadata({
 			title: plainTitle,
 			...(description === undefined ? {} : { description }),
 			locale,
-			...(ogImage ? { images: [OG_IMAGE] } : {}),
+			...(own
+				? {
+						images: [
+							{
+								url: own.url,
+								width: OG_IMAGE.width,
+								height: OG_IMAGE.height,
+								...(own.alt === undefined ? {} : { alt: own.alt }),
+							},
+						],
+					}
+				: ogImage
+					? { images: [OG_IMAGE] }
+					: {}),
 		},
+		...(own
+			? { twitter: { card: "summary_large_image", images: [own.url] } }
+			: {}),
 	};
 }
 

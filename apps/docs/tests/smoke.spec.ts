@@ -163,6 +163,37 @@ test.describe("not found", () => {
 			expect(res?.status()).toBe(404);
 		});
 	}
+
+	test("the 404 page has its own, translated title (not Next's default)", async ({
+		page,
+	}) => {
+		const titles: string[] = [];
+		for (const locale of LOCALES) {
+			await page.goto(`${localePrefix(locale)}/docs/this-page-does-not-exist`);
+			const title = await page.title();
+			expect(title).not.toMatch(/404: This page could not be found/);
+			expect(title.trim()).not.toBe("");
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			titles.push(title);
+		}
+		// One title per language.
+		expect(new Set(titles).size).toBe(LOCALES.length);
+	});
+});
+
+test.describe("search index", () => {
+	test("results show page text, never raw component props (QA B23)", async ({
+		request,
+	}) => {
+		for (const query of ["Getting", "Card", "start", "guide", "api"]) {
+			const res = await request.get(`/api/search?query=${query}`);
+			expect(res.status()).toBe(200);
+			const hits = (await res.json()) as { content: string }[];
+			for (const hit of hits) {
+				expect(hit.content, query).not.toMatch(/<\w+[^>]*\s(href|icon)=/);
+			}
+		}
+	});
 });
 
 test.describe("console", () => {

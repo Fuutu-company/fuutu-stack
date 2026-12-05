@@ -220,6 +220,26 @@ describe("admin.system.status payload", () => {
 		});
 	});
 
+	it("marks the console mail and mock AI providers as development, not just unconfigured (QA B31)", async () => {
+		envOverrides.values = { EMAIL_PROVIDER: "console", AI_PROVIDER: "mock" };
+		const { providers } = await status();
+		expect(providers.find((p) => p.domain === "mail")).toMatchObject({
+			provider: "console",
+			configured: false,
+			development: true,
+		});
+		expect(providers.find((p) => p.domain === "ai")).toMatchObject({
+			provider: "mock",
+			configured: false,
+			development: true,
+		});
+		// Disabled (noop) and real providers are not development providers.
+		envOverrides.values = { EMAIL_PROVIDER: "noop", AI_PROVIDER: "noop" };
+		for (const p of (await status()).providers) {
+			expect(p, p.domain).not.toHaveProperty("development");
+		}
+	});
+
 	it("never returns a secret value", async () => {
 		envOverrides.values = {
 			EMAIL_PROVIDER: "resend",

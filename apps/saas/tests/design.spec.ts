@@ -580,6 +580,25 @@ test.describe("/design", () => {
 			await expectContentInsideDialog(page, page.getByRole("dialog"));
 		});
 	}
+	test("the breadcrumb example is inert like every other demo (QA B24)", async ({
+		page,
+	}) => {
+		await page.goto("/design");
+		const example = page
+			.locator("section#components")
+			.getByRole("navigation", { name: /breadcrumb/i });
+		const links = example.getByRole("link");
+		expect(await links.count()).toBeGreaterThan(0);
+		for (const link of await links.all()) {
+			await link.scrollIntoViewIfNeeded();
+			const before = page.url();
+			await link.click();
+			// Nothing navigates: the click is swallowed by the preview frame.
+			await page.waitForTimeout(300);
+			expect(page.url()).toBe(before);
+		}
+	});
+
 	test("shows the real app shell and auth forms, inert and fed with demo data", async ({
 		page,
 		context,

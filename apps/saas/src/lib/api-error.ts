@@ -20,6 +20,14 @@ export function seatLimitFromError(err: unknown): SeatLimit | null {
 		: null;
 }
 
+/**
+ * True when the API answered NOT_FOUND — the record is missing, deleted or
+ * not the caller's (the API never tells those apart).
+ */
+export function isNotFound(err: unknown): boolean {
+	return err instanceof ORPCError && err.code === "NOT_FOUND";
+}
+
 /** Code of a refusal because support is impersonating the user. */
 const IMPERSONATION_FORBIDDEN = "IMPERSONATION_FORBIDDEN";
 
