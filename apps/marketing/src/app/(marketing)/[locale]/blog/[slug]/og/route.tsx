@@ -5,35 +5,32 @@ import { getTranslations } from "next-intl/server";
 import { isKitRouteEnabled } from "@/lib/kit-routes";
 import { loadPostCoverForOg } from "@/lib/post-cover-og";
 
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+const size = { width: 1200, height: 630 };
 
 interface OgImageProps {
 	params: Promise<{ locale: string; slug: string }>;
 }
 
-export async function generateImageMetadata({ params }: OgImageProps) {
-	const { locale, slug } = await params;
-	// Build-time collection calls this once with empty params; the real
-	// per-post call happens at request time.
-	if (!slug || !isKitRouteEnabled("blog")) return [];
-	const t = await getTranslations({ locale, namespace: "blog" });
-	return [{ id: slug, alt: `${config.app.name} — ${t("title")}` }];
-}
-
+/**
+ * The post's share image, a plain route (not an `opengraph-image` file):
+ * Next would address that file under `/<locale>/…` even for the default
+ * locale, which redirects. The post page links it with `localeUrl`.
+ */
 // Colors mirror the light tokens in packages/config/brand.css (OG images need
 // literal values): background, foreground, muted-foreground, area-users.
-export default async function BlogOgImage({ params }: OgImageProps) {
-	// Metadata routes sit outside the blog layout's gate: 404 here too.
+export async function GET(_request: Request, { params }: OgImageProps) {
+	// Route handlers sit outside the blog layout's gate: 404 here too.
 	if (!isKitRouteEnabled("blog")) return new Response(null, { status: 404 });
 	const { locale, slug } = await params;
 	const t = await getTranslations({ locale, namespace: "blog" });
 	const post = getPost(slug);
 	// Drafts must not leak through OG tags — same gate as the page route.
-	const visiblePost = post && !post.frontmatter.draft ? post : null;
-	const title = visiblePost?.frontmatter.title ?? config.app.name;
-	const description = visiblePost?.frontmatter.description ?? "";
-	const cover = await loadPostCoverForOg(visiblePost?.frontmatter.cover);
+	if (!post || post.frontmatter.draft) {
+		return new Response(null, { status: 404 });
+	}
+	const title = post.frontmatter.title;
+	const description = post.frontmatter.description ?? "";
+	const cover = await loadPostCoverForOg(post.frontmatter.cover);
 	const badge = `${config.app.name} · ${t("title")}`;
 
 	if (cover) {

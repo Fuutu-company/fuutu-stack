@@ -1,3 +1,4 @@
+import { config } from "@fuutu/config";
 import { getPost, getPostBody, posts } from "@fuutu/content";
 import { cn } from "@fuutu/utils/cn";
 import { PageIntro } from "@shared/components/page-intro";
@@ -6,6 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { appMarketing } from "@/app-marketing";
+import { localeUrl } from "@/lib/locale-url";
 import { pageMetadata, withAppMetadata } from "@/lib/page-metadata";
 import { PostCoverImage } from "@/modules/marketing/blog/post-cover-image";
 import { Link } from "@/navigation";
@@ -33,14 +35,18 @@ export async function generateMetadata({
 		const t = await getTranslations({ locale, namespace: "notFound" });
 		return { title: t("title") };
 	}
+	const blogT = await getTranslations({ locale, namespace: "blog" });
 	return withAppMetadata(
 		pageMetadata({
 			locale,
 			path: `/blog/${slug}`,
 			title: post.frontmatter.title,
 			description: post.frontmatter.description,
-			// The post's own OG card (`opengraph-image.tsx`) applies.
-			ogImage: false,
+			// The post's own OG card (`og/route.tsx`), for Open Graph and Twitter.
+			ogImage: {
+				url: localeUrl("", locale, `/blog/${slug}/og`),
+				alt: `${config.app.name} — ${blogT("title")}`,
+			},
 		}),
 		appMarketing.metadata?.blogPost,
 		locale,
