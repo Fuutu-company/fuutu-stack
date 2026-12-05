@@ -56,6 +56,7 @@ import { readOnlyRateLimitRules } from "./rate-limit-rules";
 import {
 	authIpAddressOptions,
 	composeDisabledPaths,
+	deleteUserBeforeDelete,
 	revokeCredentialsOnPasswordReset,
 	securityDatabaseHooks,
 	securityHooks,
@@ -181,10 +182,11 @@ const authOptions = {
 				input: false,
 			},
 		},
-		// Self-service delete (`/delete-user`); the guards run in
-		// `databaseHooks.user.delete.before`.
+		// Self-service delete (`/delete-user`); the guards run before Better
+		// Auth deletes sessions or credentials (security/index.ts).
 		deleteUser: {
 			enabled: authConfig.features.deleteAccount,
+			beforeDelete: deleteUserBeforeDelete,
 		},
 		changeEmail: {
 			enabled: authConfig.features.changeEmail,

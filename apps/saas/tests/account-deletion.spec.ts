@@ -43,4 +43,56 @@ test.describe("deleting the account", () => {
 			await user.cleanup();
 		}
 	});
+
+	// Regression (QA K1): the sole-owner guard answered "transfer first",
+	// but Better Auth had already deleted the password and every session —
+	// the user was locked out.
+	test("a sole owner is told to transfer first and can still sign in with the same password", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page, email } = user;
+			const headers = { origin: new URL(baseURL ?? "").origin };
+			await finishOnboardingWithoutOrg(page);
+			const slug = `e2e-k1-${Date.now()}`;
+			const created = await page.request.post("/api/organizations", {
+				data: { name: "K1 Sole Owner", slug },
+				headers,
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+
+			await page.goto("/settings?tab=danger");
+			await page.getByLabel("Confirm password").fill(PASSWORD);
+			await page.getByRole("button", { name: "Delete account" }).click();
+			await page
+				.getByRole("dialog")
+				.getByRole("button", { name: /yes, delete/i })
+				.click();
+			await expect(
+				page.getByText(/transfer ownership or delete the organization first/i),
+			).toBeVisible();
+
+			const signedOut = await page.request.post("/api/auth/sign-out", {
+				data: {},
+				headers,
+			});
+			expect(signedOut.ok(), await signedOut.text()).toBe(true);
+			await page.goto("/auth/sign-in");
+			await page.getByLabel("Email").fill(email);
+			await page.getByLabel("Password").fill(PASSWORD);
+			await page.getByRole("button", { name: "Sign in", exact: true }).click();
+			await expect(page).toHaveURL(/\/dashboard|\/organizations\//, {
+				timeout: 15_000,
+			});
+		} finally {
+			await user.cleanup();
+		}
+	});
 });
