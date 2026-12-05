@@ -3,7 +3,6 @@
 		"list": {
 			"title": "Organizations",
 			"create": "Create organization",
-			"createHeading": "New organization",
 			"name": "Organization name",
 			"namePlaceholder": "Acme Inc.",
 			"submit": "Create",
@@ -61,7 +60,6 @@
 			"billingUpgrade": "Upgrade plan",
 			"billingCurrentPlan": "Current plan",
 			"billingNoPlan": "No active subscription",
-			"billingNoPlanHint": "Choose a plan below to get started.",
 			"billingManagePortal": "Manage billing",
 			"billingPortalHint": "Update payment method, download invoices, or cancel.",
 			"billingCurrent": "Current plan",

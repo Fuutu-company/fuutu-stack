@@ -3,7 +3,6 @@
 		"list": {
 			"title": "Organisationen",
 			"create": "Organisation erstellen",
-			"createHeading": "Neue Organisation",
 			"name": "Organisationsname",
 			"namePlaceholder": "Acme GmbH",
 			"submit": "Erstellen",
@@ -61,7 +60,6 @@
 			"billingUpgrade": "Plan upgraden",
 			"billingCurrentPlan": "Aktueller Plan",
 			"billingNoPlan": "Kein aktives Abonnement",
-			"billingNoPlanHint": "Wähle unten einen Plan, um loszulegen.",
 			"billingManagePortal": "Abrechnung verwalten",
 			"billingPortalHint": "Zahlungsmethode aktualisieren, Rechnungen herunterladen oder kündigen.",
 			"billingCurrent": "Aktueller Plan",
