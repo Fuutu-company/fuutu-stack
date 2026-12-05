@@ -51,6 +51,7 @@ vi.mock("@fuutu/db", () => ({
 	getUserAccessState: vi.fn(),
 	isUserSessionLive: vi.fn(async () => true),
 	getOrganizationById: vi.fn(),
+	getOrganizationMemberRole: vi.fn(async () => null),
 	getCreditPackageById: mocks.getCreditPackageById,
 	listManualCreditPackages: mocks.listManualCreditPackages,
 	getCreditBalance: mocks.getCreditBalance,
@@ -611,6 +612,85 @@ describe("admin.billing.manualPlans.list", () => {
 		const { isAddonPlan } = await import("@fuutu/payments");
 		expect(result.assignablePlans.some((id) => isAddonPlan(id as never))).toBe(
 			false,
+		);
+	});
+});
+
+// Regression (review S1): a system admin could hand a plan or credits to
+// themselves, or to an organization they belong to.
+describe("admin.billing: no self-dealing", () => {
+	const selfUser = {
+		userId: ADMIN_ID,
+		planId: "pro",
+		endsAt: END,
+		reason: REASON,
+	};
+	const grant = {
+		meterKey: "ai_tokens",
+		amount: 1_000,
+		category: "goodwill" as const,
+		reason: REASON,
+		validity: { kind: "untilUsed" as const },
+	};
+
+	it("refuses assigning a plan to the admin's own account", async () => {
+		await expect(
+			call(adminRouter.billing.manualPlans.assign, selfUser, {
+				context: asAdmin(),
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.assignManualPlan).not.toHaveBeenCalled();
+		expect(mocks.auditRecord).not.toHaveBeenCalledWith(
+			expect.objectContaining({ action: "admin.billing.plan_assign" }),
+		);
+	});
+
+	it("refuses assigning a plan to an organization the admin belongs to", async () => {
+		vi.mocked(db.getOrganizationMemberRole).mockResolvedValue("member");
+		await expect(
+			call(adminRouter.billing.manualPlans.assign, assignInput, {
+				context: asAdmin(),
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(db.getOrganizationMemberRole).toHaveBeenCalledWith(
+			"org-1",
+			ADMIN_ID,
+		);
+		expect(mocks.assignManualPlan).not.toHaveBeenCalled();
+	});
+
+	it("refuses changing a manual plan the admin benefits from", async () => {
+		mocks.getManualPlan.mockResolvedValue(plan());
+		vi.mocked(db.getOrganizationMemberRole).mockResolvedValue("owner");
+		await expect(
+			call(
+				adminRouter.billing.manualPlans.update,
+				{ purchaseId: "pur-1", endsAt: null, reason: REASON },
+				{ context: asAdmin() },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.updateManualPlan).not.toHaveBeenCalled();
+	});
+
+	it("refuses granting credits to the admin or their organization", async () => {
+		await expect(
+			call(
+				adminRouter.billing.creditGrants.grant,
+				{ ...grant, userId: ADMIN_ID },
+				{ context: asAdmin() },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		vi.mocked(db.getOrganizationMemberRole).mockResolvedValue("admin");
+		await expect(
+			call(
+				adminRouter.billing.creditGrants.grant,
+				{ ...grant, organizationId: "org-1" },
+				{ context: asAdmin() },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.grantManualCredits).not.toHaveBeenCalled();
+		expect(mocks.auditRecord).not.toHaveBeenCalledWith(
+			expect.objectContaining({ action: "admin.billing.credits_grant" }),
 		);
 	});
 });

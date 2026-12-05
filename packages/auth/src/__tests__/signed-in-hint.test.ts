@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	resolveSignedInHintDomain,
 	sessionCookieChange,
+	signedInHintWarnings,
 } from "../plugins/signed-in-hint";
 
 // Loads the full module inside a hook or test: slow on a busy machine.
@@ -321,5 +322,53 @@ describe("resolveSignedInHintDomain", () => {
 				undefined,
 			),
 		).toBe("example.com");
+	});
+});
+
+// Review D3: sharing the hint across subdomains is opt-in, and a cookie
+// prefix the marketing site does not know is said at boot.
+describe("signed-in hint defaults", () => {
+	// The kit's default value: kit-source/privacy-defaults.test.ts.
+	it("host-only never shares the hint with a parent domain", () => {
+		expect(
+			resolveSignedInHintDomain(
+				"host-only",
+				"https://app.example.com",
+				"https://example.com",
+			),
+		).toBeUndefined();
+	});
+
+	it("warns when the marketing site reads another cookie prefix", () => {
+		expect(
+			signedInHintWarnings({
+				enabled: true,
+				authCookiePrefix: "acme",
+				publicCookiePrefix: undefined,
+			}),
+		).toEqual([expect.stringMatching(/NEXT_PUBLIC_AUTH_COOKIE_PREFIX/)]);
+		expect(
+			signedInHintWarnings({
+				enabled: true,
+				authCookiePrefix: "better-auth-s2",
+				publicCookiePrefix: "better-auth-s2",
+			}),
+		).toEqual([]);
+		// Both unset: Better Auth's default on both sides.
+		expect(
+			signedInHintWarnings({
+				enabled: true,
+				authCookiePrefix: undefined,
+				publicCookiePrefix: undefined,
+			}),
+		).toEqual([]);
+		// The hint is off: nothing to read, nothing to warn about.
+		expect(
+			signedInHintWarnings({
+				enabled: false,
+				authCookiePrefix: "acme",
+				publicCookiePrefix: undefined,
+			}),
+		).toEqual([]);
 	});
 });

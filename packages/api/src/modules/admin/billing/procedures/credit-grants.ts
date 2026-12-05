@@ -19,6 +19,7 @@ import { runAuditedAdminAction } from "../../audit";
 import { adminIdSchema, reasonSchema } from "../../shared";
 import { noticeOwner } from "../notify";
 import {
+	assertNotOwnBilling,
 	auditTarget,
 	customerNoteSchema,
 	loadTarget,
@@ -98,6 +99,7 @@ export const grantCreditsProcedure = systemAdminProcedure(
 	.input(grantInput)
 	.handler(async ({ input, context }) => {
 		const owner = await loadTarget(input);
+		await assertNotOwnBilling(context.user.id, owner);
 		if (!getMeter(input.meterKey)) {
 			throw new ORPCError("BAD_REQUEST", { message: "Unknown meter" });
 		}
