@@ -13,7 +13,7 @@ function classesOf(type: string): string[] {
 const INDICATOR = "[&::-webkit-calendar-picker-indicator]";
 
 describe("Input date variant", () => {
-	it.each(["date", "datetime-local", "month", "week"])(
+	it.each(["date", "datetime-local", "month", "week", "time"])(
 		"%s stretches the picker indicator over the empty field area",
 		(type) => {
 			const classes = classesOf(type);
@@ -30,6 +30,18 @@ describe("Input date variant", () => {
 			expect(classes).toContain("dark:scheme-dark");
 		},
 	);
+
+	it("draws a calendar on date types and a clock on time", () => {
+		// lucide calendar: the `M8 2v4` tick; lucide clock: the circle
+		for (const type of ["date", "datetime-local", "month", "week"]) {
+			const icon = classesOf(type).join(" ");
+			expect(icon).toContain("M8%202v4");
+			expect(icon).not.toContain("circle");
+		}
+		const clock = classesOf("time").join(" ");
+		expect(clock).toContain("circle");
+		expect(clock).not.toContain("M8%202v4");
+	});
 
 	it("leaves other input types alone", () => {
 		const classes = classesOf("text");

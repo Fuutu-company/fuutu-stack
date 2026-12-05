@@ -95,6 +95,26 @@ export async function Fields() {
 					</Sample>
 				</div>
 
+				<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+					{(["date", "time"] as const).map((type) => (
+						<Sample key={type} label={t(`${type}.name`)}>
+							<Field>
+								<FieldLabel htmlFor={`design-field-${type}`}>
+									{t(`${type}.label`)}
+								</FieldLabel>
+								<Input
+									id={`design-field-${type}`}
+									type={type}
+									aria-describedby={`design-field-${type}-hint`}
+								/>
+								<FieldDescription id={`design-field-${type}-hint`}>
+									{t(`${type}.hint`)}
+								</FieldDescription>
+							</Field>
+						</Sample>
+					))}
+				</div>
+
 				<div className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6">
 					<FieldSet>
 						<FieldLegend>{t("group.legend")}</FieldLegend>

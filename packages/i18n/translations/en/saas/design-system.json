@@ -555,6 +555,16 @@
 					"digestTitle": "Weekly digest",
 					"digestHint": "One summary instead of single emails.",
 					"compact": "Use compact layout"
+				},
+				"date": {
+					"name": "Date",
+					"label": "Expires on",
+					"hint": "Click anywhere in the field to open the calendar, or type the date."
+				},
+				"time": {
+					"name": "Time",
+					"label": "Send at",
+					"hint": "Click anywhere in the field to pick a time, or type it."
 				}
 			},
 			"overlays": {
