@@ -106,6 +106,7 @@ jobs:
         if: github.repository == 'Fuutu-company/fuutu-stack'
         run: pnpm -F @fuutu/test-utils test:kit-source
       - run: pnpm -F @fuutu/db test:integration
+      - run: pnpm -F @fuutu/auth test:integration
 
   build:
     needs: changes

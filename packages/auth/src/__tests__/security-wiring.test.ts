@@ -259,6 +259,19 @@ describe("deletion guards (L2, payments L2)", () => {
 		).rejects.toMatchObject({ statusCode: 409 });
 	});
 
+	// QA K1: Better Auth deletes sessions and credentials before the
+	// user-row hook — `beforeDelete` refuses before anything is deleted.
+	it("refuses a sole owner in deleteUser.beforeDelete, before Better Auth deletes anything", async () => {
+		listSoleOwnedOrganizations.mockResolvedValue([
+			{ id: "org-1", name: "Acme", slug: "acme" },
+		]);
+		const beforeDelete = auth.options.user?.deleteUser?.beforeDelete;
+		expect(beforeDelete).toBeTypeOf("function");
+		await expect(beforeDelete?.({ id: "u-1" })).rejects.toMatchObject({
+			statusCode: 409,
+		});
+	});
+
 	it("aborts an organization delete whose subscription cannot be cancelled", async () => {
 		cancelOrgOrThrow.mockRejectedValue(new Error("provider down"));
 		const org = (auth.options.plugins ?? []).find(

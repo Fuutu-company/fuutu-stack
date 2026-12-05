@@ -13,6 +13,7 @@
  * - email-verification-session: a sign-up `/verify-email` link counts only in the same user's session (off with `authConfig.signup.requireEmailVerification`).
  * - delete-user-reauth: `/delete-user` needs the password, or a fresh session without one.
  * - impersonation-session: ends an impersonation past `authConfig.admin.impersonationMinutes` or after the admin lost access.
+ * - account-deletion: `/delete-user(/callback)` refuses sole owners; `/admin/remove-user` refuses sole owners and cancels subscriptions (a failed cancel aborts) — before Better Auth deletes sessions or credentials.
  * - mcp-oauth-guards (MCP OAuth on): `/oauth2/register` size caps; `/oauth2/authorize` never redirects to an unverified client without interaction.
  * - mcp-oauth-revocation (MCP OAuth on): `/oauth2/delete-consent` revokes the consent's tokens.
  *
@@ -26,9 +27,12 @@
  *
  * `databaseHooks`:
  * - signup-policy + invitation-only (`user.create.before`): `authConfig.signup` gates (enabled, allowedDomains, invitationOnly) on self-service paths.
- * - account-deletion (`user.delete.before`): refuses sole owners, cancels subscriptions first (a failed cancel aborts).
+ * - account-deletion (`user.delete.before`): backstop only — Better Auth runs it after sessions and credentials are gone; the request guards (`hooks.before`, `deleteUserBeforeDelete`) refuse first.
  * - unproven-credentials (`user.update`): a magic-link / email-OTP mailbox proof removes the squatter's passkeys, 2FA, API keys and OAuth tokens.
  * - second-factor-session (`account.create.before`, `session.create.before`): magic link, OTP and social sign-ins never skip 2FA.
+ *
+ * `user.deleteUser.beforeDelete` (`deleteUserBeforeDelete`):
+ * - account-deletion: once Better Auth checked password, token or fresh session, refuses sole owners and cancels subscriptions (a failed cancel aborts) before anything is deleted.
  *
  * `organizationHooks`:
  * - last-owner (`beforeRemoveMember`, `beforeUpdateMemberRole`, `afterUpdateMemberRole`): an organization always keeps an owner.
@@ -48,7 +52,11 @@ import {
 } from "better-auth/api";
 import type { OrganizationOptions } from "better-auth/plugins";
 import { authConfig } from "../config";
-import { beforeUserDelete } from "../hooks/account-deletion";
+import {
+	assertUserDeletionRequest,
+	beforeUserDelete,
+	beforeUserRowDelete,
+} from "../hooks/account-deletion";
 import {
 	logApiKeysRevoked,
 	logPasswordReset,
@@ -174,6 +182,12 @@ export const securityHooks = {
 			path: ctx.path,
 			getSession: () => getSessionFromCtx(ctx),
 		});
+		// Before Better Auth deletes sessions or credentials (QA K1).
+		await assertUserDeletionRequest({
+			path: ctx.path,
+			body: ctx.body,
+			getSession: () => getSessionFromCtx(ctx),
+		});
 		if (!mcpOAuth.active) return;
 
 		// MCP OAuth guards — see hooks/mcp-oauth-guards.ts.
@@ -277,9 +291,9 @@ export const securityDatabaseHooks = {
 		},
 		delete: {
 			before: async (user) => {
-				// Sole owners are refused; subscriptions are cancelled before
-				// the user row is deleted — a failed cancel aborts.
-				await beforeUserDelete(user.id);
+				// Backstop: Better Auth already deleted the sessions and
+				// credentials here — the request guards refuse first.
+				await beforeUserRowDelete(user.id);
 			},
 		},
 		// Magic link / email OTP proving the mailbox of an unverified
@@ -356,6 +370,18 @@ export const securityDatabaseHooks = {
 		},
 	},
 } satisfies NonNullable<BetterAuthOptions["databaseHooks"]>;
+
+/**
+ * `user.deleteUser.beforeDelete`: runs on `/delete-user` and
+ * `/delete-user/callback` after Better Auth checked the password, token or
+ * fresh session and before it deletes anything — sole owners are refused,
+ * subscriptions cancelled (a failed cancel aborts).
+ */
+export async function deleteUserBeforeDelete(user: {
+	id: string;
+}): Promise<void> {
+	await beforeUserDelete(user.id);
+}
 
 /**
  * The security part of the organization plugin's `organizationHooks`;
