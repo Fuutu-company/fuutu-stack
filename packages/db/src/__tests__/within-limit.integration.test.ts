@@ -108,6 +108,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(await countApiKeys(userId)).toBe(2);
 		});
 
+		// Regression (QA B4-4): org keys the user created took slots of the
+		// personal limit.
+		it("does not count the user's org keys toward the personal limit", async () => {
+			const organizationId = `it_org_${runId}_${randomUUID()}`;
+			await db.organization.create({
+				data: {
+					id: organizationId,
+					name: "Integration Test Org",
+					slug: `it-org-${randomUUID()}`,
+					createdAt: new Date(),
+				},
+			});
+			try {
+				await Promise.all(
+					Array.from({ length: 2 }, (_, i) =>
+						createApiKeyWithinLimit({
+							userId,
+							name: `org-key-${i}`,
+							organizationId,
+							max: 2,
+						}),
+					),
+				);
+
+				const personal = await createApiKeyWithinLimit({
+					userId,
+					name: "personal",
+					max: 2,
+				});
+
+				expect(personal).not.toBeNull();
+				expect(await countApiKeys(userId, { personalOnly: true })).toBe(1);
+			} finally {
+				// Org keys cascade with the organization.
+				await db.organization.delete({ where: { id: organizationId } });
+			}
+		});
+
 		it("returns null once the limit is already reached", async () => {
 			await Promise.all(
 				Array.from({ length: 2 }, (_, i) =>

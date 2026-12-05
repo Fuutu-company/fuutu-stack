@@ -435,6 +435,8 @@ export type AuditLogFilters = {
 	excludeEventIds?: string[];
 	/** Leave out what support did while impersonating (`impersonatorId` set). */
 	withoutImpersonation?: boolean;
+	/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+	withoutApiNet?: boolean;
 	from?: Date;
 	to?: Date;
 };
@@ -509,6 +511,7 @@ export const auditLogWhere = (
 		});
 	}
 	if (filters.withoutImpersonation) and.push({ impersonatorId: null });
+	if (filters.withoutApiNet) and.push(WITHOUT_API_NET);
 	if (filters.excludeEventIds?.length) {
 		and.push({
 			eventId: {

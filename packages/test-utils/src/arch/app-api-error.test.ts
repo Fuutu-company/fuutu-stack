@@ -20,6 +20,7 @@ type ApiError = {
 	planGateMessage: (err: unknown, t: Translate, fallbackKey: string) => string;
 	invitationRefusalKey: (err: unknown) => string | null;
 	organizationLimitKey: (err: unknown) => string | null;
+	isSlugTakenError: (err: unknown) => boolean;
 	aiCreditsRefusal: (err: unknown) => {
 		reason: "memberLimit" | "insufficient" | "exhausted";
 		required: number | null;
@@ -264,5 +265,31 @@ describe("aiCreditsRefusal", () => {
 			apiError.aiCreditsRefusal(refusal({ seatsTotal: 3, upgradeUrl: "/x" })),
 		).toBeNull();
 		expect(apiError.aiCreditsRefusal(new ORPCError("FORBIDDEN"))).toBeNull();
+	});
+});
+
+// QA B4-1: a slug taken meanwhile (a create race) answers CONFLICT with
+// `data.reason: "slug_taken"` — the create form shows it on the slug field.
+describe("isSlugTakenError", () => {
+	it("recognises the API's slug refusal, nothing else", () => {
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("CONFLICT", {
+					message: "Organization slug is taken",
+					data: { reason: "slug_taken" },
+				}),
+			),
+		).toBe(true);
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("CONFLICT", { data: { reason: "already_invited" } }),
+			),
+		).toBe(false);
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("FORBIDDEN", { data: { reason: "membership_limit" } }),
+			),
+		).toBe(false);
+		expect(apiError.isSlugTakenError(new Error("boom"))).toBe(false);
 	});
 });

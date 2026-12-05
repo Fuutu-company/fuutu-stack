@@ -142,6 +142,21 @@ export function organizationLimitKey(
 }
 
 /**
+ * True when `organizations.create` refused because the slug was taken
+ * meanwhile (a create race past `checkSlug`): CONFLICT with
+ * `data.reason: "slug_taken"`.
+ */
+export function isSlugTakenError(err: unknown): boolean {
+	if (!(err instanceof ORPCError) || err.code !== "CONFLICT") return false;
+	const data: unknown = err.data;
+	return (
+		typeof data === "object" &&
+		data !== null &&
+		(data as Record<string, unknown>).reason === "slug_taken"
+	);
+}
+
+/**
  * `organizations.settings.*` message of each invitation refusal the API
  * reports as `data.reason` (`toInvitationError` in `@fuutu/api`).
  */

@@ -3,7 +3,11 @@ import {
 	type listAuditLogsPage,
 	listOrganizationMemberUserIds,
 } from "@fuutu/db";
-import { getActiveAuditConfig, orgAuditVisibleDays } from "@fuutu/logs";
+import {
+	type AuditLogDaysLimit,
+	getActiveAuditConfig,
+	orgAuditVisibleDays,
+} from "@fuutu/logs";
 import { getOrgEntitlement } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 import {
@@ -18,6 +22,11 @@ const HIDDEN: AuditLogPrivacy = { showIp: false, showUserAgent: false };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export type OrgAuditScope = {
+	filters: AuditLogFilters;
+	privacy: AuditLogPrivacy;
+};
+
 /**
  * What an organization's admins may read of its audit log: its rows only,
  * within the plan's window (`LIMITS[plan].auditLogDays`), without member
@@ -28,14 +37,32 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export async function orgAuditScope(
 	organizationId: string,
 	requested: Pick<AuditLogFilters, "from">,
-): Promise<{ filters: AuditLogFilters; privacy: AuditLogPrivacy }> {
+): Promise<OrgAuditScope> {
 	const { limits } = await getOrgEntitlement(organizationId);
-	const visibleDays = orgAuditVisibleDays(limits.auditLogDays);
-	if (visibleDays === false) {
+	const scope = orgAuditScopeForPlan(
+		organizationId,
+		limits.auditLogDays,
+		requested,
+	);
+	if (!scope) {
 		throw new ORPCError("PAYMENT_REQUIRED", {
 			message: "Audit logs are not included in this plan",
 		});
 	}
+	return scope;
+}
+
+/**
+ * `orgAuditScope` for a plan's `auditLogDays` the caller already holds
+ * (the dashboard feed) — `null` when the plan has no audit log.
+ */
+export function orgAuditScopeForPlan(
+	organizationId: string,
+	auditLogDays: AuditLogDaysLimit,
+	requested: Pick<AuditLogFilters, "from">,
+): OrgAuditScope | null {
+	const visibleDays = orgAuditVisibleDays(auditLogDays);
+	if (visibleDays === false) return null;
 	const windowStart =
 		visibleDays === null
 			? undefined

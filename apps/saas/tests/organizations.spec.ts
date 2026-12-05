@@ -1057,6 +1057,60 @@ test.describe("creating an organization", () => {
 		}
 	});
 
+	// QA B4-1: a taken slug — found by the slug check, or by the API when a
+	// create race took it meanwhile (409 `slug_taken`) — is said on the
+	// slug field, not in a form-wide alert. Nothing is created.
+	test("a taken slug is shown on the slug field", async ({ page }) => {
+		const slugTaken = enCopy(
+			"saas/organizations.json",
+			"organizations.list.slugTaken",
+		);
+		const raced = `raced-${Date.now()}`;
+		await page.route("**/api/rpc/organizations/create", (route) =>
+			route.fulfill({
+				status: 409,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: {
+						defined: false,
+						code: "CONFLICT",
+						status: 409,
+						message: "Organization slug is taken",
+						data: { reason: "slug_taken" },
+					},
+				}),
+			}),
+		);
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		const slugField = dialog.getByLabel(/^url$/i);
+
+		for (const slug of ["acme", raced]) {
+			await dialog.getByLabel(/organization name/i).fill(`Taken ${slug}`);
+			await slugField.fill(slug);
+			await dialog.getByRole("button", { name: /create and open/i }).click();
+
+			const error = dialog.getByTestId("org-slug-error");
+			await expect(error).toHaveText(slugTaken);
+			await expect(slugField).toHaveAttribute("aria-invalid", "true");
+			await expect(slugField).toHaveAccessibleDescription(
+				new RegExp(slugTaken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+			);
+			// No form-wide alert besides the field's own error.
+			await expect(
+				dialog.locator('[role="alert"]:not([data-slot="field-error"])'),
+			).toHaveCount(0);
+			// Editing the slug clears it.
+			await slugField.fill(`${slug}-2`);
+			await expect(error).toHaveCount(0);
+		}
+		await expect(page).toHaveURL(/\/organizations$/);
+	});
+
 	test("the dialog takes a custom URL slug", async ({
 		browser,
 		baseURL,
