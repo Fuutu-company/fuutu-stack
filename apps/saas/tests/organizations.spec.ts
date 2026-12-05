@@ -1463,6 +1463,14 @@ test.describe("switcher context", () => {
 		await expect(context).toHaveAttribute("data-context", "organization");
 		await expect(context).toContainText(/acme/i);
 		await page.goto("/dashboard");
+		if (config.features.organizationsMode === "forced") {
+			// Forced mode has no personal scope: /dashboard goes on into an
+			// org (QA N4) and the top bar keeps naming it.
+			await expect(page).toHaveURL(/\/organizations\/[^/]+\/dashboard$/);
+			await expect(context).toHaveAttribute("data-context", "organization");
+			await expect(context).not.toContainText(/personal account/i);
+			return;
+		}
 		await expect(context).toHaveAttribute("data-context", "personal");
 	});
 
