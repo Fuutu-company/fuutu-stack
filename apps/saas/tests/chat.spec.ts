@@ -9,7 +9,9 @@ test.skip(...featureOff("aiChat"));
  * provider (E2E servers run with AI_PROVIDER=mock): replies stream as AI
  * SDK UI message chunks, are saved with their parts and billed to the
  * seeded Acme organization. The mock answers by keyword — "time" calls a
- * tool, "rename" asks for approval, "slow" streams slowly, "error" fails.
+ * tool, "rename" asks for approval, "slow" streams slowly, "error" fails,
+ * "plan" shows plan steps, "html" an artifact — and by mode (web search →
+ * sources, image → a generated image).
  */
 
 const ORG_CHAT = "/organizations/acme/chat";
@@ -29,8 +31,23 @@ async function startChat(page: Page, text: string) {
 
 const log = (page: Page) => page.getByRole("log");
 
+/** The conversation's title in the chat header. */
+const chatTitle = (page: Page, title: string) =>
+	page.getByRole("heading", { level: 2, name: title, exact: true });
+
+/** The reply finished (its actions are shown). */
+async function replyDone(page: Page) {
+	await expect(
+		page.getByRole("button", { name: /^regenerate$/i }).last(),
+	).toBeVisible({ timeout: 15_000 });
+}
+
+async function openChatMenu(page: Page) {
+	await page.getByRole("button", { name: /new chat or search chats/i }).click();
+}
+
 test.describe("AI chat", () => {
-	test("new chat shows the empty state, suggestions and the history panel", async ({
+	test("new chat shows the empty state and suggestions — no side panel", async ({
 		page,
 	}) => {
 		await page.goto(ORG_CHAT);
@@ -41,8 +58,8 @@ test.describe("AI chat", () => {
 			page.getByRole("button", { name: /what time is it/i }),
 		).toBeVisible();
 		await expect(
-			page.getByRole("navigation", { name: /chats/i }),
-		).toBeVisible();
+			page.getByRole("navigation", { name: /^chats$/i }),
+		).toHaveCount(0);
 		// No card around the chat: it fills the content column.
 		const box = await composer(page).boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(400);
@@ -66,9 +83,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/thought for/i)).toBeVisible();
 
 		// The first message titles the conversation.
-		await expect(
-			page.getByRole("navigation", { name: /chats/i }).getByText(text),
-		).toBeVisible();
+		await expect(chatTitle(page, text)).toBeVisible();
 
 		await page.reload();
 		await expect(log(page).getByText(text).first()).toBeVisible({
@@ -101,11 +116,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/allow it\?/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(
-			page
-				.getByRole("navigation", { name: /chats/i })
-				.getByText(title, { exact: true }),
-		).toHaveCount(0);
+		await expect(chatTitle(page, title)).toHaveCount(0);
 
 		await page.getByRole("button", { name: /^approve$/i }).click();
 		await expect(
@@ -114,11 +125,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/the tool returned/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(
-			page
-				.getByRole("navigation", { name: /chats/i })
-				.getByText(title, { exact: true }),
-		).toBeVisible({ timeout: 15_000 });
+		await expect(chatTitle(page, title)).toBeVisible({ timeout: 15_000 });
 
 		// The decision and the result are stored.
 		await page.reload();
@@ -139,11 +146,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/did not run that action/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(
-			page
-				.getByRole("navigation", { name: /chats/i })
-				.getByText(title, { exact: true }),
-		).toHaveCount(0);
+		await expect(chatTitle(page, title)).toHaveCount(0);
 	});
 
 	test("stop ends a reply early and keeps the partial text", async ({
@@ -349,10 +352,285 @@ test.describe("AI chat", () => {
 	});
 });
 
+test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
+	test("+ → New chat leaves a conversation, also after collapsing the app sidebar", async ({
+		page,
+	}) => {
+		// Regression: the old history panel collapsed to width 0 but its
+		// content stayed on screen and covered the header buttons, so
+		// "new chat" did nothing. Playwright clicks only the topmost element.
+		const text = `Leave me ${Date.now()}`;
+		await startChat(page, text);
+		await replyDone(page);
+
+		await page
+			.getByRole("button", { name: /toggle navigation/i })
+			.first()
+			.click();
+		await expect(page.locator("[data-slot=sidebar-gap]")).toHaveAttribute(
+			"data-state",
+			"collapsed",
+		);
+
+		await openChatMenu(page);
+		await page.getByRole("menuitem", { name: /^new chat/i }).click();
+		await expect(page).not.toHaveURL(/[?&]c=/);
+		await expect(
+			page.getByRole("heading", { name: /how can i help/i }),
+		).toBeVisible();
+		await expect(log(page)).toHaveCount(0);
+
+		// Restore the sidebar for the next tests (the state is a cookie).
+		await page
+			.getByRole("button", { name: /toggle navigation/i })
+			.first()
+			.click();
+
+		// ⌘/Ctrl + Shift + O does the same from a conversation.
+		await page.goBack();
+		await expect(log(page).getByText(text).first()).toBeVisible({
+			timeout: 15_000,
+		});
+		await page.keyboard.press("ControlOrMeta+Shift+O");
+		await expect(page).not.toHaveURL(/[?&]c=/);
+	});
+
+	test("search chats: open, filter, select, rename and delete", async ({
+		page,
+	}) => {
+		const unique = `Searchable ${Date.now()}`;
+		await startChat(page, unique);
+		await replyDone(page);
+		const url = page.url();
+		await openChatMenu(page);
+		await page.getByRole("menuitem", { name: /^new chat/i }).click();
+		await expect(page).not.toHaveURL(/[?&]c=/);
+
+		// Open with ⌘/Ctrl + K, filter by title, pick with Enter.
+		await page.keyboard.press("ControlOrMeta+k");
+		const dialog = page.getByRole("dialog", { name: /search chats/i });
+		await expect(dialog).toBeVisible();
+		const search = dialog.getByRole("combobox", { name: /search chats/i });
+		await search.fill(unique);
+		await expect(dialog.getByRole("option", { name: unique })).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(dialog.getByRole("option")).toHaveCount(2);
+		await search.press("ArrowDown");
+		await search.press("Enter");
+		await expect(dialog).toBeHidden();
+		await expect(page).toHaveURL(url);
+		await expect(chatTitle(page, unique)).toBeVisible();
+
+		// Rename inline with F2.
+		const renamed = `${unique} renamed`;
+		await openChatMenu(page);
+		await page.getByRole("menuitem", { name: /search chats/i }).click();
+		await search.fill(unique);
+		await expect(dialog.getByRole("option", { name: unique })).toBeVisible({
+			timeout: 15_000,
+		});
+		await search.press("ArrowDown");
+		await search.press("F2");
+		const title = dialog.getByRole("textbox", { name: /new title/i });
+		await title.fill(renamed);
+		await title.press("Enter");
+		await expect(dialog.getByRole("option", { name: renamed })).toBeVisible({
+			timeout: 15_000,
+		});
+		await page.keyboard.press("Escape");
+		await expect(chatTitle(page, renamed)).toBeVisible({ timeout: 15_000 });
+
+		// Delete the open chat with its button: back to a new chat.
+		await page.keyboard.press("ControlOrMeta+k");
+		await search.fill(renamed);
+		const option = dialog.getByRole("option", { name: renamed });
+		await option.hover();
+		await option.getByRole("button", { name: /^delete/i }).click();
+		await dialog.getByRole("button", { name: /^delete$/i }).click();
+		await expect(page.getByText(/chat deleted/i)).toBeVisible();
+		await expect(dialog.getByText(/no chats match/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await page.keyboard.press("Escape");
+		await expect(page).not.toHaveURL(/[?&]c=/);
+	});
+
+	test("switching the model sends it and the reply follows it", async ({
+		page,
+	}) => {
+		await page.goto(ORG_CHAT);
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await page.getByRole("button", { name: /^model: mock fast/i }).click();
+		const dialog = page.getByRole("dialog", { name: /choose a model/i });
+		await dialog.getByRole("combobox").fill("reason");
+		await dialog.getByRole("option", { name: /mock reasoning/i }).click();
+		await expect(
+			page.getByRole("button", { name: /^model: mock reasoning/i }),
+		).toBeVisible();
+
+		const sent = page.waitForRequest("**/api/rpc/chat/messages/send");
+		await composer(page).fill("Think about this");
+		await composer(page).press("Enter");
+		const body = JSON.parse((await sent).postData() ?? "{}").json;
+		expect(body).toMatchObject({ model: "mock-reasoning", mode: "chat" });
+		// The reasoning model thinks in steps: a chain of thought.
+		await expect(
+			log(page).getByRole("button", { name: /reasoned in 5 steps/i }),
+		).toBeVisible({ timeout: 15_000 });
+
+		// A text-only model hides the attachment button.
+		await page.getByRole("button", { name: /^model: mock reasoning/i }).click();
+		await dialog.getByRole("option", { name: /mock mini/i }).click();
+		await expect(
+			page.getByRole("button", { name: /add photos or files/i }),
+		).toHaveCount(0);
+	});
+
+	test("an attached image is sent with the message and shown in it", async ({
+		page,
+	}) => {
+		await page.goto(ORG_CHAT);
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+
+		// Dropped anywhere on the page, a file becomes an attachment.
+		await page.evaluate(() => {
+			const transfer = new DataTransfer();
+			transfer.items.add(
+				new File(["%PDF-1.4"], "notes.pdf", { type: "application/pdf" }),
+			);
+			for (const type of ["dragenter", "dragover", "drop"]) {
+				document.body.dispatchEvent(
+					new DragEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						dataTransfer: transfer,
+					}),
+				);
+			}
+		});
+		await page.getByRole("button", { name: /remove notes\.pdf/i }).click();
+
+		// A 1×1 PNG, attached through the file input (the paperclip opens it).
+		const png = Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+			"base64",
+		);
+		await page.getByLabel(/upload files/i).setInputFiles({
+			name: "pixel.png",
+			mimeType: "image/png",
+			buffer: png,
+		});
+		await expect(
+			page.getByRole("button", { name: /remove pixel\.png/i }),
+		).toBeVisible();
+
+		const sent = page.waitForRequest("**/api/rpc/chat/messages/send");
+		await composer(page).fill("What is in this image?");
+		await composer(page).press("Enter");
+		const body = JSON.parse((await sent).postData() ?? "{}").json;
+		expect(body.message.parts).toContainEqual(
+			expect.objectContaining({
+				type: "file",
+				mediaType: "image/png",
+				filename: "pixel.png",
+			}),
+		);
+		await expect(log(page).getByRole("img", { name: "pixel.png" })).toBeVisible(
+			{
+				timeout: 15_000,
+			},
+		);
+	});
+
+	test("web search mode answers with sources and inline citations", async ({
+		page,
+	}) => {
+		await page.goto(ORG_CHAT);
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await page.getByRole("button", { name: /^mode$/i }).click();
+		await page.getByRole("menuitemradio", { name: /web search/i }).click();
+		await expect(
+			page.getByRole("button", { name: /turn off web search/i }),
+		).toBeVisible();
+		const sent = page.waitForRequest("**/api/rpc/chat/messages/send");
+		await page
+			.getByRole("textbox", { name: /message the assistant/i })
+			.fill("What is new in chat UIs?");
+		await page
+			.getByRole("textbox", { name: /message the assistant/i })
+			.press("Enter");
+		expect(JSON.parse((await sent).postData() ?? "{}").json).toMatchObject({
+			mode: "search",
+		});
+		await expect(
+			log(page).getByRole("button", { name: /used 3 sources/i }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(log(page).locator("a[data-citation]")).toHaveCount(3);
+		await log(page)
+			.getByRole("button", { name: /used 3 sources/i })
+			.click();
+		await expect(
+			log(page)
+				.getByRole("link", { name: /web speech api/i })
+				.last(),
+		).toHaveAttribute("target", "_blank");
+	});
+
+	test("image mode shows a generated image (inline data, no network)", async ({
+		page,
+	}) => {
+		await page.goto(ORG_CHAT);
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await page.getByRole("button", { name: /a calm lake at sunset/i }).click();
+		const image = log(page).getByRole("img", { name: /generated image/i });
+		await expect(image).toBeVisible({ timeout: 15_000 });
+		await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+	});
+
+	test("plan steps and an HTML artifact with a sandboxed preview", async ({
+		page,
+	}) => {
+		await startChat(page, "Plan the launch of our new feature");
+		await expect(log(page).getByText("Launch the new feature")).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(log(page).getByText(/1\. write the spec/i)).toBeVisible();
+		await expect(
+			log(page).getByText(/4\. release and announce/i),
+		).toBeVisible();
+		await replyDone(page);
+
+		await composer(page).fill("Build a landing page in HTML");
+		await composer(page).press("Enter");
+		await log(page)
+			.getByRole("button", { name: /open preview/i })
+			.click({ timeout: 15_000 });
+		const panel = page.getByRole("region", { name: /artifact: launch page/i });
+		await expect(panel).toBeVisible();
+		const frame = panel.locator("iframe");
+		// Scripts run, but in an opaque origin without network access.
+		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+		await frame
+			.contentFrame()
+			.getByRole("button", { name: /clicked 0 times/i })
+			.click();
+		await expect(
+			frame.contentFrame().getByRole("button", { name: /clicked 1 times/i }),
+		).toBeVisible();
+		await panel.getByRole("button", { name: /^code$/i }).click();
+		await expect(panel.locator("pre").first()).toContainText(
+			"<title>Launch page</title>",
+		);
+		await panel.getByRole("button", { name: /close preview/i }).click();
+		await expect(panel).toBeHidden();
+	});
+});
+
 test.describe("AI chat on a phone-width viewport", () => {
 	test.use({ viewport: { width: 375, height: 800 } });
 
-	test("history collapses into a drawer and the composer gets the full width", async ({
+	test("the + menu and the chat search work and the composer gets the full width", async ({
 		page,
 	}) => {
 		await page.goto(ORG_CHAT);
@@ -360,15 +638,14 @@ test.describe("AI chat on a phone-width viewport", () => {
 		const box = await composer(page).boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(250);
 
-		await page.getByRole("button", { name: /^conversations$/i }).click();
-		const drawer = page.getByRole("dialog", { name: /conversations/i });
-		await expect(drawer).toBeVisible();
-		// The action on top (an untitled chat in the list has the same name).
+		await openChatMenu(page);
+		await page.getByRole("menuitem", { name: /search chats/i }).click();
+		const dialog = page.getByRole("dialog", { name: /search chats/i });
+		await expect(dialog).toBeVisible();
 		await expect(
-			drawer.getByRole("button", { name: /new conversation/i }).first(),
+			dialog.getByRole("option", { name: /new chat/i }),
 		).toBeVisible();
-
-		await page.getByRole("button", { name: /close conversations/i }).click();
-		await expect(drawer).toBeHidden();
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeHidden();
 	});
 });

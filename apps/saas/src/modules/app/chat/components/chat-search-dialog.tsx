@@ -126,8 +126,20 @@ export function ChatSearchDialog({
 				conversationId: vars.id,
 				title: vars.title,
 			}),
-		onSuccess: () => {
+		onSuccess: (renamed) => {
 			setRenaming(null);
+			// Every cached list (the header's title too) shows the new title at
+			// once — not only after its refetch.
+			queryClient.setQueriesData<{ items: Conversation[] }>(
+				{ queryKey: orpc.chat.conversations.list.key() },
+				(old) =>
+					old && {
+						...old,
+						items: old.items.map((c) =>
+							c.id === renamed.id ? { ...c, title: renamed.title } : c,
+						),
+					},
+			);
 			void refresh();
 		},
 		onError: (error) => {
