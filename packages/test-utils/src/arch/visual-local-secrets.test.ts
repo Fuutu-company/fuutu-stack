@@ -81,6 +81,18 @@ describe("visual-local: container never receives host secrets", () => {
 		expect(body?.match(/\$\{?\w+/g)).toEqual(["${DATABASE_URL"]);
 	});
 
+	// Regression: the audit stack refuses to start a production server
+	// without AUDIT_HASH_SECRET, so the saas visual run timed out. Like CI,
+	// the container generates a throwaway one — never a host value.
+	it("generates the production-only secrets for the saas server", () => {
+		const saas = script.match(
+			/if \[ "\$APP" = "saas" \]; then\n {2}\{([\s\S]*?)\} >> \.env/,
+		)?.[1];
+		for (const key of ["BETTER_AUTH_SECRET", "AUDIT_HASH_SECRET"]) {
+			expect(saas, key).toContain(`echo "${key}=$(openssl rand -base64 32)"`);
+		}
+	});
+
 	it("passes no host environment into the container", () => {
 		const runner = read("tooling", "scripts", "visual-local.mjs");
 		const dockerApp = runner.slice(
