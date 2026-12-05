@@ -74,7 +74,7 @@ export function AuthTwoFactor() {
 					: t("twoFactor.backupDescription")
 			}
 		>
-			<form onSubmit={handleSubmit}>
+			<form method="post" onSubmit={handleSubmit}>
 				<FieldGroup>
 					{errorKey && (
 						<div

@@ -128,6 +128,80 @@ test.describe("auth flows", () => {
 	}
 });
 
+// Before hydration a form is plain HTML: the browser submits it natively.
+// Without `method="post"` that is a GET that puts every field — the
+// password too — into the URL, history, logs and Referer (QA B02).
+test.describe("credential forms before hydration", () => {
+	test.use({
+		storageState: { cookies: [], origins: [] },
+		javaScriptEnabled: false,
+	});
+
+	const SECRET = "NotInTheUrl!2345";
+
+	const FORMS: {
+		path: string;
+		fill: (page: import("@playwright/test").Page) => Promise<void>;
+		submit: RegExp;
+		secrets: string[];
+	}[] = [
+		{
+			path: "/auth/sign-in",
+			fill: async (page) => {
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+				await page.getByLabel("Password").fill(SECRET);
+			},
+			submit: /^sign in$/i,
+			secrets: [SECRET, "password="],
+		},
+		{
+			path: "/auth/sign-up",
+			fill: async (page) => {
+				await page.getByLabel(/name/i).fill("No Script");
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+				await page.getByLabel("Password", { exact: true }).fill(SECRET);
+				await page.getByLabel(/confirm password/i).fill(SECRET);
+			},
+			submit: /^sign up$/i,
+			secrets: [SECRET, "password="],
+		},
+		{
+			path: "/auth/forgot-password",
+			fill: async (page) => {
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+			},
+			submit: /send|reset/i,
+			secrets: ["nobody%40fuutu.local", "email="],
+		},
+	];
+
+	for (const form of FORMS) {
+		test(`${form.path}: a native submit keeps the fields out of the URL`, async ({
+			page,
+		}) => {
+			const urls: string[] = [];
+			page.on("request", (req) => urls.push(req.url()));
+			await page.goto(form.path);
+			await form.fill(page);
+			const navigation = page.waitForEvent(
+				"response",
+				(res) => res.request().isNavigationRequest() && res.url() !== "",
+			);
+			await page.getByRole("button", { name: form.submit }).click();
+			const response = await navigation;
+
+			expect(response.request().method()).toBe("POST");
+			// Safe without JavaScript: the page renders again, no error page.
+			expect(response.status()).toBeLessThan(400);
+			for (const url of [...urls, page.url()]) {
+				for (const secret of form.secrets) {
+					expect(url).not.toContain(secret);
+				}
+			}
+		});
+	}
+});
+
 // The lastLoginMethod plugin remembers the method in a readable cookie; the
 // sign-in card marks that method with a "Last used" chip outside the
 // button, linked through aria-describedby so the button keeps its name.
