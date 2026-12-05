@@ -363,6 +363,18 @@ describe("listAuditLogsPage (keyset cursor)", () => {
 			],
 		});
 	});
+
+	// QA B4-4: the dashboard feed reads the org log through the audit log's
+	// own filters — still without the generic `api.<procedure>` rows.
+	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+		await listAuditLogsPage({ organizationId: "org1", withoutApiNet: true });
+		const where = vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0]?.where;
+		expect(where).toEqual({
+			organizationId: "org1",
+			AND: [{ NOT: { eventId: { startsWith: "api." } } }],
+		});
+	});
 });
 
 describe("org audit window (since)", () => {

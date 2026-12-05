@@ -5,16 +5,17 @@ import {
 	countOrganizationMembers,
 	countOwnedOrganizationsForUser,
 	countWebhooks,
-	findAuditLogsByOrg,
 	getCreditEventsForOrganization,
 	getCreditEventsForUser,
 	listApiKeys,
 	listAuditLogDates,
 	listAuditLogs,
+	listAuditLogsPage,
 	listInvoicesByOrg,
 	listInvoicesByUser,
 	listOrgApiKeys,
 } from "@fuutu/db";
+import type { AuditLogDaysLimit } from "@fuutu/logs";
 import {
 	creditGrantValue,
 	getOrgEntitlement,
@@ -41,7 +42,10 @@ import {
 } from "@fuutu/rbac";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
-import { toOrgAuditLogViews } from "../../audit-logs/org-scope";
+import {
+	orgAuditScopeForPlan,
+	toOrgAuditLogViews,
+} from "../../audit-logs/org-scope";
 import { type AuditLogPrivacy, toAuditLogView } from "../../audit-logs/shared";
 import {
 	type ActivityDay,
@@ -94,6 +98,26 @@ export type DashboardOverview = {
 	feed: FeedItem[];
 };
 
+/**
+ * The org's newest audit rows as its audit log page shows them — the
+ * plan's window and `auditConfig.privacy.org` (member sign-ins), via
+ * `orgAuditScopeForPlan` — without the generic `api.<procedure>` rows;
+ * `null` when the plan has no audit log.
+ */
+async function orgFeedAuditRows(
+	organizationId: string,
+	auditLogDays: AuditLogDaysLimit,
+) {
+	const scope = orgAuditScopeForPlan(organizationId, auditLogDays, {});
+	if (!scope) return null;
+	const page = await listAuditLogsPage({
+		...scope.filters,
+		withoutApiNet: true,
+		take: FEED_MAX,
+	});
+	return page.items;
+}
+
 const overviewSchema = z.object({
 	organizationId: z.string().min(1).optional(),
 });
@@ -136,6 +160,17 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
 		const canWebhooks =
 			config.features.webhooks && Boolean(org) && can(PERMISSIONS.WEBHOOK.VIEW);
+		const entitlementPromise = org
+			? getOrgEntitlement(org.id)
+			: getUserEntitlement(user.id);
+		const ownAuditRows = async () =>
+			canOwnActivity
+				? listAuditLogs({
+						...ownAuditScope,
+						take: FEED_MAX,
+						withoutApiNet: true,
+					})
+				: [];
 
 		const [
 			entitlement,
@@ -150,7 +185,7 @@ export const dashboardOverviewProcedure = authProcedure({
 			apiKeys,
 			creditEvents,
 		] = await Promise.all([
-			org ? getOrgEntitlement(org.id) : getUserEntitlement(user.id),
+			entitlementPromise,
 			org
 				? countOrganizationMembers(org.id)
 				: countOwnedOrganizationsForUser(user.id),
@@ -171,14 +206,12 @@ export const dashboardOverviewProcedure = authProcedure({
 			canWebhooks && org ? countWebhooks(org.id) : null,
 			// Not the generic `api.<procedure>` rows — no activity to tell.
 			canAuditOrg && org
-				? findAuditLogsByOrg(org.id, { take: FEED_MAX, withoutApiNet: true })
-				: canOwnActivity
-					? listAuditLogs({
-							...ownAuditScope,
-							take: FEED_MAX,
-							withoutApiNet: true,
-						})
-					: [],
+				? entitlementPromise.then(
+						async ({ limits }) =>
+							(await orgFeedAuditRows(org.id, limits.auditLogDays)) ??
+							ownAuditRows(),
+					)
+				: ownAuditRows(),
 			canAuditOrg && org
 				? listAuditLogDates({ organizationId: org.id, since })
 				: canOwnActivity
