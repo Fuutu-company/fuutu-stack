@@ -36,7 +36,9 @@ Write down for `scopeCheck`: `verdict`, 1–6 `reasons`, up to 5 `everySaasExamp
 
 ## 3 · Draft — generic, never private
 
-Rewrite the request in kit terms. Never include the app's code, product name, customer data, real names, emails, URLs of private systems, secrets or `.env` values. Show the user the exact text and fields first.
+Rewrite the request in kit terms. Never include the app's code, product name, customer data, real names, emails, URLs of private systems, secrets or `.env` values. Show the user the exact text, the fields **and the full `scopeCheck`** (every reason, example, `existingCoverage` and `smallestChange`) before you call `board_propose` — verdict, reasons and examples are published with the topic.
+
+**Security vulnerabilities never go to the hub** (it is public): stop and point the user to `SECURITY.md` for private reporting.
 
 `board_propose` with `category` (`feature` · `bug` · `question` · `other`), `title`, `body`, `fields` (bug: `steps`, `expected`, `actual`, `kitVersion`; feature: `solution`, `useCases`; question: `tried`) and `scopeCheck`. It returns a `confirmUrl`.
 
