@@ -10,6 +10,7 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
 import { loadOrgMeterAllocation } from "../member-allocation";
+import { canChangeMemberAllowance } from "../member-rank";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
@@ -72,6 +73,13 @@ export const getMemberUsage = authProcedure({
 							? allocation.defaultIncluded + (current ? row.extra : 0)
 							: null,
 					cap: row?.cap ?? null,
+					/** Whether the caller may cap or give more to this member. */
+					editable:
+						canManage &&
+						canChangeMemberAllowance(
+							{ userId: context.user.id, role: context.orgRole },
+							m,
+						),
 				};
 			});
 		return {

@@ -217,6 +217,27 @@ describe("recordAuthRequest", () => {
 		expect(rows[0]?.metadata).not.toHaveProperty("identifierHash");
 	});
 
+	// Review D1: production without AUDIT_HASH_SECRET falls back to "none"
+	// — the attempt is recorded, its identifier is not.
+	it("keeps no identifier in production without AUDIT_HASH_SECRET", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		try {
+			await recordAuthRequest({
+				path: "/sign-in/email",
+				body: { email: "alice@example.com" },
+				returned: apiError(401),
+				user: null,
+			});
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		const rows = await events();
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({ eventId: "auth.sign_in.failed" });
+		expect(rows[0]?.metadata).not.toHaveProperty("identifierHash");
+	});
+
 	it("ignores rate-limited sign-ins and successful ones", async () => {
 		await recordAuthRequest({
 			path: "/sign-in/email",

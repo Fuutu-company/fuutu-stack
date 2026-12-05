@@ -86,16 +86,7 @@
 			"hoursAgo": "{n, plural, one {vor # Stunde} other {vor # Stunden}}",
 			"daysAgo": "{n, plural, one {vor # Tag} other {vor # Tagen}}"
 		},
-		"orgSelection": {
-			"title": "Organisation auswählen",
-			"subtitle": "Wähle eine Organisation zum Arbeiten oder erstelle eine neue.",
-			"createNew": "Neue Organisation",
-			"noOrgs": "Du bist noch in keiner Organisation",
-			"noOrgsDescription": "Erstelle deine erste Organisation, um loszulegen.",
-			"members": "{count, plural, =0 {Keine Mitglieder} =1 {1 Mitglied} other {# Mitglieder}}"
-		},
 		"freePlan": "Kostenlos",
-		"backToOrgs": "Zurück zu Organisationen",
 		"personalHome": {
 			"scope": "Persönlich — dein Konto, deine Organisationen und deine Einladungen.",
 			"myOrgs": "Meine Organisationen",

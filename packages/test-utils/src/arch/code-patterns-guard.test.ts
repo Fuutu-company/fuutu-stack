@@ -27,7 +27,19 @@ const RULES: Rule[] = [
 		id: "no-console",
 		pattern: /\bconsole\.\w+\s*\(/,
 		allow: {
-			"packages/logs/": "the logger itself mirrors to the console",
+			// The logger and the audit writer cannot log through themselves —
+			// one entry per file, so a new console call in @fuutu/logs needs
+			// its own reason (review P5).
+			"packages/logs/src/audit.ts":
+				"the console audit sink — it is the console mirror of the trail",
+			"packages/logs/src/audit-writer.ts":
+				"audit writer failures and dev warnings — logging them through the logger could feed the audit trail back into itself",
+			"packages/logs/src/audit-redact.ts":
+				"the one-time AUDIT_HASH_SECRET dev-fallback warning — it runs inside the audit writer, below the logger",
+			"packages/logs/src/config.ts":
+				"invalid LOG_* settings, said before the logger exists",
+			"packages/logs/src/drains.ts":
+				"drain setup failures — the logger cannot report its own drains",
 			"*/instrumentation.ts":
 				"runs before the logger is initialised (startup warnings)",
 		},
@@ -38,8 +50,18 @@ const RULES: Rule[] = [
 		pattern: /\bprocess\.env\b/,
 		allow: {
 			"packages/env/": "the validated env schemas",
-			"packages/logs/":
-				"logger config is read before @fuutu/env (env imports logs)",
+			// @fuutu/env imports @fuutu/logs, so logs reads its few settings
+			// directly — one entry per file (review P5).
+			"packages/logs/src/config.ts":
+				"LOG_* settings, read before @fuutu/env (env imports logs)",
+			"packages/logs/src/server.ts":
+				"SERVICE_NAME fallback for the logger, read before @fuutu/env",
+			"packages/logs/src/audit.ts":
+				"NODE_ENV for the console audit sink's test silence, read before @fuutu/env",
+			"packages/logs/src/audit-writer.ts":
+				"NODE_ENV for dev-only writer warnings, read before @fuutu/env",
+			"packages/logs/src/audit-redact.ts":
+				"AUDIT_HASH_SECRET and NODE_ENV for audit pseudonyms — @fuutu/env imports @fuutu/logs, so it cannot be used here",
 			"packages/utils/src/base-url.ts":
 				"shared by apps with different env schemas",
 			"*/instrumentation.ts": "runtime detection before env validation",
@@ -152,6 +174,9 @@ describe("code patterns guard", () => {
 		],
 		["packages/ui/src/x.tsx", 'import "next/font";', "ui-framework-agnostic"],
 		["packages/config/index.ts", "console.table(rows);", "no-console"],
+		// @fuutu/logs is allowed per file, not as a whole package.
+		["packages/logs/src/new-file.ts", 'console.info("x");', "no-console"],
+		["packages/logs/src/new-file.ts", "process.env.X", "env-via-fuutu-env"],
 		[
 			"apps/saas/src/x.tsx",
 			'import { twMerge } from "tailwind-merge";',
@@ -164,7 +189,7 @@ describe("code patterns guard", () => {
 	});
 
 	it.each([
-		["packages/logs/src/x.ts", 'console.info("[audit]");'],
+		["packages/logs/src/audit-redact.ts", 'console.warn("[audit]");'],
 		["apps/saas/src/instrumentation.ts", "if (process.env.NEXT_RUNTIME) {}"],
 		["packages/env/src/saas.ts", "process.env.DATABASE_URL"],
 		["apps/saas/src/x.tsx", 'import Link from "next/link";'],

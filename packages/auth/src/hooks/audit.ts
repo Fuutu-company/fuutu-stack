@@ -25,6 +25,7 @@ import {
 	type AuditChange,
 	type AuditEventIdInput,
 	audit,
+	canHashAuditIdentifiers,
 	createLogger,
 	getActiveAuditConfig,
 	hashAuditIdentifier,
@@ -319,7 +320,10 @@ async function recordFailedSignIn(
 			method: signIn.method,
 			reason: status === 403 ? "forbidden" : "invalid_credentials",
 			identifierHash:
-				identifier && capture.failedSignInIdentifier === "hash"
+				identifier &&
+				capture.failedSignInIdentifier === "hash" &&
+				// Production without AUDIT_HASH_SECRET: no identifier at all.
+				canHashAuditIdentifiers()
 					? await hashAuditIdentifier(identifier)
 					: undefined,
 		},

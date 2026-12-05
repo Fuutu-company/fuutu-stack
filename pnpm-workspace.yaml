@@ -63,6 +63,9 @@ catalog:
   "@iconify/react": ^6.0.2
   shadcn: ^4.21.0
   streamdown: ^2.8.1
+  "@streamdown/code": ^2.0.1
+  shiki: ^4.6.0
+  "use-stick-to-bottom": ^1.1.6
   # Data / API
   "@tanstack/react-query": ^5.104.0
   "@tanstack/react-query-devtools": ^5.104.0

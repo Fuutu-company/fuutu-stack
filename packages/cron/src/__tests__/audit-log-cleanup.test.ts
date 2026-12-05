@@ -212,13 +212,18 @@ describe("auditLogCleanupJob", () => {
 		expectDaysAgo(cutoffFor("org-ok"), 365);
 	});
 
-	it("clears IP and user agent after piiDays when set", async () => {
+	it("scrubs IP, user agent and personal details after piiDays", async () => {
 		retention.piiDays = 90;
 		await auditLogCleanupJob.run();
-		expectDaysAgo(vi.mocked(clearAuditLogPiiBefore).mock.calls[0]?.[0], 90);
+		const [cutoff, fields] =
+			vi.mocked(clearAuditLogPiiBefore).mock.calls[0] ?? [];
+		expectDaysAgo(cutoff, 90);
+		expect(fields?.metadataKeys).toContain("identifierHash");
+		expect(fields?.labelTargetTypes).toContain("invitation");
 	});
 
-	it("leaves IP and user agent alone by default", async () => {
+	it("leaves IP and user agent alone when piiDays is null", async () => {
+		retention.piiDays = null;
 		await auditLogCleanupJob.run();
 		expect(clearAuditLogPiiBefore).not.toHaveBeenCalled();
 	});

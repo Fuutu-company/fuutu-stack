@@ -50,6 +50,7 @@ import { mcpConnectedApps } from "./plugins/mcp-connected-apps";
 import {
 	resolveSignedInHintDomain,
 	signedInHint,
+	signedInHintWarnings,
 } from "./plugins/signed-in-hint";
 import { readOnlyRateLimitRules } from "./rate-limit-rules";
 import {
@@ -62,6 +63,14 @@ import {
 } from "./security";
 
 const log = createLogger({ scope: "auth" });
+
+for (const warning of signedInHintWarnings({
+	enabled: authConfig.signedInHint.enabled,
+	authCookiePrefix: env.FUUTU_AUTH_COOKIE_PREFIX,
+	publicCookiePrefix: env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
+})) {
+	log.warn(warning);
+}
 
 if (env.FUUTU_DISABLE_RATE_LIMIT) {
 	log.warn(

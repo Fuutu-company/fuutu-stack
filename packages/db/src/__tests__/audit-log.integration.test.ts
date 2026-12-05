@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
+	clearAuditLogPiiBefore,
 	createAuditLogs,
 	deleteAuditLogsBefore,
 	deleteExpiredAuditLogs,
@@ -147,6 +148,64 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 	it("keeps rows of an organization id that does not exist (no foreign key)", async () => {
 		const count = await db.auditLog.count({ where: { organizationId: orgId } });
 		expect(count).toBe(25);
+	});
+
+	// Review D4: after piiDays the row stays, its personal data goes.
+	it("scrubs IP, user agent, personal details and personal labels of old rows", async () => {
+		const piiOrgId = `${orgId}_erase`;
+		const old = new Date(Date.now() - 100 * DAY);
+		await createAuditLogs([
+			{
+				eventId: "org.invitation.created",
+				organizationId: piiOrgId,
+				targetType: "invitation",
+				targetId: "inv_pii",
+				ip: "203.0.113.7",
+				userAgent: "UA/1",
+				metadata: { role: "admin", targetLabel: "invitee@example.com" },
+				createdAt: old,
+			},
+			{
+				eventId: "auth.sign_in.failed",
+				organizationId: piiOrgId,
+				ip: "203.0.113.8",
+				metadata: { method: "email", identifierHash: "abc" },
+				createdAt: old,
+			},
+			{
+				eventId: "org.updated",
+				organizationId: piiOrgId,
+				targetType: "organization",
+				targetId: piiOrgId,
+				ip: "203.0.113.9",
+				metadata: { targetLabel: "Acme", targetUserId: "u_keep" },
+				createdAt: new Date(),
+			},
+		]);
+		await clearAuditLogPiiBefore(new Date(Date.now() - 90 * DAY), {
+			metadataKeys: ["identifierHash"],
+			labelTargetTypes: ["invitation"],
+		});
+		const rows = await db.auditLog.findMany({
+			where: { organizationId: piiOrgId, ip: { not: undefined } },
+			select: { eventId: true, ip: true, userAgent: true, metadata: true },
+		});
+		const byEvent = Object.fromEntries(rows.map((r) => [r.eventId, r]));
+		expect(byEvent["org.invitation.created"]).toMatchObject({
+			ip: null,
+			userAgent: null,
+			metadata: { role: "admin" },
+		});
+		expect(byEvent["auth.sign_in.failed"]).toMatchObject({
+			ip: null,
+			metadata: { method: "email" },
+		});
+		// Newer than the cutoff: untouched.
+		expect(byEvent["org.updated"]).toMatchObject({
+			ip: "203.0.113.9",
+			metadata: { targetLabel: "Acme", targetUserId: "u_keep" },
+		});
+		expect(JSON.stringify(rows)).not.toMatch(/invitee@|"abc"/);
 	});
 
 	it("deletes rows whose stored expiry has passed, and only those", async () => {
