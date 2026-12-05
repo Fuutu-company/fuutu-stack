@@ -63,7 +63,9 @@ export const kitChatTools: Record<string, ChatToolFactory> = {
 					.max(1000)
 					.describe("What the image shows: subject, style, colours, mood"),
 			}),
-			execute: async ({ prompt }) => generateChatImage(prompt),
+			// The configured image model (`aiConfig.image`); stored inline.
+			execute: async ({ prompt }, { abortSignal }) =>
+				generateChatImage(prompt, { abortSignal }),
 			// The model gets a short note, not the image data.
 			toModelOutput: () => ({
 				type: "text",

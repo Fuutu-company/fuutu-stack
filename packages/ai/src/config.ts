@@ -1,4 +1,5 @@
 import { env } from "@fuutu/env/saas";
+import { type ImageConfig, imageConfig } from "./image-config";
 import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MAX_PROMPT_CHARS } from "./limits";
 import type { AIProviderId } from "./types";
 
@@ -208,10 +209,9 @@ export const aiConfig = {
 	},
 	/**
 	 * Capabilities the composer offers as toggles. `demo: true` answers
-	 * with scripted demo output (marked "Demo" in the UI) — set it to false
-	 * once your provider does it for real. Web search runs for real on
-	 * OpenRouter (the `:online` model variant); images come from the demo
-	 * image tool until you connect an image model (`generateChatImage`).
+	 * with scripted demo output (marked "Demo" in the UI). Web search runs
+	 * for real on OpenRouter (the `:online` model variant); images come
+	 * from the configured image model (`aiConfig.image`).
 	 */
 	get chatCapabilities(): ChatCapabilityOption[] {
 		const provider = this.provider;
@@ -223,14 +223,33 @@ export const aiConfig = {
 				demo: !(mock || provider === "openrouter"),
 				creditSurcharge: SEARCH_CREDIT_SURCHARGE,
 			},
-			{ id: "image", demo: !mock, creditSurcharge: IMAGE_CREDIT_SURCHARGE },
 		];
+		// Image generation is offered when an image model is configured
+		// (`aiConfig.image`); the demo painter is marked "Demo".
+		const image = this.image;
+		if (image) {
+			capabilities.push({
+				id: "image",
+				demo: image.demo,
+				creditSurcharge: IMAGE_CREDIT_SURCHARGE,
+			});
+		}
 		// Demo output comes from the mock provider, which never runs in a
 		// production deployment — there, demo capabilities are not offered.
 		return env.NODE_ENV === "production" && !env.FUUTU_E2E_MOCK_AI
 			? capabilities.filter((c) => !c.demo)
 			: capabilities;
 	},
+	/**
+	 * Image generation for the chat's image tool (`AI_IMAGE_PROVIDER`,
+	 * `AI_IMAGE_MODEL`); null = off. Outside production the demo painter
+	 * stands in when nothing is set.
+	 */
+	get image(): ImageConfig | null {
+		return imageConfig();
+	},
+	/** Cap per generated image (bytes) — larger results are refused. */
+	chatMaxImageBytes: 4 * 1024 * 1024,
 	/** Context window when a model sets none (tokens). */
 	defaultContextWindow: 128_000,
 	/** System instructions for the chat — server-owned, never from the client. */
