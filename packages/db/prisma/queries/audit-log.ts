@@ -592,10 +592,12 @@ const ERASE_BATCH = 500;
  * (case-insensitive) or account id loses those values
  * (`scrubAuditMetadata`); what happened, when, and the ids stay. Runs on
  * account deletion and for an erasure request (`admin.auditLogs.erase`).
- * Returns the number of rows changed.
+ * Returns the number of rows changed — with `dryRun`, the number that
+ * would change, without writing (the admin dialog's preview).
  */
 export async function eraseAuditPersonalData(
 	subject: AuditErasureSubject,
+	options: { dryRun?: boolean } = {},
 ): Promise<{ rows: number }> {
 	const email = subject.email?.trim() || null;
 	const userId = subject.userId?.trim() || null;
@@ -617,7 +619,13 @@ export async function eraseAuditPersonalData(
 			ORDER BY id
 			LIMIT ${ERASE_BATCH}`;
 		if (batch.length === 0) break;
+		if (options.dryRun) {
+			rows += batch.filter(
+				(row) => scrubAuditMetadata(row.metadata, { email, userId }).changed,
+			).length;
+		}
 		const updates = batch.flatMap((row) => {
+			if (options.dryRun) return [];
 			const result = scrubAuditMetadata(row.metadata, { email, userId });
 			return result.changed
 				? [

@@ -6,15 +6,45 @@ import { systemAdminProcedure } from "../../../orpc/procedures";
 import { recordAdminAction } from "../audit";
 import { adminIdSchema, reasonSchema } from "../shared";
 
+const subjectFields = {
+	email: z.string().trim().email().max(254).optional(),
+	userId: adminIdSchema.optional(),
+};
+const namesSubject = (input: { email?: string; userId?: string }) =>
+	!!(input.email || input.userId);
+const subjectMessage = { message: "Name an email or a user id" };
+
 const eraseInput = z
-	.object({
-		email: z.string().trim().email().max(254).optional(),
-		userId: adminIdSchema.optional(),
-		reason: reasonSchema,
+	.object({ ...subjectFields, reason: reasonSchema })
+	.refine(namesSubject, subjectMessage);
+
+const previewInput = z
+	.object(subjectFields)
+	.refine(namesSubject, subjectMessage);
+
+/**
+ * How many audit rows an erasure would change — the confirm step of the
+ * admin dialog. Reads only; same permission as the erasure itself.
+ */
+export const previewAuditErasureProcedure = systemAdminProcedure(
+	PERMISSIONS.AUDIT_LOG.DELETE,
+)
+	.use(createRateLimitMiddleware({ endpoint: "adminRead" }))
+	.route({
+		method: "GET",
+		path: "/admin/audit-logs/erase/preview",
+		tags: ["Admin"],
+		summary: "Preview an audit-log erasure",
+		description:
+			"Counts the audit rows whose labels, details or changes hold the email and/or user id — what `erase` would change. Writes nothing. System admin only.",
 	})
-	.refine((input) => input.email || input.userId, {
-		message: "Name an email or a user id",
-	});
+	.input(previewInput)
+	.handler(async ({ input }) =>
+		eraseAuditPersonalData(
+			{ email: input.email, userId: input.userId },
+			{ dryRun: true },
+		),
+	);
 
 /**
  * An erasure request: removes one person's email and/or account id from

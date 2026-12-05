@@ -49,7 +49,7 @@ vi.mock("@fuutu/db", () => ({
 	revokeOAuthTokensForUser: vi.fn(),
 	listFilteredAuditLogs: vi.fn(),
 	countFilteredAuditLogs: vi.fn(),
-	eraseAuditPersonalData: vi.fn(),
+	eraseAuditPersonalData: vi.fn(async () => ({ rows: 0 })),
 }));
 
 const audit = vi.hoisted(() => {
@@ -306,6 +306,12 @@ const ADMIN_PROCEDURES = [
 		name: "auditLogs.list",
 		procedure: adminRouter.auditLogs.list,
 		input: {},
+		endpoint: "adminRead",
+	},
+	{
+		name: "auditLogs.erasePreview",
+		procedure: adminRouter.auditLogs.erasePreview,
+		input: { email: "bob@example.com" },
 		endpoint: "adminRead",
 	},
 ] as const;
@@ -1676,6 +1682,28 @@ describe("admin.auditLogs.erase", () => {
 			details: { reason: REASON, rows: 3 },
 		});
 		expect(JSON.stringify(lastAudit())).not.toContain("bob@example.com");
+	});
+
+	it("previews the row count without erasing or auditing", async () => {
+		vi.mocked(db.eraseAuditPersonalData).mockResolvedValue({ rows: 4 });
+		const before = vi.mocked(audit.record).mock.calls.length;
+		const result = await call(
+			adminRouter.auditLogs.erasePreview,
+			{ userId: "user_bob" },
+			{ context: adminContext() },
+		);
+		expect(result).toEqual({ rows: 4 });
+		expect(db.eraseAuditPersonalData).toHaveBeenCalledWith(
+			{ email: undefined, userId: "user_bob" },
+			{ dryRun: true },
+		);
+		expect(vi.mocked(audit.record).mock.calls.length).toBe(before);
+	});
+
+	it("previews only for a named email or user id", async () => {
+		await expect(
+			call(adminRouter.auditLogs.erasePreview, {}, { context: adminContext() }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 
 	it("needs an email or a user id", async () => {

@@ -53,6 +53,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 				metadata: { role: "member", targetLabel: `x${email}` },
 			},
 		]);
+		// The preview counts the same rows and writes nothing.
+		const preview = await eraseAuditPersonalData(
+			{ email, userId },
+			{ dryRun: true },
+		);
+		expect(preview.rows).toBe(2);
 		const { rows } = await eraseAuditPersonalData({ email, userId });
 		expect(rows).toBe(2);
 		const stored = await db.auditLog.findMany({

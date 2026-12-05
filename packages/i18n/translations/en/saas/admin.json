@@ -493,7 +493,27 @@
 			"reason": "Reason: {reason}",
 			"prev": "Previous",
 			"next": "Next",
-			"page": "Page {page} · {total}"
+			"page": "Page {page} · {total}",
+			"erase": {
+				"open": "Erase personal data",
+				"title": "Erase personal data",
+				"description": "For an erasure request: removes one person's email address and/or user ID from the labels, details and changes of every audit entry. What happened and when stays.",
+				"email": "Email address",
+				"emailPlaceholder": "person@example.com",
+				"userId": "User ID",
+				"userIdPlaceholder": "e.g. usr_…",
+				"subjectHint": "Enter an email address, a user ID or both.",
+				"invalidEmail": "Enter a valid email address.",
+				"preview": "Show affected entries",
+				"previewing": "Counting…",
+				"confirmTitle": "Confirm erasure",
+				"affected": "{rows, plural, one {# audit entry contains} other {# audit entries contain}} this data and will be changed. This cannot be undone.",
+				"none": "No audit entry contains this data — there is nothing to erase.",
+				"back": "Back",
+				"confirm": "Erase from {rows, plural, one {# entry} other {# entries}}",
+				"erasing": "Erasing…",
+				"done": "Personal data erased from {rows, plural, =0 {no audit entries} one {# audit entry} other {# audit entries}}."
+			}
 		},
 		"sections": {}
 	}
