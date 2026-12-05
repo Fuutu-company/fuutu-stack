@@ -340,7 +340,7 @@ async function orgRouteSlug(): Promise<string | null> {
 export async function requireOrgMembership(slug: string) {
 	const session = await requireOnboarded();
 	const access = await orgAccess(slug, session);
-	if (access.status === "lost") redirect(ORG_ACCESS_LOST_REDIRECT);
+	if (access.status === "lost") await redirectLostMember();
 	if (access.status !== "member") notFound();
 	const { org } = access;
 
@@ -357,6 +357,23 @@ export async function requireOrgMembership(slug: string) {
 	}
 
 	return { session, org };
+}
+
+/**
+ * Sends a removed member home with the notice. Forced mode has no personal
+ * home: `/dashboard` redirects on into an org with the query of its own
+ * request — but a soft navigation renders the redirect target inside the
+ * original request, whose query has no notice (QA N10). So forced mode
+ * goes straight to the org they still have (or the picker), notice
+ * included.
+ */
+async function redirectLostMember(): Promise<never> {
+	if (config.features.organizationsMode === "forced") {
+		// Imported here: org-route imports this module.
+		const { redirectToOrgRoute } = await import("./org-route");
+		return redirectToOrgRoute("dashboard", { error: "org-access-lost" });
+	}
+	redirect(ORG_ACCESS_LOST_REDIRECT);
 }
 
 /**

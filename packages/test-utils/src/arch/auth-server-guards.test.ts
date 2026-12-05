@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => ({
 	isUserSessionLive: vi.fn(),
 	hasAcceptedInvitation: vi.fn(),
 	countOrganizationsForUser: vi.fn(),
+	listMembershipsForUser: vi.fn(),
 	pathname: "/dashboard",
 }));
 
@@ -92,6 +93,7 @@ beforeAll(async () => {
 		getUserAccessState: mocks.getUserAccessState,
 		isUserSessionLive: mocks.isUserSessionLive,
 		hasAcceptedInvitation: mocks.hasAcceptedInvitation,
+		listMembershipsForUser: mocks.listMembershipsForUser,
 	}));
 	vi.doMock(resolveFromApp("next/headers"), () => ({
 		headers: async () =>
@@ -413,6 +415,57 @@ describe("requireOnboarded (the (app) layout gate)", () => {
 			.mockResolvedValueOnce(session({ onboardingComplete: false }))
 			.mockResolvedValueOnce(session({ onboardingComplete: true }));
 		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+});
+
+// QA N10 (forced): a soft navigation renders the redirect target in the
+// same request, so `/dashboard?error=…` lost its query in the forced
+// `/dashboard` layout (it reads the query from the original request).
+// The guard sends the removed member straight into an org they still have.
+describe("requireOrgMembership (forced organizations, lost access)", () => {
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "forced";
+		mocks.getOrganizationBySlug.mockResolvedValue({
+			id: "org-acme",
+			name: "Acme",
+			slug: "acme",
+		});
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session(
+				{ onboardingComplete: true },
+				{ activeOrganizationId: "org-acme" },
+			),
+		);
+		mocks.listMembershipsForUser.mockReset();
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
+	it("goes straight to the org they still have, with the notice", async () => {
+		mocks.listMembershipsForUser.mockResolvedValue([
+			{ id: "org-own", slug: "own" },
+		]);
+		expect(
+			await redirectOf(() => authServer.requireOrgMembership("acme")),
+		).toBe("/organizations/own/dashboard?error=org-access-lost");
+	});
+
+	it("goes to the org picker with the notice when they have none", async () => {
+		mocks.listMembershipsForUser.mockResolvedValue([]);
+		expect(
+			await redirectOf(() => authServer.requireOrgMembership("acme")),
+		).toBe("/organizations?error=org-access-lost");
 	});
 });
 
