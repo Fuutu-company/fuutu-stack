@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { allAuditEvents } from "@fuutu/logs";
 import { describe, expect, it } from "vitest";
+import { auditFeedItem } from "../../../api/src/modules/dashboard/feed";
 import { getAllLocales } from "../../../i18n/lib/locale-utils";
-import { auditFeedItem } from "../modules/dashboard/feed";
+import { importLocale } from "../../../i18n/lib/messages";
+import { allAuditEvents } from "../../../logs/src/audit-catalog";
 
 /**
  * QA B11 (and its lead pass): "Happening now" falls back to "… performed an
@@ -12,10 +11,10 @@ import { auditFeedItem } from "../modules/dashboard/feed";
  * `audit.sentence(…) ?? audit.label(eventId)` (happening-now.tsx). So every
  * catalogued event, the app's own included (`app-audit-events.ts`), must
  * reach the feed with its `audit` data and have an event name (the label)
- * and a sentence in every enabled locale.
+ * and a sentence in every enabled locale — the app's words for its events
+ * come from its overlay (`translations/<locale>/app/`), so the messages are
+ * loaded as the app loads them.
  */
-
-const TRANSLATIONS = join(import.meta.dirname, "../../../i18n/translations");
 
 type AuditMessages = {
 	audit: {
@@ -25,10 +24,9 @@ type AuditMessages = {
 	};
 };
 
-const auditMessages = (locale: string): AuditMessages =>
-	JSON.parse(
-		readFileSync(join(TRANSLATIONS, locale, "saas/audit.json"), "utf8"),
-	) as AuditMessages;
+/** The locale's saas messages as the app loads them: kit bundles + app overlay. */
+const auditMessages = async (locale: string): Promise<AuditMessages["audit"]> =>
+	((await importLocale(locale, "saas")) as unknown as AuditMessages).audit;
 
 const key = (id: string) => id.replaceAll(".", "_");
 
@@ -60,13 +58,16 @@ describe("every catalogued audit event reads as itself in the dashboard feed", (
 	});
 
 	for (const locale of getAllLocales()) {
-		const messages = auditMessages(locale).audit;
-		it.each(events)(`${locale}: %s has an event name and a sentence`, (id) => {
-			expect(messages.events[key(id)], "audit.events").toBeTruthy();
-			expect(
-				messages.sentencesShort?.[key(id)] ?? messages.sentences?.[key(id)],
-				"audit.sentencesShort / audit.sentences",
-			).toBeTruthy();
-		});
+		it.each(events)(
+			`${locale}: %s has an event name and a sentence`,
+			async (id) => {
+				const messages = await auditMessages(locale);
+				expect(messages.events[key(id)], "audit.events").toBeTruthy();
+				expect(
+					messages.sentencesShort?.[key(id)] ?? messages.sentences?.[key(id)],
+					"audit.sentencesShort / audit.sentences",
+				).toBeTruthy();
+			},
+		);
 	}
 });
