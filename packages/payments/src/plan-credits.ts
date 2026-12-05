@@ -39,6 +39,7 @@ import {
 	getCreditBalance,
 	getOrganizationOwnerUserId,
 	type PurchaseOwner,
+	takeOverPlanGrantTx,
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { LIMITS, PLANS, type PlanId, paymentsConfig } from "./config";
@@ -154,7 +155,17 @@ async function selfHealMeter(
 		return false;
 	}
 	const balance = await getCreditBalance({ ...ownerParams(owner), meterKey });
-	if (balance && balance.recurringPeriodEnd > now) return false;
+	if (balance && balance.recurringPeriodEnd > now) {
+		// A running lazy plan grant (the plan that led before) hands over to
+		// the subscription that leads now.
+		return takeOverPlanGrantTx({
+			...ownerParams(owner),
+			meterKey,
+			amount,
+			periodEnd,
+			now,
+		});
+	}
 	await grantRecurringCredits({
 		...ownerParams(owner),
 		meterKey,

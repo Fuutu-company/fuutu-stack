@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	takeOverPlanGrantTx: vi.fn(async () => false),
 	ensurePlanRecurringCreditsTx: vi.fn(),
 	getCreditManagingSubscriptionsForOwner: vi.fn(),
 	getOrganizationOwnerUserId: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("@fuutu/db", () => ({
 		mocks.getCreditManagingSubscriptionsForOwner,
 	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
 	getCreditBalance: mocks.getCreditBalance,
+	takeOverPlanGrantTx: mocks.takeOverPlanGrantTx,
 }));
 vi.mock("@fuutu/credits", () => ({
 	getCreditBalanceSummary: mocks.getCreditBalanceSummary,
@@ -328,6 +330,37 @@ describe("ensurePlanCredits — subscription owners", () => {
 			recurringPeriodEnd: new Date(NOW.getTime() - DAY),
 		});
 		await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
+		expect(mocks.grantRecurringCredits).not.toHaveBeenCalled();
+	});
+});
+
+describe("ensurePlanCredits — subscription leads again", () => {
+	beforeEach(() => {
+		mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(true);
+	});
+
+	// Regression: a running lazy plan grant stayed until its own period
+	// ended once a provider subscription led the meter again.
+	it("hands a running plan grant over to the leading subscription", async () => {
+		const periodEnd = new Date(NOW.getTime() + 25 * DAY);
+		const live = sub("ACTIVE", { currentPeriodEnd: periodEnd });
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([live]);
+		mocks.getPlanSubscription.mockResolvedValue(live);
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringPeriodEnd: new Date(NOW.getTime() + 200 * DAY),
+		});
+		const state = await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.takeOverPlanGrantTx).toHaveBeenCalledWith({
+			userId: "u-1",
+			meterKey: "ai_tokens",
+			amount: CREDITS.pro.ai_tokens,
+			periodEnd,
+			now: NOW,
+		});
+		expect(state.granted).toEqual(["ai_tokens"]);
 		expect(mocks.grantRecurringCredits).not.toHaveBeenCalled();
 	});
 });

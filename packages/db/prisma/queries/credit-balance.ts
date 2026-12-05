@@ -680,6 +680,62 @@ export const grantRecurringCreditsTx = async (params: {
 	);
 };
 
+/**
+ * A provider subscription leads a meter again (e.g. a bigger manual or
+ * lifetime plan ended) while the balance still holds a running lazy plan
+ * grant: the subscription's grant takes it over now — its amount and
+ * period — instead of waiting up to a year for the plan period to end.
+ * What was spent stays spent (`recurringConsumed` is kept). Only a
+ * plan-origin balance is taken over; subscription and manual grants are
+ * left alone. `true` when it took over.
+ */
+export const takeOverPlanGrantTx = (params: {
+	userId?: string;
+	organizationId?: string;
+	meterKey: string;
+	amount: number;
+	periodEnd: Date;
+	now?: Date;
+}): Promise<boolean> => {
+	assertSingleOwner(params);
+	const { userId, organizationId, meterKey, amount, periodEnd } = params;
+	const now = params.now ?? new Date();
+	return db.$transaction(async (tx) => {
+		const balance = await tx.creditBalance.findFirst({
+			where: { ...ownerWhere(userId, organizationId), meterKey },
+		});
+		if (!balance || !isRecurringPeriodLive(balance.recurringPeriodEnd, now)) {
+			return false;
+		}
+		const origin = await getRecurringGrantOrigin(tx, {
+			userId,
+			organizationId,
+			meterKey,
+		});
+		if (origin !== "plan") return false;
+		const result = await tx.creditBalance.updateMany({
+			where: {
+				id: balance.id,
+				recurringPeriodEnd: balance.recurringPeriodEnd,
+				recurringGranted: balance.recurringGranted,
+			},
+			data: { recurringGranted: amount, recurringPeriodEnd: periodEnd },
+		});
+		if (result.count === 0) return false;
+		await tx.creditEvent.create({
+			data: {
+				userId: userId ?? null,
+				organizationId: organizationId ?? null,
+				meterKey,
+				amount,
+				source: "admin_grant",
+				reason: SUBSCRIPTION_GRANT_REASON,
+			},
+		});
+		return true;
+	});
+};
+
 export type EnsurePlanGrantResult = "granted" | "current" | "capped";
 
 /**
