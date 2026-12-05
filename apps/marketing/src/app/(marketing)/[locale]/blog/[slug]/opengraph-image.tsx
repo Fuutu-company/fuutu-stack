@@ -3,6 +3,7 @@ import { getPost } from "@fuutu/content";
 import { ImageResponse } from "next/og";
 import { getTranslations } from "next-intl/server";
 import { isKitRouteEnabled } from "@/lib/kit-routes";
+import { loadPostCoverForOg } from "@/lib/post-cover-og";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -32,6 +33,15 @@ export default async function BlogOgImage({ params }: OgImageProps) {
 	const visiblePost = post && !post.frontmatter.draft ? post : null;
 	const title = visiblePost?.frontmatter.title ?? config.app.name;
 	const description = visiblePost?.frontmatter.description ?? "";
+	const cover = await loadPostCoverForOg(visiblePost?.frontmatter.cover);
+	const badge = `${config.app.name} · ${t("title")}`;
+
+	if (cover) {
+		return new ImageResponse(
+			<CoverCard cover={cover} badge={badge} title={title} />,
+			{ ...size },
+		);
+	}
 
 	return new ImageResponse(
 		<div
@@ -59,7 +69,7 @@ export default async function BlogOgImage({ params }: OgImageProps) {
 						display: "flex",
 					}}
 				>
-					{config.app.name} · {t("title")}
+					{badge}
 				</div>
 			</div>
 			<div
@@ -97,5 +107,80 @@ export default async function BlogOgImage({ params }: OgImageProps) {
 			</div>
 		</div>,
 		{ ...size },
+	);
+}
+
+/**
+ * OG card for a post with a cover: the generated card's text on the left,
+ * the cover framed at 16:9 on the right — readable whatever the image.
+ * Colors: the light tokens listed above.
+ */
+function CoverCard({
+	cover,
+	badge,
+	title,
+}: {
+	cover: string;
+	badge: string;
+	title: string;
+}) {
+	return (
+		<div
+			style={{
+				width: "100%",
+				height: "100%",
+				display: "flex",
+				alignItems: "center",
+				gap: 56,
+				padding: "72px",
+				background: "#f0f4f7",
+				color: "#151b24",
+				fontFamily: "sans-serif",
+			}}
+		>
+			<div
+				style={{
+					flex: 1,
+					height: "100%",
+					display: "flex",
+					flexDirection: "column",
+					justifyContent: "space-between",
+				}}
+			>
+				<div style={{ display: "flex" }}>
+					<div
+						style={{
+							fontSize: 26,
+							fontWeight: 600,
+							color: "#0d4768",
+							background: "#b6e6ff",
+							borderRadius: 999,
+							padding: "10px 26px",
+							display: "flex",
+						}}
+					>
+						{badge}
+					</div>
+				</div>
+				<div
+					style={{
+						fontSize: 60,
+						fontWeight: 800,
+						lineHeight: 1.08,
+						letterSpacing: "-0.02em",
+						display: "flex",
+					}}
+				>
+					{title.length > 70 ? `${title.slice(0, 67)}…` : title}
+				</div>
+			</div>
+			<img
+				src={cover}
+				alt=""
+				width={560}
+				height={315}
+				style={{ borderRadius: 24, objectFit: "cover" }}
+			/>
+		</div>
 	);
 }

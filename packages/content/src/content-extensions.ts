@@ -1,5 +1,6 @@
 import type { LegalDocument, PostEntry } from "./index";
 import { legalDocumentFrontmatterSchema } from "./legal-frontmatter";
+import { missingCoverAltLocales } from "./post-cover";
 import { postFrontmatterSchema } from "./post-frontmatter";
 
 /** What an app changes about the kit's content collections (`./app-content.ts`). */
@@ -70,6 +71,19 @@ export function applyAppLegal(
 	return result;
 }
 
+/** A cover needs an alt text in every locale the post has a body for. */
+function assertCoverAltPerLocale(post: PostEntry): void {
+	const missing = missingCoverAltLocales(
+		post.frontmatter.cover,
+		Object.keys(post.bodies),
+	);
+	if (missing.length > 0) {
+		throw new Error(
+			`Post "${post.slug}": cover.alt has no text for ${missing.join(", ")}`,
+		);
+	}
+}
+
 /** Kit posts + app content → the published collection, newest first. */
 export function applyAppContent(
 	kitPosts: readonly PostEntry[],
@@ -94,6 +108,7 @@ export function applyAppContent(
 		taken.add(post.slug);
 		result.push(post);
 	}
+	for (const post of result) assertCoverAltPerLocale(post);
 	return Object.freeze(
 		result.sort(
 			(a, b) =>
