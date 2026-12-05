@@ -17,7 +17,7 @@ import {
 	Progress,
 } from "@fuutu/ui";
 import { ORPCError } from "@orpc/client";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -105,6 +105,7 @@ function MeterMembers({
 	onChanged: () => Promise<void>;
 }) {
 	const t = useTranslations("credits");
+	const format = useFormatter();
 	const locale = useLocale();
 	const [editing, setEditing] = useState<{
 		member: Member;
@@ -149,12 +150,19 @@ function MeterMembers({
 								<div className="flex flex-wrap items-center gap-2 text-sm">
 									<span>
 										{limit === null
-											? t("members.used", { used: member.consumed })
-											: t("of", { used: member.consumed, total: limit })}
+											? t("members.used", {
+													used: format.number(member.consumed),
+												})
+											: t("of", {
+													used: format.number(member.consumed),
+													total: format.number(limit),
+												})}
 									</span>
 									{member.cap !== null && (
 										<Badge variant="outline">
-											{t("members.capBadge", { cap: member.cap })}
+											{t("members.capBadge", {
+												cap: format.number(member.cap),
+											})}
 										</Badge>
 									)}
 								</div>

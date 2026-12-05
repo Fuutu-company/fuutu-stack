@@ -18,7 +18,7 @@ import {
 	Progress,
 } from "@fuutu/ui";
 import { Coins } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
@@ -44,6 +44,7 @@ interface OrgCreditBalanceViewProps {
 
 export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 	const t = useTranslations("credits");
+	const format = useFormatter();
 	const locale = useLocale();
 	// The org in the URL, not the session's active org — a deep link or a
 	// stale active-org cookie must not show another org's balance.
@@ -146,14 +147,14 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 											<p className="text-muted-foreground text-xs">
 												{balance.unlimited
 													? t("unlimited")
-													: `${t("total")}: ${t("remaining", { count: balance.total })}`}
+													: `${t("total")}: ${t("remaining", { count: format.number(balance.total) })}`}
 											</p>
 										</div>
 									</div>
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${balance.total} ${balance.unit}`}
+											: `${format.number(balance.total)} ${balance.unit}`}
 									</Badge>
 								</div>
 
@@ -165,8 +166,8 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 											</span>
 											<span className="font-medium">
 												{t("of", {
-													used: balance.recurring.consumed,
-													total: balance.recurring.granted,
+													used: format.number(balance.recurring.consumed),
+													total: format.number(balance.recurring.granted),
 												})}
 											</span>
 										</div>

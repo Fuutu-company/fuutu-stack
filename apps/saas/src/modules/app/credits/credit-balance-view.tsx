@@ -10,7 +10,7 @@ import {
 	Progress,
 } from "@fuutu/ui";
 import { Coins } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
@@ -33,6 +33,7 @@ export function CreditBalanceView({
 	showHeader?: boolean;
 }) {
 	const t = useTranslations("credits");
+	const format = useFormatter();
 	const locale = useLocale();
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);
@@ -117,14 +118,14 @@ export function CreditBalanceView({
 											<p className="text-muted-foreground text-xs">
 												{balance.unlimited
 													? t("unlimited")
-													: `${t("total")}: ${t("remaining", { count: balance.total })}`}
+													: `${t("total")}: ${t("remaining", { count: format.number(balance.total) })}`}
 											</p>
 										</div>
 									</div>
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${balance.total} ${balance.unit}`}
+											: `${format.number(balance.total)} ${balance.unit}`}
 									</Badge>
 								</div>
 
@@ -136,8 +137,8 @@ export function CreditBalanceView({
 											</span>
 											<span className="font-medium">
 												{t("of", {
-													used: balance.recurring.consumed,
-													total: balance.recurring.granted,
+													used: format.number(balance.recurring.consumed),
+													total: format.number(balance.recurring.granted),
 												})}
 											</span>
 										</div>
