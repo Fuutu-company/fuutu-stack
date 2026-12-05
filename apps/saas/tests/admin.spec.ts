@@ -441,7 +441,10 @@ test.describe("admin organizations", () => {
 		await expect(emailInput).toBeVisible({ timeout: 10_000 });
 		await emailInput.fill(inviteEmail);
 		await page.getByRole("button", { name: /^invite$/i }).click();
-		await expect(page.getByText(inviteEmail)).toBeVisible({ timeout: 10_000 });
+		// In the members list, not the "Invitation sent to …" toast.
+		await expect(page.locator("main").getByText(inviteEmail)).toBeVisible({
+			timeout: 10_000,
+		});
 
 		await page.goto("/admin/organizations?q=acme");
 		await page.getByRole("link", { name: /acme/i }).first().click();
@@ -584,7 +587,10 @@ test.describe("admin audit-log erasure", () => {
 		await expect(emailInput).toBeVisible({ timeout: 10_000 });
 		await emailInput.fill(inviteEmail);
 		await page.getByRole("button", { name: /^invite$/i }).click();
-		await expect(page.getByText(inviteEmail)).toBeVisible({ timeout: 10_000 });
+		// In the members list, not the "Invitation sent to …" toast.
+		await expect(page.locator("main").getByText(inviteEmail)).toBeVisible({
+			timeout: 10_000,
+		});
 
 		await page.goto("/admin/audit-logs?action=org.invitation.created");
 		// Audit writes are batched: wait until the invitation row is stored.

@@ -609,7 +609,10 @@ test.describe("organization audit log", () => {
 		await page.getByRole("combobox", { name: "Role", exact: true }).click();
 		await page.getByRole("option", { name: "Admin" }).click();
 		await page.getByRole("button", { name: "Invite", exact: true }).click();
-		const pending = page.getByRole("listitem").filter({ hasText: email });
+		const pending = page
+			.locator("main")
+			.getByRole("listitem")
+			.filter({ hasText: email });
 		await expect(pending).toBeVisible({ timeout: 10_000 });
 		try {
 			const row = page
@@ -631,6 +634,7 @@ test.describe("organization audit log", () => {
 		} finally {
 			await page.goto("/organizations/acme/settings/members");
 			await page
+				.locator("main")
 				.getByRole("listitem")
 				.filter({ hasText: email })
 				.getByRole("button", { name: "Cancel invite" })
