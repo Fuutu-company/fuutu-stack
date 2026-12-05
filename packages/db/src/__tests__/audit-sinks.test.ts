@@ -1,4 +1,10 @@
-import { consoleAuditSink, getAuditSinks, resetAuditSinks } from "@fuutu/logs";
+import {
+	auditConfig,
+	consoleAuditSink,
+	getAuditSinks,
+	resetAuditSinks,
+	setAuditConfigForTesting,
+} from "@fuutu/logs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../prisma/client", () => ({
@@ -43,12 +49,37 @@ describe("registerAuditSinks", () => {
 
 	/**
 	 * Regression: pseudonyms fell back to a hard-coded secret (or the auth
-	 * secret) in production. Production now refuses to boot without a
-	 * dedicated AUDIT_HASH_SECRET while hashing is configured.
+	 * secret) in production. Review D1: a missing AUDIT_HASH_SECRET no
+	 * longer stops the boot — failed sign-ins are kept without an
+	 * identifier and a warning says so once. A configured `pseudonymize`
+	 * identity mode still needs the secret.
 	 */
-	it("fails fast in production without AUDIT_HASH_SECRET", () => {
+	it("boots in production without AUDIT_HASH_SECRET, warning once", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			expect(() => registerAuditSinks(["console"])).not.toThrow();
+			const said = [...warn.mock.calls, ...log.mock.calls].flat().join(" ");
+			expect(said).toMatch(/AUDIT_HASH_SECRET/);
+		} finally {
+			warn.mockRestore();
+			log.mockRestore();
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it("still fails fast when pseudonymize is configured without the secret", () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("AUDIT_HASH_SECRET", "");
+		setAuditConfigForTesting({
+			...auditConfig,
+			privacy: {
+				...auditConfig.privacy,
+				identity: { system: "keep", org: "pseudonymize" },
+			},
+		});
 		try {
 			expect(() => registerAuditSinks(["console"])).toThrow(
 				/AUDIT_HASH_SECRET/,
@@ -56,6 +87,7 @@ describe("registerAuditSinks", () => {
 			vi.stubEnv("AUDIT_HASH_SECRET", "s".repeat(32));
 			expect(() => registerAuditSinks(["console"])).not.toThrow();
 		} finally {
+			setAuditConfigForTesting(null);
 			vi.unstubAllEnvs();
 		}
 	});

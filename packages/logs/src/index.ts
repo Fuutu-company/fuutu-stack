@@ -80,11 +80,13 @@ export type {
 export {
 	applyIdentityMode,
 	auditHashSecretProblem,
+	canHashAuditIdentifiers,
 	hashAuditIdentifier,
 	isSensitiveAuditKey,
 	personalFieldsOf,
 	redactMetadata,
 	scrubAuditMetadata,
+	usesAuditPseudonyms,
 } from "./audit-redact";
 export {
 	auditSentenceValues,

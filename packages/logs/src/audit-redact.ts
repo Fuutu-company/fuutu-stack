@@ -249,8 +249,9 @@ type HashEnv = Partial<Record<"NODE_ENV" | "AUDIT_HASH_SECRET", string>>;
  * Whether this process can create pseudonyms the way `config` needs them —
  * a message for the boot check (`registerAuditSinks`), or `null`. Only
  * production needs a dedicated `AUDIT_HASH_SECRET` (32+ chars), and only
- * when something is hashed: failed sign-in identifiers or a
- * `pseudonymize` identity mode.
+ * when something is hashed: failed sign-in identifiers (missing secret →
+ * a warning, identifiers are not kept) or a `pseudonymize` identity mode
+ * (missing secret → the boot fails).
  */
 export function auditHashSecretProblem(
 	config: {
@@ -262,8 +263,7 @@ export function auditHashSecretProblem(
 	if (env.NODE_ENV !== "production") return null;
 	const needed =
 		config.capture.failedSignInIdentifier === "hash" ||
-		config.privacy.identity.system === "pseudonymize" ||
-		config.privacy.identity.org === "pseudonymize";
+		usesAuditPseudonyms(config);
 	if (!needed) return null;
 	const secret = env.AUDIT_HASH_SECRET?.trim() ?? "";
 	if (!secret) {
@@ -273,6 +273,28 @@ export function auditHashSecretProblem(
 		return `AUDIT_HASH_SECRET needs ${MIN_SECRET_LENGTH}+ characters (${SECRET_HINT}).`;
 	}
 	return null;
+}
+
+/** Whether `config` stores pseudonyms (`privacy.identity` "pseudonymize"). */
+export function usesAuditPseudonyms(config: {
+	privacy: Pick<AuditConfig["privacy"], "identity">;
+}): boolean {
+	return (
+		config.privacy.identity.system === "pseudonymize" ||
+		config.privacy.identity.org === "pseudonymize"
+	);
+}
+
+/**
+ * Whether identifiers can be hashed now: always outside production (dev
+ * secret), in production only with a valid `AUDIT_HASH_SECRET`. Without
+ * it, `failedSignInIdentifier: "hash"` falls back to "none" — the failed
+ * sign-in is recorded without an identifier (`registerAuditSinks` warns
+ * once at boot).
+ */
+export function canHashAuditIdentifiers(env: HashEnv = process.env): boolean {
+	if (env.NODE_ENV !== "production") return true;
+	return (env.AUDIT_HASH_SECRET?.trim() ?? "").length >= MIN_SECRET_LENGTH;
 }
 
 /**

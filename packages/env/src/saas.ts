@@ -198,8 +198,9 @@ const kitServerEnv = {
 		.optional(),
 	// Keyed hash for audit pseudonyms (failed sign-in identifiers,
 	// auditConfig.privacy.identity "pseudonymize") — read directly by
-	// @fuutu/logs. Required in production while hashing is configured
-	// (registerAuditSinks fails at boot); its own key, never the auth secret.
+	// @fuutu/logs. Recommended in production: without it failed sign-ins are
+	// kept without an identifier (a boot warning says so); "pseudonymize"
+	// needs it (registerAuditSinks fails). Its own key, never the auth secret.
 	AUDIT_HASH_SECRET: z
 		.string()
 		.min(32)
