@@ -116,6 +116,43 @@ test.describe("docs home", () => {
 	});
 });
 
+test.describe("docs home on a phone", () => {
+	test.use({ viewport: { width: 375, height: 812 } });
+
+	// Below `md` the home header moves the language select out of the bar
+	// into its "Toggle menu" panel; it must stay reachable there.
+	const OTHER = LOCALES.find((locale) => locale !== DEFAULT_LOCALE);
+	test("the language select is reachable from the navbar menu and switches", async ({
+		page,
+	}) => {
+		test.skip(!OTHER, "only one locale is enabled");
+		const other = OTHER as string;
+		const label = (i18nConfig.locales as Record<string, { label: string }>)[
+			other
+		].label;
+		await page.goto("/");
+		const nav = page.locator("#nd-nav");
+		const languageButton = nav
+			.getByRole("button", { name: /switch language|sprache wechseln/i })
+			.filter({ visible: true });
+		await expect(languageButton).toHaveCount(0);
+
+		await nav.getByRole("button", { name: /toggle menu|menü/i }).click();
+		await expect(languageButton).toHaveCount(1);
+		await languageButton.click();
+
+		// Fumadocs' popover lists buttons; the shared menu lists radio items.
+		const name = new RegExp(`^${label}`, "i");
+		await page
+			.getByRole("menuitemradio", { name })
+			.or(page.getByRole("button", { name }))
+			.first()
+			.click();
+		await expect(page).toHaveURL(new RegExp(`/${other}/?$`));
+		await expect(page.locator("html")).toHaveAttribute("lang", other);
+	});
+});
+
 test.describe("not found", () => {
 	for (const path of [
 		"/docs/this-page-does-not-exist",
