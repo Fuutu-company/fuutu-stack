@@ -631,6 +631,28 @@ export const listFilteredAuditLogs = async (
 export const countFilteredAuditLogs = (opts: AuditLogFilters) =>
 	db.auditLog.count({ where: auditLogWhere(opts) });
 
+/**
+ * `listAuditLogDates` with the audit-log filters — an organization's
+ * activity chart read through `orgAuditScope` (plan window, privacy).
+ * The organization is required: the series must never span tenants.
+ */
+export const listFilteredAuditLogDates = (
+	opts: AuditLogFilters & { organizationId: string; take?: number },
+) => {
+	const { take = 5000, ...filters } = opts;
+	if (!filters.organizationId) {
+		throw new Error("listFilteredAuditLogDates requires organizationId");
+	}
+	return db.auditLog
+		.findMany({
+			where: auditLogWhere(filters),
+			select: { eventId: true, createdAt: true },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take,
+		})
+		.then((rows) => rows.map(withAction));
+};
+
 /** Opaque keyset cursor: the last row's time and id. */
 export function encodeAuditCursor(row: {
 	createdAt: Date;

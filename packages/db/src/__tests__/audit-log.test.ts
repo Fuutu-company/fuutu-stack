@@ -20,6 +20,7 @@ vi.mock("../../prisma/client", () => ({
 
 import { db } from "../../prisma/client";
 import {
+	auditLogWhere,
 	countAuditLogsByOrg,
 	createAuditLog,
 	deleteAuditLogsBefore,
@@ -29,6 +30,7 @@ import {
 	listAuditLogDates,
 	listAuditLogOrganizationIdsBefore,
 	listAuditLogsPage,
+	listFilteredAuditLogDates,
 	searchAuditLogs,
 } from "../../prisma/queries/audit-log";
 import { prismaAuditSink } from "../../prisma/sinks/audit";
@@ -215,6 +217,56 @@ describe("listAuditLogDates", () => {
 				typeof listAuditLogDates
 			>[0]),
 		).toThrow(/userId or organizationId/);
+		expect(db.auditLog.findMany).not.toHaveBeenCalled();
+	});
+});
+
+// QA B5-7: the org chart reads the org log through the audit-log filters
+// (`orgAuditScope`), as the feed does.
+describe("listFilteredAuditLogDates", () => {
+	const from = new Date("2026-10-15T00:00:00Z");
+
+	it("applies the audit-log filters and selects only eventId + createdAt", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([
+			{ eventId: "org.updated", createdAt: from },
+		] as never);
+
+		const rows = await listFilteredAuditLogDates({
+			organizationId: "org1",
+			from,
+			scopes: ["org", null],
+			withoutImpersonation: true,
+			withoutApiNet: true,
+			excludeEventIds: ["auth.session.created"],
+		});
+
+		const args = vi.mocked(db.auditLog.findMany).mock.calls[0]?.[0];
+		expect(args).toMatchObject({
+			select: { eventId: true, createdAt: true },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take: 5000,
+		});
+		expect(args?.where).toEqual(
+			auditLogWhere({
+				organizationId: "org1",
+				from,
+				scopes: ["org", null],
+				withoutImpersonation: true,
+				withoutApiNet: true,
+				excludeEventIds: ["auth.session.created"],
+			}),
+		);
+		expect(rows).toEqual([
+			{ eventId: "org.updated", action: "org.updated", createdAt: from },
+		]);
+	});
+
+	it("refuses to run without an organization (no cross-tenant series)", () => {
+		expect(() =>
+			listFilteredAuditLogDates({ from } as unknown as Parameters<
+				typeof listFilteredAuditLogDates
+			>[0]),
+		).toThrow(/organizationId/);
 		expect(db.auditLog.findMany).not.toHaveBeenCalled();
 	});
 });
