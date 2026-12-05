@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@fuutu/payments", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments")>()),
 	getPlanSubscription: mocks.getPlanSubscription,
+	getProviderPlanSubscription: mocks.getPlanSubscription,
 }));
 vi.mock("@fuutu/db", () => ({
 	getCreditEventsForMeter: vi.fn(),

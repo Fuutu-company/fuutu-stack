@@ -1,4 +1,4 @@
-import { getPlanSubscription } from "@fuutu/payments";
+import { getProviderPlanSubscription } from "@fuutu/payments";
 import { getPlanForProductId } from "@fuutu/payments/config.server";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
@@ -29,8 +29,9 @@ export const getActiveSubscription = protectedProcedure
 				context,
 			);
 		}
-		// The plan subscription — never an add-on (`Plan.addonOf`).
-		const subscription = await getPlanSubscription(
+		// The plan subscription the customer manages at the provider — never
+		// an add-on (`Plan.addonOf`) or a plan support assigned by hand.
+		const subscription = await getProviderPlanSubscription(
 			input.organizationId
 				? { organizationId: input.organizationId }
 				: { userId: context.user.id },

@@ -84,6 +84,13 @@ vi.mock("@fuutu/payments", async () => {
 			"organizationId" in owner
 				? db.getActiveSubscriptionForOrganization(owner.organizationId)
 				: db.getActiveSubscriptionForUser(owner.userId),
+		// No manual plans in these fixtures: the same lookup.
+		getProviderPlanSubscription: (
+			owner: { userId: string } | { organizationId: string },
+		) =>
+			"organizationId" in owner
+				? db.getActiveSubscriptionForOrganization(owner.organizationId)
+				: db.getActiveSubscriptionForUser(owner.userId),
 		// The kit default for a plan with a trial.
 		assertCheckoutAllowed: vi.fn().mockResolvedValue({ trial: true }),
 		CheckoutRejectedError: class CheckoutRejectedError extends Error {},
