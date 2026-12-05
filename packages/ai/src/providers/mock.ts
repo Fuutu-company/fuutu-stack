@@ -94,11 +94,14 @@ const DEMO_SOURCES = [
 	},
 ];
 
+// The refresh is harmless here (same page, 10 min) — it lets the E2E test
+// check that the chat preview strips `<meta http-equiv>` tags.
 const DEMO_HTML = [
 	"<!doctype html>",
 	'<html lang="en">',
 	"<head>",
 	'<meta charset="utf-8">',
+	'<meta http-equiv="refresh" content="600">',
 	"<title>Launch page</title>",
 	"<style>",
 	"  body { font-family: system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; background: linear-gradient(135deg, #eef2ff, #fdf2f8); color: #1e1b4b; }",

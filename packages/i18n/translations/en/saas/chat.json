@@ -256,7 +256,11 @@
 			"copyError": "Could not copy the code",
 			"download": "Download",
 			"close": "Close preview",
-			"previewTitle": "Preview of the generated page"
+			"previewTitle": "Preview of the generated page",
+			"scriptsWarning": "Static preview — scripts are off. Running them runs code written by the AI; it can send data to other websites.",
+			"runScripts": "Run scripts",
+			"scriptsRunning": "Scripts are running — code written by the AI; it can send data to other websites.",
+			"stopScripts": "Stop scripts"
 		}
 	}
 }

@@ -588,7 +588,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
 	});
 
-	test("plan steps and an HTML artifact with a sandboxed preview", async ({
+	test("plan steps and an HTML artifact: code first, static preview, scripts only on Run", async ({
 		page,
 	}) => {
 		await startChat(page, "Plan the launch of our new feature");
@@ -609,7 +609,24 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		const panel = page.getByRole("region", { name: /artifact: launch page/i });
 		await expect(panel).toBeVisible();
 		const frame = panel.locator("iframe");
-		// Scripts run, but in an opaque origin without network access.
+		// Static preview: no scripts, and the page's meta refresh is gone.
+		await expect(frame).toHaveAttribute("sandbox", "");
+		const srcdoc = (await frame.getAttribute("srcdoc")) ?? "";
+		expect(srcdoc).toContain("Content-Security-Policy");
+		expect(srcdoc).not.toMatch(/http-equiv="?refresh/i);
+		await frame
+			.contentFrame()
+			.getByRole("button", { name: /clicked 0 times/i })
+			.click();
+		await expect(
+			frame.contentFrame().getByRole("button", { name: /clicked 0 times/i }),
+		).toBeVisible();
+
+		// Scripts run only after the explicit, warned action.
+		await expect(
+			panel.getByText(/can send data to other websites/i),
+		).toBeVisible();
+		await panel.getByRole("button", { name: /run scripts/i }).click();
 		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
 		await frame
 			.contentFrame()
@@ -618,11 +635,14 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(
 			frame.contentFrame().getByRole("button", { name: /clicked 1 times/i }),
 		).toBeVisible();
-		await panel.getByRole("button", { name: /^code$/i }).click();
+		await panel.getByRole("button", { name: /close preview/i }).click();
+		// The code view is the default: nothing model-written runs yet.
 		await expect(panel.locator("pre").first()).toContainText(
 			"<title>Launch page</title>",
 		);
-		await panel.getByRole("button", { name: /close preview/i }).click();
+		await expect(panel.locator("iframe")).toHaveCount(0);
+
+		await panel.getByRole("button", { name: /^preview$/i }).click();
 		await expect(panel).toBeHidden();
 	});
 });
@@ -639,6 +659,14 @@ test.describe("AI chat on a phone-width viewport", () => {
 		expect(box?.width ?? 0).toBeGreaterThan(250);
 
 		await openChatMenu(page);
+
+		// Not remembered: opening it again starts in the code view, scripts off.
+		await log(page)
+			.getByRole("button", { name: /open preview/i })
+			.click();
+		await expect(panel.locator("pre").first()).toBeVisible();
+		await panel.getByRole("button", { name: /^preview$/i }).click();
+		await expect(panel.locator("iframe")).toHaveAttribute("sandbox", "");
 		await page.getByRole("menuitem", { name: /search chats/i }).click();
 		const dialog = page.getByRole("dialog", { name: /search chats/i });
 		await expect(dialog).toBeVisible();

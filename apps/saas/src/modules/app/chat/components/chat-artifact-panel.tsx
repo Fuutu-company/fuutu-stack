@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@fuutu/ui";
-import { Code2, Copy, Download, Eye } from "lucide-react";
+import { Button, cn } from "@fuutu/ui";
+import { Code2, Copy, Download, Eye, Play, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -29,8 +29,10 @@ type ChatArtifactPanelProps = {
 };
 
 /**
- * The artifact a reply built: a live preview (sandboxed, no network) or
- * its code, with copy and download. Loaded lazily with the first one.
+ * The artifact a reply built: its code (the default) or a sandboxed
+ * preview, with copy and download. The preview is static — scripts run
+ * only after "Run scripts", per artifact and never remembered, because
+ * model-written code can send data to other websites. Loaded lazily.
  */
 export default function ChatArtifactPanel({
 	artifact,
@@ -38,7 +40,14 @@ export default function ChatArtifactPanel({
 	className,
 }: ChatArtifactPanelProps) {
 	const t = useTranslations("chat.artifact");
-	const [view, setView] = useState<"preview" | "code">("preview");
+	// Both are tied to this artifact object: another artifact starts again
+	// in the code view with scripts off.
+	const [previewOf, setPreviewOf] = useState<HtmlArtifact | null>(null);
+	const [scriptsOf, setScriptsOf] = useState<HtmlArtifact | null>(null);
+	const view = previewOf === artifact ? "preview" : "code";
+	const scripts = scriptsOf === artifact;
+	const setView = (next: "preview" | "code") =>
+		setPreviewOf(next === "preview" ? artifact : null);
 
 	const copy = async () => {
 		try {
@@ -100,7 +109,39 @@ export default function ChatArtifactPanel({
 			<ArtifactContent className="flex">
 				{view === "preview" ? (
 					<WebPreview>
-						<WebPreviewBody html={artifact.html} title={t("previewTitle")} />
+						<div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-2 text-xs">
+							{scripts ? (
+								<TriangleAlert className="size-4 shrink-0 text-muted-foreground" />
+							) : null}
+							<span className="min-w-0 flex-1 text-muted-foreground">
+								{scripts ? t("scriptsRunning") : t("scriptsWarning")}
+							</span>
+							{scripts ? (
+								<Button
+									onClick={() => setScriptsOf(null)}
+									size="sm"
+									variant="ghost"
+								>
+									{t("stopScripts")}
+								</Button>
+							) : (
+								<Button
+									onClick={() => setScriptsOf(artifact)}
+									size="sm"
+									variant="outline"
+								>
+									<Play className="size-3.5" />
+									{t("runScripts")}
+								</Button>
+							)}
+						</div>
+						<WebPreviewBody
+							allowScripts={scripts}
+							html={artifact.html}
+							// A new frame: the sandbox only applies on load.
+							key={scripts ? "scripts" : "static"}
+							title={t("previewTitle")}
+						/>
 					</WebPreview>
 				) : (
 					<CodeBlock

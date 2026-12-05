@@ -256,7 +256,11 @@
 			"copyError": "Der Code konnte nicht kopiert werden",
 			"download": "Herunterladen",
 			"close": "Vorschau schließen",
-			"previewTitle": "Vorschau der erstellten Seite"
+			"previewTitle": "Vorschau der erstellten Seite",
+			"scriptsWarning": "Statische Vorschau – Skripte sind aus. Beim Ausführen läuft von der KI geschriebener Code; er kann Daten an andere Websites senden.",
+			"runScripts": "Skripte ausführen",
+			"scriptsRunning": "Skripte laufen – von der KI geschriebener Code; er kann Daten an andere Websites senden.",
+			"stopScripts": "Skripte stoppen"
 		}
 	}
 }
