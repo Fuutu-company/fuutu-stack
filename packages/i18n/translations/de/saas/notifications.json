@@ -17,6 +17,35 @@
 			"success": "Erfolg",
 			"warning": "Warnung",
 			"error": "Fehler"
+		},
+		"today": "Heute",
+		"earlier": "Früher",
+		"loadMore": "Mehr laden",
+		"loadingMore": "Wird geladen…",
+		"loadError": "Benachrichtigungen konnten nicht geladen werden.",
+		"retry": "Erneut versuchen",
+		"markRead": "Als gelesen markieren",
+		"markUnread": "Als ungelesen markieren",
+		"dismiss": "Entfernen",
+		"markUnreadError": "Benachrichtigung konnte nicht als ungelesen markiert werden.",
+		"dismissError": "Benachrichtigung konnte nicht entfernt werden.",
+		"unreadLabel": "Ungelesen",
+		"readLabel": "Gelesen",
+		"bellAriaUnread": "Benachrichtigungen, {count, plural, one {# ungelesen} other {# ungelesen}}",
+		"unreadSummary": "{count, plural, =0 {Keine ungelesenen Benachrichtigungen} one {# ungelesene Benachrichtigung} other {# ungelesene Benachrichtigungen}}",
+		"kinds": {
+			"auth": "Sicherheit",
+			"org": "Organisation",
+			"billing": "Abrechnung",
+			"ai": "KI",
+			"api": "API",
+			"webhook": "Webhook",
+			"system": "System",
+			"info": "Info",
+			"success": "Erfolg",
+			"warning": "Warnung",
+			"error": "Fehler",
+			"other": "Benachrichtigung"
 		}
 	}
 }

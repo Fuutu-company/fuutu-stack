@@ -1,9 +1,10 @@
-import { NotificationList } from "@/modules/app/notifications/components/notification-list";
+import { redirect } from "next/navigation";
 
-export default function NotificationsPage() {
-	return (
-		<div className="mx-auto max-w-2xl">
-			<NotificationList />
-		</div>
-	);
+/**
+ * Notifications live in the bell dropdown; there is no notifications page.
+ * Old links land on the dashboard with the bell opened
+ * (`?notifications=open`, read by `NotificationBell`).
+ */
+export default function NotificationsPage(): never {
+	redirect("/dashboard?notifications=open");
 }
