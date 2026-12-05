@@ -22,7 +22,6 @@ import {
 	SidebarMenuSubButton,
 	SidebarMenuSubItem,
 	SidebarProvider,
-	SidebarRail,
 	SidebarSeparator,
 	SidebarTrigger,
 } from "@fuutu/ui";
@@ -142,7 +141,6 @@ export function SidebarDemo() {
 					<SidebarFooter className="p-3 text-muted-foreground text-xs">
 						{t("footer")}
 					</SidebarFooter>
-					<SidebarRail disabled />
 				</Sidebar>
 				<SidebarInset className="hidden min-w-0 p-4 md:flex">
 					<div className="flex items-center gap-2">
