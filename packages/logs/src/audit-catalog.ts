@@ -524,6 +524,15 @@ export const KIT_AUDIT_EVENTS = [
 		target: "purchase",
 		details: { planId: "string", provider: "string" },
 	}),
+	// An org admin capped a member or gave them more of a meter.
+	defineAuditEvent({
+		id: "org.credits.member_allowance_set",
+		category: "billing",
+		severity: "notice",
+		scope: "org",
+		target: "user",
+		details: { meter: "string", cap: "json", included: "number" },
+	}),
 	// ── storage ────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "storage.file.deleted",

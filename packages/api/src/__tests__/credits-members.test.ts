@@ -28,6 +28,7 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationWithMembers: mocks.getOrganizationWithMembers,
 	listCreditMemberUsage: mocks.listCreditMemberUsage,
 	isOrganizationMember: mocks.isOrganizationMember,
+	findOrganizationMember: vi.fn(async () => null),
 	updateCreditMemberAllowance: mocks.updateCreditMemberAllowance,
 	getCreditBalance: mocks.getCreditBalance,
 	getActiveSubscriptionForUser: vi.fn().mockResolvedValue(null),
@@ -37,13 +38,21 @@ vi.mock("@fuutu/payments", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments")>()),
 	ensureCreditsBeforeConsume: mocks.ensureCreditsBeforeConsume,
 }));
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => ({
-		record: mocks.auditRecord,
-		recordStrict: mocks.auditRecord,
-	}),
-}));
+// Audit calls as rows: `{ action, ...input }`.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: (id: string, input?: object) =>
+				mocks.auditRecord(asRow(id, input)),
+			recordStrict: (id: string, input?: object) =>
+				mocks.auditRecord(asRow(id, input)),
+		},
+	};
+});
 
 const { getMeter } = await import("@fuutu/credits");
 const { paymentsConfig } = await import("@fuutu/payments/config");
@@ -62,13 +71,14 @@ const kitVisibility = paymentsConfig.memberUsageVisibility;
 const asUser = (id: string) =>
 	makeSession<Context>(makeUser({ id, email: `${id}@test.local` }));
 
-function orgWithRole(role: "owner" | "admin" | "member") {
+type Role = "owner" | "admin" | "member";
+function orgWithRole(role: Role, targetRole: Role = "member") {
 	mocks.getFullOrganization.mockResolvedValue({
 		id: "org-1",
 		slug: "acme",
 		members: [
 			{ id: "m-1", userId: "user-1", role },
-			{ id: "m-2", userId: "user-2", role: "member" },
+			{ id: "m-2", userId: "user-2", role: targetRole },
 		],
 	});
 }
@@ -245,10 +255,8 @@ describe("credits.updateMember", () => {
 				action: "org.credits.member_allowance_set",
 				userId: "user-1",
 				organizationId: "org-1",
-				metadata: expect.objectContaining({
-					targetUserId: "user-2",
-					cap: 100,
-				}),
+				targetId: "user-2",
+				details: expect.objectContaining({ meter: "ai_tokens", cap: 100 }),
 			}),
 		);
 	});
@@ -265,9 +273,45 @@ describe("credits.updateMember", () => {
 		orgWithRole("owner");
 		mocks.isOrganizationMember.mockResolvedValue(false);
 		await expect(
-			call(updateMemberAllowance, capInput, { context: asUser("user-1") }),
+			call(
+				updateMemberAllowance,
+				{ ...capInput, userId: "user-9" },
+				{ context: asUser("user-1") },
+			),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 		expect(mocks.updateCreditMemberAllowance).not.toHaveBeenCalled();
+	});
+
+	// Regression (review S2): an org admin could lift their own cap or cap
+	// the owner. Same rank rule as members.updateRole.
+	it("nobody changes their own allowance", async () => {
+		orgWithRole("owner");
+		await expect(
+			call(
+				updateMemberAllowance,
+				{ ...capInput, userId: "user-1" },
+				{ context: asUser("user-1") },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.updateCreditMemberAllowance).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["an owner", "owner"],
+		["another admin", "admin"],
+	] as const)("an admin may not cap %s", async (_n, targetRole) => {
+		orgWithRole("admin", targetRole);
+		await expect(
+			call(updateMemberAllowance, capInput, { context: asUser("user-1") }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.updateCreditMemberAllowance).not.toHaveBeenCalled();
+	});
+
+	it("an owner may cap an admin", async () => {
+		orgWithRole("owner", "admin");
+		await expect(
+			call(updateMemberAllowance, capInput, { context: asUser("user-1") }),
+		).resolves.toMatchObject({ cap: 100 });
 	});
 
 	it("giving more on a pool meter is a BAD_REQUEST", async () => {

@@ -1,14 +1,12 @@
-import { isOrganizationMember, updateCreditMemberAllowance } from "@fuutu/db";
-import { createAuditLogger } from "@fuutu/logs";
-import { PERMISSIONS } from "@fuutu/rbac";
+import { updateCreditMemberAllowance } from "@fuutu/db";
+import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { getClientIp } from "../../../client-ip";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
+import { findOrgMember } from "../../organizations/members/find-member";
 import { loadOrgMeterAllocation } from "../member-allocation";
-
-const audit = createAuditLogger({ scope: "credits" });
 
 const MAX_CREDITS = 2_147_483_647;
 
@@ -46,9 +44,40 @@ export const updateMemberAllowance = authProcedure({
 			"Sets a member's cap on an organization meter (null removes it) or raises the member's share of a per-member meter for the current period. Org admin role required.",
 	})
 	.input(updateMemberSchema)
+	.use(
+		audited("org.credits.member_allowance_set", {
+			target: ({ input }) => input.userId,
+			details: ({ input }) => ({
+				meter: input.meterKey,
+				...(input.cap !== undefined && { cap: input.cap }),
+				...(input.included !== undefined && { included: input.included }),
+			}),
+		}),
+	)
 	.handler(async ({ input, context }) => {
-		if (!(await isOrganizationMember(input.userId, input.organizationId))) {
+		const target = await findOrgMember(
+			input.organizationId,
+			context.org?.members,
+			input.userId,
+		);
+		if (target.userId !== input.userId) {
 			throw new ORPCError("NOT_FOUND", { message: "Member not found" });
+		}
+		if (target.userId === context.user.id) {
+			throw new ORPCError("FORBIDDEN", {
+				message: "Cannot change your own credit allowance",
+			});
+		}
+		// Same rank rule as members.updateRole: only owners act on members at
+		// or above their own level.
+		const actorRole = toOrgRole(context.orgRole ?? "member");
+		if (
+			actorRole !== "owner" &&
+			hasRoleAtLeast(toOrgRole(target.role), actorRole)
+		) {
+			throw new ORPCError("FORBIDDEN", {
+				message: "Cannot change this member's credit allowance",
+			});
 		}
 		const allocation = await loadOrgMeterAllocation(
 			input.organizationId,
@@ -80,19 +109,6 @@ export const updateMemberAllowance = authProcedure({
 			defaultIncluded: allocation.defaultIncluded,
 			...(input.cap !== undefined && { cap: input.cap }),
 			...(input.included !== undefined && { included: input.included }),
-		});
-		await audit.record({
-			action: "org.credits.member_allowance_set",
-			userId: context.user.id,
-			organizationId: input.organizationId,
-			ip: getClientIp(context.headers),
-			userAgent: context.headers.get("user-agent"),
-			metadata: {
-				targetUserId: input.userId,
-				meterKey: input.meterKey,
-				...(input.cap !== undefined && { cap: input.cap }),
-				...(input.included !== undefined && { included: input.included }),
-			},
 		});
 		return {
 			userId: row.userId,
