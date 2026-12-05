@@ -200,6 +200,55 @@ test.describe("onboarding flow", () => {
 	});
 });
 
+test.describe("onboarding — signing in before it is finished", () => {
+	test("a not-onboarded user who signs in sees the wizard, without an RSC loop", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page, context } = user;
+			// A fresh browser: the sign-up session is gone, sign in by hand.
+			await context.clearCookies();
+			await context.addCookies([
+				{ name: "fuutu.consent.v1", value: "granted", url: baseURL ?? "" },
+			]);
+			const onboardingRsc: string[] = [];
+			page.on("request", (req) => {
+				const url = new URL(req.url());
+				if (url.pathname === "/onboarding" && url.searchParams.has("_rsc")) {
+					onboardingRsc.push(req.url());
+				}
+			});
+			await page.goto("/auth/sign-in");
+			await page.getByLabel("Email").fill(user.email);
+			await page.getByLabel("Password").fill("FreshPassword!2345");
+			await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+			// Regression (QA B01): an empty page while the client re-requested
+			// `/onboarding?_rsc=…` about 15 times a second.
+			await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
+			await expect(page.getByLabel(/full name/i)).toBeVisible({
+				timeout: 10_000,
+			});
+			const settled = onboardingRsc.length;
+			await page.waitForTimeout(2_000);
+			expect(
+				onboardingRsc.length - settled,
+				"/onboarding kept re-requesting its RSC payload",
+			).toBe(0);
+			expect(onboardingRsc.length).toBeLessThan(5);
+		} finally {
+			await user.cleanup();
+		}
+	});
+});
+
 test.describe("onboarding — creating the first organization", () => {
 	test("finishing lands in the created organization and the switcher shows it", async ({
 		browser,

@@ -47,6 +47,7 @@ type AuthServer = {
 	getSession: () => Promise<unknown>;
 	requireAuth: () => Promise<unknown>;
 	requireAdmin: () => Promise<unknown>;
+	requireOnboarded: () => Promise<unknown>;
 	requireOrgMembership: (slug: string) => Promise<{ org: { id: string } }>;
 	notFoundUnlessOrgMember: () => Promise<void>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
@@ -372,6 +373,33 @@ async function outcome(run: () => Promise<unknown>): Promise<string> {
 		throw err;
 	}
 }
+
+describe("requireOnboarded (the (app) layout gate)", () => {
+	// Layouts are not re-rendered on soft navigation: a redirect the (app)
+	// layout streamed once stays in the client's cached (app) segment. A
+	// gate that depends on the pathname re-throws that cached redirect on
+	// /onboarding itself — an endless `/onboarding?_rsc=` loop (QA B01).
+	// The gate answers by user state alone; /onboarding lives outside (app).
+	it("sends an unfinished user to /onboarding whatever the pathname", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: false }));
+		for (const pathname of ["/dashboard", "/onboarding", ""]) {
+			mocks.pathname = pathname;
+			expect(await redirectOf(authServer.requireOnboarded)).toBe("/onboarding");
+		}
+	});
+
+	it("lets a finished user in", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+
+	it("re-reads a stale cookie cache before redirecting", async () => {
+		mocks.getSession
+			.mockResolvedValueOnce(session({ onboardingComplete: false }))
+			.mockResolvedValueOnce(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+});
 
 const ACME = { id: "org-acme", name: "Acme", slug: "acme" };
 

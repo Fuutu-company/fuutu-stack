@@ -15,8 +15,8 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 	// loading.tsx, so the status is a real 404.
 	await notFoundIfFeatureOff();
 	// CRITICAL: Validate session with DB check + onboarding gate.
-	// `requireOnboarded` redirects unfinished users to `/onboarding`
-	// (skipping the redirect when already on that page → no loop).
+	// `requireOnboarded` redirects unfinished users to `/onboarding`, which
+	// lives outside this group (`(onboarding)`) — no loop (QA B01).
 	await requireOnboarded();
 	// Forced-organizations gate — no-op unless organizationsMode is "forced".
 	await requireOrg();

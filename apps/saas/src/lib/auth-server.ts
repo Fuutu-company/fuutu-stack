@@ -162,7 +162,11 @@ export async function requireAdmin() {
  * authenticated `(app)` layout to force new users through `/onboarding`
  * before they can access dashboard / settings / etc.
  *
- * The `/onboarding` page itself uses `requireAuth()` (no recursion).
+ * The answer depends on the user only, never on the pathname: layouts
+ * are not re-rendered on soft navigation, so a redirect streamed once
+ * stays in the client's cached segment. `/onboarding` therefore lives in
+ * its own route group (`(onboarding)`, `requireAuth()` only), outside the
+ * layout that sends users there (QA B01).
  */
 export async function requireOnboarded() {
 	const session = await requireAuth();
@@ -178,10 +182,7 @@ export async function requireOnboarded() {
 		});
 		user = (fresh?.user ?? user) as typeof user;
 		if (user.onboardingComplete === false) {
-			const pathname = (await headers()).get("x-pathname") ?? "";
-			if (!pathname.startsWith("/onboarding")) {
-				redirect("/onboarding");
-			}
+			redirect("/onboarding");
 		}
 	}
 	return session;

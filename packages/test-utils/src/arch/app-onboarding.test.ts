@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -209,5 +209,26 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 				"organization",
 			),
 		).toBe("profile");
+	});
+});
+
+describe("the onboarding route sits outside the (app) layout that redirects to it", () => {
+	// The (app) layout redirects unfinished users to /onboarding. Layouts
+	// are not re-rendered on soft navigation, so a target inside (app)
+	// reuses the cached (app) segment that holds the redirect — an endless
+	// `/onboarding?_rsc=` loop and an empty page (QA B01).
+	const APP = join(import.meta.dirname, "../../../../apps/saas/src/app");
+
+	it("has no /onboarding page under (app)", () => {
+		expect(existsSync(join(APP, "(app)/onboarding/page.tsx"))).toBe(false);
+		expect(existsSync(join(APP, "(onboarding)/onboarding/page.tsx"))).toBe(
+			true,
+		);
+	});
+
+	it("its own layout signs in but does not require a finished onboarding", () => {
+		const layout = readFileSync(join(APP, "(onboarding)/layout.tsx"), "utf8");
+		expect(layout).toMatch(/await requireAuth\(\)/);
+		expect(layout).not.toMatch(/requireOnboarded\(/);
 	});
 });
