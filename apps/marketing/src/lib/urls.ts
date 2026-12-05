@@ -22,6 +22,8 @@ const kitUrls = {
 		signIn: `${appBase}/auth/sign-in`,
 		signUp: `${appBase}/auth/sign-up`,
 	},
+	/** "Go to dashboard" for signed-in visitors (signed-in hint cookie). */
+	dashboard: `${appBase}/dashboard`,
 } as const;
 
 /** Marketing URLs: the kit set with the app's (`app-urls.ts`) merged over it. */

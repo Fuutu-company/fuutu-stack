@@ -41,12 +41,14 @@ describe("marketing urls", () => {
 			"github",
 			"design",
 			"auth",
+			"dashboard",
 		]);
 		expect(urls.design).toBe("https://app.site.test/design");
 		expect(urls.auth).toEqual({
 			signIn: "https://app.site.test/auth/sign-in",
 			signUp: "https://app.site.test/auth/sign-up",
 		});
+		expect(urls.dashboard).toBe("https://app.site.test/dashboard");
 	});
 
 	it("adds app keys and lets an app key replace a kit key", async () => {

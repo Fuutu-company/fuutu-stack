@@ -28,6 +28,13 @@ const kitClientEnv = {
 	NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN: cookieDomainSchema,
 	NEXT_PUBLIC_UMAMI_WEBSITE_ID: z.string().optional(),
 	NEXT_PUBLIC_UMAMI_SCRIPT_URL: z.url().optional(),
+	// The app's auth cookie prefix (`FUUTU_AUTH_COOKIE_PREFIX`), so the
+	// navbar reads this project's signed-in hint. Set per project by the
+	// port slot in local dev; unset in production (`better-auth`).
+	NEXT_PUBLIC_AUTH_COOKIE_PREFIX: z
+		.string()
+		.regex(/^[a-z0-9-]+$/)
+		.optional(),
 };
 
 /**
@@ -61,6 +68,7 @@ export const publicEnvOptions = {
 			process.env.NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN,
 		NEXT_PUBLIC_UMAMI_WEBSITE_ID: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID,
 		NEXT_PUBLIC_UMAMI_SCRIPT_URL: process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL,
+		NEXT_PUBLIC_AUTH_COOKIE_PREFIX: process.env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
 	},
 };
 

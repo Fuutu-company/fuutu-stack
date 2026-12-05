@@ -40,6 +40,9 @@
 		},
 		"./legal-links": {
 			"default": "./src/legal-links.ts"
+		},
+		"./signed-in-hint": {
+			"default": "./src/signed-in-hint.ts"
 		}
 	},
 	"dependencies": {
