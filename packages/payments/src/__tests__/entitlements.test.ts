@@ -387,23 +387,46 @@ describe("several plans at once — most generous value per key", () => {
 		expect(mockGetActiveSubscriptionsForOwner).not.toHaveBeenCalled();
 	});
 
+	const manual = {
+		id: "purchase_manual",
+		provider: "manual",
+		status: "ACTIVE",
+		// Manual purchases carry their plan as `manual:<planId>`.
+		productId: null,
+		priceId: "manual:pro",
+	};
+
 	it("a manual plan source is flagged for the badge", async () => {
-		const manual = {
-			id: "purchase_manual",
-			provider: "manual",
-			status: "ACTIVE",
-			// Manual purchases carry their plan as `manual:<planId>`.
-			productId: null,
-			priceId: "manual:pro",
-		};
+		const { paymentsConfig } = await import("../config");
+		const kit = paymentsConfig.manualBilling;
+		paymentsConfig.manualBilling = { ...kit, enabled: true };
+		try {
+			mockGetActiveSubscriptionForOrganization.mockResolvedValue(manual);
+			mockGetActiveSubscriptionsForOwner.mockResolvedValue([manual]);
+
+			const entitlement = await getOrgEntitlement("org_manual");
+
+			expect(entitlement.hasManual).toBe(true);
+			expect(entitlement.sources?.[0]?.kind).toBe("manual");
+			expect(entitlement.sources?.[0]?.planId).toBe("pro");
+		} finally {
+			paymentsConfig.manualBilling = kit;
+		}
+	});
+
+	// Regression: switching the module off left existing manual plans
+	// granting their limits, features and credits.
+	it("a manual plan grants nothing while manualBilling is off (the default)", async () => {
+		const { paymentsConfig } = await import("../config");
+		expect(paymentsConfig.manualBilling.enabled).toBe(false);
 		mockGetActiveSubscriptionForOrganization.mockResolvedValue(manual);
 		mockGetActiveSubscriptionsForOwner.mockResolvedValue([manual]);
 
-		const entitlement = await getOrgEntitlement("org_manual");
+		const entitlement = await getOrgEntitlement("org_manual_off");
 
-		expect(entitlement.hasManual).toBe(true);
-		expect(entitlement.sources?.[0]?.kind).toBe("manual");
-		expect(entitlement.sources?.[0]?.planId).toBe("pro");
+		expect(entitlement.hasManual).toBe(false);
+		expect(entitlement.planId).toBe("free");
+		expect(entitlement.sources?.map((s) => s.kind)).toEqual(["free"]);
 	});
 
 	it("the seat cap follows the merged membersPerOrg", async () => {

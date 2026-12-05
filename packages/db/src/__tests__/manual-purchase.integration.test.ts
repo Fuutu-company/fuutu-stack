@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
+	createExclusiveSubscriptionPurchase,
 	createPurchase,
 	getActiveSubscriptionForOrganization,
 	getBillingNoticeRecipients,
@@ -121,6 +122,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				[userIds[0], userIds[1]].sort(),
 			);
 			expect(recipients[0]?.locale).toBe("de");
+		});
+
+		// Regression (security): two parallel assigns could both pass the
+		// "no active manual plan" check and create two manual plans.
+		it("parallel exclusive creates make exactly one live manual plan", async () => {
+			const results = await Promise.all(
+				Array.from({ length: 6 }, () =>
+					createExclusiveSubscriptionPurchase({
+						type: "SUBSCRIPTION",
+						status: "ACTIVE",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						subscriptionId: `manual_${randomUUID()}`,
+						currentPeriodEnd: null,
+						organizationId,
+					}),
+				),
+			);
+			expect(results.filter(Boolean)).toHaveLength(1);
+			expect(
+				await getPurchasesForOwnerByProvider({ organizationId }, "manual"),
+			).toHaveLength(1);
+		});
+
+		it("an ended timed manual plan does not block a new one", async () => {
+			await manual("SCHEDULED_CANCEL", new Date(Date.now() - DAY_MS));
+			const created = await createExclusiveSubscriptionPurchase({
+				type: "SUBSCRIPTION",
+				status: "ACTIVE",
+				provider: "manual",
+				priceId: "manual:pro",
+				productId: null,
+				subscriptionId: `manual_${randomUUID()}`,
+				currentPeriodEnd: null,
+				organizationId,
+			});
+			expect(created).not.toBeNull();
 		});
 	},
 );

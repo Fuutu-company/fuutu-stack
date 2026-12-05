@@ -16,6 +16,7 @@ export {
 	type CheckoutDecision,
 	type CheckoutRequest,
 	getPlanSubscription,
+	getProviderPlanSubscription,
 	isAddonPlan,
 	RESUME_INSTEAD,
 } from "./billing-policy";

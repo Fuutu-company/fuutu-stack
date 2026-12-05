@@ -104,6 +104,25 @@ export async function getPlanSubscription(owner: PurchaseOwner) {
 	return all.find((sub) => !isAddonPlan(planIdOfPurchase(sub))) ?? null;
 }
 
+/**
+ * The plan subscription the customer manages at their payment provider:
+ * like `getPlanSubscription`, but never a plan support assigned by hand
+ * (provider `"manual"`, `manualBilling` module) — that one has no provider
+ * portal, no cancel and no plan change.
+ */
+export async function getProviderPlanSubscription(owner: PurchaseOwner) {
+	const newest = await getPlanSubscription(owner);
+	if (!newest || newest.provider !== MANUAL_PROVIDER_ID) return newest;
+	const all = await getActiveSubscriptionsForOwner(owner);
+	return (
+		all.find(
+			(sub) =>
+				sub.provider !== MANUAL_PROVIDER_ID &&
+				!isAddonPlan(planIdOfPurchase(sub)),
+		) ?? null
+	);
+}
+
 function grantsAccess(
 	purchase: { status: string; currentPeriodEnd: Date | null },
 	now: Date,

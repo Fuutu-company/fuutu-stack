@@ -77,6 +77,7 @@ function makeTx(overrides: {
 		creditPackage: {
 			findMany: vi.fn().mockResolvedValue(overrides.packages ?? []),
 			updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+			findUniqueOrThrow: vi.fn().mockResolvedValue({ expiresAt: null }),
 		},
 		creditEvent: {
 			create: vi.fn().mockResolvedValue({ id: "evt-1" }),

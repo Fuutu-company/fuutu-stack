@@ -3,10 +3,14 @@ import {
 	getCreditEventsForOrganization,
 	getCreditEventsForUser,
 } from "@fuutu/db";
+import { paymentsConfig } from "@fuutu/payments/config";
 import { PERMISSIONS } from "@fuutu/rbac";
 
 import { z } from "zod";
-import { requireOrgPermissionAccess } from "../../../orpc/org-access";
+import {
+	memberHasOrgPermission,
+	requireOrgPermissionAccess,
+} from "../../../orpc/org-access";
 import { permissionProcedure } from "../../../orpc/procedures";
 
 const historySchema = z.object({
@@ -21,17 +25,27 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		path: "/credits/history",
 		tags: ["Credits"],
 		summary: "Get credit event history",
-		description: "Returns the audit trail of credit consumption events.",
+		description:
+			"Returns the audit trail of credit consumption events. `actorUserId` is set on the caller's own events, and on every event for those who may see member usage (`memberUsageVisibility`); event metadata is never returned.",
 	})
 	.input(historySchema)
 	.handler(async ({ input, context }) => {
+		// Who caused each event: the caller's own events always; other
+		// members' only for those who may see member usage
+		// (`memberUsageVisibility`: org admins under "orgAdmins").
+		let seeAllActors = false;
 		if (input.organizationId) {
-			await requireOrgPermissionAccess(
+			const org = await requireOrgPermissionAccess(
 				input.organizationId,
 				context.user.id,
 				PERMISSIONS.CREDIT.VIEW,
 				context,
 			);
+			const member = org.members?.find((m) => m.userId === context.user.id);
+			seeAllActors =
+				paymentsConfig.memberUsageVisibility === "orgAdmins" &&
+				!!member &&
+				memberHasOrgPermission(member, PERMISSIONS.CREDIT.UPDATE);
 		}
 		const events = input.meterKey
 			? await getCreditEventsForMeter({
@@ -46,5 +60,19 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 						input.limit,
 					)
 				: await getCreditEventsForUser(context.user.id, input.limit);
-		return { events };
+		return {
+			events: events.map((event) => ({
+				id: event.id,
+				meterKey: event.meterKey,
+				amount: event.amount,
+				source: event.source,
+				reason: event.reason,
+				packageId: event.packageId,
+				createdAt: event.createdAt,
+				actorUserId:
+					seeAllActors || event.actorUserId === context.user.id
+						? event.actorUserId
+						: null,
+			})),
+		};
 	});

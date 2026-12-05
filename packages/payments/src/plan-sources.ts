@@ -13,7 +13,12 @@ import {
 	type PurchaseOwner,
 } from "@fuutu/db";
 import { isAddonPlan, planIdOfPurchase } from "./billing-policy";
-import type { PlanId, PlanTier } from "./config";
+import {
+	MANUAL_PROVIDER_ID,
+	type PlanId,
+	type PlanTier,
+	paymentsConfig,
+} from "./config";
 import { getOneTimePlanPriceIds } from "./config.server";
 import { planIdToTier } from "./features";
 import type { PlanSourceKind } from "./merge";
@@ -48,17 +53,32 @@ type SourcePurchase = {
 	quantity: number;
 };
 
+/**
+ * A plan support assigned by hand while the `manualBilling` module is
+ * off: it grants nothing (no limits, features or credits) until the
+ * module is switched on again. The rows stay untouched.
+ */
+export function isInactiveManualPurchase(purchase: {
+	provider?: string | null;
+}): boolean {
+	return (
+		purchase.provider === MANUAL_PROVIDER_ID &&
+		!paymentsConfig.manualBilling.enabled
+	);
+}
+
 /** Source kind of a stored subscription. */
 export function subscriptionSourceKind(purchase: {
 	provider: string;
 }): PlanSourceKind {
-	return purchase.provider === "manual" ? "manual" : "provider";
+	return purchase.provider === MANUAL_PROVIDER_ID ? "manual" : "provider";
 }
 
 /** A subscription purchase as a plan source; null for add-ons and unmapped products. */
 export function toSubscriptionSource(
 	purchase: SourcePurchase,
 ): EntitlementSource | null {
+	if (isInactiveManualPurchase(purchase)) return null;
 	const planId = planIdOfPurchase(purchase);
 	if (!planId || isAddonPlan(planId)) return null;
 	return {

@@ -509,10 +509,13 @@ export const consumeCreditsTx = async (params: {
 						remainingToConsume,
 					);
 					// Use conditional updateMany to prevent double-spend race condition
+					// Re-checked on the row: a package revoked or expired since the
+					// read above (refund, dispute) must not be spent.
 					const result = await tx.creditPackage.updateMany({
 						where: {
 							id: pkg.id,
 							consumed: { lte: pkg.amount - fromPkg },
+							OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 						},
 						data: {
 							consumed: { increment: fromPkg },
@@ -521,6 +524,18 @@ export const consumeCreditsTx = async (params: {
 					if (result.count === 0) {
 						throw new Error(
 							"Insufficient credits (concurrent consume from package)",
+						);
+					}
+					// The debit now holds the row lock. A revoke that won the race
+					// has committed its expiry; a timestamp taken before the lock
+					// would still pass it — so check again with a fresh one.
+					const debited = await tx.creditPackage.findUniqueOrThrow({
+						where: { id: pkg.id },
+						select: { expiresAt: true },
+					});
+					if (debited.expiresAt !== null && debited.expiresAt <= new Date()) {
+						throw new Error(
+							"Insufficient credits (package expired during consume)",
 						);
 					}
 					await createConsumeEvent({
@@ -784,6 +799,62 @@ export const raiseRecurringGrantTx = async (params: {
 	});
 };
 
+/**
+ * A provider subscription leads a meter again (e.g. a bigger manual or
+ * lifetime plan ended) while the balance still holds a running lazy plan
+ * grant: the subscription's grant takes it over now — its amount and
+ * period — instead of waiting up to a year for the plan period to end.
+ * What was spent stays spent (`recurringConsumed` is kept). Only a
+ * plan-origin balance is taken over; subscription and manual grants are
+ * left alone. `true` when it took over.
+ */
+export const takeOverPlanGrantTx = (params: {
+	userId?: string;
+	organizationId?: string;
+	meterKey: string;
+	amount: number;
+	periodEnd: Date;
+	now?: Date;
+}): Promise<boolean> => {
+	assertSingleOwner(params);
+	const { userId, organizationId, meterKey, amount, periodEnd } = params;
+	const now = params.now ?? new Date();
+	return db.$transaction(async (tx) => {
+		const balance = await tx.creditBalance.findFirst({
+			where: { ...ownerWhere(userId, organizationId), meterKey },
+		});
+		if (!balance || !isRecurringPeriodLive(balance.recurringPeriodEnd, now)) {
+			return false;
+		}
+		const origin = await getRecurringGrantOrigin(tx, {
+			userId,
+			organizationId,
+			meterKey,
+		});
+		if (origin !== "plan") return false;
+		const result = await tx.creditBalance.updateMany({
+			where: {
+				id: balance.id,
+				recurringPeriodEnd: balance.recurringPeriodEnd,
+				recurringGranted: balance.recurringGranted,
+			},
+			data: { recurringGranted: amount, recurringPeriodEnd: periodEnd },
+		});
+		if (result.count === 0) return false;
+		await tx.creditEvent.create({
+			data: {
+				userId: userId ?? null,
+				organizationId: organizationId ?? null,
+				meterKey,
+				amount,
+				source: "admin_grant",
+				reason: SUBSCRIPTION_GRANT_REASON,
+			},
+		});
+		return true;
+	});
+};
+
 export type EnsurePlanGrantResult = "granted" | "current" | "capped";
 
 /**
@@ -796,10 +867,11 @@ export type EnsurePlanGrantResult = "granted" | "current" | "capped";
  * replaced. Ledger: one `source: "plan_grant"` event per period.
  *
  * `orgGrantCap` (organization owners): at most `cap` distinct
- * organizations of `creatorUserId` receive a plan grant per window
- * (events since `since`, deleted organizations included — the creator
- * and organization id live in the event metadata). Over the cap →
- * "capped", nothing granted.
+ * organizations of the creator receive a plan grant per window (events
+ * since `since`, deleted organizations included — the creator and
+ * organization id live in the event metadata). Over the cap → "capped",
+ * nothing granted. `resolve` (creator and cap) runs only when a grant is
+ * due — never on the fast path; `null` (no creator) → "capped".
  *
  * Concurrency-safe: the per-owner unique index and a compare-and-swap make
  * parallel calls grant exactly once; with `orgGrantCap` the transaction is
@@ -813,7 +885,10 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 	amount: number;
 	periodEnd: Date;
 	now?: Date;
-	orgGrantCap?: { creatorUserId: string; cap: number; since: Date };
+	orgGrantCap?: {
+		since: Date;
+		resolve: () => Promise<{ creatorUserId: string; cap: number } | null>;
+	};
 	metadata?: Record<string, unknown>;
 	/**
 	 * Per-seat grants: inside a running plan period a larger `amount`
@@ -853,6 +928,14 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 	// Fast path without a transaction: the common call finds its period.
 	if ((await isCurrent(db)).current) return "current";
 
+	// A grant is due: only now look up who created the organization.
+	let cap: { creatorUserId: string; cap: number; since: Date } | null = null;
+	if (orgGrantCap && organizationId) {
+		const creator = await orgGrantCap.resolve();
+		if (!creator) return "capped";
+		cap = { ...creator, since: orgGrantCap.since };
+	}
+
 	try {
 		return await withSerializationRetry(() =>
 			db.$transaction(
@@ -888,15 +971,15 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 						return "granted";
 					}
 
-					if (orgGrantCap && organizationId) {
+					if (cap) {
 						const events = await tx.creditEvent.findMany({
 							where: {
 								source: PLAN_GRANT_SOURCE,
 								meterKey,
-								createdAt: { gte: orgGrantCap.since },
+								createdAt: { gte: cap.since },
 								metadata: {
 									path: ["creatorUserId"],
-									equals: orgGrantCap.creatorUserId,
+									equals: cap.creatorUserId,
 								},
 							},
 							select: { metadata: true },
@@ -913,7 +996,7 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 										typeof id === "string" && id !== organizationId,
 								),
 						);
-						if (otherOrgs.size >= orgGrantCap.cap) return "capped";
+						if (otherOrgs.size >= cap.cap) return "capped";
 					}
 
 					if (balance) {
@@ -952,11 +1035,8 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 							reason: PLAN_GRANT_SOURCE,
 							metadata: {
 								...(params.metadata ?? {}),
-								...(orgGrantCap && organizationId
-									? {
-											creatorUserId: orgGrantCap.creatorUserId,
-											organizationId,
-										}
+								...(cap
+									? { creatorUserId: cap.creatorUserId, organizationId }
 									: {}),
 							} as Prisma.InputJsonValue,
 						},
@@ -966,7 +1046,7 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 				// Serializable only for the per-creator cap (a read-then-insert
 				// over other organizations' rows); the owner's own row is
 				// guarded by the unique index and the compare-and-swap.
-				orgGrantCap ? { isolationLevel: "Serializable" } : undefined,
+				cap ? { isolationLevel: "Serializable" } : undefined,
 			),
 		);
 	} catch (err) {
@@ -1297,14 +1377,23 @@ export const revokeCreditPackageForPurchaseTx = (
 	reason: string,
 ): Promise<boolean> =>
 	db.$transaction(async (tx) => {
-		const pkg = await tx.creditPackage.findFirst({ where: { purchaseId } });
+		const found = await tx.creditPackage.findFirst({ where: { purchaseId } });
+		if (!found) return false;
 		const now = new Date();
-		if (!pkg || (pkg.expiresAt !== null && pkg.expiresAt <= now)) {
-			return false;
-		}
-		await tx.creditPackage.update({
-			where: { id: pkg.id },
+		// Expire it in one conditional write: it waits for a consume that is
+		// debiting the package right now, and no later consume passes the
+		// debit's expiry check — so the row read next holds what was
+		// really left.
+		const claimed = await tx.creditPackage.updateMany({
+			where: {
+				id: found.id,
+				OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+			},
 			data: { expiresAt: now },
+		});
+		if (claimed.count === 0) return false;
+		const pkg = await tx.creditPackage.findUniqueOrThrow({
+			where: { id: found.id },
 		});
 		const remaining = pkg.amount - pkg.consumed;
 		if (remaining > 0) {
