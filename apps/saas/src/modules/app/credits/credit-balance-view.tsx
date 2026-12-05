@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
-import { CreditEventLabel } from "./credit-event-label";
+import { CreditEventAmount, CreditEventLabel } from "./credit-event-label";
 import { TopUpDialog } from "./topup-dialog";
 import { useTopupPackages } from "./use-topup-packages";
 import { useTopupReturn } from "./use-topup-return";
@@ -198,6 +198,7 @@ export function CreditBalanceView({
 							{history.map((event) => (
 								<div
 									key={event.id}
+									data-testid="credit-event"
 									className="flex items-center justify-between rounded-xl bg-muted/60 p-3"
 								>
 									<div className="min-w-0">
@@ -206,10 +207,7 @@ export function CreditBalanceView({
 											{new Date(event.createdAt).toLocaleString(locale)}
 										</p>
 									</div>
-									<Badge variant={event.amount > 0 ? "default" : "destructive"}>
-										{event.amount > 0 ? "+" : ""}
-										{event.amount}
-									</Badge>
+									<CreditEventAmount event={event} />
 								</div>
 							))}
 						</div>

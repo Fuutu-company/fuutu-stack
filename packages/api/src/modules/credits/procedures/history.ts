@@ -1,4 +1,9 @@
-import { MANUAL_GRANT_REASON, MANUAL_REVOKE_REASON } from "@fuutu/credits";
+import {
+	creditEventKind,
+	isCreditDebit,
+	MANUAL_GRANT_REASON,
+	MANUAL_REVOKE_REASON,
+} from "@fuutu/credits";
 import {
 	getCreditEventsForMeter,
 	getCreditEventsForOrganization,
@@ -28,7 +33,7 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		tags: ["Credits"],
 		summary: "Get credit event history",
 		description:
-			"Returns the audit trail of credit consumption events. `actorUserId` is set on the caller's own events, and on every event for those who may see member usage (`memberUsageVisibility`); event metadata is never returned.",
+			"Returns the audit trail of credit events. `kind` says what each one is (`usage`, `allowance`, `topup`, `support`, `grant`, `removal`); `signedAmount` is negative for usage and removals, positive for grants (`amount` is the stored, unsigned value). `actorUserId` is set on the caller's own events, and on every event for those who may see member usage (`memberUsageVisibility`); event metadata is never returned.",
 	})
 	.input(historySchema)
 	.handler(async ({ input, context }) => {
@@ -81,10 +86,15 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 					manual(event.reason) && event.packageId
 						? labels.get(event.packageId)
 						: undefined;
+				// Stored amounts are positive; usage and removals count down.
+				const kind = creditEventKind(event);
+				const magnitude = Math.abs(event.amount);
 				return {
 					id: event.id,
 					meterKey: event.meterKey,
 					amount: event.amount,
+					kind,
+					signedAmount: isCreditDebit(kind) ? -magnitude : magnitude,
 					source: event.source,
 					reason: event.reason,
 					packageId: event.packageId,

@@ -94,6 +94,7 @@
 				"promotion": "Promotion",
 				"other": "Other"
 			}
-		}
+		},
+		"usage": "Usage"
 	}
 }
