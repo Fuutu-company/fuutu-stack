@@ -182,13 +182,12 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 									<Button
 										variant="ghost"
 										size="sm"
-										disabled={removing}
+										status={removing ? "pending" : "idle"}
+										pendingLabel={t("settings.logo.removing")}
 										onClick={handleRemove}
 									>
 										<Trash2 className="size-4" />
-										{removing
-											? t("settings.logo.removing")
-											: t("settings.logo.remove")}
+										{t("settings.logo.remove")}
 									</Button>
 								)}
 							</div>

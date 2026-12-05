@@ -107,7 +107,7 @@ export function DashboardOverview({
 					}}
 				/>
 			) : data ? (
-				<div className="grid gap-4 lg:grid-cols-12">
+				<div className="motion-reveal grid gap-4 lg:grid-cols-12">
 					<div className="lg:col-span-12">
 						<AreaKpis data={data} orgSlug={orgSlug} />
 					</div>
@@ -159,7 +159,8 @@ function DashboardLoadError({
 	);
 }
 
-function DashboardSkeleton() {
+/** The KPI tiles, chart and cards — also the route's loading.tsx. */
+export function DashboardSkeleton() {
 	return (
 		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">
 			<div className="grid gap-4 md:grid-cols-2 lg:col-span-12 lg:grid-cols-4">

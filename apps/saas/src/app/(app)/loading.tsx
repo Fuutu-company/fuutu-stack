@@ -1,9 +1,10 @@
-import { Skeleton } from "@fuutu/ui";
+import { PageSkeleton } from "@/modules/app/components/route-skeletons";
+import { RouteSkeleton } from "@/modules/app/components/skeletons";
 
 export default function Loading() {
 	return (
-		<div className="space-y-6 p-6">
-			<Skeleton className="h-[400px] w-full" />
-		</div>
+		<RouteSkeleton width="4xl">
+			<PageSkeleton />
+		</RouteSkeleton>
 	);
 }

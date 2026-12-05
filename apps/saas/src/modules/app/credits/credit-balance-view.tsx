@@ -9,11 +9,11 @@ import {
 	CardContent,
 	PageHeader,
 	Progress,
-	Skeleton,
 } from "@fuutu/ui";
 import { Coins } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
 import { TopUpSection } from "./topup-section";
@@ -71,17 +71,14 @@ export function CreditBalanceView({
 						{error}
 					</div>
 				) : (
-					<div className="grid gap-6 md:grid-cols-2">
-						<Skeleton className="h-56 rounded-2xl" />
-						<Skeleton className="h-56 rounded-2xl" />
-					</div>
+					<CreditsSkeleton />
 				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			{header}
 
 			{balances.length === 0 ? (

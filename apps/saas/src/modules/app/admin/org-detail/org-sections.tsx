@@ -210,7 +210,14 @@ export function InvitationsSection({ org }: SectionProps) {
 											<Button
 												variant="ghost"
 												size="sm"
-												disabled={resend.isPending}
+												status={
+													resend.isPending && resend.variables === inv.id
+														? "pending"
+														: "idle"
+												}
+												disabled={
+													resend.isPending && resend.variables !== inv.id
+												}
 												onClick={() => resend.mutate(inv.id)}
 											>
 												{t("resend")}

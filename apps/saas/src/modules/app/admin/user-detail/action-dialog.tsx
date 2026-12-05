@@ -105,7 +105,8 @@ export function ActionDialog({
 						</AlertDialogCancel>
 						<AlertDialogAction
 							variant="destructive"
-							disabled={disabled}
+							status={busy ? "pending" : "idle"}
+							disabled={!busy && !canSubmit}
 							onClick={(event) => {
 								event.preventDefault();
 								onConfirm();
@@ -143,7 +144,11 @@ export function ActionDialog({
 						>
 							{tCommon("cancel")}
 						</Button>
-						<Button type="submit" disabled={disabled}>
+						<Button
+							type="submit"
+							status={busy ? "pending" : "idle"}
+							disabled={!busy && !canSubmit}
+						>
 							{confirmLabel}
 						</Button>
 					</DialogFooter>

@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
+import { OrganizationsContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 
@@ -172,10 +173,13 @@ export function OrganizationsList({
 									</div>
 								)}
 								<div className="flex gap-3">
-									<Button type="submit" disabled={isLoading || !name.trim()}>
-										{isLoading
-											? t("organizations.list.submitting")
-											: t("organizations.list.submit")}
+									<Button
+										type="submit"
+										status={isLoading ? "pending" : "idle"}
+										pendingLabel={t("organizations.list.submitting")}
+										disabled={!isLoading && !name.trim()}
+									>
+										{t("organizations.list.submit")}
 									</Button>
 									<Button
 										type="button"
@@ -192,9 +196,9 @@ export function OrganizationsList({
 			)}
 
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<OrganizationsContentSkeleton />
 			) : orgs.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="p-10 text-center">
 						<div className="mb-4 flex items-center justify-center">
 							<Building2 className="size-6 text-muted-foreground" />
@@ -210,7 +214,7 @@ export function OrganizationsList({
 					</CardContent>
 				</Card>
 			) : (
-				<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				<div className="motion-reveal grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 					{orgs.map((org) => (
 						<Link
 							key={org.id}

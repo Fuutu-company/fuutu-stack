@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { NotificationsContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import { NotificationItem } from "./notification-item";
 
@@ -49,9 +50,9 @@ export function NotificationList() {
 			/>
 
 			{query.isLoading ? (
-				<p className="text-muted-foreground text-sm">{t("loading")}</p>
+				<NotificationsContentSkeleton />
 			) : items.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center">
 						<span className="flex items-center justify-center text-muted-foreground">
 							<Bell className="size-6" />
@@ -63,7 +64,7 @@ export function NotificationList() {
 					</CardContent>
 				</Card>
 			) : (
-				<Card className="overflow-hidden py-0">
+				<Card className="motion-reveal overflow-hidden py-0">
 					<CardContent className="p-0">
 						{items.map((notification) => (
 							<NotificationItem

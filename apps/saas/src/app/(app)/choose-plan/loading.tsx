@@ -1,13 +1,10 @@
-import { Skeleton } from "@fuutu/ui";
+import { ChoosePlanSkeleton } from "@/modules/app/components/route-skeletons";
+import { RouteSkeleton } from "@/modules/app/components/skeletons";
 
 export default function Loading() {
 	return (
-		<div className="mx-auto max-w-6xl space-y-8">
-			<div className="grid gap-6 md:grid-cols-3">
-				{Array.from({ length: 3 }).map((_, i) => (
-					<Skeleton key={i} className="h-80 w-full" />
-				))}
-			</div>
-		</div>
+		<RouteSkeleton width="6xl" className="space-y-8">
+			<ChoosePlanSkeleton />
+		</RouteSkeleton>
 	);
 }

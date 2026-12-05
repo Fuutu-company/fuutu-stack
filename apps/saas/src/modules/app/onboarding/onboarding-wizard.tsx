@@ -290,7 +290,8 @@ export function OnboardingWizard({
 							</Field>
 							<Button
 								onClick={saveProfile}
-								disabled={impersonating || isLoading || !name.trim()}
+								status={isLoading ? "pending" : "idle"}
+								disabled={impersonating || (!isLoading && !name.trim())}
 								className="w-full"
 							>
 								{t("profile.continue")}

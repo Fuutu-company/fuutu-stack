@@ -9,11 +9,11 @@ import {
 	CardContent,
 	PageHeader,
 	Progress,
-	Skeleton,
 } from "@fuutu/ui";
 import { Coins } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
@@ -33,18 +33,21 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 	const locale = useLocale();
 	// The org in the URL, not the session's active org — a deep link or a
 	// stale active-org cookie must not show another org's balance.
-	const { data: org } = useFullOrganization(slug);
+	const { data: org, isPending: orgPending } = useFullOrganization(slug);
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
+		// Org still loading: stay on the skeleton, not "no balances".
+		if (!org?.id) {
+			if (!orgPending) setLoading(false);
+			return;
+		}
 		setLoading(true);
 		setError(null);
 		try {
-			if (!org?.id) return;
-
 			const [balanceRes, historyRes] = await Promise.all([
 				orpc.credits.balance.call({ organizationId: org.id }),
 				orpc.credits.history.call({ organizationId: org.id }),
@@ -57,7 +60,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 		} finally {
 			setLoading(false);
 		}
-	}, [org?.id, t]);
+	}, [org?.id, orgPending, t]);
 
 	useEffect(() => {
 		void load();
@@ -74,17 +77,14 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 						{error}
 					</div>
 				) : (
-					<div className="grid gap-6 md:grid-cols-2">
-						<Skeleton className="h-56 rounded-2xl" />
-						<Skeleton className="h-56 rounded-2xl" />
-					</div>
+					<CreditsSkeleton />
 				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			{header}
 
 			{balances.length === 0 ? (

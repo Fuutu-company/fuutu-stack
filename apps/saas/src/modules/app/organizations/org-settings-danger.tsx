@@ -28,6 +28,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
+import { DangerSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,
@@ -94,7 +95,9 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<DangerSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -102,7 +105,7 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.danger")}
@@ -126,7 +129,10 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 					{isOwner && (
 						<AlertDialog>
 							<AlertDialogTrigger asChild>
-								<Button variant="destructive" disabled={busy === "__delete__"}>
+								<Button
+									variant="destructive"
+									status={busy === "__delete__" ? "pending" : "idle"}
+								>
 									{t("organizations.settings.deleteOrg")}
 								</Button>
 							</AlertDialogTrigger>

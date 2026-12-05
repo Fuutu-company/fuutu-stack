@@ -86,12 +86,11 @@ export function AuthForgotPassword({
 							<Button
 								type="submit"
 								size="lg"
-								disabled={isLoading}
+								status={isLoading ? "pending" : "idle"}
+								pendingLabel={t("forgotPasswordForm.sending")}
 								className="w-full"
 							>
-								{isLoading
-									? t("forgotPasswordForm.sending")
-									: t("forgotPasswordForm.button")}
+								{t("forgotPasswordForm.button")}
 							</Button>
 						</Field>
 

@@ -258,8 +258,13 @@ export function TwoFactorBlock() {
 							</Field>
 						</FieldGroup>
 						<div className="flex gap-3">
-							<Button type="submit" disabled={isLoading || code.length !== 6}>
-								{isLoading ? t("verifying") : t("verify")}
+							<Button
+								type="submit"
+								status={isLoading ? "pending" : "idle"}
+								pendingLabel={t("verifying")}
+								disabled={!isLoading && code.length !== 6}
+							>
+								{t("verify")}
 							</Button>
 							<Button
 								type="button"

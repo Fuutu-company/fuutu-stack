@@ -243,8 +243,13 @@ export function AcceptInvitation() {
 						{error}
 					</div>
 				)}
-				<Button onClick={handleAccept} disabled={accepting} className="w-full">
-					{accepting ? t("accepting") : t("acceptButton")}
+				<Button
+					onClick={handleAccept}
+					status={accepting ? "pending" : "idle"}
+					pendingLabel={t("accepting")}
+					className="w-full"
+				>
+					{t("acceptButton")}
 				</Button>
 			</div>
 		</AuthCard>

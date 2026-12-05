@@ -298,8 +298,13 @@ export function ApiKeyCreateDialog({
 					</Field>
 					{error && <p className="text-destructive text-sm">{error}</p>}
 					<DialogFooter>
-						<Button type="submit" disabled={creating || !canSubmit}>
-							{creating ? t("creating") : t("createDialog.submit")}
+						<Button
+							type="submit"
+							status={creating ? "pending" : "idle"}
+							pendingLabel={t("creating")}
+							disabled={!creating && !canSubmit}
+						>
+							{t("createDialog.submit")}
 						</Button>
 					</DialogFooter>
 				</form>

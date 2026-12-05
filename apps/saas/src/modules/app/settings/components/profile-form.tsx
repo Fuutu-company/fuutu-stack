@@ -7,18 +7,19 @@ import {
 	FieldGroup,
 	FieldLabel,
 	Input,
-	Skeleton,
+	useButtonStatus,
 } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
+import { FormFieldsSkeleton } from "@/modules/app/components/skeletons";
 
 export function ProfileForm() {
 	const { data: session, isPending } = authClient.useSession();
 	// Mount the form only with the loaded user: starting from an empty name
 	// rendered the save button disabled, then faded it in — a visible flicker
 	// (and a mid-transition contrast failure in a11y scans).
-	if (isPending) return <Skeleton className="h-64 w-full" />;
+	if (isPending) return <FormFieldsSkeleton fields={2} />;
 	return (
 		<ProfileFields
 			initialName={session?.user?.name ?? ""}
@@ -38,6 +39,11 @@ function ProfileFields({
 	const [name, setName] = useState(initialName);
 	const [isSaving, setIsSaving] = useState(false);
 	const [status, setStatus] = useState<string | null>(null);
+
+	const saveStatus = useButtonStatus(
+		isSaving,
+		status === t("settings.profile.saved"),
+	);
 
 	async function save(e: React.FormEvent) {
 		e.preventDefault();
@@ -86,8 +92,13 @@ function ProfileFields({
 				</Field>
 			</FieldGroup>
 			<div className="flex items-center gap-3">
-				<Button type="submit" disabled={isSaving || !name.trim()}>
-					{isSaving ? t("common.saving") : t("common.save")}
+				<Button
+					type="submit"
+					status={saveStatus}
+					pendingLabel={t("common.saving")}
+					disabled={!isSaving && !name.trim()}
+				>
+					{t("common.save")}
 				</Button>
 				{status && (
 					<span className="text-muted-foreground text-sm">{status}</span>

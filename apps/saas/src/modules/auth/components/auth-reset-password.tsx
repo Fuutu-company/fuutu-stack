@@ -125,12 +125,12 @@ export function AuthResetPassword({
 							<Button
 								type="submit"
 								size="lg"
-								disabled={isLoading || !token}
+								status={isLoading ? "pending" : "idle"}
+								pendingLabel={t("resetPassword.submitting")}
+								disabled={!isLoading && !token}
 								className="w-full"
 							>
-								{isLoading
-									? t("resetPassword.submitting")
-									: t("resetPassword.submit")}
+								{t("resetPassword.submit")}
 							</Button>
 						</Field>
 						<FieldDescription className="text-center">

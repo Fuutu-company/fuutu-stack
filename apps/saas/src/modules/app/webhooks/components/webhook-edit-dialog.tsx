@@ -142,9 +142,11 @@ export function WebhookEditDialog({
 					<DialogFooter>
 						<Button
 							type="submit"
-							disabled={saving || !url.trim() || events.length === 0}
+							status={saving ? "pending" : "idle"}
+							pendingLabel={t("editDialog.saving")}
+							disabled={!saving && (!url.trim() || events.length === 0)}
 						>
-							{saving ? t("editDialog.saving") : t("editDialog.submit")}
+							{t("editDialog.submit")}
 						</Button>
 					</DialogFooter>
 				</form>
