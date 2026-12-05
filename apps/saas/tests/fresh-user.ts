@@ -1,3 +1,4 @@
+import { config } from "@fuutu/config";
 import {
 	type APIRequestContext,
 	type Browser,
@@ -77,6 +78,21 @@ export async function finishOnboardingWithoutOrg(page: Page): Promise<void> {
 	await page.goto("/onboarding");
 	await page.getByRole("button", { name: /continue/i }).click();
 	await page.getByRole("button", { name: /skip for now/i }).click();
+	await page.getByRole("button", { name: /go to dashboard/i }).click();
+	await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+}
+
+/**
+ * Walks a fresh user who already belongs to an organization through
+ * onboarding. Forced organizations mode leaves the org step out, so the
+ * member starts at the profile step; "on" counts the org step as reached
+ * and resumes after it, on the last step.
+ */
+export async function finishOnboardingAsOrgMember(page: Page): Promise<void> {
+	await page.goto("/onboarding");
+	if (config.features.organizationsMode === "forced") {
+		await page.getByRole("button", { name: /continue/i }).click();
+	}
 	await page.getByRole("button", { name: /go to dashboard/i }).click();
 	await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 }
