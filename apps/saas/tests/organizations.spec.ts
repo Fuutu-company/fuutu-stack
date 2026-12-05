@@ -1,5 +1,6 @@
 import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createFreshUser,
@@ -10,6 +11,22 @@ import {
 import { orgSettingsCopy } from "./kit-catalog";
 import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
+
+/** Cancels the pending invitation for `email` on the members page, confirmed in its dialog. */
+async function cancelInvitation(page: Page, email: string): Promise<void> {
+	const row = page
+		.getByRole("main")
+		.getByRole("listitem")
+		.filter({ hasText: email });
+	await row
+		.getByRole("button", { name: orgSettingsCopy("cancelInvite") })
+		.click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: orgSettingsCopy("cancelInviteConfirm") })
+		.click();
+	await expect(row).toHaveCount(0, { timeout: 10_000 });
+}
 
 test.describe("organization flows", () => {
 	test("organizations page renders for authenticated user", async ({
@@ -130,17 +147,71 @@ test.describe("organization settings — invite & members", () => {
 
 		// "Cancel invite" on THIS invitation's row — other pending invites
 		// (from earlier runs) may be listed above it.
-		const cancelButton = page
-			.getByRole("listitem")
-			.filter({ hasText: inviteEmail })
-			.getByRole("button", { name: /cancel invite/i });
-		await expect(cancelButton).toBeVisible({ timeout: 10_000 });
-		await cancelButton.click();
+		await cancelInvitation(page, inviteEmail);
 		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
 			{
 				timeout: 10_000,
 			},
 		);
+	});
+
+	// Regression (QA B04): one click cancelled an invitation, no question asked.
+	test("cancelling an invitation asks first; keeping it leaves it pending", async ({
+		page,
+	}) => {
+		const inviteEmail = `qa-cancel-${Date.now()}@fuutu.local`;
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+		await emailInput.fill(inviteEmail);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: inviteEmail });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+
+		await row
+			.getByRole("button", { name: orgSettingsCopy("cancelInvite") })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toContainText(inviteEmail);
+		await dialog
+			.getByRole("button", { name: orgSettingsCopy("keepInvite") })
+			.click();
+		await expect(dialog).toHaveCount(0);
+		await expect(row).toBeVisible();
+
+		await cancelInvitation(page, inviteEmail);
+	});
+
+	// Regression (QA B04): one click removed a member, no question asked.
+	test("removing a member asks first; cancelling the dialog keeps them", async ({
+		page,
+	}) => {
+		let removeRequests = 0;
+		page.on("request", (request) => {
+			if (request.url().includes("/members/remove")) removeRequests++;
+		});
+		await page.goto("/organizations/acme/settings/members");
+		const memberRow = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: "member@fuutu.local" });
+		await memberRow
+			.getByRole("button", { name: orgSettingsCopy("removeMember") })
+			.click();
+
+		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByRole("button", {
+				name: orgSettingsCopy("removeMemberConfirm"),
+			}),
+		).toBeVisible();
+		await dialog.getByRole("button", { name: /^cancel$/i }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(memberRow).toBeVisible();
+		expect(removeRequests).toBe(0);
 	});
 
 	// Regression: re-inviting a pending email made the API answer 500.
@@ -171,8 +242,7 @@ test.describe("organization settings — invite & members", () => {
 		await expect(emailInput).toHaveValue("");
 		await expect(page.getByText(orgSettingsCopy("failed"))).toHaveCount(0);
 
-		await row.getByRole("button", { name: /cancel invite/i }).click();
-		await expect(row).not.toBeVisible({ timeout: 10_000 });
+		await cancelInvitation(page, inviteEmail);
 	});
 
 	// Regression: the browser accepts `name@host` without a dotted TLD, the
@@ -225,7 +295,7 @@ test.describe("organization settings — invite & members", () => {
 			page.getByText(/already has a pending invitation/i),
 		).toBeVisible({ timeout: 10_000 });
 
-		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await cancelInvitation(page, inviteEmail);
 		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
 			{
 				timeout: 10_000,
@@ -634,12 +704,7 @@ test.describe("organization audit log", () => {
 			);
 		} finally {
 			await page.goto("/organizations/acme/settings/members");
-			await page
-				.locator("main")
-				.getByRole("listitem")
-				.filter({ hasText: email })
-				.getByRole("button", { name: "Cancel invite" })
-				.click();
+			await cancelInvitation(page, email);
 		}
 	});
 

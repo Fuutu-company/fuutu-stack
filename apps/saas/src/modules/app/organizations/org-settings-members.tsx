@@ -14,6 +14,14 @@ import {
 	toOrgRole,
 } from "@fuutu/rbac";
 import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
 	Button,
 	Card,
 	CardContent,
@@ -70,6 +78,11 @@ type FullOrg = {
 	invitations?: Invitation[];
 };
 
+/** The destructive action waiting for its confirm dialog. */
+type PendingConfirm =
+	| { kind: "removeMember"; memberId: string; name: string }
+	| { kind: "cancelInvite"; invitationId: string; email: string };
+
 export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const t = useTranslations();
 	const { data: session } = authClient.useSession();
@@ -88,6 +101,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	// pre-counted here; the auth seat hook is the single source of truth.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
+	// Removing a member and cancelling an invitation ask first. The action
+	// outlives `confirmOpen` so the dialog keeps its text while it closes.
+	const [confirm, setConfirmState] = useState<PendingConfirm | null>(null);
+	const [confirmOpen, setConfirmOpen] = useState(false);
+	const setConfirm = (next: PendingConfirm) => {
+		setConfirmState(next);
+		setConfirmOpen(true);
+	};
 	const inviteStatus = useButtonStatus(
 		inviting,
 		inviteError === null && seatLimit === null,
@@ -230,6 +251,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		} finally {
 			setBusy(null);
 		}
+	}
+
+	function confirmPending() {
+		if (!confirm) return;
+		if (confirm.kind === "removeMember") void removeMember(confirm.memberId);
+		else void cancelInvite(confirm.invitationId);
+		setConfirmOpen(false);
 	}
 
 	if (loading) {
@@ -375,7 +403,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													<Button
 														variant="ghost"
 														size="sm"
-														onClick={() => removeMember(m.id)}
+														onClick={() =>
+															setConfirm({
+																kind: "removeMember",
+																memberId: m.id,
+																name: memberName,
+															})
+														}
 														disabled={busy === m.id}
 													>
 														<UserMinus className="size-4" />
@@ -417,7 +451,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 												<Button
 													variant="ghost"
 													size="sm"
-													onClick={() => cancelInvite(i.id)}
+													onClick={() =>
+														setConfirm({
+															kind: "cancelInvite",
+															invitationId: i.id,
+															email: i.email,
+														})
+													}
 													disabled={busy === i.id}
 												>
 													{t("organizations.settings.cancelInvite")}
@@ -430,6 +470,39 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 					)}
 				</CardContent>
 			</Card>
+
+			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteTitle", {
+										email: confirm.email,
+									})
+								: t("organizations.settings.removeMemberTitle", {
+										name: confirm?.name ?? "",
+									})}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteDescription")
+								: t("organizations.settings.removeMemberDescription")}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.keepInvite")
+								: t("common.cancel")}
+						</AlertDialogCancel>
+						<AlertDialogAction variant="destructive" onClick={confirmPending}>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteConfirm")
+								: t("organizations.settings.removeMemberConfirm")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }
