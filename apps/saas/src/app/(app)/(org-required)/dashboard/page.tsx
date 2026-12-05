@@ -4,8 +4,19 @@ import { renderSlot } from "@app/slots";
 import { config } from "@fuutu/config";
 import { appSlots } from "@/app-slots";
 import { requireAuth } from "@/lib/auth-server";
+import { redirectToOrgRoute } from "@/lib/org-route";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ error?: string | string[] }>;
+}) {
+	// Forced organizations mode is org-only: no personal home. Sign-in,
+	// onboarding and the logo land here and go on into the org (QA N4) —
+	// from the page, not a layout (QA B01 / B4-3).
+	if (config.features.organizationsMode === "forced") {
+		return redirectToOrgRoute("dashboard", await searchParams);
+	}
 	const session = await requireAuth();
 	const firstName = session.user.name?.trim().split(/\s+/)[0] || null;
 

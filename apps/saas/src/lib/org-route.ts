@@ -30,8 +30,14 @@ export function pickOrgSlugForRedirect(
  * to `/organizations/<slug>/<segment>` of the org `pickOrgSlugForRedirect`
  * chooses, or to the org picker. The org page then scopes everything by
  * the slug in its URL (`requireOrgMembership`). 404 with orgs switched off.
+ * `notice.error` — the auth notice of the personal URL
+ * (`/dashboard?error=forbidden`, `ErrorToast`) — travels along. Call it
+ * from a page, never a layout (QA B01 / B4-3).
  */
-export async function redirectToOrgRoute(segment: string): Promise<never> {
+export async function redirectToOrgRoute(
+	segment: string,
+	notice?: { error?: string | string[] },
+): Promise<never> {
 	if (config.features.organizationsMode === "off") notFound();
 	const session = await requireOnboarded();
 	const memberships = await listMembershipsForUser(session.user.id);
@@ -40,5 +46,9 @@ export async function redirectToOrgRoute(segment: string): Promise<never> {
 		(session.session as { activeOrganizationId?: string | null })
 			.activeOrganizationId,
 	);
-	redirect(slug ? `/organizations/${slug}/${segment}` : ORG_PICKER_PATH);
+	const target = slug ? `/organizations/${slug}/${segment}` : ORG_PICKER_PATH;
+	const error = [notice?.error].flat()[0];
+	redirect(
+		error ? `${target}?${new URLSearchParams({ error }).toString()}` : target,
+	);
 }

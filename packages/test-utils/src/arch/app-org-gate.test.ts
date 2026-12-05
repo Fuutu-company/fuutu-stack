@@ -47,6 +47,19 @@ describe("the forced-organizations gate is not shared with its target", () => {
 		expect(callsRequireOrg(join(GATED, "layout.tsx"))).toBe(true);
 	});
 
+	// Forced mode sends the personal /dashboard and /chat into an org
+	// (QA N4) from the pages: in a layout the redirect would be cached and
+	// fire again on its target (QA B01 / B4-3).
+	it("no layout redirects into an org route", () => {
+		const layouts = readdirSync(APP, { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile() && entry.name === "layout.tsx")
+			.map((entry) => join(entry.parentPath, entry.name))
+			.filter((layout) =>
+				/\bredirectToOrgRoute\(/.test(readFileSync(layout, "utf8")),
+			);
+		expect(layouts.map((layout) => relative(APP, layout))).toEqual([]);
+	});
+
 	// Regression (c2c451e3): a user who deleted their only organization
 	// must still reach account settings — and so account deletion.
 	it.each(["organizations", "settings"])(

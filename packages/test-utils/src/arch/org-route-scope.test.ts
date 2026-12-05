@@ -37,7 +37,10 @@ type OrgRoute = {
 		memberships: { id: string; slug: string }[],
 		lastUsedOrgId: string | null | undefined,
 	) => string | null;
-	redirectToOrgRoute: (segment: string) => Promise<never>;
+	redirectToOrgRoute: (
+		segment: string,
+		notice?: { error?: string | string[] },
+	) => Promise<never>;
 	ORG_PICKER_PATH: string;
 };
 let orgRoute: OrgRoute;
@@ -148,6 +151,30 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 		expect(await outcome(() => orgRoute.redirectToOrgRoute("crm"))).toBe(
 			"/organizations",
 		);
+	});
+
+	// Forced mode: `/dashboard?error=…` (role guards, a removed member)
+	// redirects on into the org — the notice must survive the hop.
+	it("forwards the auth notice of the personal URL into the org route", async () => {
+		signedIn("org-globex");
+		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
+		expect(
+			await outcome(() =>
+				orgRoute.redirectToOrgRoute("dashboard", { error: "forbidden" }),
+			),
+		).toBe("/organizations/globex/dashboard?error=forbidden");
+	});
+
+	it("forwards the notice to the org picker too, encoded", async () => {
+		signedIn(null);
+		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
+		expect(
+			await outcome(() =>
+				orgRoute.redirectToOrgRoute("dashboard", {
+					error: "org-access-lost&x=1",
+				}),
+			),
+		).toBe("/organizations?error=org-access-lost%26x%3D1");
 	});
 
 	it("404s with organizations switched off", async () => {
