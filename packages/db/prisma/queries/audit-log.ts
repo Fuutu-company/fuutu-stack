@@ -267,15 +267,40 @@ export const deleteAuditLogsBefore = (
 export const deleteExpiredAuditLogs = (now: Date = new Date()) =>
 	deleteInBatches({ expiresAt: { lt: now } });
 
-/** Clear IP and user agent on rows older than `cutoff` (`retention.piiDays`). */
-export const clearAuditLogPiiBefore = (cutoff: Date) =>
-	db.auditLog.updateMany({
-		where: {
-			createdAt: { lt: cutoff },
-			OR: [{ ip: { not: null } }, { userAgent: { not: null } }],
-		},
-		data: { ip: null, userAgent: null },
-	});
+/**
+ * Scrub rows older than `cutoff` (`retention.piiDays`): IP and user agent,
+ * the top-level metadata `metadataKeys`, and `metadata.targetLabel` on
+ * rows whose target type is in `labelTargetTypes` (`auditPiiScrubFields`).
+ * The rows themselves stay.
+ */
+export const clearAuditLogPiiBefore = async (
+	cutoff: Date,
+	fields: { metadataKeys: string[]; labelTargetTypes: string[] } = {
+		metadataKeys: [],
+		labelTargetTypes: [],
+	},
+): Promise<{ count: number }> => {
+	const count = await db.$executeRaw`
+		UPDATE app.audit_log SET
+			ip = NULL,
+			"userAgent" = NULL,
+			metadata = CASE
+				WHEN metadata IS NULL OR jsonb_typeof(metadata) <> 'object' THEN metadata
+				WHEN "targetType" = ANY(${fields.labelTargetTypes}::text[])
+					THEN (metadata - ${fields.metadataKeys}::text[]) - 'targetLabel'
+				ELSE metadata - ${fields.metadataKeys}::text[]
+			END
+		WHERE "createdAt" < ${cutoff}
+		AND (
+			ip IS NOT NULL
+			OR "userAgent" IS NOT NULL
+			OR (jsonb_typeof(metadata) = 'object' AND (
+				metadata ?| ${fields.metadataKeys}::text[]
+				OR ("targetType" = ANY(${fields.labelTargetTypes}::text[]) AND metadata ? 'targetLabel')
+			))
+		)`;
+	return { count };
+};
 
 /**
  * Organizations that have rows without a stored expiry older than

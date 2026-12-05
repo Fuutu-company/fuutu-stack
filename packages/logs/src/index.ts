@@ -51,6 +51,7 @@ export {
 	allAuditEvents,
 	auditDetailField,
 	auditEventIdVariants,
+	auditPiiScrubFields,
 	auditTargetOf,
 	canonicalAuditEventId,
 	defineAuditEvent,

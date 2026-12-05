@@ -3,8 +3,10 @@
  * never fork call sites. Sinks stay env-driven (`LOG_AUDIT_SINK`,
  * `logsConfig.auditSinks`).
  *
- * Defaults favour a useful trail (full IP and user agent, member sign-ins
- * visible to org admins); every privacy switch is opt-in below.
+ * Defaults favour privacy: org admins see no IP or user agent (opt-in
+ * below), and IP, user agent and personal details (emails, identifier
+ * hashes) are scrubbed from rows after `retention.piiDays` (90). Member
+ * sign-ins stay visible to org admins.
  */
 import { type AuditCategory, resolveAuditEvent } from "./audit-catalog";
 
@@ -22,7 +24,7 @@ export type AuditRetentionConfig = {
 	unlimitedCapDays: number | null;
 	/** Events marked `retention: "short"` (failed sign-ins, the generic `api.*` rows). */
 	shortDays: number;
-	/** IP and user agent are cleared after this many days; the row stays. `null` = kept as long as the row. */
+	/** IP, user agent and personal details (`auditPiiScrubFields`) are cleared after this many days; the row stays. `null` = kept as long as the row. */
 	piiDays: number | null;
 };
 
@@ -121,7 +123,8 @@ export const auditConfig = {
 	},
 	privacy: {
 		identity: { system: "keep", org: "keep" },
-		org: { showIp: true, showUserAgent: true, showMemberSessions: true },
+		// Org admins see no IP or user agent unless the app opts in.
+		org: { showIp: false, showUserAgent: false, showMemberSessions: true },
 	},
 	retention: {
 		systemDays: 365,
@@ -129,7 +132,7 @@ export const auditConfig = {
 		orgFallbackDays: 30,
 		unlimitedCapDays: 730,
 		shortDays: 30,
-		piiDays: null,
+		piiDays: 90,
 	},
 	write: { mode: "batched", flushMs: 250, batchSize: 100, maxQueue: 10_000 },
 	limits: { maxStringLength: 256, maxMetadataBytes: 4096 },

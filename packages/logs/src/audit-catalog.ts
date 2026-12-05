@@ -650,6 +650,36 @@ export function allAuditEvents(): readonly AuditEventDefinition[] {
 	return [...KIT_AUDIT_EVENTS.filter((event) => !appIds.has(event.id)), ...app];
 }
 
+/**
+ * What `retention.piiDays` scrubs from stored rows besides IP and user
+ * agent: detail fields the catalog marks `personal` that are not account
+ * references (an identifier hash, an email — ids such as `targetUserId`
+ * stay, like the row's actor), and the label of personal targets (an
+ * invitation's label is the invitee's email).
+ */
+export function auditPiiScrubFields(
+	definitions: readonly AuditEventDefinition[] = allAuditEvents(),
+): { metadataKeys: string[]; labelTargetTypes: string[] } {
+	const keys = new Set<string>();
+	const types = new Set<string>();
+	const isReference = (key: string) => /(Id|By)$/.test(key);
+	for (const definition of definitions) {
+		for (const schema of [definition.details, definition.changes]) {
+			for (const [key, entry] of Object.entries(schema ?? {})) {
+				if (auditDetailField(entry).personal && !isReference(key)) {
+					keys.add(key);
+				}
+			}
+		}
+		const target = auditTargetOf(definition);
+		if (target?.personal) types.add(target.type);
+	}
+	return {
+		metadataKeys: [...keys].sort(),
+		labelTargetTypes: [...types].sort(),
+	};
+}
+
 /** The catalog id for `id` — a legacy id is rewritten to its current one. */
 export function canonicalAuditEventId(id: string): string {
 	catalog ??= buildCatalog();
