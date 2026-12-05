@@ -88,6 +88,7 @@ Use the matching skill (`.claude/skills/`, mirrored at `.agents/skills/`, listed
 | Work accepted, merged or dropped | `close-work` |
 | Any UI change | `build-ui` + `check-in-browser` |
 | Rebrand | `setup-brand` |
+| Kit feature request, kit bug, question or contribution to Fuutu | `propose-to-fuutu` |
 | Entity · endpoint · provider · payments · review | `add-entity` · `add-api-endpoint` · `swap-provider` · `connect-payments` · `review-code` |
 | AI chat, tools, models, AI SDK | `build-ai-chat` |
 

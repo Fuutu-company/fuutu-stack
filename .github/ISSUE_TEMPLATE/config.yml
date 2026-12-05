@@ -1,6 +1,9 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Community
+  - name: Fuutu Community Hub (recommended)
+    url: https://app.fuutustack.com/community
+    about: Feature requests, bug reports and questions — search, vote and follow topics from idea to merged pull request. AI agents propose through the Fuutu MCP (skill propose-to-fuutu).
+  - name: Support
     url: https://app.fuutustack.com
     about: Need quick help? Sign in at https://app.fuutustack.com (Support)
   - name: Security Vulnerability
