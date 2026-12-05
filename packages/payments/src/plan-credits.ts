@@ -148,7 +148,7 @@ function memoizeCreator(
 function orgGrantCapFor(creatorPlanId: PlanId): number {
 	// Widened: an app whose plans all set a number (no "unlimited") narrows
 	// LIMITS' literal type until the comparison below would not compile.
-	const limit: LimitValue | undefined = LIMITS[creatorPlanId]?.organizations;
+	const limit = LIMITS[creatorPlanId]?.organizations as LimitValue | undefined;
 	if (limit === "unlimited") return Number.MAX_SAFE_INTEGER;
 	return typeof limit === "number" ? limit : 0;
 }
