@@ -29,7 +29,9 @@ vi.mock("@fuutu/auth", () => ({
 	auth: { api: { getFullOrganization: vi.fn() } },
 }));
 
-(await import("@fuutu/payments/config")).paymentsConfig.creditsEnabled = true;
+const { paymentsConfig } = await import("@fuutu/payments/config");
+paymentsConfig.creditsEnabled = true;
+const { auth } = await import("@fuutu/auth");
 const { subscriptionsRouter } = await import(
 	"../modules/payments/subscriptions/router"
 );
@@ -107,5 +109,60 @@ describe("credits.history — explicit view", () => {
 			expect(event).not.toHaveProperty("metadata");
 			expect(event).not.toHaveProperty("idempotencyKey");
 		}
+	});
+});
+
+describe("credits.history — actors in an organization", () => {
+	const ORG = "12345678-1234-1234-8123-123456789abc";
+	const events = [
+		{ id: "own", actorUserId: "user-1" },
+		{ id: "other", actorUserId: "user-2" },
+	].map((e) => ({
+		...e,
+		userId: null,
+		organizationId: ORG,
+		meterKey: "ai_tokens",
+		amount: 5,
+		source: "recurring",
+		packageId: null,
+		reason: "ai_chat_message",
+		metadata: null,
+		idempotencyKey: null,
+		createdAt: new Date(),
+	}));
+	const asRole = async (role: string) => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			id: ORG,
+			name: "Acme",
+			slug: "acme",
+			createdAt: new Date(),
+			members: [
+				{ id: "m1", userId: "user-1", role },
+				{ id: "m2", userId: "user-2", role: "member" },
+			],
+			invitations: [],
+		} as never);
+		mocks.getCreditEventsForOrganization.mockResolvedValue(events);
+		return (
+			await call(creditsRouter.history, { organizationId: ORG }, { context })
+		).events.map((e) => e.actorUserId);
+	};
+	const kitVisibility = paymentsConfig.memberUsageVisibility;
+
+	it("a member sees only their own actor", async () => {
+		expect(await asRole("member")).toEqual(["user-1", null]);
+	});
+
+	it("an org admin sees every actor under orgAdmins visibility", async () => {
+		paymentsConfig.memberUsageVisibility = "orgAdmins";
+		expect(await asRole("admin")).toEqual(["user-1", "user-2"]);
+	});
+
+	it("under self or off, even an org admin sees only their own actor", async () => {
+		for (const visibility of ["self", "off"] as const) {
+			paymentsConfig.memberUsageVisibility = visibility;
+			expect(await asRole("admin")).toEqual(["user-1", null]);
+		}
+		paymentsConfig.memberUsageVisibility = kitVisibility;
 	});
 });
