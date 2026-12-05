@@ -72,13 +72,11 @@ describe("credits.history — manual grants", () => {
 			category: "goodwill",
 			customerNote: "Sorry for the outage",
 		};
-		expect(events[0]).toMatchObject({ manualGrant: label, metadata: null });
-		expect(events[1]).toMatchObject({ manualGrant: label, metadata: null });
-		// Other events are untouched.
-		expect(events[2]).toMatchObject({
-			manualGrant: null,
-			metadata: { invoice: "in_1" },
-		});
+		expect(events[0]).toMatchObject({ manualGrant: label });
+		expect(events[1]).toMatchObject({ manualGrant: label });
+		expect(events[2]).toMatchObject({ manualGrant: null });
+		// Event metadata (admin ids, invoices) is never returned.
+		for (const e of events) expect(e).not.toHaveProperty("metadata");
 		expect(db.getCreditPackageLabels).toHaveBeenCalledWith(["pkg-1", "pkg-1"]);
 	});
 });

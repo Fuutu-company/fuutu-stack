@@ -25,6 +25,7 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForMeter: vi.fn(),
 	getCreditEventsForOrganization: mocks.getCreditEventsForOrganization,
 	getCreditEventsForUser: mocks.getCreditEventsForUser,
+	getCreditPackageLabels: vi.fn().mockResolvedValue([]),
 	getCreditPackagesForOrganization: vi.fn(),
 	getCreditPackagesForUser: mocks.getCreditPackagesForUser,
 }));
