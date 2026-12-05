@@ -8,6 +8,7 @@ import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../orpc/org-access";
+import { requireOrganizationWhenForced } from "../../../orpc/organization-required";
 import {
 	denyImpersonation,
 	permissionProcedure,
@@ -63,7 +64,7 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["AI"],
 		summary: "Chat with AI",
 		description:
-			"Send messages to AI and receive streaming responses. Event stream: one `message` event per text chunk (JSON string data), then `done`. Billed on the `ai_tokens` credit meter — with organization billing to `organizationId` (default: the API key's organization, else the active organization; the caller must be a member with chat access), otherwise to the caller; 402 when the meter blocks.",
+			'Send messages to AI and receive streaming responses. Event stream: one `message` event per text chunk (JSON string data), then `done`. Billed on the `ai_tokens` credit meter — with organization billing to `organizationId` (default: the API key\'s organization, else the active organization; the caller must be a member with chat access), otherwise to the caller (forced organizations mode: 403, `data.reason: "organization_required"`, when no organization resolves); 402 when the meter blocks.',
 	})
 	.input(chatInputSchema)
 	.output(eventIterator(z.string()))
@@ -133,6 +134,8 @@ async function resolveChatOwner(
 		organizationId ??
 		context.apiKey?.organizationId ??
 		(context.apiKey ? undefined : activeOrganizationOf(context.session));
+	// Forced organizations mode: never the caller personally.
+	requireOrganizationWhenForced(orgId);
 	if (!orgId) return { userId: context.user.id };
 	await requireOrgPermissionAccess(
 		orgId,

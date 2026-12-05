@@ -30,6 +30,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { eventIterator, ORPCError, streamToEventIterator } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
+import { requireOrganizationWhenForced } from "../../../../orpc/organization-required";
 import {
 	denyImpersonation,
 	permissionProcedure,
@@ -215,7 +216,7 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["Chat"],
 		summary: "Send a chat message",
 		description:
-			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `capabilities` (`reasoning` effort, `search`, `image` — combinable) must be offered by the server config and supported by the model. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage plus flat credit surcharges (per web-search request, per generated image); 402 when the meter blocks.",
+			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `capabilities` (`reasoning` effort, `search`, `image` — combinable) must be offered by the server config and supported by the model. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization; forced organizations mode answers a personal conversation 403 (`data.reason: \"organization_required\"`). Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage plus flat credit surcharges (per web-search request, per generated image); 402 when the meter blocks.",
 	})
 	.input(sendMessageSchema)
 	.output(eventIterator(uiMessageChunkSchema))
@@ -263,6 +264,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		PERMISSIONS.CHAT.CREATE,
 		context,
 	);
+	requireOrganizationWhenForced(conversation.organizationId);
 
 	const resolved = resolveChatModel(input.model, input.capabilities ?? {});
 	if (!resolved) badRequest("Unknown model or capability");
