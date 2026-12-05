@@ -1,3 +1,4 @@
+import { authConfig } from "@fuutu/auth/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { featureOff } from "./features";
@@ -154,6 +155,19 @@ test.describe("org settings — member", () => {
 				/\/settings\/(general|members|billing|credits|api-keys|webhooks|audit-log|danger)(\/|\?|$)/,
 			);
 		}
+	});
+
+	test("the org home team card lists no other members (directory off)", async () => {
+		test.skip(
+			authConfig.organizations.memberDirectory,
+			"The member directory is on: members may see the team",
+		);
+		await member.goto("/organizations/acme/dashboard");
+		const team = member.getByTestId("org-home-team");
+		await expect(team).toBeVisible({ timeout: 15_000 });
+		await expect(team).toContainText(/member user|member@fuutu\.local/i);
+		await expect(team).not.toContainText(/admin user|admin@fuutu\.local/i);
+		await expect(team.getByTestId("org-home-team-count")).toBeVisible();
 	});
 });
 
