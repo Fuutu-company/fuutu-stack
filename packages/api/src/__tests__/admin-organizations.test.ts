@@ -43,6 +43,16 @@ vi.mock("@fuutu/payments/config.server", () => ({
 		({ prod_pro: "pro", prod_ent: "enterprise" })[productId],
 }));
 
+const payments = vi.hoisted(() => ({
+	ensurePlanCredits: vi.fn(),
+	getOrgEntitlement: vi.fn(),
+}));
+vi.mock("@fuutu/payments", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments")>()),
+	ensurePlanCredits: payments.ensurePlanCredits,
+	getOrgEntitlement: payments.getOrgEntitlement,
+}));
+
 const audit = vi.hoisted(() => {
 	const record = vi.fn();
 	// Strict rows land in `record` too, so order assertions see every row.
@@ -174,6 +184,11 @@ beforeEach(() => {
 		id: ORG_ID,
 		purchases: [],
 	} as never);
+	payments.ensurePlanCredits.mockResolvedValue({});
+	payments.getOrgEntitlement.mockResolvedValue({
+		planId: "free",
+		hasManual: false,
+	});
 	vi.mocked(db.getOrganizationById).mockResolvedValue(ORG as never);
 	vi.mocked(db.getOrganizationMemberForAdmin).mockResolvedValue(MEMBER);
 	vi.mocked(db.adminRenameOrganization).mockResolvedValue({
@@ -500,6 +515,86 @@ describe("admin.organizations.get", () => {
 		);
 		expect(db.adminGetOrganizationDetail).toHaveBeenCalledWith(ORG_ID);
 		expect(detail.purchases.map((p) => p.planId)).toEqual(["pro", null]);
+	});
+
+	// QA B07: right after support assigned a plan the credit table still
+	// showed the free grant — plan credits are granted lazily, on the
+	// customer's next read. The admin read grants a due period first.
+	it("grants the held plans' due credits before it reads the balances", async () => {
+		await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.ensurePlanCredits).toHaveBeenCalledWith({
+			organizationId: ORG_ID,
+		});
+		const granted = payments.ensurePlanCredits.mock.invocationCallOrder[0];
+		const read = vi.mocked(db.adminGetOrganizationDetail).mock
+			.invocationCallOrder[0];
+		expect(granted).toBeLessThan(read ?? 0);
+	});
+
+	it("still answers when the plan grant fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(ORG_ID);
+	});
+
+	it("carries the plan the organization is on — a manual Pro plan, not Free", async () => {
+		payments.getOrgEntitlement.mockResolvedValue({
+			planId: "pro",
+			hasManual: true,
+		});
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.getOrgEntitlement).toHaveBeenCalledWith(ORG_ID);
+		expect(detail.plan).toEqual({ planId: "pro", hasManual: true });
+	});
+
+	it("a timed plan past its end shows as expired, not as cancelling at period end", async () => {
+		vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+		try {
+			vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+				id: ORG_ID,
+				purchases: [
+					{
+						id: "ended",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-05-31T23:59:59Z"),
+					},
+					{
+						id: "running",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-06-30T23:59:59Z"),
+					},
+				],
+			} as never);
+			const detail = await call(
+				orgs.get,
+				{ organizationId: ORG_ID },
+				{ context: adminContext() },
+			);
+			expect(detail.purchases.map((p) => [p.id, p.status])).toEqual([
+				["ended", "EXPIRED"],
+				["running", "SCHEDULED_CANCEL"],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("returns 404 for an unknown organization", async () => {
