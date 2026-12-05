@@ -255,8 +255,10 @@ function wasWorkspaceOf(session: GuardSession, orgId: string): boolean {
  * else's org answer the same (`none`), so the response never tells
  * whether an org exists or what it is called; `lost` is a former member —
  * it was their workspace or they had accepted an invitation (QA B21).
+ * Cached per request: the `(app)` layout, its metadata and the org layout
+ * all ask.
  */
-async function orgAccess(slug: string, session: GuardSession) {
+const orgAccess = cache(async (slug: string, session: GuardSession) => {
 	const org = await getOrganizationBySlug(slug);
 	if (!org) return { status: "none" } as const;
 	if (await isOrganizationMember(session.user.id, org.id)) {
@@ -281,7 +283,7 @@ async function orgAccess(slug: string, session: GuardSession) {
 	return fresh !== null && wasWorkspaceOf(fresh, org.id)
 		? ({ status: "lost" } as const)
 		: ({ status: "none" } as const);
-}
+});
 
 /** `/organizations/<slug>/…` → `<slug>`; null outside an org route. */
 const ORG_ROUTE = /^\/organizations\/([^/]+)\/?/;
@@ -298,11 +300,30 @@ const ORG_ROUTE = /^\/organizations\/([^/]+)\/?/;
  * cached segment and fire again on `/dashboard` itself (QA B01).
  */
 export async function notFoundUnlessOrgMember(): Promise<void> {
-	const pathname = (await headers()).get("x-pathname") ?? "";
-	const slug = pathname.match(ORG_ROUTE)?.[1];
+	const slug = await orgRouteSlug();
 	if (!slug) return;
 	const session = await requireAuth();
 	if ((await orgAccess(slug, session)).status === "none") notFound();
+}
+
+/**
+ * Whether `notFoundUnlessOrgMember` answers 404 for this request, without
+ * throwing — for the `(app)` layout's metadata: a `notFound()` thrown by a
+ * layout renders the root 404 page but keeps the route's metadata, so the
+ * tab showed the bare app name (QA B25). Signed out: false (the layout
+ * redirects to sign-in).
+ */
+export async function isForeignOrgRoute(): Promise<boolean> {
+	const slug = await orgRouteSlug();
+	if (!slug) return false;
+	const session = await getSession();
+	if (!session) return false;
+	return (await orgAccess(slug, session)).status === "none";
+}
+
+async function orgRouteSlug(): Promise<string | null> {
+	const pathname = (await headers()).get("x-pathname") ?? "";
+	return pathname.match(ORG_ROUTE)?.[1] ?? null;
 }
 
 /**

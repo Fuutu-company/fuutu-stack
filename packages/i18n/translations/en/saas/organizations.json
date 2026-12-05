@@ -58,6 +58,8 @@
 			"inviteLimitReached": "Too many pending invitations. Cancel one before inviting more.",
 			"inviteInvalidEmail": "Enter a valid email address.",
 			"inviteSent": "Invitation sent to {email}.",
+			"memberRemoved": "{name} was removed from the organization.",
+			"inviteCancelled": "Invitation for {email} cancelled.",
 			"danger": "Danger zone",
 			"deleteOrg": "Delete organization",
 			"deleteTitle": "Delete this organization?",

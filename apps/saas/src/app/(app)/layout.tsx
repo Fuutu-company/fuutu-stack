@@ -1,9 +1,27 @@
 import { DashboardLayout } from "@app/layouts/dashboard-layout";
+import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type { PropsWithChildren } from "react";
-import { notFoundUnlessOrgMember, requireOnboarded } from "@/lib/auth-server";
-import { notFoundIfFeatureOff } from "@/lib/feature-routes";
+import {
+	isForeignOrgRoute,
+	notFoundUnlessOrgMember,
+	requireOnboarded,
+} from "@/lib/auth-server";
+import { isFeatureOffRoute, notFoundIfFeatureOff } from "@/lib/feature-routes";
+
+/**
+ * A `notFound()` thrown below renders the root 404 page, but Next keeps
+ * the metadata it resolved for the requested route — only a 404 from
+ * metadata itself switches to the not-found metadata, and that re-runs
+ * this function, so throwing here would drop the title altogether. The
+ * same checks give the 404 its own title instead (QA B25).
+ */
+export async function generateMetadata(): Promise<Metadata> {
+	if (!(await isFeatureOffRoute()) && !(await isForeignOrgRoute())) return {};
+	const t = await getTranslations("common.notFound");
+	return { title: t("title"), description: t("description") };
+}
 
 export default async function AppLayout({ children }: PropsWithChildren) {
 	// Switched-off modules (config.features) 404 here, above every

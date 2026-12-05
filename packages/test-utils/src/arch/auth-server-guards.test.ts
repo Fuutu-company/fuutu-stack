@@ -62,6 +62,7 @@ type AuthServer = {
 	requireOrg: () => Promise<unknown>;
 	requireOrgMembership: (slug: string) => Promise<{ org: { id: string } }>;
 	notFoundUnlessOrgMember: () => Promise<void>;
+	isForeignOrgRoute: () => Promise<boolean>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
 };
 let authServer: AuthServer;
@@ -617,6 +618,48 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 			);
 		}
 		expect(mocks.getOrganizationBySlug).not.toHaveBeenCalled();
+	});
+});
+
+// The (app) layout's metadata gives that 404 its title: a notFound() thrown
+// by the layout keeps the route's metadata (QA B25). Same answer, no throw.
+describe("isForeignOrgRoute (the app layout's 404 title)", () => {
+	beforeEach(() => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+	});
+
+	it("is true for another org's page", async () => {
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		expect(await authServer.isForeignOrgRoute()).toBe(true);
+	});
+
+	it("is true for an unknown org slug", async () => {
+		mocks.pathname = "/organizations/nope/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(null);
+		expect(await authServer.isForeignOrgRoute()).toBe(true);
+	});
+
+	it("is false for a member's org page and for a removed member", async () => {
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(true);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session({ onboardingComplete: true }, { activeOrganizationId: ACME.id }),
+		);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+	});
+
+	it("is false outside an org and when signed out", async () => {
+		mocks.pathname = "/dashboard";
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getSession.mockResolvedValue(null);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
 	});
 });
 

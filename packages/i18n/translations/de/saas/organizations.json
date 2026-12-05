@@ -58,6 +58,8 @@
 			"inviteLimitReached": "Zu viele offene Einladungen. Ziehe eine zurück, bevor du weitere einlädst.",
 			"inviteInvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
 			"inviteSent": "Einladung an {email} gesendet.",
+			"memberRemoved": "{name} wurde aus der Organisation entfernt.",
+			"inviteCancelled": "Einladung für {email} zurückgezogen.",
 			"danger": "Gefahrenzone",
 			"deleteOrg": "Organisation löschen",
 			"deleteTitle": "Organisation wirklich löschen?",
