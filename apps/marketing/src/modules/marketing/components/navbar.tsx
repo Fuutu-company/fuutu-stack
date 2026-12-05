@@ -3,10 +3,9 @@
 import { config } from "@fuutu/config";
 import { AreaBadge, BrandLogo, Button } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
-import { LocaleSwitcher } from "@shared/components";
-import { ArrowRight, ChevronDown, Menu, Moon, Sun, X } from "lucide-react";
+import { LocaleSwitcher, ThemeToggle } from "@shared/components";
+import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
 import {
 	type MouseEvent,
 	memo,
@@ -290,26 +289,6 @@ const NavLinks = memo(function NavLinks() {
 		</div>
 	);
 });
-
-function ThemeToggle() {
-	const t = useTranslations();
-	const { resolvedTheme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
-
-	useEffect(() => setMounted(true), []);
-
-	if (!mounted) return <span aria-hidden className="size-10" />;
-	return (
-		<Button
-			size="icon"
-			variant="ghost"
-			onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-			aria-label={t("nav.toggleTheme")}
-		>
-			{resolvedTheme === "dark" ? <Sun /> : <Moon />}
-		</Button>
-	);
-}
 
 function NavbarHeader() {
 	const t = useTranslations();

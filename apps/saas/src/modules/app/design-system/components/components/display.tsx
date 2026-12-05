@@ -37,6 +37,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { richCode } from "../design-section";
 import { DesignSubsection } from "../design-subsection";
+import { ThemeToggleDemo } from "./theme-toggle-demo";
 
 const LOGO_SIZES = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 const PROGRESS_VALUES = [25, 66, 100] as const;
@@ -230,6 +231,10 @@ export async function Display() {
 							</div>
 						))}
 					</div>
+				</Showcase>
+
+				<Showcase title="ThemeToggle">
+					<ThemeToggleDemo />
 				</Showcase>
 			</ul>
 		</DesignSubsection>

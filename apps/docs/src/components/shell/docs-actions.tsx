@@ -4,27 +4,8 @@ import { Button } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
 import { useDocsLayout } from "fumadocs-ui/layouts/docs";
 import type { IconItemType } from "fumadocs-ui/layouts/shared";
-import { Moon, Sun } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
-
-/** Ghost icon toggle, as in the SaaS app's header. */
-export function ThemeToggle() {
-	const t = useTranslations("nav");
-	const { resolvedTheme, setTheme } = useTheme();
-	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-			aria-label={t("toggleTheme")}
-		>
-			<Sun className="size-4 dark:hidden" />
-			<Moon className="hidden size-4 dark:block" />
-		</Button>
-	);
-}
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The icon links of the layout (`baseOptions().githubUrl` and any `links`
