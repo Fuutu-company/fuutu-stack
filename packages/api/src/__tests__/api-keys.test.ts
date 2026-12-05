@@ -221,6 +221,23 @@ describe("apiKeys.create", () => {
 		});
 	});
 
+	// QA B4-4: org keys the user created took slots of the personal limit.
+	it("does not count the user's org keys toward the personal plan limit", async () => {
+		// Two org keys, no personal key, on a two-key plan.
+		const count = async (_owner: string, opts?: { personalOnly?: boolean }) =>
+			opts?.personalOnly ? 0 : 2;
+		// `as never`: the real one returns a PrismaPromise.
+		vi.mocked(countApiKeys).mockImplementation(count as never);
+
+		await expect(
+			call(
+				apiKeysRouter.create,
+				{ name: "Personal" },
+				{ context: makeSession<Context>(makeUser({ id: "user-b4-4" })) },
+			),
+		).resolves.toMatchObject({ id: KEY_ID });
+	});
+
 	describe("with apiConfig.apiKeyMaxLifetimeDays", () => {
 		const NOW = new Date("2026-06-01T12:00:00Z");
 		const DAY = 24 * 60 * 60 * 1000;

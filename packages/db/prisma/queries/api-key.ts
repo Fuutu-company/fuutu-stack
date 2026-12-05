@@ -61,9 +61,10 @@ export const createApiKey = async (
  * Create an API key while enforcing a plan limit atomically — the count
  * check and the insert run inside one Serializable transaction so two
  * concurrent requests cannot both pass the check (TOCTOU). The limit
- * counts org keys for org-scoped creates and user keys otherwise — live
- * ones only (not revoked, not expired) — matching the `limit` pre-check in
- * the authorize middleware. Returns `null` when the limit is already reached.
+ * counts org keys for org-scoped creates and the user's personal keys
+ * otherwise (never org keys they created) — live ones only (not revoked,
+ * not expired) — matching the `limit` pre-check in the authorize
+ * middleware. Returns `null` when the limit is already reached.
  */
 export const createApiKeyWithinLimit = (params: {
 	userId: string;
@@ -79,7 +80,9 @@ export const createApiKeyWithinLimit = (params: {
 			async (tx) => {
 				const count = await tx.apiKey.count({
 					where: {
-						...(organizationId ? { organizationId } : { userId }),
+						...(organizationId
+							? { organizationId }
+							: { userId, organizationId: null }),
 						revokedAt: null,
 						...unexpired(),
 					},

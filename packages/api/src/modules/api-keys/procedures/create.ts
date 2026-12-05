@@ -55,11 +55,12 @@ export const createApiKeyProcedure = authProcedure({
 	},
 	limit: {
 		key: "apiKeys",
-		// Expired keys keep no slot — like createApiKeyWithinLimit below.
+		// Expired keys keep no slot, nor do org keys the user created on the
+		// personal limit — like createApiKeyWithinLimit below.
 		count: async (ctx) =>
 			ctx.org
 				? countOrgApiKeys(ctx.org.id, { live: true })
-				: countApiKeys(ctx.user.id, { live: true }),
+				: countApiKeys(ctx.user.id, { personalOnly: true, live: true }),
 	},
 })
 	.use(createRateLimitMiddleware({ endpoint: "apiKeyMutation" }))

@@ -81,11 +81,37 @@ describe("createApiKeyWithinLimit", () => {
 			isolationLevel: "Serializable",
 		});
 		expect(tx.apiKey.count).toHaveBeenCalledWith({
-			where: { userId: "user-1", revokedAt: null, OR: UNEXPIRED },
+			where: {
+				userId: "user-1",
+				organizationId: null,
+				revokedAt: null,
+				OR: UNEXPIRED,
+			},
 		});
 		expect(tx.apiKey.create).toHaveBeenCalledOnce();
 		expect(result).toMatchObject({ id: "key-1" });
 		expect(result?.key).toMatch(/^futu_sk_/);
+	});
+
+	// QA B4-4: org keys the user created took slots of the personal limit
+	// (the dashboard meter counts personal keys only).
+	it("counts only the user's personal keys for personal creates", async () => {
+		const tx = apiKeyTx(0);
+		await runTx(tx);
+
+		await createApiKeyWithinLimit({
+			userId: "user-1",
+			name: "Personal Key",
+			organizationId: null,
+			max: 2,
+		});
+
+		expect(tx.apiKey.count).toHaveBeenCalledWith({
+			where: expect.objectContaining({
+				userId: "user-1",
+				organizationId: null,
+			}),
+		});
 	});
 
 	it("counts org keys for org-scoped creates", async () => {
