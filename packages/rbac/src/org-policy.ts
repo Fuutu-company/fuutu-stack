@@ -15,6 +15,7 @@ import { crud, PERMISSIONS } from "./permissions";
  *
  * - member: full CRUD on org resources (chat, storage, crm) + view/create/update api-key + view webhook/credit/activity/payment
  * - admin:  everything member has + create/update/delete webhooks, revoke/delete any org api-key, manage members, update org, manage billing (checkout, portal, cancel), manage member credit caps/shares
+ * - admin also sees every org settings section (`PERMISSIONS.ORG_SETTINGS.*`)
  * - owner:  everything admin has + delete org
  *
  * Note: Notifications are NOT here — they are always user-scoped (checked via SYSTEM_POLICY).
@@ -59,6 +60,9 @@ export const ORG_POLICY: OrgAccessPolicy = Object.freeze({
 		PERMISSIONS.AUDIT_LOG.VIEW,
 		// Credit allocation: cap members, give more, see every member's usage
 		PERMISSIONS.CREDIT.UPDATE,
+		// Org settings sections (nav + route guard); members get
+		// "My membership" only
+		...Object.values(PERMISSIONS.ORG_SETTINGS),
 	]),
 	owner: Object.freeze([PERMISSIONS.ORGANIZATION.DELETE]),
 });

@@ -102,6 +102,13 @@
 				"tooLarge": "File is too large. Maximum 5 MB.",
 				"unreadable": "This file could not be read. If it is in a cloud folder (OneDrive, iCloud), download it first and try again.",
 				"unsupported": "This file type is not supported. Use PNG, JPG, WebP, GIF or AVIF."
+			},
+			"membership": {
+				"title": "My membership",
+				"description": "Your membership in {org}.",
+				"roleTitle": "Your role",
+				"roleManages": "You manage this organization — its settings are in the sidebar under Settings.",
+				"roleMember": "Here is everything that concerns you in this organization. Owners and admins manage its settings."
 			}
 		},
 		"create": {

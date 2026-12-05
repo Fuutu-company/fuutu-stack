@@ -8,6 +8,7 @@ import {
 import { getPlanPriceIds } from "@fuutu/payments/config.server";
 import { redirect } from "next/navigation";
 import { appSlots } from "@/app-slots";
+import { requireOrgSettingsSection } from "@/lib/auth-server";
 import { OrgSettingsBilling } from "@/modules/app/organizations/org-settings-billing";
 
 interface Props {
@@ -31,6 +32,7 @@ export default async function BillingPage({ params }: Props) {
 		redirect("/dashboard");
 	}
 	const { slug } = await params;
+	await requireOrgSettingsSection(slug, "billing");
 	const paymentsEnabled =
 		isPaymentsEnabled() &&
 		PROVIDER_CREDENTIALS_CONFIGURED[paymentsConfig.provider];

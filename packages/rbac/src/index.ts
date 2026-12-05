@@ -255,6 +255,7 @@ export function createPermissionChecker<TPermission extends Permission>(
 	};
 }
 
+export { orgCan } from "./org-can";
 export { CRUD_ACTIONS, type CrudAction } from "./permissions";
 export {
 	type KnownPermission,

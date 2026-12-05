@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { orgCan } from "../../../rbac/src/index";
 
 /**
  * App-owned sidebar + breadcrumb extensions (`apps/saas/src/app-navigation.ts`)
@@ -330,8 +331,13 @@ describe("org settings extras", () => {
 		];
 		const items = nav.getOrgSettingsItems("acme", true);
 		const k = keys(items);
-		expect(k.slice(0, 3)).toEqual(["general", "members", "projects"]);
-		expect(items[2]?.href).toBe("/organizations/acme/settings/projects");
+		expect(k.slice(0, 4)).toEqual([
+			"membership",
+			"general",
+			"members",
+			"projects",
+		]);
+		expect(items[3]?.href).toBe("/organizations/acme/settings/projects");
 	});
 
 	it("appends an item without an anchor at the end", () => {
@@ -373,7 +379,8 @@ describe("org settings extras", () => {
 		expect(keys(nav.getOrgSettingsItems("acme", false))).not.toContain(
 			"auditLog",
 		);
-		expect(keys(nav.getOrgSettingsItems("acme", true)).slice(0, 2)).toEqual([
+		expect(keys(nav.getOrgSettingsItems("acme", true)).slice(0, 3)).toEqual([
+			"membership",
 			"general",
 			"members",
 		]);
@@ -489,6 +496,60 @@ describe("org settings — replaces", () => {
 		const k = keys(nav.getOrgSettingsItems("acme", true, () => false));
 		expect(k).not.toContain("apiKeys");
 		expect(k).not.toContain("keys");
+	});
+});
+
+describe("org settings — by role (settings-sections registry)", () => {
+	const canFor =
+		(role: string) =>
+		(permission: Parameters<typeof orgCan>[1]): boolean =>
+			orgCan(role, permission);
+	const without = (list: string[], ...drop: string[]) =>
+		list.filter((key) => !drop.includes(key));
+	const all = () =>
+		keys(nav.getOrgSettingsItems("acme", true, canFor("owner")));
+
+	it("a member sees only My membership", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).toEqual(["membership"]);
+	});
+
+	it("an admin sees every section but the danger zone", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toEqual(without(all(), "danger"));
+	});
+
+	it("an owner sees every section, danger zone last", () => {
+		expect(all()[0]).toBe("membership");
+		expect(all().at(-1)).toBe("danger");
+		expect(all()).toEqual(expect.arrayContaining(["general", "auditLog"]));
+	});
+
+	it("replacing a kit item the role hides drops a replacement without its own permission", () => {
+		extras.appOrgSettingsNavItems = [
+			{ titleKey: "keys", segment: "keys", replaces: "apiKeys" },
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).toEqual(["membership"]);
+	});
+
+	it("an app item gated by a section permission follows the role", () => {
+		extras.appOrgSettingsNavItems = [
+			{
+				titleKey: "invoicesExport",
+				segment: "invoices-export",
+				permission: "view:org-settings-billing",
+			},
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).not.toContain("invoicesExport");
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toContain("invoicesExport");
 	});
 });
 
@@ -742,6 +803,7 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 			"webhooks",
 			"auditLog",
 			"danger",
+			"membership",
 		],
 		appAccountNavItems: [
 			"profile",

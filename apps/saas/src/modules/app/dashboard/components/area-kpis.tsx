@@ -12,23 +12,36 @@ import {
 	orgSettingsBase,
 } from "../../components/nav-config";
 import {
+	canSeeOrgSettingsSection,
+	type OrgCan,
+	type OrgSettingsSectionKey,
+} from "../../organizations/settings-sections";
+import {
 	creditTotals,
 	type DashboardOverviewData,
 	limitParams,
 } from "../lib/usage";
 
-function areaHrefs(orgSlug: string | null): Record<Area, string | null> {
+function areaHrefs(
+	orgSlug: string | null,
+	can: OrgCan,
+): Record<Area, string | null> {
 	const orgsOn = config.features.organizationsMode !== "off";
 	if (orgSlug) {
 		const base = orgSettingsBase(orgSlug);
+		// Only link org settings sections the viewer's role may open.
+		const section = (key: OrgSettingsSectionKey, href: string) =>
+			canSeeOrgSettingsSection(key, can) ? href : null;
 		return {
-			users: `${base}/members`,
+			users: section("members", `${base}/members`),
 			billing:
 				paymentsConfig.billingAttachedTo === "organization"
-					? `${base}/billing`
+					? section("billing", `${base}/billing`)
 					: `${ACCOUNT_SETTINGS_PATH}?tab=billing`,
-			ai: paymentsConfig.creditsEnabled ? `${base}/credits` : null,
-			api: `${base}/api-keys`,
+			ai: paymentsConfig.creditsEnabled
+				? section("credits", `${base}/credits`)
+				: null,
+			api: section("apiKeys", `${base}/api-keys`),
 		};
 	}
 	return {
@@ -67,11 +80,14 @@ function TileLink({
 export function AreaKpis({
 	data,
 	orgSlug,
+	can = () => false,
 }: {
 	data: DashboardOverviewData;
 	orgSlug: string | null;
+	/** The viewer's org permissions; tiles link only sections it opens. */
+	can?: OrgCan;
 }) {
-	const hrefs = areaHrefs(orgSlug);
+	const hrefs = areaHrefs(orgSlug, can);
 	const t = useTranslations("dashboard");
 	const tp = useTranslations("payments");
 	const format = useFormatter();

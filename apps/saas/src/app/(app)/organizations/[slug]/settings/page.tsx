@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirectToFirstOrgSettingsSection } from "@/lib/auth-server";
 
 interface OrgSettingsPageProps {
 	params: Promise<{ slug: string }>;
@@ -8,5 +8,6 @@ export default async function OrgSettingsPage({
 	params,
 }: OrgSettingsPageProps) {
 	const { slug } = await params;
-	redirect(`/organizations/${slug}/settings/general`);
+	// Admins land on General, members on My membership.
+	await redirectToFirstOrgSettingsSection(slug);
 }

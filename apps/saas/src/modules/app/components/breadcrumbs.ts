@@ -64,6 +64,7 @@ const orgSettingsSubRoutes: Record<string, string> = {
 	"api-keys": "breadcrumb.apiKeys",
 	webhooks: "breadcrumb.webhooks",
 	"audit-log": "breadcrumb.auditLog",
+	membership: "breadcrumb.membership",
 };
 
 /**

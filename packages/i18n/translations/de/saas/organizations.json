@@ -102,6 +102,13 @@
 				"tooLarge": "Datei ist zu groß. Maximum 5 MB.",
 				"unreadable": "Diese Datei konnte nicht gelesen werden. Liegt sie in einem Cloud-Ordner (OneDrive, iCloud), lade sie zuerst herunter und versuche es erneut.",
 				"unsupported": "Dieser Dateityp wird nicht unterstützt. Verwende PNG, JPG, WebP, GIF oder AVIF."
+			},
+			"membership": {
+				"title": "Meine Mitgliedschaft",
+				"description": "Deine Mitgliedschaft in {org}.",
+				"roleTitle": "Deine Rolle",
+				"roleManages": "Du verwaltest diese Organisation – ihre Einstellungen findest du in der Seitenleiste unter Einstellungen.",
+				"roleMember": "Hier findest du alles, was dich in dieser Organisation betrifft. Die Einstellungen der Organisation verwalten Owner und Admins."
 			}
 		},
 		"create": {

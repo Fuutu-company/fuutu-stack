@@ -3,13 +3,7 @@
 import { OrgMark } from "@app/components/org-mark";
 import { useFullOrganization } from "@app/organizations/use-full-organization";
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	Badge,
 	Button,
@@ -30,6 +24,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import {
+	canSeeOrgSettingsSection,
+	type OrgSettingsSectionKey,
+} from "@/modules/app/organizations/settings-sections";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
@@ -37,8 +35,6 @@ import { DashboardLoadError } from "./dashboard-overview";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
 import { PlanUsage } from "./plan-usage";
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -78,8 +74,9 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 
 	const members = (org?.members ?? []) as Member[];
 	const myRole = members.find((m) => m.userId === userId)?.role;
-	const can = (permission: Parameters<typeof hasOrgPermission>[2]) =>
-		myRole ? hasOrgPermission(ac, toOrgRole(myRole), permission) : false;
+	const can = (permission: KnownPermission) => orgCan(myRole, permission);
+	const sees = (key: OrgSettingsSectionKey) =>
+		canSeeOrgSettingsSection(key, can);
 	const roleLabel = (role: string) =>
 		ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role;
 	const base = `/organizations/${encodeURIComponent(slug)}`;
@@ -101,13 +98,14 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	const planName = t(`payments.plans.${data.planId}.name`);
 	// "Invite member" sits in the header — not repeated here.
 	const actions = [
-		config.features.payments && {
-			key: "billing",
-			href: `${base}/settings/billing`,
-			icon: <CreditCard />,
-			label: t("dashboard.orgHome.actions.billing"),
-		},
-		{
+		config.features.payments &&
+			sees("billing") && {
+				key: "billing",
+				href: `${base}/settings/billing`,
+				icon: <CreditCard />,
+				label: t("dashboard.orgHome.actions.billing"),
+			},
+		sees("apiKeys") && {
 			key: "apiKeys",
 			href: `${base}/settings/api-keys`,
 			icon: <KeyRound />,
@@ -121,7 +119,8 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 		},
 		{
 			key: "settings",
-			href: `${base}/settings/general`,
+			// The settings index lands on the first section the role sees.
+			href: `${base}/settings`,
 			icon: <Settings />,
 			label: t("dashboard.orgHome.actions.settings"),
 		},
@@ -150,7 +149,7 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 						: t("dashboard.orgHome.subtitle", { plan: planName })
 				}
 				actions={
-					can(PERMISSIONS.INVITE_MEMBER) ? (
+					can(PERMISSIONS.INVITE_MEMBER) && sees("members") ? (
 						<Button asChild>
 							<Link href={`${base}/settings/members`}>
 								<UserPlus className="size-4" />
@@ -162,7 +161,7 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 			/>
 			<div className="grid gap-4 lg:grid-cols-12">
 				<div className="lg:col-span-12">
-					<AreaKpis data={data} orgSlug={slug} />
+					<AreaKpis data={data} orgSlug={slug} can={can} />
 				</div>
 
 				<Card className="lg:col-span-6" data-testid="org-home-team">
@@ -170,13 +169,15 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 						<CardTitle className="text-base">
 							<h2>{t("dashboard.orgHome.team")}</h2>
 						</CardTitle>
-						<CardAction>
-							<Button variant="ghost" size="xs" asChild>
-								<Link href={`${base}/settings/members`}>
-									{t("dashboard.orgHome.manageMembers")}
-								</Link>
-							</Button>
-						</CardAction>
+						{sees("members") && (
+							<CardAction>
+								<Button variant="ghost" size="xs" asChild>
+									<Link href={`${base}/settings/members`}>
+										{t("dashboard.orgHome.manageMembers")}
+									</Link>
+								</Button>
+							</CardAction>
+						)}
 					</CardHeader>
 					<CardContent>
 						<ul className="grid gap-2">

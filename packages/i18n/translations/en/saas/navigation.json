@@ -77,7 +77,8 @@
 			"design": "Design system",
 			"userDetail": "User details",
 			"system": "System",
-			"orgDetail": "Organization details"
+			"orgDetail": "Organization details",
+			"membership": "My membership"
 		},
 		"groupAccount": "Account",
 		"accountSettings": "Account settings",
@@ -86,6 +87,7 @@
 		"createFirstOrganizationHint": "Work with your team in one place",
 		"joinOrganization": "Join an organization",
 		"joinOrganizationHint": "Accept an invitation to a team",
-		"yourRole": "You · {role}"
+		"yourRole": "You · {role}",
+		"membership": "My membership"
 	}
 }
