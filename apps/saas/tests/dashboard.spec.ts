@@ -425,6 +425,18 @@ test.describe("organization home", () => {
 		).toHaveAttribute("href", "/organizations/acme/settings/api-keys");
 	});
 
+	// Regression (lead pass): the org mark's fallback letter sat inside the
+	// h1, so its accessible name read "AAcme".
+	test("the org dashboard heading is named after the organization only", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/dashboard");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+			"Acme",
+			{ timeout: 10_000 },
+		);
+	});
+
 	// Regression (QA B11): catalogued events read "… performed an action".
 	test("Happening now tells org events in the audit log's words", async ({
 		page,
