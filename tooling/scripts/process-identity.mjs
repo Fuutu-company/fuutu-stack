@@ -89,3 +89,21 @@ export function bundlePlistEdits({ name, id, icon }) {
 	if (icon) edits.push(["-remove", "CFBundleIconName"]);
 	return edits;
 }
+
+/**
+ * Environment variables agent hosts use to tag the process tree they
+ * supervise: when the agent ends, the host signals every process that
+ * carries the tag — even one in its own session, reparented to launchd.
+ * (Orca: ORCA_PROVIDER_TREE.) Add more with FUUTU_DETACH_DROP_ENV=A,B.
+ */
+export const HOST_TREE_TAGS = ["ORCA_PROVIDER_TREE"];
+
+/** `env` without host tree tags — for processes that must outlive the agent. */
+export function detachedEnv(env) {
+	const extra = (env.FUUTU_DETACH_DROP_ENV ?? "")
+		.split(",")
+		.map((s) => s.trim())
+		.filter(Boolean);
+	const drop = new Set([...HOST_TREE_TAGS, ...extra]);
+	return Object.fromEntries(Object.entries(env).filter(([k]) => !drop.has(k)));
+}

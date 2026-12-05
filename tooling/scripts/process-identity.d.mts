@@ -17,3 +17,7 @@ export function bundlePlistEdits(o: {
 	id: string;
 	icon: boolean;
 }): string[][];
+export const HOST_TREE_TAGS: string[];
+export function detachedEnv(
+	env: Record<string, string | undefined>,
+): Record<string, string | undefined>;

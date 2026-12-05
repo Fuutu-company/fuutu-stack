@@ -57,7 +57,7 @@ import {
 	spawnBrowser,
 } from "./dev-session-review.mjs";
 import { collectOpenWork } from "./open-work.mjs";
-import { devGroupIsOurs } from "./process-identity.mjs";
+import { detachedEnv, devGroupIsOurs } from "./process-identity.mjs";
 
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const STATE_DIR = join(ROOT, ".fuutu/session");
@@ -213,10 +213,15 @@ async function ensureApps() {
 	mkdirSync(STATE_DIR, { recursive: true });
 	log(`starting apps (pnpm dev) — log: ${DEV_LOG}`);
 	const out = openSync(DEV_LOG, "a");
-	const child = spawn("pnpm", ["dev"], {
+	// The apps must outlive the agent and terminal that started them (the
+	// developer reviews until they accept): own session (detached), stdin
+	// closed, SIGHUP ignored (nohup execs pnpm — same pid), and no agent-host
+	// process-tree tag in the environment (detachedEnv).
+	const child = spawn("nohup", ["pnpm", "dev"], {
 		cwd: ROOT,
 		detached: true,
 		stdio: ["ignore", out, out],
+		env: detachedEnv(process.env),
 	});
 	child.unref();
 	writeFileSync(PID_FILE, String(child.pid));
@@ -413,6 +418,7 @@ if (command === "ensure") {
 		cwd: ROOT,
 		detached: true,
 		stdio: ["ignore", out, out],
+		env: detachedEnv(process.env),
 	}).unref();
 	log("starting in the background — log: .fuutu/session/ensure.log");
 	process.exit(0);

@@ -37,7 +37,11 @@ import {
 	wantsForeground,
 	windowNameFor,
 } from "./dev-session-review-lib.mjs";
-import { browserIsOurs, bundlePlistEdits } from "./process-identity.mjs";
+import {
+	browserIsOurs,
+	bundlePlistEdits,
+	detachedEnv,
+} from "./process-identity.mjs";
 
 const EXTENSION_DIR = join(import.meta.dirname, "dev-session-review-extension");
 const PERSONA_COLORS = {
@@ -236,7 +240,13 @@ export function spawnBrowser(executable, args) {
 		platform: process.platform,
 		foreground: wantsForeground(),
 	});
-	spawn(cmd.command, cmd.args, { detached: true, stdio: "ignore" }).unref();
+	// No agent-host tree tag: the browser must outlive the agent (`open`
+	// hands this environment to the app).
+	spawn(cmd.command, cmd.args, {
+		detached: true,
+		stdio: "ignore",
+		env: detachedEnv(process.env),
+	}).unref();
 	return cmd.background;
 }
 

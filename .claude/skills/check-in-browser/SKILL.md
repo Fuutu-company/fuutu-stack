@@ -21,6 +21,7 @@ Every coding session has one visible browser the developer watches: `pnpm dev:se
 - **Another login** (member, signed-out user): open a separate window with its own context, also role-prefixed. Never sign the session tabs out.
 - The session browser is Playwright's Chrome for Testing (started with `--disable-infobars`); set `FUUTU_SESSION_BROWSER` to another Chromium-based binary to use that instead.
 - **Never stop** the apps or the browser at the end — the developer reviews afterwards (see *Hand over for review*); they stop only in `close-work`.
+- **Start apps only with `pnpm dev:session`** — it detaches them, so they outlive your terminal and your agent. Never a foreground or `&`-backgrounded `pnpm dev` (or `dev:saas` …) from your shell: it dies when your terminal closes.
 - E2E suites (`pnpm test:e2e:*`) stay headless and separate from the session browser.
 - **Never take focus** — the developer may be in another app: browsers start in the background (macOS) and tabs open unselected; never bring a page or window to the front. Your own checks run headless or in a background tab. `FUUTU_BROWSER_FOREGROUND=1` restores windows that take focus.
 
