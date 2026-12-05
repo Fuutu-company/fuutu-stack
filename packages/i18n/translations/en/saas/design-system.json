@@ -40,6 +40,10 @@
 				"title": "Patterns",
 				"description": "Kit compositions built from those primitives and fed with real config: stats, pricing, auth card, media frames, logo rail and the mesh gradient."
 			},
+			"motion": {
+				"title": "Motion",
+				"description": "Instant feedback, calm waiting, nothing jumps: duration and curve tokens and the animated components, live. Reduced motion or <code>data-motion=\"off\"</code> turns all of it off."
+			},
 			"doDont": {
 				"title": "Do & Don't",
 				"description": "The rules from <code>DESIGN.md</code>, rendered as right and wrong pairs."
@@ -720,6 +724,55 @@
 				"loading": "Loading",
 				"footer": "admin@fuutu.local",
 				"content": "Page content"
+			}
+		},
+		"motion": {
+			"tokens": {
+				"durations": "Durations",
+				"curves": "Curves",
+				"description": "From <code>@fuutu/ui/motion.css</code>, read live from the running CSS: zero under reduced motion or <code>data-motion=\"off\"</code>. Use them as <code>duration-(--duration-base)</code>, never a raw number.",
+				"curvesDescription": "<code>ease-enter</code> for arriving, <code>ease-exit</code> for leaving, springs (CSS <code>linear()</code>) for movement; the bouncy spring only for small toggles.",
+				"slowed": "Slowed to one second so the curve is visible.",
+				"play": "Play",
+				"notes": {
+					"instant": "Press, hover, focus",
+					"fast": "Exits, small state changes",
+					"base": "Enters, overlays, crossfades",
+					"slow": "Route content",
+					"spring": "Tab indicator (soft spring)",
+					"spring-bouncy": "Switch thumb, success check"
+				}
+			},
+			"button": {
+				"title": "Button status",
+				"description": "<code>status=\"pending\"</code> swaps the label for a spinner, <code>\"success\"</code> for a drawn check. Same width, focus kept, <code>pendingLabel</code> read to screen readers. <code>useButtonStatus(pending, succeeded)</code> derives it."
+			},
+			"check": {
+				"title": "Success check",
+				"description": "<code>SuccessCheck</code>: the circle pops on the bouncy spring, then the tick draws itself."
+			},
+			"tabs": {
+				"title": "Tab indicator and switch",
+				"description": "The active tab pill slides on the soft spring; the switch thumb overshoots a little, like a physical toggle."
+			},
+			"reveal": {
+				"title": "Skeleton, reveal and page transition",
+				"description": "Route skeletons have the page's geometry and fade out with <code>SkeletonExit</code>; content arrives with <code>motion-reveal</code>. <code>PageTransition</code> is opt-in per page."
+			},
+			"demos": {
+				"invite": "Invite",
+				"sending": "Sending…",
+				"replay": "Play again",
+				"switch": "Email notifications",
+				"next": "Next page",
+				"pageTitle": "Page {page}",
+				"pageBody": "Arrived with a short rise.",
+				"tabs": {
+					"overview": "Overview",
+					"activity": "Activity",
+					"settings": "Settings",
+					"panel": "Content of {tab}"
+				}
 			}
 		}
 	}

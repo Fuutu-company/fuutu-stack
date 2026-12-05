@@ -6,6 +6,7 @@ import {
 	DoDont,
 	ExampleScreen,
 	Foundations,
+	MotionShowcase,
 	Patterns,
 	richCode,
 } from "@app/design-system";
@@ -22,6 +23,7 @@ export default async function DesignPage() {
 		foundations: <Foundations />,
 		components: <ComponentMatrix />,
 		patterns: <Patterns />,
+		motion: <MotionShowcase />,
 		"do-dont": <DoDont />,
 		example: <ExampleScreen />,
 	};
