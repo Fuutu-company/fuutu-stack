@@ -12,6 +12,7 @@ const SECTION_IDS = [
 	"foundations",
 	"components",
 	"patterns",
+	"motion",
 	"do-dont",
 	"example",
 ];
