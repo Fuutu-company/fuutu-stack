@@ -6,15 +6,19 @@ import type { CreditMemberUsage, Prisma } from "../generated/client";
  * the caller from the meter's `organization` config (`@fuutu/credits`).
  * - "pool": every member spends the org's credits; only a cap limits one.
  * - "perMember": each member has `included` credits of the recurring
- *   pool; beyond it a member is blocked ("block") or spends the shared
- *   top-ups and overage ("shared").
+ *   pool; beyond it a member is blocked ("block") or spends what is left
+ *   of the shared pool, then top-ups, then overage ("shared").
  */
 export type MemberAllocation = {
 	/** The acting member. */
 	userId: string;
 	allocation: "pool" | "perMember";
 	beyondIncluded: "block" | "shared";
-	/** The member's share per period under "perMember" (0 under "pool"). */
+	/**
+	 * The member's default share per period under "perMember" (0 under
+	 * "pool") — computed live for every consume, so seats joining or
+	 * leaving change it for everyone at once.
+	 */
 	included: number;
 	/** Whether org admins may cap members on this meter. */
 	caps: boolean;
@@ -22,7 +26,8 @@ export type MemberAllocation = {
 
 /** The member's counters for the current period (null: none yet). */
 export type MemberUsageSnapshot = {
-	included: number;
+	/** Extra share an org admin gave for this period. */
+	extra: number;
 	consumed: number;
 	cap: number | null;
 } | null;
@@ -30,7 +35,7 @@ export type MemberUsageSnapshot = {
 export type MemberLimits = {
 	/** What the member has consumed this period. */
 	consumed: number;
-	/** The member's included share this period (raised by "give more"). */
+	/** The member's share this period: the live default plus the extra. */
 	included: number;
 	/** Recurring-pool credits the member may still spend. */
 	recurringLimit: number;
@@ -39,16 +44,17 @@ export type MemberLimits = {
 };
 
 /**
- * Pure: the limits one member's consume runs under. A snapshot of an
- * older period counts as a fresh one (consumed 0, the default share);
- * the cap carries over. Infinity means "no limit".
+ * Pure: the limits one member's consume runs under. The share is the
+ * live default plus the admin's extra for this period. A snapshot of an
+ * older period counts as a fresh one (consumed 0, no extra); the cap
+ * carries over. Infinity means "no limit".
  */
 export function memberLimits(
 	allocation: MemberAllocation,
 	snapshot: MemberUsageSnapshot,
 ): MemberLimits {
 	const consumed = snapshot?.consumed ?? 0;
-	const included = Math.max(snapshot?.included ?? 0, allocation.included);
+	const included = allocation.included + (snapshot?.extra ?? 0);
 	const cap = allocation.caps ? (snapshot?.cap ?? null) : null;
 	const capRemaining =
 		cap === null ? Number.POSITIVE_INFINITY : Math.max(0, cap - consumed);
@@ -64,7 +70,12 @@ export function memberLimits(
 	return {
 		consumed,
 		included,
-		recurringLimit: includedRemaining,
+		// "shared": past the share the member spends the shared pool
+		// first — overage only once the pool itself is used up.
+		recurringLimit:
+			allocation.beyondIncluded === "shared"
+				? Number.POSITIVE_INFINITY
+				: includedRemaining,
 		hardLimit:
 			allocation.beyondIncluded === "block"
 				? Math.min(capRemaining, includedRemaining)
@@ -100,8 +111,8 @@ export async function readMemberUsage(
 	return {
 		row,
 		snapshot: samePeriod
-			? { included: row.included, consumed: row.consumed, cap: row.cap }
-			: { included: 0, consumed: 0, cap: row.cap },
+			? { extra: row.extra, consumed: row.consumed, cap: row.cap }
+			: { extra: 0, consumed: 0, cap: row.cap },
 	};
 }
 
@@ -135,7 +146,6 @@ export async function recordMemberConsumeTx(
 				userId,
 				meterKey,
 				periodEnd,
-				included: limits.included,
 				consumed: amount,
 			},
 		});
@@ -156,7 +166,7 @@ export async function recordMemberConsumeTx(
 			})
 		: await tx.creditMemberUsage.updateMany({
 				where: { id: row.id, periodEnd: row.periodEnd },
-				data: { periodEnd, included: limits.included, consumed: amount },
+				data: { periodEnd, extra: 0, consumed: amount },
 			});
 	if (result.count === 0) {
 		throw new Error("Insufficient member credits (concurrent consume)");
@@ -205,7 +215,13 @@ export const getCreditMemberUsage = (params: {
 /**
  * Org-admin changes to one member's allowance on a meter: `cap` (null
  * removes it) persists across periods; `included` raises the member's
- * share for the current period only ("give more" — never lowers it).
+ * total share for the current period ("give more" — never lowers it). Only
+ * the admin's extra over the live default share is stored.
+ *
+ * Never writes `consumed` in the running period — a consume committing
+ * meanwhile is kept. Only a row of an older period is rolled (consumed 0,
+ * no extra); both writes are conditional on the period the row was read
+ * in, and a lost race is retried.
  */
 export const updateCreditMemberAllowance = async (params: {
 	organizationId: string;
@@ -213,37 +229,46 @@ export const updateCreditMemberAllowance = async (params: {
 	meterKey: string;
 	/** The org balance's current period end. */
 	periodEnd: Date;
-	/** The member's default share this period. */
+	/** The member's default share this period (live). */
 	defaultIncluded: number;
 	cap?: number | null;
 	included?: number;
 }): Promise<CreditMemberUsage> => {
 	const { organizationId, userId, meterKey, periodEnd } = params;
-	return db.$transaction(async (tx) => {
-		const { row, snapshot } = await readMemberUsage(tx, {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { row, snapshot } = await readMemberUsage(db, {
 			organizationId,
 			userId,
 			meterKey,
 			periodEnd,
 		});
-		const currentIncluded = Math.max(
-			snapshot?.included ?? 0,
-			params.defaultIncluded,
-		);
-		const data = {
-			periodEnd,
-			consumed: snapshot?.consumed ?? 0,
-			included:
-				params.included === undefined
-					? currentIncluded
-					: Math.max(currentIncluded, params.included),
-			cap: params.cap === undefined ? (snapshot?.cap ?? null) : params.cap,
-		};
+		const currentExtra = snapshot?.extra ?? 0;
+		const extra =
+			params.included === undefined
+				? currentExtra
+				: Math.max(currentExtra, params.included - params.defaultIncluded);
+		const cap = params.cap === undefined ? (snapshot?.cap ?? null) : params.cap;
 		if (!row) {
-			return tx.creditMemberUsage.create({
-				data: { organizationId, userId, meterKey, ...data },
-			});
+			try {
+				return await db.creditMemberUsage.create({
+					data: { organizationId, userId, meterKey, periodEnd, extra, cap },
+				});
+			} catch (err) {
+				// A first consume created the row meanwhile — read it again.
+				if ((err as { code?: string }).code === "P2002") continue;
+				throw err;
+			}
 		}
-		return tx.creditMemberUsage.update({ where: { id: row.id }, data });
-	});
+		const samePeriod = row.periodEnd.getTime() === periodEnd.getTime();
+		const result = await db.creditMemberUsage.updateMany({
+			where: { id: row.id, periodEnd: row.periodEnd },
+			data: samePeriod
+				? { extra, cap }
+				: { periodEnd, consumed: 0, extra, cap },
+		});
+		if (result.count === 1) {
+			return db.creditMemberUsage.findUniqueOrThrow({ where: { id: row.id } });
+		}
+	}
+	throw new Error("updateCreditMemberAllowance: member usage kept changing");
 };
