@@ -50,21 +50,20 @@ import {
 	useState,
 } from "react";
 
-const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
-	try {
-		const blob = await (await fetch(url)).blob();
-		return await new Promise((resolve) => {
-			const reader = new FileReader();
-			reader.addEventListener("loadend", () =>
-				resolve(reader.result as string),
-			);
-			reader.addEventListener("error", () => resolve(null));
-			reader.readAsDataURL(blob);
-		});
-	} catch {
-		return null;
-	}
-};
+/**
+ * Reads a picked file as a data URL. Straight from the File — fetching
+ * the preview's `blob:` URL would be blocked by the app's CSP
+ * (`connect-src` has no `blob:`), and the API only accepts data URLs.
+ */
+const readAsDataUrl = (file: Blob): Promise<string | null> =>
+	new Promise((resolve) => {
+		const reader = new FileReader();
+		reader.addEventListener("loadend", () =>
+			resolve(typeof reader.result === "string" ? reader.result : null),
+		);
+		reader.addEventListener("error", () => resolve(null));
+		reader.readAsDataURL(file);
+	});
 
 export type PromptInputFile = FileUIPart & { id: string };
 
@@ -138,6 +137,8 @@ export const PromptInput = ({
 	const formRef = useRef<HTMLFormElement | null>(null);
 	const [files, setFiles] = useState<PromptInputFile[]>([]);
 	const filesRef = useRef(files);
+	/** The picked File per attachment id — read when the message is sent. */
+	const blobs = useRef(new Map<string, File>());
 
 	useEffect(() => {
 		filesRef.current = files;
@@ -184,16 +185,18 @@ export const PromptInput = ({
 				onError?.("max_files");
 			}
 			if (capped.length === 0) return;
-			setFiles((prev) => [
-				...prev,
-				...capped.map((file) => ({
+			const added = capped.map((file) => {
+				const id = crypto.randomUUID();
+				blobs.current.set(id, file);
+				return {
 					filename: file.name,
-					id: crypto.randomUUID(),
+					id,
 					mediaType: file.type,
 					type: "file" as const,
 					url: URL.createObjectURL(file),
-				})),
-			]);
+				};
+			});
+			setFiles((prev) => [...prev, ...added]);
 		},
 		[matchesAccept, maxFiles, maxFileSize, onError],
 	);
@@ -203,6 +206,7 @@ export const PromptInput = ({
 			setFiles((prev) => {
 				const found = prev.find((file) => file.id === id);
 				if (found?.url) URL.revokeObjectURL(found.url);
+				blobs.current.delete(id);
 				return prev.filter((file) => file.id !== id);
 			}),
 		[],
@@ -214,6 +218,7 @@ export const PromptInput = ({
 				for (const file of prev) {
 					if (file.url) URL.revokeObjectURL(file.url);
 				}
+				blobs.current.clear();
 				return [];
 			}),
 		[],
@@ -300,16 +305,13 @@ export const PromptInput = ({
 			const text = String(
 				new FormData(event.currentTarget).get("message") ?? "",
 			);
-			const converted: FileUIPart[] = await Promise.all(
-				files.map(async ({ id: _id, ...item }) =>
-					item.url.startsWith("blob:")
-						? {
-								...item,
-								url: (await convertBlobUrlToDataUrl(item.url)) ?? item.url,
-							}
-						: item,
-				),
-			);
+			const converted: FileUIPart[] = [];
+			for (const { id, ...item } of files) {
+				const blob = blobs.current.get(id);
+				const url = blob ? await readAsDataUrl(blob) : null;
+				// A file that cannot be read is left out, never sent as blob:.
+				if (url) converted.push({ ...item, url });
+			}
 			try {
 				await onSubmit({ files: converted, text }, event);
 				clear();
