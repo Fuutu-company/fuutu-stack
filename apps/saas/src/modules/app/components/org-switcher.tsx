@@ -130,7 +130,8 @@ export function OrgSwitcher() {
 		return (
 			<SidebarMenu>
 				<SidebarMenuItem>
-					<SidebarMenuSkeleton showIcon />
+					{/* The trigger's height (size="lg"): the items below stay put. */}
+					<SidebarMenuSkeleton showIcon className="h-12" />
 				</SidebarMenuItem>
 			</SidebarMenu>
 		);
