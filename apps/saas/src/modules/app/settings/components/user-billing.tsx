@@ -1,13 +1,10 @@
 "use client";
 
 import { createLogger } from "@fuutu/logs";
-import {
-	type BillingInterval,
-	PLANS,
-	type PlanId,
-} from "@fuutu/payments/config";
+import type { BillingInterval, PlanId } from "@fuutu/payments/config";
 import {
 	buildPricingTiers,
+	getFreePlanId,
 	type PlanTranslations,
 } from "@fuutu/payments/plans";
 import {
@@ -18,6 +15,7 @@ import {
 	CardContent,
 	PricingCompact,
 } from "@fuutu/ui";
+import { useQuery } from "@tanstack/react-query";
 import { CreditCard, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +23,10 @@ import { paymentsErrorKey } from "@/lib/api-error";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
 import { BillingSkeleton } from "@/modules/app/components/route-skeletons";
+import {
+	currentPlanOf,
+	type PlanPriceIds,
+} from "@/modules/app/payments/current-plan";
 import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
 import { orpc } from "@/utils/orpc";
 
@@ -40,9 +42,6 @@ type ActiveSubscription = {
 	currentPeriodEnd?: Date | null;
 };
 
-/** Provider-side price IDs per plan, keyed by billing interval. */
-type PlanPriceIds = { monthly?: string; yearly?: string };
-
 export function UserSettingsBilling({
 	priceIds,
 }: {
@@ -51,14 +50,20 @@ export function UserSettingsBilling({
 	const t = useTranslations();
 	const tp = useTranslations("payments");
 	const [activeSub, setActiveSub] = useState<ActiveSubscription | null>(null);
-	const [loading, setLoading] = useState(true);
+	const [subLoading, setSubLoading] = useState(true);
+	// The plan the user is on — every plan they hold, a manual one too.
+	const planQuery = useQuery(
+		orpc.payments.subscription.plan.queryOptions({ input: {} }),
+	);
+	const loading = subLoading || planQuery.isPending;
+	const freePlanId = getFreePlanId();
 	const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
 	const load = useCallback(async () => {
-		setLoading(true);
+		setSubLoading(true);
 		try {
 			const sub = await orpc.payments.subscription.active.call({});
 			if (sub) {
@@ -74,7 +79,7 @@ export function UserSettingsBilling({
 		} catch (err) {
 			log.warn("subscription fetch failed", { err });
 		} finally {
-			setLoading(false);
+			setSubLoading(false);
 		}
 	}, []);
 
@@ -82,31 +87,18 @@ export function UserSettingsBilling({
 		void load();
 	}, [load]);
 
-	// A yearly subscription carries the yearly price ID — check both so a
-	// yearly sub resolves to its plan (and the correct interval label).
-	const { activePlanId, activeInterval } = ((): {
-		activePlanId: PlanId;
-		activeInterval: BillingInterval;
-	} => {
-		if (activeSub?.planId) {
-			return {
-				activePlanId: activeSub.planId,
-				activeInterval: activeSub.interval ?? "month",
-			};
-		}
-		if (activeSub?.productId) {
-			for (const id of Object.keys(PLANS) as PlanId[]) {
-				const ids = priceIds[id];
-				if (ids?.yearly === activeSub.productId) {
-					return { activePlanId: id, activeInterval: "year" };
-				}
-				if (ids?.monthly === activeSub.productId) {
-					return { activePlanId: id, activeInterval: "month" };
-				}
-			}
-		}
-		return { activePlanId: "free", activeInterval: "month" };
-	})();
+	// The entitlement's plan is current (a plan support assigned by hand
+	// too); the provider subscription adds its billing interval.
+	const { planId: activePlanId = "free", interval: activeInterval } =
+		currentPlanOf({
+			entitlementPlanId: planQuery.data?.planId,
+			subscription: activeSub,
+			priceIds,
+			freePlanId,
+		});
+	// A paid plan without a provider subscription (assigned by support,
+	// lifetime) is no "No active subscription · Free".
+	const onHeldPlan = !activeSub && activePlanId !== (freePlanId ?? "free");
 
 	async function checkout(planId: PlanId, interval?: BillingInterval) {
 		setCheckoutLoading(planId);
@@ -206,11 +198,13 @@ export function UserSettingsBilling({
 														: "choosePlan.monthly",
 												),
 											})
-										: t("organizations.settings.billingNoPlan")}
+										: onHeldPlan
+											? tp(`plans.${activePlanId}.name`)
+											: t("organizations.settings.billingNoPlan")}
 								</p>
 							</div>
 						</div>
-						{activeSub ? (
+						{activeSub || onHeldPlan ? (
 							<Badge variant="secondary" className="gap-1.5">
 								{t("organizations.settings.billingCurrentPlan")}
 							</Badge>
