@@ -36,9 +36,9 @@ export function ChoosePlan() {
 	// Personal checkout only: with billing attached to organizations the
 	// `/choose-plan` page redirects to the org billing page of the org in
 	// the URL (`/organizations/<slug>/settings/billing`), never to the
-	// session's active org. The seat-priced plan (first `seatBased` plan)
-	// prices the selector.
-	const seatPlan = getSeatPlan()?.plan;
+	// session's active org. The seat-priced plan (first `seatBased` plan a
+	// user may buy) prices the selector.
+	const seatPlan = getSeatPlan("user")?.plan;
 	const showSeatSelector = seatPlan !== undefined;
 
 	async function checkout(planId: PlanId, interval?: BillingInterval) {

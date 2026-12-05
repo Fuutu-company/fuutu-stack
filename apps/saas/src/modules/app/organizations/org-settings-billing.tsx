@@ -96,8 +96,9 @@ export function OrgSettingsBilling({
 	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
-	// The seat-priced plan (first `seatBased` plan) prices the selector.
-	const seatPlan = getSeatPlan()?.plan;
+	// The seat-priced plan (first `seatBased` plan an organization may buy)
+	// prices the selector — none for an assign-only plan.
+	const seatPlan = getSeatPlan("organization")?.plan;
 	// Orgs without a matching subscription are on the free plan.
 	const freePlanId = getFreePlanId();
 
