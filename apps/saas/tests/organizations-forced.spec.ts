@@ -40,7 +40,10 @@ const noOrgTest = test.extend<{
 		try {
 			const headers = { origin: new URL(baseURL ?? "").origin };
 			const created = await user.context.request.post("/api/organizations", {
-				data: { name: "Forced Gate Org", slug: `forced-gate-${Date.now()}` },
+				data: {
+					name: "Forced Gate Org",
+					slug: `forced-gate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+				},
 				headers,
 			});
 			expect(created.ok(), await created.text()).toBe(true);
@@ -107,6 +110,51 @@ test.describe("forced organizations — a user without an organization", () => {
 			await page.locator('a[href="/dashboard"]').first().click();
 			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		},
+	);
+
+	// Regression (QA N6): the admin area sat in (org-required), so a system
+	// admin who belongs to no customer org was sent to /organizations.
+	noOrgTest(
+		"a system admin without an organization opens the admin area",
+		async ({ noOrg, request, baseURL }) => {
+			const { page, context } = noOrg;
+			const headers = { origin: new URL(baseURL ?? "").origin };
+			const me = await context.request.get("/api/auth/get-session");
+			const { user } = (await me.json()) as { user: { id: string } };
+			const setRole = (role: "admin" | "user") =>
+				request.post(`/api/admin/users/${user.id}/role`, {
+					data: { role, reason: "E2E: admin without an organization" },
+					headers,
+				});
+			const promoted = await setRole("admin");
+			expect(promoted.ok(), await promoted.text()).toBe(true);
+			try {
+				// A fresh session carries the new role.
+				await context.clearCookies();
+				await context.addCookies([
+					{ name: "fuutu.consent.v1", value: "granted", url: baseURL ?? "" },
+				]);
+				await page.goto("/auth/sign-in");
+				await page.getByLabel("Email").fill(noOrg.email);
+				await page.getByLabel("Password").fill("FreshPassword!2345");
+				await page
+					.getByRole("button", { name: "Sign in", exact: true })
+					.click();
+				await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
+
+				// A layout redirect streams behind loading.tsx and fires on the
+				// client: wait for the page, then check it stayed.
+				await page.goto("/admin");
+				await page.waitForLoadState("networkidle");
+				await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+					/users/i,
+				);
+				await expect(page).toHaveURL(/\/admin\/users$/);
+			} finally {
+				// Admins cannot be deleted: demote before the cleanup.
+				await setRole("user");
+			}
 		},
 	);
 });

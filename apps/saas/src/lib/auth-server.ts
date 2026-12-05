@@ -214,8 +214,9 @@ export async function requireUnfinishedOnboarding() {
  * The answer depends on the user only, never on the pathname: layouts are
  * not re-rendered on soft navigation (QA B01). It runs in the
  * `(app)/(org-required)` layout; `/organizations`, the account settings
- * (account deletion needs no organization) and `/onboarding` live outside
- * it (QA B4-3).
+ * (account deletion needs no organization), the system admin area (its
+ * own `requireAdmin` layout — an operator belongs to no customer org, QA
+ * N6) and `/onboarding` live outside it (QA B4-3).
  *
  * No-op in "off" and "on" modes. The proxy pre-check is only an optimistic
  * hint — this DB-backed check is the real gate.

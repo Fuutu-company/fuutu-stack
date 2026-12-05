@@ -8,7 +8,7 @@ import { requireOrg } from "@/lib/auth-server";
  * group: layouts are not re-rendered on soft navigation, so a redirect
  * cached in a segment the target shares fires again on the target itself
  * (QA B4-3, the class of QA B01). New pages that need an organization
- * go here.
+ * go here; the system admin area does not (QA N6: `(app)/admin`).
  */
 export default async function OrgRequiredLayout({
 	children,
