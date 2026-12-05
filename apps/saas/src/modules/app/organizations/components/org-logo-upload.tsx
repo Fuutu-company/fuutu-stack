@@ -17,7 +17,9 @@ import { useRef, useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
 import { orpc } from "@/utils/orpc";
 import {
-	MAX_ORG_LOGO_SIZE,
+	ORG_LOGO_ACCEPT,
+	orgLogoErrorKey,
+	readOrgLogo,
 	uploadOrganizationLogo,
 } from "../upload-organization-logo";
 import {
@@ -71,14 +73,17 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 	async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
 		const file = e.target.files?.[0];
 		if (!canEdit || !file || !org || uploading) return;
-		if (file.size > MAX_ORG_LOGO_SIZE) {
-			setStatus(t("settings.logo.tooLarge"));
-			return;
-		}
 		setUploading(true);
 		setStatus(null);
 		try {
-			await uploadOrganizationLogo(org.id, file);
+			// Checked before upload: too large, unreadable (online-only
+			// cloud file) or not a supported image gets its own message.
+			const read = await readOrgLogo(file);
+			if (!read.ok) {
+				setStatus(tRoot(orgLogoErrorKey(read.error)));
+				return;
+			}
+			await uploadOrganizationLogo(org.id, read.logo);
 			setStatus(t("settings.logo.saved"));
 			await invalidateOrganization(slug);
 		} catch (e) {
@@ -132,6 +137,7 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 							<Image
 								src={org.logo}
 								alt={org.name}
+								data-testid="org-settings-logo"
 								fill
 								unoptimized
 								className="object-cover"
@@ -174,13 +180,21 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 						</p>
 					</div>
 				</div>
-				{status && <p className="text-muted-foreground text-sm">{status}</p>}
+				{status && (
+					<p
+						data-testid="org-logo-status"
+						role="status"
+						className="text-muted-foreground text-sm"
+					>
+						{status}
+					</p>
+				)}
 				{canEdit && (
 					<input
 						id="org-logo-input"
 						ref={fileInputRef}
 						type="file"
-						accept="image/png,image/jpeg,image/webp"
+						accept={ORG_LOGO_ACCEPT}
 						className="sr-only"
 						onChange={handleUpload}
 					/>

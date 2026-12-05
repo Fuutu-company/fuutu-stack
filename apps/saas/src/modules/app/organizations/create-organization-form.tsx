@@ -19,7 +19,11 @@ import { slugify } from "@fuutu/utils";
 import { Building2, CircleAlert, ImagePlus, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
-import { MAX_ORG_LOGO_SIZE, ORG_LOGO_ACCEPT } from "./upload-organization-logo";
+import {
+	ORG_LOGO_ACCEPT,
+	orgLogoErrorKey,
+	readOrgLogo,
+} from "./upload-organization-logo";
 import {
 	type CreatedOrganization,
 	useCreateOrganization,
@@ -59,6 +63,7 @@ export function CreateOrganizationForm({
 	const [slugEdited, setSlugEdited] = useState(false);
 	const [logo, setLogo] = useState<File | null>(null);
 	const [logoError, setLogoError] = useState<string | null>(null);
+	const [readingLogo, setReadingLogo] = useState(false);
 	const [preview, setPreview] = useState<string | null>(null);
 	const logoInput = useRef<HTMLInputElement>(null);
 
@@ -80,14 +85,21 @@ export function CreateOrganizationForm({
 		if (!slugEdited) setSlug(slugify(value));
 	}
 
-	function onLogoChange(file: File | undefined) {
+	// Read the file now: a file the browser cannot read (an online-only
+	// cloud file) or a wrong type is refused here with a message, never
+	// accepted silently and lost after the org exists.
+	async function onLogoChange(file: File | undefined) {
 		setLogoError(null);
 		if (!file) return;
-		if (file.size > MAX_ORG_LOGO_SIZE) {
-			setLogoError(t("organizations.settings.logo.tooLarge"));
+		setReadingLogo(true);
+		const result = await readOrgLogo(file);
+		setReadingLogo(false);
+		if (result.ok) {
+			setLogo(result.logo);
 			return;
 		}
-		setLogo(file);
+		clearLogo();
+		setLogoError(t(orgLogoErrorKey(result.error)));
 	}
 
 	function clearLogo() {
@@ -97,7 +109,7 @@ export function CreateOrganizationForm({
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
-		if (atLimit || isPending || !name.trim() || !slug) return;
+		if (atLimit || isPending || readingLogo || !name.trim() || !slug) return;
 		const created = await create(
 			{ name: name.trim(), slug, logo },
 			{ navigate },
@@ -174,7 +186,13 @@ export function CreateOrganizationForm({
 					</FieldLabel>
 					<div className="flex items-center gap-3">
 						<Avatar className="size-12 rounded-lg">
-							{preview ? <AvatarImage src={preview} alt="" /> : null}
+							{preview ? (
+								<AvatarImage
+									src={preview}
+									alt=""
+									data-testid="org-logo-preview"
+								/>
+							) : null}
 							<AvatarFallback className="rounded-lg">
 								<Building2 className="size-5 text-muted-foreground" />
 							</AvatarFallback>
@@ -207,7 +225,9 @@ export function CreateOrganizationForm({
 					<FieldDescription>
 						{t("organizations.create.logoHint")}
 					</FieldDescription>
-					{logoError && <FieldError>{logoError}</FieldError>}
+					{logoError && (
+						<FieldError data-testid="org-logo-error">{logoError}</FieldError>
+					)}
 				</Field>
 				{quota && limit !== null && (
 					<p
@@ -236,7 +256,10 @@ export function CreateOrganizationForm({
 							{t("common.cancel")}
 						</Button>
 					)}
-					<Button type="submit" disabled={isPending || !name.trim() || !slug}>
+					<Button
+						type="submit"
+						disabled={isPending || readingLogo || !name.trim() || !slug}
+					>
 						{isPending
 							? t("organizations.list.submitting")
 							: (submitLabel ?? t("organizations.create.submit"))}
