@@ -7,6 +7,18 @@ import { requireOnboarded } from "./auth-server";
 export const ORG_PICKER_PATH = "/organizations";
 
 /**
+ * Query params of the personal URL that travel into the org route: the
+ * auth notice (`?error=forbidden`, `ErrorToast`) and the bell's open
+ * request (`?notifications=open`, `NotificationBell` — old `/notifications`
+ * links).
+ */
+const FORWARDED_PARAMS = ["error", "notifications"] as const;
+
+type ForwardedQuery = Partial<
+	Record<(typeof FORWARDED_PARAMS)[number], string | string[]>
+>;
+
+/**
  * The org a personal URL of an org-only feature (e.g. `/crm`) opens: the
  * last-used org while the user is still a member of it, else their only
  * org; `null` (→ org picker) when that is ambiguous or they have none.
@@ -30,13 +42,12 @@ export function pickOrgSlugForRedirect(
  * to `/organizations/<slug>/<segment>` of the org `pickOrgSlugForRedirect`
  * chooses, or to the org picker. The org page then scopes everything by
  * the slug in its URL (`requireOrgMembership`). 404 with orgs switched off.
- * `notice.error` — the auth notice of the personal URL
- * (`/dashboard?error=forbidden`, `ErrorToast`) — travels along. Call it
- * from a page, never a layout (QA B01 / B4-3).
+ * The `FORWARDED_PARAMS` of `notice` (the page's search params) travel
+ * along. Call it from a page, never a layout (QA B01 / B4-3).
  */
 export async function redirectToOrgRoute(
 	segment: string,
-	notice?: { error?: string | string[] },
+	notice?: ForwardedQuery,
 ): Promise<never> {
 	if (config.features.organizationsMode === "off") notFound();
 	const session = await requireOnboarded();
@@ -47,8 +58,10 @@ export async function redirectToOrgRoute(
 			.activeOrganizationId,
 	);
 	const target = slug ? `/organizations/${slug}/${segment}` : ORG_PICKER_PATH;
-	const error = [notice?.error].flat()[0];
-	redirect(
-		error ? `${target}?${new URLSearchParams({ error }).toString()}` : target,
-	);
+	const query = new URLSearchParams();
+	for (const name of FORWARDED_PARAMS) {
+		const value = [notice?.[name]].flat()[0];
+		if (value) query.set(name, value);
+	}
+	redirect(query.size > 0 ? `${target}?${query.toString()}` : target);
 }

@@ -9,7 +9,10 @@ import { redirectToOrgRoute } from "@/lib/org-route";
 export default async function DashboardPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ error?: string | string[] }>;
+	searchParams: Promise<{
+		error?: string | string[];
+		notifications?: string | string[];
+	}>;
 }) {
 	// Forced organizations mode is org-only: no personal home. Sign-in,
 	// onboarding and the logo land here and go on into the org (QA N4) —

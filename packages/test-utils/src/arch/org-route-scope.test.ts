@@ -39,7 +39,10 @@ type OrgRoute = {
 	) => string | null;
 	redirectToOrgRoute: (
 		segment: string,
-		notice?: { error?: string | string[] },
+		notice?: {
+			error?: string | string[];
+			notifications?: string | string[];
+		},
 	) => Promise<never>;
 	ORG_PICKER_PATH: string;
 };
@@ -175,6 +178,34 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 				}),
 			),
 		).toBe("/organizations?error=org-access-lost%26x%3D1");
+	});
+
+	// Forced mode: old `/notifications` links land on
+	// `/dashboard?notifications=open`, which goes on into the org — the bell
+	// must still open there.
+	it("forwards the bell's open request into the org route", async () => {
+		signedIn("org-globex");
+		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
+		expect(
+			await outcome(() =>
+				orgRoute.redirectToOrgRoute("dashboard", { notifications: "open" }),
+			),
+		).toBe("/organizations/globex/dashboard?notifications=open");
+	});
+
+	it("forwards the notice and the bell's open request together", async () => {
+		signedIn("org-globex");
+		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
+		expect(
+			await outcome(() =>
+				orgRoute.redirectToOrgRoute("dashboard", {
+					error: "forbidden",
+					notifications: "open",
+				}),
+			),
+		).toBe(
+			"/organizations/globex/dashboard?error=forbidden&notifications=open",
+		);
 	});
 
 	it("404s with organizations switched off", async () => {
