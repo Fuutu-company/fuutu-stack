@@ -51,6 +51,10 @@ const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/auth/components/auth-sign-up.tsx":
 		"'last used' marker on the corner of a provider button",
 	"packages/ui/src/components/avatar.tsx": "avatar",
+	"apps/saas/src/components/ai-elements/model-selector.tsx":
+		"model avatar: the model's initials (text, not an icon)",
+	"apps/saas/src/components/ai-elements/sources.tsx":
+		"source number the reply cites (text, not an icon)",
 	"packages/ui/src/components/checkbox.tsx": "checkbox control",
 	"packages/ui/src/components/radio-group.tsx": "radio control",
 	"packages/ui/src/components/switch.tsx": "switch control",

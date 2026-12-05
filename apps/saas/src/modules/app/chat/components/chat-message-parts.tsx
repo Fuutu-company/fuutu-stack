@@ -182,9 +182,7 @@ export function ChatMessageParts({
 						<Artifact className="max-w-md">
 							<ArtifactHeader className="border-b-0 bg-transparent">
 								<div className="flex min-w-0 items-center gap-3">
-									<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
-										<Code2 className="size-4" />
-									</span>
+									<Code2 className="size-5 shrink-0 text-muted-foreground" />
 									<div className="min-w-0">
 										<ArtifactTitle>{artifact.title}</ArtifactTitle>
 										<ArtifactDescription>
