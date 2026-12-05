@@ -33,7 +33,7 @@ The AI SDK changes between majors (`system` → `instructions`, `maxSteps` → `
 
 - **Tool**: add it to `appChatTools` with `defineChatTool(ctx => ({ tool: tool({...}) }))`. Zod `inputSchema`, scope every query by `ctx.userId` / `ctx.organizationId`, and call `requireChatPermission(ctx, PERMISSIONS.<…>)` with the permission the matching API call needs. Every tool asks the user first; `approval: "auto"` only for read-only tools without private data. Add the display name under `chat.tool.names.<name>` in every locale.
 - **Model**: extend `aiConfig.chatModels` (`{ id, label, attachments, provider?, contextWindow?, reasoning? }`). The API only accepts listed ids; the composer shows the model selector from two on. In development the mock models are listed next to the real ones.
-- **Mode**: `aiConfig.chatModes` (chat · reasoning · search · image). A mode with `demo: true` answers with the mock provider's scripted output and is marked "Demo" (never offered in production); web search on OpenRouter uses the model's `:online` variant. `chatInstructionsFor(mode)` adds the mode line to the server-owned instructions.
+- **Mode**: `aiConfig.chatModes` (chat · reasoning · search · image). A mode with `demo: true` answers with the mock provider's scripted output and is marked "Demo" (never offered in production); web search on OpenRouter uses the model's `:online` variant and is billed a flat `creditSurcharge` per reply on top of the tokens (`SEARCH_CREDIT_SURCHARGE`, ≈ $0.02 — match it to your provider fee and credit price; not charged for demo output). `chatInstructionsFor(mode)` adds the mode line to the server-owned instructions.
 - **OpenRouter**: `AI_PROVIDER=openrouter`, `AI_API_KEY=<key>` (optional `AI_BASE_URL`, `AI_MODEL`); it runs on the installed `@ai-sdk/openai` over Chat Completions. Reasoning text and image output need `@openrouter/ai-sdk-provider` (a new dependency — ask first).
 - **AI Elements component**: `pnpm dlx shadcn@4.21.4 add @ai-elements/<name>` from `apps/saas`, then revert any changes the CLI makes to `pnpm-workspace.yaml`, `package.json` or `src/components/ui`, and adapt the file:
   - imports from `@fuutu/ui`
@@ -43,7 +43,7 @@ The AI SDK changes between majors (`system` → `instructions`, `maxSteps` → `
   - no new runtime dependencies without asking
   - a header comment naming the source and Apache-2.0
 - **Mock reply**: when a flow needs a scripted case, extend `mockReply()` in `packages/ai/src/providers/mock.ts` by keyword or mode (it streams text, reasoning, tool calls, sources and files).
-- **Showcase parts** (`chat-message-parts.tsx`): reasoning with 3+ lines → chain of thought; `source-url` parts → sources + inline citations (`[n]` in the text); assistant `file` images → `Image` (data URLs only, never remote); the `createPlan` tool → plan + tasks; a complete ```html block → artifact with a sandboxed preview (`web-preview.tsx`: `sandbox="allow-scripts"`, no network by CSP).
+- **Showcase parts** (`chat-message-parts.tsx`): reasoning with 3+ lines → chain of thought; `source-url` parts → sources + inline citations (`[n]` in the text); assistant `file` images → `Image` (data URLs only, never remote); the `createPlan` tool → plan + tasks; a complete ```html block → artifact, opened in the code view; the preview is static (`web-preview.tsx`: `sandbox=""`, `<meta http-equiv>` stripped, CSP without network) and runs scripts only after the user's "Run scripts" — per artifact, never remembered, because the CSP does not stop navigation (`location=`, links, WebRTC).
 
 ## 4 · Invariants
 
