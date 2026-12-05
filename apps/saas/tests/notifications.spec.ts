@@ -117,6 +117,15 @@ test.describe("notification bell", () => {
 		await page.keyboard.press("Enter");
 		const menu = page.getByRole("menu");
 		await expect(menu).toBeVisible({ timeout: 10_000 });
+		// Radix moves focus into the menu right after it opens; an arrow key
+		// pressed before that lands on the trigger.
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					Boolean(document.activeElement?.closest('[role="menu"]')),
+				),
+			)
+			.toBe(true);
 		await page.keyboard.press("ArrowDown");
 		await expect(menu.locator(":focus")).toHaveCount(1);
 		await page.keyboard.press("Escape");
