@@ -15,6 +15,7 @@
 		"errors": {
 			"somethingWentWrong": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
 			"forbidden": "Keine Berechtigung für diese Seite.",
+			"orgAccessLost": "Du hast keinen Zugriff mehr auf diese Organisation.",
 			"retry": "Erneut versuchen",
 			"planLimitReached": "Plan-Limit erreicht. Upgrade für mehr.",
 			"planFeatureRequired": "Diese Funktion ist in deinem Plan nicht verfügbar.",

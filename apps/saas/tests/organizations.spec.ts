@@ -391,6 +391,92 @@ test.describe("org membership guard", () => {
 	});
 });
 
+test.describe("removed from an organization", () => {
+	test("a reload of the org page sends a removed member home with a notice, not a bare 404", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		test.skip(
+			config.features.organizationsMode === "off",
+			"Organizations are off",
+		);
+		const origin = new URL(baseURL ?? "").origin;
+		const headers = { origin };
+		const owner = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		const memberContext = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		try {
+			const slug = `e2e-removed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const created = await owner.context.request.post("/api/organizations", {
+				data: { name: slug, slug },
+				headers,
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			const orgId = ((await created.json()) as { id: string }).id;
+			const invited = await owner.context.request.post(
+				`/api/organizations/${orgId}/members/invite`,
+				{ data: { email: "member@fuutu.local", role: "member" }, headers },
+			);
+			expect(invited.ok(), await invited.text()).toBe(true);
+			const invitationId = ((await invited.json()) as { id: string }).id;
+
+			await memberContext.addCookies([
+				{ name: "fuutu.consent.v1", value: "granted", url: origin },
+			]);
+			const signIn = await memberContext.request.post(
+				"/api/auth/sign-in/email",
+				{
+					data: { email: "member@fuutu.local", password: "DevPassword!2345" },
+					headers,
+				},
+			);
+			expect(signIn.ok()).toBe(true);
+			const accepted = await memberContext.request.post(
+				"/api/auth/organization/accept-invitation",
+				{ data: { invitationId }, headers },
+			);
+			expect(accepted.ok(), await accepted.text()).toBe(true);
+			const member = await memberContext.newPage();
+			await member.goto(`/organizations/${slug}/dashboard`);
+			await expect(member).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+			);
+
+			const removed = await owner.context.request.delete(
+				`/api/organizations/${orgId}/members/${encodeURIComponent("member@fuutu.local")}`,
+				{ headers },
+			);
+			expect(removed.ok(), await removed.text()).toBe(true);
+
+			// Regression (QA B21): the reload answered a bare 404.
+			// The open org shell refetches the org (focus, polling): Better Auth
+			// answers 403 and clears the session's active org — the guard must
+			// still recognise the former member.
+			const refetch = await memberContext.request.get(
+				`/api/auth/organization/get-full-organization?organizationSlug=${slug}`,
+			);
+			expect(refetch.status()).toBe(403);
+			await member.reload();
+			await expect(member).toHaveURL(/\/dashboard\?error=org-access-lost$/, {
+				timeout: 15_000,
+			});
+			await expect(
+				member.getByText(/no longer have access to that organization/i),
+			).toBeVisible();
+		} finally {
+			await memberContext.close();
+			await owner.cleanup();
+		}
+	});
+});
+
 test.describe("org membership guard (unauthenticated)", () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
