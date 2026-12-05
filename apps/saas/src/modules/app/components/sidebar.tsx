@@ -23,6 +23,7 @@ import { Palette, Shield } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { isFocusedRoute } from "./focus-routes";
 import { ADMIN_PATH, getAdminItems } from "./nav-config";
 import { NavGroup } from "./nav-group";
 import { NavMain } from "./nav-main";
@@ -33,7 +34,16 @@ import { ThemeToggle } from "./theme-toggle";
 
 const ac = new SystemAccessControl(SYSTEM_POLICY);
 
-export function AppSidebar() {
+export function AppSidebar({
+	initialSeesAdmin = false,
+}: {
+	/**
+	 * Server-side admin flag for the first paint, until the client session
+	 * has loaded — the Administration group must not pop in and move the
+	 * bottom-anchored Account group.
+	 */
+	initialSeesAdmin?: boolean;
+} = {}) {
 	const t = useTranslations();
 	const preview = useShellPreview();
 	const { data: session } = authClient.useSession();
@@ -42,7 +52,7 @@ export function AppSidebar() {
 		: (session?.user as UserWithRole | undefined);
 	const userIsAdmin = user
 		? userHasPermission(ac, user, PERMISSIONS.VIEW_ADMIN)
-		: false;
+		: !preview && initialSeesAdmin;
 	const { isMobile, setOpenMobile } = useSidebar();
 	const pathname = useShellPathname();
 
@@ -53,6 +63,9 @@ export function AppSidebar() {
 			setOpenMobile(false);
 		}
 	}, [pathname, isMobile, setOpenMobile]);
+
+	// Onboarding and other guided flows get no navigation.
+	if (isFocusedRoute(pathname)) return null;
 
 	return (
 		<Sidebar collapsible="icon" variant="floating">

@@ -42,6 +42,35 @@ function toOrganizationLimitError(
 	});
 }
 
+/** Better Auth codes for a slug that already belongs to an organization. */
+const SLUG_TAKEN_CODES = new Set([
+	"ORGANIZATION_ALREADY_EXISTS",
+	"ORGANIZATION_SLUG_ALREADY_TAKEN",
+]);
+
+/**
+ * A taken slug (a race past the UI's `checkSlug`, or an API client) as a
+ * typed CONFLICT — Better Auth's APIError would flatten to a 500.
+ */
+function toSlugTakenError(err: unknown): ORPCError<"CONFLICT", unknown> | null {
+	if (
+		!(err instanceof Error) ||
+		err.name !== "APIError" ||
+		!("body" in err) ||
+		typeof err.body !== "object" ||
+		err.body === null ||
+		!("code" in err.body) ||
+		typeof err.body.code !== "string" ||
+		!SLUG_TAKEN_CODES.has(err.body.code)
+	) {
+		return null;
+	}
+	return new ORPCError("CONFLICT", {
+		status: 409,
+		message: "Organization slug is taken",
+	});
+}
+
 export const createOrganization = authProcedure({
 	systemPermission: PERMISSIONS.ORGANIZATION.CREATE,
 	sessionOnly: true,
@@ -72,7 +101,7 @@ export const createOrganization = authProcedure({
 				headers: context.headers,
 			});
 		} catch (err) {
-			throw toOrganizationLimitError(err) ?? err;
+			throw toOrganizationLimitError(err) ?? toSlugTakenError(err) ?? err;
 		}
 		if (org?.id) {
 			try {

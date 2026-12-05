@@ -176,6 +176,44 @@ export const listMembershipsForUser = async (
 	return members.map(({ role, organization }) => ({ ...organization, role }));
 };
 
+export type OrganizationCard = UserMembership & {
+	logo: string | null;
+	memberCount: number;
+};
+
+/**
+ * The user's organizations as the personal home lists them: identity,
+ * the user's role in each and how many members each has.
+ */
+export const listOrganizationCardsForUser = async (
+	userId: string,
+): Promise<OrganizationCard[]> => {
+	const members = await db.member.findMany({
+		where: { userId },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: {
+			role: true,
+			organization: {
+				select: {
+					id: true,
+					name: true,
+					slug: true,
+					logo: true,
+					_count: { select: { members: true } },
+				},
+			},
+		},
+	});
+	return members.map(({ role, organization }) => ({
+		id: organization.id,
+		name: organization.name,
+		slug: organization.slug,
+		logo: organization.logo ?? null,
+		role,
+		memberCount: organization._count.members,
+	}));
+};
+
 /** Every org the user belongs to — created and joined. */
 export const countOrganizationsForUser = (userId: string) =>
 	db.organization.count({ where: { members: { some: { userId } } } });

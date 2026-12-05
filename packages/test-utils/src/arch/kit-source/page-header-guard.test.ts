@@ -55,11 +55,14 @@ function findHits(pattern: RegExp, allowlist: string[]): string[] {
 /**
  * The app header's breadcrumb already names the page, so app pages use
  * `<PageHeader variant="compact">`: a visually hidden h1 plus the actions
- * row. Only the dashboard greeting and the `/design` intro (and the
- * design-system specimen showing the default variant) keep a visible title.
+ * row. Only the dashboard greetings (overview, personal home, org home)
+ * and the `/design` intro (and the design-system specimen showing the
+ * default variant) keep a visible title.
  */
 const VISIBLE_TITLE_ALLOWLIST = [
 	"apps/saas/src/modules/app/dashboard/components/dashboard-overview.tsx",
+	"apps/saas/src/modules/app/dashboard/components/personal-home.tsx",
+	"apps/saas/src/modules/app/dashboard/components/org-home.tsx",
 	"apps/saas/src/modules/app/design-system/",
 ];
 

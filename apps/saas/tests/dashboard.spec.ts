@@ -1,20 +1,33 @@
+import { config } from "@fuutu/config";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+
+/**
+ * With organizations on, `/dashboard` is the personal home (my orgs,
+ * invitations, security) and the overview widgets live on the org home;
+ * with organizations off, `/dashboard` is the overview.
+ */
+const ORGS_ON = config.features.organizationsMode !== "off";
 
 const AREAS = ["users", "billing", "ai", "api"] as const;
 
 for (const mode of [
 	{ name: "personal mode", path: "/dashboard", org: false },
 	{ name: "org mode", path: "/organizations/acme/dashboard", org: true },
-]) {
+].filter((m) => (ORGS_ON ? m.org : !m.org))) {
 	test.describe(`dashboard page — ${mode.name}`, () => {
 		test("loads without auth redirect and greets the user", async ({
 			page,
 		}) => {
 			await page.goto(mode.path);
 			expect(page.url()).not.toMatch(/\/auth\/sign-in/);
+			// The org home opens with the org's identity; the greeting is
+			// the personal home's (or, with orgs off, the overview's).
 			await expect(
-				page.getByRole("heading", { level: 1, name: /welcome back,/i }),
+				page.getByRole("heading", {
+					level: 1,
+					name: mode.org ? /acme/i : /welcome back,/i,
+				}),
 			).toBeVisible({ timeout: 10_000 });
 		});
 
@@ -200,18 +213,20 @@ for (const mode of [
 			}
 		});
 
-		test("Make it yours links to /design", async ({ page }) => {
+		// Owner review 2026-12-05: branding is the kit builder's concern, never
+		// an org member's — no brand/design-system card on the homes.
+		test("shows no builder-facing branding card", async ({ page }) => {
 			await page.goto(mode.path);
-
-			const card = page.getByTestId("make-it-yours");
-			await expect(card).toBeVisible({ timeout: 10_000 });
-			await expect(card).toContainText("brand.css");
-			await expect(
-				card.getByRole("link", { name: /open design system/i }),
-			).toHaveAttribute("href", "/design");
-			await expect(
-				card.getByRole("link", { name: /theming guide/i }),
-			).toHaveAttribute("href", /\/docs\/guides\/theming/);
+			await expect(page.getByTestId("plan-usage")).toBeVisible({
+				timeout: 10_000,
+			});
+			const main = page.getByTestId(
+				mode.org ? "org-home" : "dashboard-overview",
+			);
+			await expect(main).toBeVisible();
+			await expect(main.getByText(/make it yours/i)).toHaveCount(0);
+			await expect(main.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+			await expect(main.locator('a[href="/design"]')).toHaveCount(0);
 		});
 	});
 }
@@ -248,9 +263,9 @@ test.describe("dashboard page — overview load failure", () => {
 	}
 
 	for (const mode of [
-		{ name: "personal", path: "/dashboard" },
-		{ name: "org", path: "/organizations/acme/dashboard" },
-	]) {
+		{ name: "personal", path: "/dashboard", org: false },
+		{ name: "org", path: "/organizations/acme/dashboard", org: true },
+	].filter((m) => (ORGS_ON ? m.org : !m.org))) {
 		test(`${mode.name}: the error card's Try again reloads the overview`, async ({
 			page,
 		}) => {
@@ -283,7 +298,7 @@ test.describe("dashboard page — overview load failure", () => {
 		const pageErrors: Error[] = [];
 		page.on("pageerror", (err) => pageErrors.push(err));
 		const { state, recover } = await failOverview(page);
-		await page.goto("/dashboard");
+		await page.goto(ORGS_ON ? "/organizations/acme/dashboard" : "/dashboard");
 
 		const retry = page
 			.locator("[data-sonner-toast]")
@@ -303,6 +318,10 @@ test.describe("dashboard page — overview load failure", () => {
 
 test.describe("dashboard page — header actions", () => {
 	test("personal dashboard offers View organizations", async ({ page }) => {
+		test.skip(
+			ORGS_ON,
+			"With organizations on, /dashboard is the personal home",
+		);
 		await page.goto("/dashboard");
 		await expect(
 			page.getByRole("link", { name: /view organizations/i }),
@@ -316,5 +335,92 @@ test.describe("dashboard page — header actions", () => {
 		).toHaveAttribute("href", "/organizations/acme/settings/members", {
 			timeout: 10_000,
 		});
+	});
+});
+
+test.describe("personal home", () => {
+	test.skip(!ORGS_ON, "The personal home needs organizations on");
+
+	test("lists my organizations with plan and role, opening each one", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await expect(page.getByTestId("personal-home")).toBeVisible();
+		await expect(
+			page.getByRole("heading", { level: 1, name: /welcome back,/i }),
+		).toBeVisible();
+		const acme = page.getByTestId("org-card").filter({ hasText: /acme/i });
+		await expect(acme).toContainText(/owner|admin|member/i);
+		await expect(acme).toContainText(/members?/i);
+		await expect(
+			acme.getByRole("link", { name: /open acme/i }),
+		).toHaveAttribute("href", "/organizations/acme/dashboard");
+		// Team numbers live on the org home, not here.
+		await expect(page.locator('[data-slot="area-tile"]')).toHaveCount(0);
+	});
+
+	test("shows invitations, account security and the personal chat", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await expect(
+			page.getByRole("heading", { name: /pending invitations/i }),
+		).toBeVisible();
+		const security = page.getByTestId("account-security");
+		await expect(security).toContainText(/email verified/i);
+		await expect(security).toContainText(/active session/i);
+		await expect(
+			security.getByRole("link", { name: /manage security/i }),
+		).toHaveAttribute("href", "/settings?tab=security");
+		if (config.features.aiChat) {
+			await expect(
+				page.getByRole("link", { name: /open chat/i }),
+			).toHaveAttribute("href", "/chat");
+		}
+	});
+
+	test("shows no builder-facing branding card", async ({ page }) => {
+		await page.goto("/dashboard");
+		const home = page.getByTestId("personal-home");
+		await expect(home).toBeVisible();
+		await expect(home.getByText(/make it yours/i)).toHaveCount(0);
+		await expect(home.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+		await expect(home.locator('a[href="/design"]')).toHaveCount(0);
+	});
+
+	test("New organization opens the create dialog in place", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await page.getByRole("button", { name: /new organization/i }).click();
+		await expect(page.getByTestId("create-organization-dialog")).toBeVisible();
+		await expect(page).toHaveURL(/\/dashboard$/);
+	});
+});
+
+test.describe("organization home", () => {
+	test.skip(!ORGS_ON, "The organization home needs organizations on");
+
+	test("names the org, its plan and my role, and lists team and quick actions", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/dashboard");
+		const home = page.getByTestId("org-home");
+		await expect(home.getByRole("heading", { level: 1 })).toContainText(
+			/acme/i,
+		);
+		await expect(home).toContainText(
+			/plan · you · (owner|admin|member) · shared with your team/i,
+		);
+		await expect(page.getByTestId("org-home-team")).toContainText(
+			/admin user|admin@fuutu\.local/i,
+		);
+		const actions = page.getByTestId("org-home-actions");
+		await expect(
+			actions.getByRole("link", { name: /organization settings/i }),
+		).toHaveAttribute("href", "/organizations/acme/settings/general");
+		await expect(
+			actions.getByRole("link", { name: /api keys/i }),
+		).toHaveAttribute("href", "/organizations/acme/settings/api-keys");
 	});
 });

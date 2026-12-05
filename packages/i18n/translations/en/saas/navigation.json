@@ -81,6 +81,11 @@
 		},
 		"groupAccount": "Account",
 		"accountSettings": "Account settings",
-		"credits": "Credits"
+		"credits": "Credits",
+		"createFirstOrganization": "Create your first organization",
+		"createFirstOrganizationHint": "Work with your team in one place",
+		"joinOrganization": "Join an organization",
+		"joinOrganizationHint": "Accept an invitation to a team",
+		"yourRole": "You · {role}"
 	}
 }

@@ -252,6 +252,8 @@ export function getMainItems(
 			icon: MessageSquare,
 		});
 	}
+	// Context-only items after the shared ones: switching personal ↔ org
+	// never moves Dashboard or AI Chat.
 	if (config.features.crm) {
 		kitItems.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
 	}

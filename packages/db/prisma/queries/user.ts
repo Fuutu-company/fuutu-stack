@@ -56,3 +56,34 @@ export const resetUserCreatedEvent = async (userId: string): Promise<void> => {
 		data: { userCreatedEventSent: false },
 	});
 };
+
+export type AccountSecurityStatus = {
+	emailVerified: boolean;
+	twoFactorEnabled: boolean;
+	passkeys: number;
+	activeSessions: number;
+};
+
+/**
+ * What the personal home's "Account security" card shows: email verified,
+ * 2FA on, passkey count and unexpired sessions. Null for an unknown user.
+ */
+export const getAccountSecurityStatus = async (
+	userId: string,
+): Promise<AccountSecurityStatus | null> => {
+	const [user, passkeys, activeSessions] = await Promise.all([
+		db.user.findUnique({
+			where: { id: userId },
+			select: { emailVerified: true, twoFactorEnabled: true },
+		}),
+		db.passkey.count({ where: { userId } }),
+		db.session.count({ where: { userId, expiresAt: { gt: new Date() } } }),
+	]);
+	if (!user) return null;
+	return {
+		emailVerified: user.emailVerified === true,
+		twoFactorEnabled: user.twoFactorEnabled === true,
+		passkeys,
+		activeSessions,
+	};
+};

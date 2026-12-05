@@ -1,6 +1,14 @@
+import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
+import {
+	createFreshUser,
+	expectActiveOrg,
+	finishOnboardingWithoutOrg,
+	markDocument,
+} from "./fresh-user";
 import { orgSettingsCopy } from "./kit-catalog";
+import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
 
 test.describe("organization flows", () => {
@@ -688,6 +696,399 @@ test.describe("organization audit log", () => {
 			await expect(page.getByRole("table")).toHaveCount(0);
 		} finally {
 			await org.cleanup();
+		}
+	});
+});
+
+test.describe("creating an organization", () => {
+	test("from /organizations lands in the new org and the switcher shows it without a reload", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(
+			config.features.organizationsMode === "off",
+			"Organizations are off",
+		);
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			const slug = `fresh-org-${Date.now()}`;
+
+			await page.goto("/organizations");
+			await page
+				.getByRole("button", { name: /create organization/i })
+				.first()
+				.click();
+			await page.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await page.getByRole("button", { name: /create and open/i }).click();
+
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			// Regression: the switcher kept the zero-org link until a reload.
+			await expectActiveOrg(page, { name: slug, slug });
+		} finally {
+			await user.cleanup();
+		}
+	});
+
+	test("the switcher's + opens the create dialog in place", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		await page.goto("/organizations/acme/dashboard");
+		await page.locator('[data-sidebar="header"]').getByRole("button").click();
+		await page.getByRole("menuitem", { name: /create organization/i }).click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await expect(dialog).toBeVisible();
+		// Regression: "+" was a link to /organizations with the form closed.
+		await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+		await expect(dialog.getByLabel(/organization name/i)).toBeFocused();
+		await dialog.getByRole("button", { name: /cancel/i }).click();
+		await expect(dialog).toBeHidden();
+	});
+
+	test("from the switcher's + lands in the new org, active and listed, without a reload", async ({
+		page,
+		request,
+		baseURL,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		const headers = { origin: new URL(baseURL ?? "").origin };
+		const slug = `switcher-org-${Date.now()}`;
+		const session = await request.get(
+			"/api/auth/get-session?disableCookieCache=true",
+		);
+		const before = (
+			(await session.json()) as {
+				session?: { activeOrganizationId?: string | null };
+			}
+		).session?.activeOrganizationId;
+		let createdId: string | null = null;
+		page.on("response", async (res) => {
+			if (res.url().includes("/api/rpc/organizations/create") && res.ok()) {
+				const body = (await res.json()) as { json?: { id?: string } };
+				createdId = body.json?.id ?? null;
+			}
+		});
+		try {
+			await page.goto("/organizations/acme/dashboard");
+			await page.locator('[data-sidebar="header"]').getByRole("button").click();
+			await page
+				.getByRole("menuitem", { name: /create organization/i })
+				.click();
+			const dialog = page.getByTestId("create-organization-dialog");
+			await dialog.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await dialog.getByRole("button", { name: /create and open/i }).click();
+
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			// Owner review 1.06: the switcher kept the old org until a reload.
+			await expectActiveOrg(page, { name: slug, slug });
+		} finally {
+			if (createdId) {
+				await request.delete(`/api/organizations/${createdId}`, { headers });
+			}
+			// The admin session is shared by later tests: give Acme back.
+			await request.post(
+				"/api/auth/organization/set-active?disableCookieCache=true",
+				{ data: { organizationId: before ?? null }, headers },
+			);
+		}
+	});
+
+	test("the dialog takes a custom URL slug", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			const stamp = Date.now();
+			await page.goto("/organizations");
+			await page
+				.getByRole("button", { name: /create organization/i })
+				.first()
+				.click();
+			const dialog = page.getByTestId("create-organization-dialog");
+			await dialog.getByLabel(/organization name/i).fill(`Slug Org ${stamp}`);
+			await expect(dialog.getByLabel(/^url$/i)).toHaveValue(
+				`slug-org-${stamp}`,
+			);
+			await dialog.getByLabel(/^url$/i).fill(`custom-${stamp}`);
+			await dialog.getByRole("button", { name: /create and open/i }).click();
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/custom-${stamp}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+		} finally {
+			await user.cleanup();
+		}
+	});
+
+	// Regression (owner review 2026-12-05): a picked logo showed no preview
+	// and was lost after create. The logo must show in the dialog preview,
+	// the switcher and settings.
+	for (const [label, type] of [
+		["PNG", "image/png"],
+		["JPEG", "image/jpeg"],
+	] as const) {
+		test(`a ${label} logo shows in the preview, the switcher, the org home and settings`, async ({
+			browser,
+			baseURL,
+			request,
+			isMobile,
+		}) => {
+			test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+			const user = await createFreshUser({
+				browser,
+				baseURL: baseURL ?? "",
+				admin: request,
+			});
+			try {
+				const { page } = user;
+				await finishOnboardingWithoutOrg(page);
+				const storage = await fakeLogoStorage(page, baseURL ?? "");
+				const slug = `logo-${label.toLowerCase()}-${Date.now()}`;
+
+				await page.goto("/organizations");
+				const image = await makeImage(page, type);
+				await page
+					.getByRole("button", { name: /create organization/i })
+					.first()
+					.click();
+				const dialog = page.getByTestId("create-organization-dialog");
+				await dialog.getByLabel(/organization name/i).fill(slug);
+				await dialog.locator('input[type="file"]').setInputFiles({
+					name: `logo.${label.toLowerCase()}`,
+					mimeType: type,
+					buffer: image,
+				});
+				await expectImageLoaded(dialog.getByTestId("org-logo-preview"));
+				await expect(dialog.getByTestId("org-logo-error")).toHaveCount(0);
+				await dialog.getByRole("button", { name: /create and open/i }).click();
+
+				await expect(page).toHaveURL(
+					new RegExp(`/organizations/${slug}/dashboard$`),
+					{ timeout: 15_000 },
+				);
+				expect(storage.presigns.map((p) => p.contentType)).toEqual([type]);
+				await expectImageLoaded(
+					page
+						.getByTestId("org-home")
+						.locator('img[src*="/image-proxy/organization-logos/"]'),
+				);
+				await expectImageLoaded(
+					page
+						.locator('[data-sidebar="header"]')
+						.locator('img[src*="/image-proxy/organization-logos/"]'),
+				);
+
+				await page.goto(`/organizations/${slug}/settings/general`);
+				await expectImageLoaded(page.getByTestId("org-settings-logo"));
+			} finally {
+				await user.cleanup();
+			}
+		});
+	}
+
+	test("a logo file the browser cannot read is refused with a message", async ({
+		page,
+	}) => {
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		// An online-only OneDrive/iCloud file: picked fine, its bytes never come.
+		await dialog.locator('input[type="file"]').evaluate((input) => {
+			const file = new File(
+				[new Uint8Array([0x89, 0x50, 0x4e, 0x47])],
+				"og.png",
+				{
+					type: "image/png",
+				},
+			);
+			file.arrayBuffer = () =>
+				Promise.reject(new DOMException("unreadable", "NotReadableError"));
+			const transfer = new DataTransfer();
+			transfer.items.add(file);
+			(input as HTMLInputElement).files = transfer.files;
+			input.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		await expect(dialog.getByTestId("org-logo-error")).toContainText(
+			/could not be read/i,
+		);
+		await expect(dialog.getByTestId("org-logo-preview")).toHaveCount(0);
+		await expect(dialog.getByRole("button", { name: /^remove$/i })).toHaveCount(
+			0,
+		);
+
+		await dialog.locator('input[type="file"]').setInputFiles({
+			name: "logo.svg",
+			mimeType: "image/svg+xml",
+			buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+		});
+		await expect(dialog.getByTestId("org-logo-error")).toContainText(
+			/not supported/i,
+		);
+	});
+
+	test("a taken slug is refused in the dialog without creating anything", async ({
+		page,
+	}) => {
+		let createCalls = 0;
+		page.on("request", (req) => {
+			if (req.url().includes("/api/rpc/organizations/create")) createCalls++;
+		});
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await dialog.getByLabel(/organization name/i).fill("Acme");
+		await expect(dialog.getByLabel(/^url$/i)).toHaveValue("acme");
+		await dialog.getByRole("button", { name: /create and open/i }).click();
+		await expect(dialog.getByRole("alert")).toContainText(/already taken/i);
+		expect(createCalls).toBe(0);
+	});
+
+	test("at the organization cap the dialog says so before any submit", async ({
+		page,
+	}) => {
+		await page.route("**/api/rpc/organizations/quota", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: { owned: 5, limit: 5, canCreate: false },
+				}),
+			}),
+		);
+		let createCalls = 0;
+		page.on("request", (req) => {
+			if (req.url().includes("/api/rpc/organizations/create")) createCalls++;
+		});
+		// The page rendered below the cap (another tab created the last
+		// allowed org since): the dialog re-reads the quota and shows the
+		// cap instead of a form.
+		await page.goto("/organizations");
+		await page
+			.getByRole("button", { name: /create organization/i })
+			.first()
+			.click();
+		const dialog = page.getByTestId("create-organization-dialog");
+		await expect(dialog.getByTestId("org-create-limit")).toBeVisible();
+		await expect(
+			dialog.getByRole("button", { name: /create and open/i }),
+		).toBeHidden();
+		await expect(dialog.getByLabel(/organization name/i)).toBeHidden();
+		expect(createCalls).toBe(0);
+	});
+
+	test("below the cap the dialog shows how many organizations the user will own", async ({
+		page,
+	}) => {
+		await page.route("**/api/rpc/organizations/quota", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: { owned: 1, limit: 5, canCreate: true },
+				}),
+			}),
+		);
+		await page.goto("/organizations/acme/dashboard");
+		await page.locator('[data-sidebar="header"]').getByRole("button").click();
+		await page.getByRole("menuitem", { name: /create organization/i }).click();
+		await expect(page.getByTestId("org-create-quota")).toContainText(/2 of 5/);
+	});
+});
+
+test.describe("switcher context", () => {
+	test("an org route shows the org, your role and its plan; personal shows Personal", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		await page.goto("/organizations/acme/dashboard");
+		const trigger = page.getByTestId("org-switcher-trigger");
+		await expect(trigger).toHaveAttribute("data-context", "organization");
+		await expect(trigger).toContainText(/acme/i);
+		await expect(trigger).toContainText(/you · (owner|admin|member)/i);
+		await expect(page.getByTestId("org-switcher-plan")).toBeVisible();
+
+		await page.goto("/dashboard");
+		await expect(trigger).toHaveAttribute("data-context", "personal");
+		await expect(trigger).toContainText(/personal account/i);
+	});
+
+	test("the mobile top bar names the context without opening the sheet", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto("/organizations/acme/dashboard");
+		const context = page.getByTestId("mobile-context");
+		await expect(context).toHaveAttribute("data-context", "organization");
+		await expect(context).toContainText(/acme/i);
+		await page.goto("/dashboard");
+		await expect(context).toHaveAttribute("data-context", "personal");
+	});
+
+	test("without organizations the switcher offers to create the first one", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(
+			authConfig.organizations.allowUserToCreateOrganization !== "all",
+			"Only users who may create get the create call to action",
+		);
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await finishOnboardingWithoutOrg(page);
+			// Regression: a bare "Organizations" link with no explanation.
+			const cta = page.getByTestId("org-switcher-create-first");
+			await expect(cta).toContainText(/create your first organization/i);
+			await cta.click();
+			await expect(
+				page.getByTestId("create-organization-dialog"),
+			).toBeVisible();
+			await expect(page).toHaveURL(/\/dashboard$/);
+		} finally {
+			await user.cleanup();
 		}
 	});
 });

@@ -1,7 +1,7 @@
 "use client";
 
+import { useOrgRole } from "@app/organizations/use-org-role";
 import { authClient } from "@fuutu/auth/client";
-import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
 import type { PlanId } from "@fuutu/payments/config";
 import {
@@ -19,56 +19,59 @@ import {
 	useSidebar,
 } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ChevronsUpDown, Plus, User } from "lucide-react";
-import Image from "next/image";
+import { Check, ChevronsUpDown, Plus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { canCreateOrganization } from "@/modules/app/organizations/can-create-organization";
+import { CreateOrganizationDialog } from "@/modules/app/organizations/create-organization-dialog";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { orpc } from "@/utils/orpc";
-import {
-	orgSlugOf,
-	type ShellOrganization,
-	useShellPathname,
-	useShellPreview,
-} from "./shell-preview";
+import { OrgMark } from "./org-mark";
+import type { ShellOrganization } from "./shell-preview";
+import { useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 type Org = ShellOrganization;
 
+/** Member roles the kit names; anything else is shown as stored. */
+const ROLE_KEYS: Record<string, string> = {
+	owner: "organizations.settings.roleOwner",
+	admin: "organizations.settings.roleAdmin",
+	member: "organizations.settings.roleMember",
+};
+
+/**
+ * The sidebar's "where am I?" anchor. The trigger shows the context the
+ * URL is in — an org (mark, name, your role, plan badge) or Personal —
+ * and the menu switches between them. Without organizations it is an
+ * explicit call to action: create the first one (dialog) or, when the
+ * user may not create, join one via `/organizations` (invitations).
+ */
 export function OrgSwitcher() {
 	const t = useTranslations();
 	const { isMobile } = useSidebar();
 	const router = useRouter();
-	const pathname = useShellPathname();
 	const preview = useShellPreview();
 	const inert = useIsPreview();
-	const { data: liveOrganizations, isPending: liveOrgsLoading } =
-		authClient.useListOrganizations();
+	const { organizations: orgs, loading, routeSlug, active } = useShellContext();
 	const { data: liveSession } = authClient.useSession();
-	const organizations = preview ? preview.organizations : liveOrganizations;
-	const orgsLoading = preview ? false : liveOrgsLoading;
 	const sessionUser = preview ? preview.user : liveSession?.user;
+	const liveRole = useOrgRole(preview ? null : routeSlug);
+	const role = preview ? preview.orgRole : liveRole;
+	const inOrgRoute = routeSlug !== null;
 
 	// Org creation gate — mirrors the server-side Better Auth predicate so
 	// non-eligible users never see a create CTA (they can still reach
 	// /organizations to accept pending invitations).
-	const creation = authConfig.organizations.allowUserToCreateOrganization;
-	const canCreateOrg =
-		creation === "all" ||
-		(creation === "admin" &&
-			(sessionUser as { role?: string } | undefined)?.role === "admin");
+	const canCreateOrg = canCreateOrganization(
+		sessionUser as { role?: string | null } | undefined,
+	);
+	const [creating, setCreating] = useState(false);
 
 	// Forced mode: no personal scope — users always operate inside an org.
 	const forcedOrgs = config.features.organizationsMode === "forced";
-
-	// Better Auth client returns untyped organization data — cast to our typed Org
-	const orgs = (organizations ?? []) as Org[];
-
-	// The org shown is the one in the URL, not the session's active org —
-	// deep links and a stale active-org cookie must not show another org.
-	const routeSlug = orgSlugOf(pathname);
-	const inOrgRoute = routeSlug !== null;
-	const active = orgs.find((org) => org.slug === routeSlug) ?? null;
 
 	// Plans come from the same entitlement resolution the billing gates use
 	// (one request for all orgs) — Better Auth's org metadata holds no plan.
@@ -83,7 +86,7 @@ export function OrgSwitcher() {
 	const { data: quota } = useQuery(
 		orpc.organizations.quota.queryOptions({
 			input: {},
-			enabled: canCreateOrg && orgs.length > 0,
+			enabled: !preview && canCreateOrg && orgs.length > 0,
 		}),
 	);
 	const orgLimitReached = quota?.canCreate === false;
@@ -103,7 +106,17 @@ export function OrgSwitcher() {
 		return t(`payments.plans.${planId}.name`);
 	}
 
-	if (orgsLoading) {
+	function roleLabel(value: string | undefined): string | null {
+		if (!value) return null;
+		const key = ROLE_KEYS[value];
+		return key ? t(key) : value;
+	}
+
+	function openCreate() {
+		if (!inert) setCreating(true);
+	}
+
+	if (loading) {
 		return (
 			<SidebarMenu>
 				<SidebarMenuItem>
@@ -114,42 +127,55 @@ export function OrgSwitcher() {
 	}
 
 	if (orgs.length === 0) {
-		return (
-			<SidebarMenu>
-				<SidebarMenuItem>
-					<SidebarMenuButton size="lg" asChild>
-						<Link href="/organizations">
-							<div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-								<Building2 className="size-4" />
-							</div>
-							<div className="grid flex-1 text-left text-sm leading-tight">
-								<span className="truncate font-semibold">
-									{t("navigation.organizations")}
-								</span>
-							</div>
-						</Link>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
-			</SidebarMenu>
+		const content = (
+			<>
+				<div className="flex aspect-square size-8 items-center justify-center rounded-lg border border-sidebar-border border-dashed">
+					{canCreateOrg ? (
+						<Plus className="size-4" />
+					) : (
+						<UserPlus className="size-4" />
+					)}
+				</div>
+				<div className="grid flex-1 text-left text-sm leading-tight">
+					<span className="truncate font-semibold">
+						{t(
+							canCreateOrg
+								? "navigation.createFirstOrganization"
+								: "navigation.joinOrganization",
+						)}
+					</span>
+					<span className="truncate text-muted-foreground text-xs">
+						{t(
+							canCreateOrg
+								? "navigation.createFirstOrganizationHint"
+								: "navigation.joinOrganizationHint",
+						)}
+					</span>
+				</div>
+			</>
 		);
-	}
-
-	if (orgs.length === 0 && canCreateOrg) {
 		return (
 			<SidebarMenu>
 				<SidebarMenuItem>
-					<SidebarMenuButton size="lg" asChild>
-						<Link href="/organizations">
-							<div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-								<Plus className="size-4" />
-							</div>
-							<div className="grid flex-1 text-left text-sm leading-tight">
-								<span className="truncate font-semibold">
-									{t("navigation.createOrganization")}
-								</span>
-							</div>
-						</Link>
-					</SidebarMenuButton>
+					{canCreateOrg ? (
+						<SidebarMenuButton
+							size="lg"
+							onClick={openCreate}
+							data-testid="org-switcher-create-first"
+						>
+							{content}
+						</SidebarMenuButton>
+					) : (
+						<SidebarMenuButton size="lg" asChild>
+							<Link href="/organizations" data-testid="org-switcher-join">
+								{content}
+							</Link>
+						</SidebarMenuButton>
+					)}
+					<CreateOrganizationDialog
+						open={creating}
+						onOpenChange={setCreating}
+					/>
 				</SidebarMenuItem>
 			</SidebarMenu>
 		);
@@ -167,6 +193,8 @@ export function OrgSwitcher() {
 		router.push("/dashboard");
 	}
 
+	const activeRole = inOrgRoute ? roleLabel(role) : null;
+
 	return (
 		<SidebarMenu>
 			<SidebarMenuItem>
@@ -175,34 +203,37 @@ export function OrgSwitcher() {
 						<SidebarMenuButton
 							size="lg"
 							className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+							data-testid="org-switcher-trigger"
+							data-context={inOrgRoute ? "organization" : "personal"}
 						>
-							<div className="relative flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-								{inOrgRoute && active?.logo ? (
-									<Image
-										src={active.logo}
-										alt={active.name}
-										fill
-										unoptimized
-										className="size-full rounded-lg object-cover"
-									/>
-								) : inOrgRoute ? (
-									<Building2 className="size-4" />
-								) : (
-									<User className="size-4" />
-								)}
-							</div>
-							<div className="grid flex-1 text-left text-sm leading-tight">
+							{inOrgRoute ? (
+								<OrgMark name={active?.name ?? ""} logo={active?.logo} />
+							) : (
+								<OrgMark name="" personal />
+							)}
+							<div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
 								<span className="truncate font-semibold">
 									{inOrgRoute
 										? (active?.name ?? t("navigation.organizations"))
 										: t("navigation.personalAccount")}
 								</span>
-								<span className="truncate text-xs">
+								<span className="truncate text-muted-foreground text-xs">
 									{inOrgRoute
-										? getPlanLabel(active)
+										? activeRole
+											? t("navigation.yourRole", { role: activeRole })
+											: getPlanLabel(active)
 										: t("navigation.personalAccountSubtitle")}
 								</span>
 							</div>
+							{inOrgRoute && activeRole && (
+								<Badge
+									variant="secondary"
+									className="text-[10px]"
+									data-testid="org-switcher-plan"
+								>
+									{getPlanLabel(active)}
+								</Badge>
+							)}
 							<ChevronsUpDown className="ml-auto" />
 						</SidebarMenuButton>
 					</DropdownMenuTrigger>
@@ -221,12 +252,11 @@ export function OrgSwitcher() {
 									onClick={selectPersonal}
 									className="gap-2 p-2"
 								>
-									<div className="flex size-6 items-center justify-center rounded-sm border">
-										<User className="size-4 shrink-0" />
-									</div>
+									<OrgMark name="" personal size="xs" />
 									<span className="truncate">
 										{t("navigation.personalAccount")}
 									</span>
+									{!inOrgRoute && <Check className="ml-auto size-4" />}
 								</DropdownMenuItem>
 								<DropdownMenuSeparator />
 							</>
@@ -240,23 +270,12 @@ export function OrgSwitcher() {
 								onClick={() => selectOrg(org)}
 								className="gap-2 p-2"
 							>
-								<div className="relative flex size-6 items-center justify-center overflow-hidden rounded-sm border">
-									{org.logo ? (
-										<Image
-											src={org.logo}
-											alt={org.name}
-											fill
-											unoptimized
-											className="size-full object-cover"
-										/>
-									) : (
-										<Building2 className="size-4 shrink-0" />
-									)}
-								</div>
+								<OrgMark name={org.name} logo={org.logo} size="xs" />
 								<span className="truncate">{org.name}</span>
 								<Badge variant="secondary" className="ml-auto text-[10px]">
 									{getPlanLabel(org)}
 								</Badge>
+								{active?.id === org.id && <Check className="size-4" />}
 							</DropdownMenuItem>
 						))}
 						<DropdownMenuSeparator />
@@ -278,19 +297,18 @@ export function OrgSwitcher() {
 							</DropdownMenuItem>
 						)}
 						{canCreateOrg && !orgLimitReached && (
-							<DropdownMenuItem className="gap-2 p-2" asChild>
-								<Link href="/organizations">
-									<div className="flex size-6 items-center justify-center rounded-md border bg-background">
-										<Plus className="size-4" />
-									</div>
-									<div className="font-medium text-muted-foreground">
-										{t("navigation.createOrganization")}
-									</div>
-								</Link>
+							<DropdownMenuItem className="gap-2 p-2" onSelect={openCreate}>
+								<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+									<Plus className="size-4" />
+								</div>
+								<div className="font-medium text-muted-foreground">
+									{t("navigation.createOrganization")}
+								</div>
 							</DropdownMenuItem>
 						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
+				<CreateOrganizationDialog open={creating} onOpenChange={setCreating} />
 			</SidebarMenuItem>
 		</SidebarMenu>
 	);

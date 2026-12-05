@@ -89,28 +89,42 @@ describe("host pages", () => {
 	};
 
 	// Replacing slots: the kit content is the fallback, rendered only when
-	// the app leaves the slot unset.
-	const REPLACING: Record<string, { slot: string; fallback: string }> = {
+	// the app leaves the slot unset. `/dashboard` builds its fallback
+	// (personal home, or the overview with organizations off) in `kitHome`,
+	// skipped — data loading included — when the slot is set.
+	const REPLACING: Record<
+		string,
+		{ slot: string; fallback: string; widgets: string[] }
+	> = {
 		"src/app/(app)/dashboard/page.tsx": {
 			slot: "dashboardMain",
-			fallback: "<DashboardOverview",
+			fallback: "kitHome",
+			widgets: ["<PersonalHome", "<DashboardOverview"],
 		},
 		"src/app/(app)/organizations/[slug]/dashboard/page.tsx": {
 			slot: "dashboardMain",
-			fallback: "<DashboardOverview",
+			fallback: "<OrgHome",
+			widgets: ["<OrgHome"],
 		},
 	};
 
-	for (const [page, { slot, fallback }] of Object.entries(REPLACING)) {
-		it(`${page} renders ${slot} in place of the kit widgets`, () => {
+	for (const [page, { slot, fallback, widgets }] of Object.entries(REPLACING)) {
+		it(`${page} renders ${slot} in place of the kit home`, () => {
 			const source = readFileSync(join(SAAS, page), "utf8");
-			// The kit widgets are the fallback argument of the slot's renderSlot.
+			// The kit home is the fallback argument of the slot's renderSlot.
 			expect(source).toMatch(
 				new RegExp(
 					`renderSlot\\(\\s*appSlots\\.${slot},[^)]*\\},\\s*${fallback}`,
 				),
 			);
-			expect(source.match(/<DashboardOverview/g)).toHaveLength(1);
+			for (const widget of widgets) {
+				expect(source.split(widget)).toHaveLength(2);
+			}
+			if (fallback === "kitHome") {
+				expect(source).toMatch(
+					new RegExp(`kitHome\\s*=\\s*appSlots\\.${slot}\\s*\\?\\s*null`),
+				);
+			}
 		});
 	}
 

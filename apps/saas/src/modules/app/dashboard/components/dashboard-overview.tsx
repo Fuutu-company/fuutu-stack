@@ -18,7 +18,6 @@ import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
 import { HappeningNow } from "./happening-now";
-import { MakeItYours } from "./make-it-yours";
 import { PlanUsage } from "./plan-usage";
 
 const ac = new OrgAccessControl(ORG_POLICY);
@@ -68,7 +67,7 @@ export function DashboardOverview({
 		: null;
 
 	return (
-		<div className="space-y-6">
+		<div className="space-y-6" data-testid="dashboard-overview">
 			<PageHeader
 				title={
 					firstName ? t("greeting", { name: firstName }) : t("greetingNoName")
@@ -114,7 +113,6 @@ export function DashboardOverview({
 					<ActivityChart days={data.activity.days} />
 					<HappeningNow feed={data.feed} />
 					<PlanUsage data={data} />
-					<MakeItYours />
 				</div>
 			) : (
 				<DashboardSkeleton />
@@ -123,7 +121,7 @@ export function DashboardOverview({
 	);
 }
 
-function DashboardLoadError({
+export function DashboardLoadError({
 	retrying,
 	onRetry,
 }: {
@@ -159,7 +157,7 @@ function DashboardLoadError({
 	);
 }
 
-function DashboardSkeleton() {
+export function DashboardSkeleton() {
 	return (
 		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">
 			<div className="grid gap-4 md:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
@@ -169,8 +167,7 @@ function DashboardSkeleton() {
 			</div>
 			<Skeleton className="h-96 rounded-2xl lg:col-span-8" />
 			<Skeleton className="h-96 rounded-2xl lg:col-span-4" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
+			<Skeleton className="h-64 rounded-2xl lg:col-span-12" />
 		</div>
 	);
 }

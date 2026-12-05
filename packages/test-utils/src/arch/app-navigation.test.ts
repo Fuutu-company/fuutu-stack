@@ -104,6 +104,22 @@ describe("main nav (Platform group)", () => {
 		]);
 	});
 
+	// Switching personal ↔ org must not move shared items: kit items shown in
+	// both contexts come first, context-only kit items (CRM) after them.
+	it("keeps every shared kit item at the same index in both contexts", () => {
+		const personal = keys(nav.getMainItems(null));
+		const inOrg = keys(nav.getMainItems("acme"));
+		const shared = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
+			.filter(([, scope]) => scope === "both")
+			.map(([key]) => key);
+		for (const key of shared) {
+			expect(inOrg.indexOf(key), key).toBe(personal.indexOf(key));
+		}
+		expect(inOrg.slice(0, shared.length)).toEqual(
+			personal.slice(0, shared.length),
+		);
+	});
+
 	it("drops the demo modules whose flag is off; an anchor on them appends", () => {
 		flags.aiChat = false;
 		flags.crm = false;
@@ -143,6 +159,7 @@ describe("main nav (Platform group)", () => {
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
+			"/notifications",
 			"/organizations/acme/crm",
 			"/releases",
 			"/organizations/acme/reports",

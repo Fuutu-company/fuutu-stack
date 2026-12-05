@@ -96,11 +96,26 @@
 				"uploading": "Lade hoch…",
 				"remove": "Logo entfernen",
 				"removing": "Entferne…",
-				"hint": "PNG, JPG oder WebP. Max 5 MB.",
+				"hint": "PNG, JPG, WebP, GIF oder AVIF. Max. 5 MB.",
 				"saved": "Logo aktualisiert.",
 				"failed": "Logo konnte nicht aktualisiert werden.",
-				"tooLarge": "Datei ist zu groß. Maximum 5 MB."
+				"tooLarge": "Datei ist zu groß. Maximum 5 MB.",
+				"unreadable": "Diese Datei konnte nicht gelesen werden. Liegt sie in einem Cloud-Ordner (OneDrive, iCloud), lade sie zuerst herunter und versuche es erneut.",
+				"unsupported": "Dieser Dateityp wird nicht unterstützt. Verwende PNG, JPG, WebP, GIF oder AVIF."
 			}
+		},
+		"create": {
+			"title": "Organisation erstellen",
+			"description": "Ein gemeinsamer Bereich für dein Team, mit eigenen Mitgliedern, eigenem Plan und eigenen Einstellungen.",
+			"slug": "URL",
+			"slugHint": "Kleinbuchstaben, Ziffern und Bindestriche — /organizations/{slug}",
+			"logo": "Logo (optional)",
+			"uploadLogo": "Logo hochladen",
+			"removeLogo": "Entfernen",
+			"logoHint": "PNG, JPG, WebP, GIF oder AVIF, bis 5 MB. Später unter Einstellungen änderbar.",
+			"logoFailed": "Die Organisation wurde erstellt, aber das Logo konnte nicht hochgeladen werden. Füge es unter Einstellungen > Allgemein hinzu.",
+			"quota": "Das wird Organisation {next} von {limit}, die dir gehören.",
+			"submit": "Erstellen und öffnen"
 		}
 	}
 }

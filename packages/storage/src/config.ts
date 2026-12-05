@@ -10,6 +10,7 @@
  * `prod_avatars`, etc. — all controlled via env vars, no code changes.
  */
 import { env } from "@fuutu/env/saas";
+import { IMAGE_UPLOAD_TYPES } from "./image";
 
 export type StorageProviderId = "s3" | "supabase" | "noop";
 
@@ -63,7 +64,8 @@ export const storageConfig: StorageConfig = {
 	},
 	allowedContentTypes: {
 		avatars: ["image/png", "image/jpeg", "image/webp"],
-		organizationLogos: ["image/png", "image/jpeg", "image/webp"],
+		// PNG, JPEG, WebP, GIF, AVIF — no SVG (see ./image.ts).
+		organizationLogos: IMAGE_UPLOAD_TYPES,
 	},
 	readAccess: {
 		// Profile pictures render next to names for other users (member

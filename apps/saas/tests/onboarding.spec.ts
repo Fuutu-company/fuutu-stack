@@ -1,5 +1,11 @@
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
+import {
+	createFreshUser,
+	expectActiveOrg,
+	expectNoReload,
+	markDocument,
+} from "./fresh-user";
 
 const SEEDED_ADMIN_NAME = "Admin User";
 /** The seeded admin belongs to Acme — what that means for the org step depends on the mode. */
@@ -191,5 +197,141 @@ test.describe("onboarding flow", () => {
 		await expect(
 			page.getByText(/could not save onboarding step/i),
 		).toBeHidden();
+	});
+});
+
+test.describe("onboarding — creating the first organization", () => {
+	test("finishing lands in the created organization and the switcher shows it", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(ORGS_MODE === "off", "Organizations are off");
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			const slug = `onboarding-org-${Date.now()}`;
+			await page.goto("/onboarding");
+			await page.getByRole("button", { name: /continue/i }).click();
+			await page.getByLabel(/organization name/i).fill(slug);
+			await markDocument(page);
+			await page.getByRole("button", { name: /create organization/i }).click();
+			const goToDashboard = page.getByRole("button", {
+				name: /go to dashboard/i,
+			});
+			await expect(goToDashboard).toBeVisible({ timeout: 10_000 });
+			// Onboarding has no sidebar (focused route); the switcher is
+			// checked once the shell is back, below.
+			await expect(page.locator('[data-sidebar="sidebar"]')).toHaveCount(0);
+
+			await goToDashboard.click();
+			// Regression: finishing went to the personal /dashboard although
+			// the new org was already the session's active org.
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			// Regression: the switcher kept the zero-org link after creating.
+			await expect(
+				page.locator('[data-sidebar="header"]').getByRole("link", {
+					name: /^organizations$/i,
+				}),
+			).toBeHidden();
+			await expectActiveOrg(page, { name: slug, slug });
+		} finally {
+			await user.cleanup();
+		}
+	});
+});
+
+test.describe("onboarding — a focused flow without the sidebar", () => {
+	test("onboarding hides the sidebar and offers sign-out; the dashboard brings the shell back", async ({
+		page,
+		isMobile,
+	}) => {
+		await page.goto("/onboarding");
+		await expect(page.getByLabel(/full name/i)).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(page.locator('[data-sidebar="sidebar"]')).toHaveCount(0);
+		await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: /toggle navigation/i }),
+		).toHaveCount(0);
+		await expect(
+			page.getByTestId("focused-sign-out").locator("visible=true"),
+		).toHaveCount(1);
+
+		await page.goto("/dashboard");
+		await expect(page.getByTestId("focused-sign-out")).toHaveCount(0);
+		if (isMobile) {
+			await expect(
+				page.getByRole("button", { name: /toggle navigation/i }),
+			).toBeVisible();
+		} else {
+			await expect(page.locator('[data-sidebar="sidebar"]')).toBeVisible();
+		}
+	});
+
+	test("finishing onboarding brings the sidebar back without a reload", async ({
+		browser,
+		baseURL,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The sidebar is a sheet on mobile");
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await page.goto("/onboarding");
+			await expect(page.locator('[data-sidebar="sidebar"]')).toHaveCount(0);
+			await markDocument(page);
+			await page.getByRole("button", { name: /continue/i }).click();
+			if (ORGS_MODE !== "off") {
+				await page.getByRole("button", { name: /skip for now/i }).click();
+			}
+			await page.getByRole("button", { name: /go to dashboard/i }).click();
+			await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+			await expect(page.locator('[data-sidebar="sidebar"]')).toBeVisible();
+			await expect(page.getByTestId("focused-sign-out")).toHaveCount(0);
+			await expectNoReload(page);
+		} finally {
+			await user.cleanup();
+		}
+	});
+
+	test("sign-out on onboarding ends the session", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const { page } = user;
+			await page.goto("/onboarding");
+			await page
+				.getByTestId("focused-sign-out")
+				.locator("visible=true")
+				.click();
+			await expect(page).toHaveURL(/\/auth\/sign-in/, { timeout: 15_000 });
+			await page.goto("/onboarding");
+			await expect(page).toHaveURL(/\/auth\/sign-in/);
+		} finally {
+			await user.cleanup();
+		}
 	});
 });

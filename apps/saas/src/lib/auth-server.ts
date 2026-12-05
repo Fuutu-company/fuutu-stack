@@ -105,6 +105,22 @@ export async function redirectIfSignedIn(
 }
 
 /**
+ * Whether the signed-in user may see the admin area — a render hint for
+ * the sidebar's first paint (no layout shift while the client session
+ * loads). Never an access check: the admin layout runs `requireAdmin()`.
+ */
+export async function viewerSeesAdmin(): Promise<boolean> {
+	const session = await getSession();
+	return session
+		? userHasPermission(
+				ac,
+				session.user as UserWithRole,
+				PERMISSIONS.VIEW_ADMIN,
+			)
+		: false;
+}
+
+/**
  * Require admin role - redirect if not authenticated or not admin
  * Better Auth stores role on user record (set via admin plugin).
  * Role, ban and the session row are re-read from the database — a
