@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
 
 const MEMBER_EMAIL = "member@fuutu.local";
 
@@ -249,10 +250,15 @@ test.describe("admin user management", () => {
 			}
 		});
 		await page.goto("/onboarding");
-		await expect(
-			page.getByText(/can't change this user's name while impersonating/i),
-		).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByLabel(/full name/i)).toBeDisabled();
+		// Streaming SSR briefly keeps a hidden copy of the step in React's
+		// `<div hidden id="S:…">` — role locators and the visible filter skip it.
+		const reason = /can't change this user's name while impersonating/i;
+		await expect(page.getByText(reason).filter({ visible: true })).toBeVisible({
+			timeout: 10_000,
+		});
+		const fullName = page.getByRole("textbox", { name: /full name/i });
+		await expect(fullName).toBeDisabled();
+		await expect(fullName).toHaveAccessibleDescription(reason);
 		await expect(
 			page.getByRole("button", { name: /continue/i }),
 		).toBeDisabled();
@@ -287,8 +293,23 @@ test.describe("admin user management", () => {
 		await expect(page.getByText(reason).first()).toBeVisible({
 			timeout: 10_000,
 		});
+		// Acme's plan depends on the seed env (Pro only with
+		// PAYMENTS_PRO_PRICE_ID, else Free) — whichever it is, every plan CTA
+		// (upgrade or downgrade) and the portal are closed.
+		const planCtas = page.getByRole("button", {
+			name: new RegExp(
+				`^(${saasPlanCtaLabels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
+			),
+		});
+		await expect(planCtas.first()).toBeVisible();
+		for (const cta of await planCtas.all()) {
+			await expect(cta).toBeDisabled();
+		}
+		// The seeded subscription is active in every env — its portal too.
 		await expect(
-			page.getByRole("button", { name: /upgrade to pro/i }),
+			page.getByRole("button", {
+				name: orgSettingsCopy("billingManagePortal"),
+			}),
 		).toBeDisabled();
 
 		await page.goto("/settings/api-keys");

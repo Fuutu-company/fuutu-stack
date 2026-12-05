@@ -92,6 +92,11 @@ export function planCtaLabel(planId: string): string {
 	);
 }
 
+/** CTA labels of every plan card the SaaS billing page shows. */
+export const saasPlanCtaLabels: readonly string[] = PLAN_IDS.filter(
+	(planId) => (PLANS[planId] as Plan).showInSaas,
+).map(planCtaLabel);
+
 /** Scopes the create-key dialog pre-checks (`API_KEY_DEFAULT_SCOPES`). */
 export const defaultApiKeyScopes: readonly string[] = API_KEY_DEFAULT_SCOPES;
 
