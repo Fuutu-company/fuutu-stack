@@ -191,6 +191,7 @@
 			"loading": "Chats werden geladen…",
 			"empty": "Noch keine Chats",
 			"noResults": "Keine Chats passen zu deiner Suche",
+			"justNow": "gerade eben",
 			"groups": {
 				"today": "Heute",
 				"yesterday": "Gestern",

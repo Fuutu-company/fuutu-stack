@@ -109,6 +109,17 @@ export function ChatSearchDialog({
 		() => groupConversations(conversations, now),
 		[conversations, now],
 	);
+	/**
+	 * A chat's last change, relative to `now`. The server's clock may run
+	 * ahead of the browser's (a reply just finished): a time in the future
+	 * is "just now", never "in 2 seconds".
+	 */
+	const relativeUpdated = (updatedAt: string | Date) => {
+		const updated = new Date(updatedAt);
+		return updated.getTime() >= now.getTime()
+			? t("justNow")
+			: format.relativeTime(updated, now);
+	};
 	/** Options in order: "New chat", then the conversations by group. */
 	const options = useMemo(
 		() => [null, ...groups.flatMap((g) => g.items)] as (Conversation | null)[],
@@ -339,10 +350,7 @@ export function ChatSearchDialog({
 												{conversation.title}
 											</span>
 											<span className="shrink-0 text-muted-foreground text-xs group-data-[active]/item:hidden max-sm:hidden">
-												{format.relativeTime(
-													new Date(conversation.updatedAt),
-													now,
-												)}
+												{relativeUpdated(conversation.updatedAt)}
 											</span>
 											<span
 												className={cn(

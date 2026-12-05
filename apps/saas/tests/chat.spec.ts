@@ -556,6 +556,27 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(composer(page)).toBeEnabled();
 	});
 
+	test("chat times in the search are never in the future (QA B15)", async ({
+		page,
+	}) => {
+		const unique = `Clock skew ${uid()}`;
+		await startChat(page, unique);
+		await replyDone(page);
+		// The browser clock runs behind the server's: the chat was "updated"
+		// minutes ahead from the page's point of view.
+		await page.clock.setFixedTime(new Date(Date.now() - 10 * 60_000));
+		await page.keyboard.press("ControlOrMeta+k");
+		const dialog = page.getByRole("dialog", { name: /search chats/i });
+		const search = dialog.getByRole("combobox", { name: /search chats/i });
+		await search.fill(unique);
+		const option = dialog.getByRole("option", { name: new RegExp(unique) });
+		await expect(option).toBeVisible({ timeout: 15_000 });
+		// Never "in 2 seconds": the title and the time share no space in the text.
+		await expect(option).not.toContainText(
+			/in (\d+|an?) (second|minute|hour)/i,
+		);
+	});
+
 	test("switching the model sends it and the reply follows it", async ({
 		page,
 	}) => {
