@@ -27,6 +27,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@fuutu/ui";
+import { dayInputFromToday, isDayBefore } from "@fuutu/utils/day-input";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useState } from "react";
@@ -131,10 +132,15 @@ export function ApiKeyCreateDialog({
 	const scopes = offeredScopes.filter((scope) =>
 		selectedScopes.includes(scope),
 	);
+	// The earliest expiry is tomorrow; a typed earlier day gets a message
+	// (the API refuses a past expiry too).
+	const minExpiry = dayInputFromToday(1);
+	const expiryTooEarly = isDayBefore(expiresAt, minExpiry);
 	// New keys need >= 1 scope. The API itself still accepts an empty list so
 	// existing unscoped keys keep working as full oRPC/REST credentials.
 	const canSubmit =
 		name.trim().length > 0 &&
+		!expiryTooEarly &&
 		(!isOrgKey || (Boolean(targetOrgId) && scopes.length > 0));
 
 	function scopeLabel(value: string): string {
@@ -159,7 +165,9 @@ export function ApiKeyCreateDialog({
 				name,
 				...(isOrgKey && targetOrgId ? { organizationId: targetOrgId } : {}),
 				...(isOrgKey ? { scopes } : {}),
-				...(expiresAt ? { expiresAt: new Date(expiresAt) } : {}),
+				// The start of the picked day in the viewer's time zone — never
+				// UTC midnight, which can already be past in the evening.
+				...(expiresAt ? { expiresAt: new Date(`${expiresAt}T00:00:00`) } : {}),
 			});
 			setOpen(false);
 			onCreated(result, isOrgKey ? scopes : []);
@@ -291,10 +299,20 @@ export function ApiKeyCreateDialog({
 						<Input
 							id="api-key-expiry"
 							type="date"
+							min={minExpiry}
 							value={expiresAt}
 							onChange={(e) => setExpiresAt(e.target.value)}
 							placeholder={t("createDialog.expiryPlaceholder")}
+							aria-invalid={expiryTooEarly || undefined}
+							aria-describedby={
+								expiryTooEarly ? "api-key-expiry-error" : undefined
+							}
 						/>
+						{expiryTooEarly && (
+							<p id="api-key-expiry-error" className="text-destructive text-sm">
+								{t("createDialog.expiryInPast")}
+							</p>
+						)}
 					</Field>
 					{error && <p className="text-destructive text-sm">{error}</p>}
 					<DialogFooter>

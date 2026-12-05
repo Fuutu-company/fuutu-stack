@@ -225,6 +225,7 @@
 			"from": "From",
 			"to": "To",
 			"clear": "Clear filters",
+			"dateRangeInvalid": "The From date is after the To date — no entry can match.",
 			"older": "Older",
 			"newer": "Newer",
 			"newest": "Newest",

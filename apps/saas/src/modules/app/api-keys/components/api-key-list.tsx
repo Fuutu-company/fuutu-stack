@@ -247,7 +247,8 @@ export function ApiKeyList({
 												<ApiKeyStatusBadge status={status} />
 											</td>
 											<td className="px-4 py-3 text-right">
-												{status === "active" && key.canRevoke && (
+												{/* Expired keys too: revoking clears them from the list. */}
+												{status !== "revoked" && key.canRevoke && (
 													<ApiKeyRevokeDialog
 														apiKeyId={key.id}
 														onRevoked={refetch}

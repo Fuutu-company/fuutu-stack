@@ -19,6 +19,14 @@ function buildPrefix(key: string): string {
 	return `${visible}...`;
 }
 
+/**
+ * Keys that have not expired — with `revokedAt: null`, the keys that still
+ * work. Plan limits count only these, so an expired key never blocks a new one.
+ */
+const unexpired = () => ({
+	OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+});
+
 export type CreatedApiKey = {
 	id: string;
 	/** Plaintext key — only returned once at creation time. */
@@ -53,9 +61,9 @@ export const createApiKey = async (
  * Create an API key while enforcing a plan limit atomically — the count
  * check and the insert run inside one Serializable transaction so two
  * concurrent requests cannot both pass the check (TOCTOU). The limit
- * counts org keys for org-scoped creates and user keys otherwise,
- * matching the `limit` pre-check in the authorize middleware.
- * Returns `null` when the limit is already reached.
+ * counts org keys for org-scoped creates and user keys otherwise — live
+ * ones only (not revoked, not expired) — matching the `limit` pre-check in
+ * the authorize middleware. Returns `null` when the limit is already reached.
  */
 export const createApiKeyWithinLimit = (params: {
 	userId: string;
@@ -73,6 +81,7 @@ export const createApiKeyWithinLimit = (params: {
 					where: {
 						...(organizationId ? { organizationId } : { userId }),
 						revokedAt: null,
+						...unexpired(),
 					},
 				});
 				if (max !== null && count >= max) return null;
@@ -128,7 +137,12 @@ export const listApiKeys = (
 
 export const countApiKeys = (
 	userId: string,
-	opts: { personalOnly?: boolean; scope?: string } = {},
+	opts: {
+		personalOnly?: boolean;
+		scope?: string;
+		/** Leave out expired keys — what a plan limit counts. */
+		live?: boolean;
+	} = {},
 ) =>
 	db.apiKey.count({
 		where: {
@@ -136,6 +150,7 @@ export const countApiKeys = (
 			revokedAt: null,
 			...(opts.personalOnly ? { organizationId: null } : {}),
 			...scopeFilter(opts.scope),
+			...(opts.live ? unexpired() : {}),
 		},
 	});
 
@@ -155,10 +170,19 @@ export const listOrgApiKeys = (
 
 export const countOrgApiKeys = (
 	organizationId: string,
-	opts: { scope?: string } = {},
+	opts: {
+		scope?: string;
+		/** Leave out expired keys — what a plan limit counts. */
+		live?: boolean;
+	} = {},
 ) =>
 	db.apiKey.count({
-		where: { organizationId, revokedAt: null, ...scopeFilter(opts.scope) },
+		where: {
+			organizationId,
+			revokedAt: null,
+			...scopeFilter(opts.scope),
+			...(opts.live ? unexpired() : {}),
+		},
 	});
 
 /** `lastUsedAt` is written at most this often per key — not on every request. */

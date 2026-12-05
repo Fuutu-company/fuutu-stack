@@ -105,6 +105,29 @@ export function apiKeyScopeLabel(scope: string): string {
 	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.scopes.${scope}`);
 }
 
+/** One English message, e.g. `enCopy("saas/audit.json", "audit.view.from")`. */
+export function enCopy(file: string, path: string): string {
+	return messageAt(enMessages(file), path);
+}
+
+/**
+ * An English message as a pattern for its rendered text: rich-text tags
+ * dropped, every `{param}` matching any text — e.g. an audit sentence
+ * whose actor name a spec cannot know.
+ */
+export function messagePattern(file: string, path: string): RegExp {
+	const text = messageAt(enMessages(file), path).replace(/<\/?\w+>/g, "");
+	const parts = text
+		.split(/\{\w+\}/)
+		.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+	return new RegExp(parts.join(".+"));
+}
+
+/** English copy under `apiKeys.*`. */
+export function apiKeysCopy(key: string): string {
+	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.${key}`);
+}
+
 /** English copy under `organizations.settings.*`, formatted with `values`. */
 export function orgSettingsCopy(
 	key: string,

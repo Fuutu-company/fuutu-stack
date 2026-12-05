@@ -28,6 +28,7 @@
 			"namePlaceholder": "Produktionsserver",
 			"expiryLabel": "Ablaufdatum (optional)",
 			"expiryPlaceholder": "Datum wählen",
+			"expiryInPast": "Wähle ein Datum nach heute.",
 			"typeLabel": "Schlüsseltyp",
 			"types": {
 				"personal": "Persönlich",

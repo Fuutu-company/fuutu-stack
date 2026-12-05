@@ -12,7 +12,9 @@ import { toast } from "sonner";
 import { AuditEntry } from "@/modules/app/audit-log/components/audit-entry";
 import { AuditActor } from "@/modules/app/audit-log/components/audit-event";
 import {
+	AuditDateRangeError,
 	AuditSelectFilter,
+	isDateRangeInvalid,
 	parseDay,
 	useCategoryOptions,
 	useOutcomeOptions,
@@ -65,6 +67,7 @@ function FilterField({
 	type = "text",
 	debounce = true,
 	onCommit,
+	errorId,
 }: {
 	label: string;
 	value: string;
@@ -72,6 +75,8 @@ function FilterField({
 	type?: "text" | "date";
 	debounce?: boolean;
 	onCommit: (value: string) => void;
+	/** The id of the message saying why the value is invalid; marks the field invalid. */
+	errorId?: string;
 }) {
 	const id = useId();
 	const [draft, setDraft] = useState(value);
@@ -88,6 +93,8 @@ function FilterField({
 				value={draft}
 				placeholder={placeholder}
 				autoComplete="off"
+				aria-invalid={errorId ? true : undefined}
+				aria-describedby={errorId}
 				onChange={(e) => {
 					setDraft(e.target.value);
 					if (!debounce) onCommit(e.target.value);
@@ -117,6 +124,8 @@ export function AuditLogsTable() {
 		FILTER_KEYS.map((key) => [key, params.get(key) ?? ""]),
 	) as Record<FilterKey, string>;
 	const hasFilters = FILTER_KEYS.some((key) => filters[key] !== "");
+	const rangeErrorId = useId();
+	const rangeInvalid = isDateRangeInvalid(filters.from, filters.to);
 
 	function update(patch: Record<string, string | undefined>) {
 		// New filters start from the newest entry again.
@@ -243,8 +252,10 @@ export function AuditLogsTable() {
 						debounce={false}
 						value={filters.to}
 						onCommit={setFilter("to")}
+						errorId={rangeInvalid ? rangeErrorId : undefined}
 					/>
 				</div>
+				{rangeInvalid ? <AuditDateRangeError id={rangeErrorId} /> : null}
 				{hasFilters ? (
 					<Button
 						variant="ghost"

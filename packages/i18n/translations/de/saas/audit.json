@@ -225,6 +225,7 @@
 			"from": "Von",
 			"to": "Bis",
 			"clear": "Filter zurücksetzen",
+			"dateRangeInvalid": "Das Von-Datum liegt nach dem Bis-Datum — kein Eintrag kann passen.",
 			"older": "Ältere",
 			"newer": "Neuere",
 			"newest": "Neueste",

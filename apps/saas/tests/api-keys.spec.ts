@@ -2,7 +2,11 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { DIALOG_VIEWPORTS, expectContentInsideDialog } from "./dialog-geometry";
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
-import { apiKeyScopeLabel, defaultApiKeyScopes } from "./kit-catalog";
+import {
+	apiKeyScopeLabel,
+	apiKeysCopy,
+	defaultApiKeyScopes,
+} from "./kit-catalog";
 
 type ApiKeyItem = {
 	id: string;
@@ -342,6 +346,66 @@ test.describe("API keys — org settings list", () => {
 			await expect(loadMore).toBeVisible();
 			await loadMore.click();
 			await expect(rows).toHaveCount(2);
+		} finally {
+			await deleteKeysNamed(request, name);
+		}
+	});
+
+	// Regression (QA B10): a past date created a key that was expired at once.
+	test("an expiry date in the past is refused with a message", async ({
+		page,
+	}) => {
+		let creates = 0;
+		page.on("request", (request) => {
+			if (request.url().includes("/apiKeys/create")) creates++;
+		});
+		await page.goto(ORG_KEYS_PATH);
+		await page.getByRole("button", { name: "Create API key" }).first().click();
+		const dialog = page.getByRole("dialog");
+		await dialog
+			.getByRole("textbox", { name: "Key name" })
+			.fill("e2e-past-expiry");
+		const expiry = dialog.getByLabel(apiKeysCopy("createDialog.expiryLabel"));
+		await expiry.fill("2020-01-01");
+
+		await expect(
+			dialog.getByText(apiKeysCopy("createDialog.expiryInPast")),
+		).toBeVisible();
+		await expect(expiry).toHaveAttribute("aria-invalid", "true");
+		const submit = dialog.getByRole("button", { name: "Create key" });
+		await expect(submit).toBeDisabled();
+		expect(creates).toBe(0);
+	});
+
+	// Regression (QA B10): expired keys had no action and could not be removed.
+	test("an expired key can be revoked", async ({ page, request }) => {
+		const org = await request.get("/api/organizations/acme");
+		const { id: organizationId } = (await org.json()) as { id: string };
+		const name = `e2e-expired-${Date.now()}`;
+		const created = await request.post("/api/api-keys", {
+			data: {
+				name,
+				organizationId,
+				scopes: ["api"],
+				expiresAt: new Date(Date.now() + 2_000).toISOString(),
+			},
+		});
+		expect(created.ok(), await created.text()).toBe(true);
+		try {
+			const row = page.getByRole("row", { name: new RegExp(name) });
+			await expect(async () => {
+				await page.goto(ORG_KEYS_PATH);
+				await expect(
+					row.getByText(apiKeysCopy("status.expired"), { exact: true }),
+				).toBeVisible({ timeout: 1_000 });
+			}).toPass({ timeout: 15_000 });
+
+			await row.getByRole("button", { name: apiKeysCopy("revoke") }).click();
+			await page
+				.getByRole("dialog")
+				.getByRole("button", { name: apiKeysCopy("revokeDialog.confirm") })
+				.click();
+			await expect(row).toBeHidden();
 		} finally {
 			await deleteKeysNamed(request, name);
 		}

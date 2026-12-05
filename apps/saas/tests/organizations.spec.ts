@@ -1,5 +1,6 @@
 import { authConfig } from "@fuutu/auth/config";
 import { config } from "@fuutu/config";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createFreshUser,
@@ -7,9 +8,25 @@ import {
 	finishOnboardingWithoutOrg,
 	markDocument,
 } from "./fresh-user";
-import { orgSettingsCopy } from "./kit-catalog";
+import { enCopy, orgSettingsCopy } from "./kit-catalog";
 import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
+
+/** Cancels the pending invitation for `email` on the members page, confirmed in its dialog. */
+async function cancelInvitation(page: Page, email: string): Promise<void> {
+	const row = page
+		.getByRole("main")
+		.getByRole("listitem")
+		.filter({ hasText: email });
+	await row
+		.getByRole("button", { name: orgSettingsCopy("cancelInvite") })
+		.click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: orgSettingsCopy("cancelInviteConfirm") })
+		.click();
+	await expect(row).toHaveCount(0, { timeout: 10_000 });
+}
 
 test.describe("organization flows", () => {
 	test("organizations page renders for authenticated user", async ({
@@ -76,6 +93,17 @@ test.describe("organization settings — invite & members", () => {
 		await expect(page.getByRole("button", { name: /^invite$/i })).toBeVisible();
 	});
 
+	// Regression (QA B27): the invite field had only a placeholder.
+	test("the invite email field has an accessible label", async ({ page }) => {
+		await page.goto("/organizations/acme/settings/members");
+		await expect(
+			page.getByRole("textbox", {
+				name: orgSettingsCopy("inviteEmailLabel"),
+				exact: true,
+			}),
+		).toBeVisible({ timeout: 10_000 });
+	});
+
 	test("invite form includes role selector", async ({ page }) => {
 		await page.goto("/organizations/acme/settings/members");
 
@@ -130,17 +158,71 @@ test.describe("organization settings — invite & members", () => {
 
 		// "Cancel invite" on THIS invitation's row — other pending invites
 		// (from earlier runs) may be listed above it.
-		const cancelButton = page
-			.getByRole("listitem")
-			.filter({ hasText: inviteEmail })
-			.getByRole("button", { name: /cancel invite/i });
-		await expect(cancelButton).toBeVisible({ timeout: 10_000 });
-		await cancelButton.click();
+		await cancelInvitation(page, inviteEmail);
 		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
 			{
 				timeout: 10_000,
 			},
 		);
+	});
+
+	// Regression (QA B04): one click cancelled an invitation, no question asked.
+	test("cancelling an invitation asks first; keeping it leaves it pending", async ({
+		page,
+	}) => {
+		const inviteEmail = `qa-cancel-${Date.now()}@fuutu.local`;
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+		await emailInput.fill(inviteEmail);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: inviteEmail });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+
+		await row
+			.getByRole("button", { name: orgSettingsCopy("cancelInvite") })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toContainText(inviteEmail);
+		await dialog
+			.getByRole("button", { name: orgSettingsCopy("keepInvite") })
+			.click();
+		await expect(dialog).toHaveCount(0);
+		await expect(row).toBeVisible();
+
+		await cancelInvitation(page, inviteEmail);
+	});
+
+	// Regression (QA B04): one click removed a member, no question asked.
+	test("removing a member asks first; cancelling the dialog keeps them", async ({
+		page,
+	}) => {
+		let removeRequests = 0;
+		page.on("request", (request) => {
+			if (request.url().includes("/members/remove")) removeRequests++;
+		});
+		await page.goto("/organizations/acme/settings/members");
+		const memberRow = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: "member@fuutu.local" });
+		await memberRow
+			.getByRole("button", { name: orgSettingsCopy("removeMember") })
+			.click();
+
+		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByRole("button", {
+				name: orgSettingsCopy("removeMemberConfirm"),
+			}),
+		).toBeVisible();
+		await dialog.getByRole("button", { name: /^cancel$/i }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(memberRow).toBeVisible();
+		expect(removeRequests).toBe(0);
 	});
 
 	// Regression: re-inviting a pending email made the API answer 500.
@@ -171,8 +253,7 @@ test.describe("organization settings — invite & members", () => {
 		await expect(emailInput).toHaveValue("");
 		await expect(page.getByText(orgSettingsCopy("failed"))).toHaveCount(0);
 
-		await row.getByRole("button", { name: /cancel invite/i }).click();
-		await expect(row).not.toBeVisible({ timeout: 10_000 });
+		await cancelInvitation(page, inviteEmail);
 	});
 
 	// Regression: the browser accepts `name@host` without a dotted TLD, the
@@ -225,7 +306,7 @@ test.describe("organization settings — invite & members", () => {
 			page.getByText(/already has a pending invitation/i),
 		).toBeVisible({ timeout: 10_000 });
 
-		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await cancelInvitation(page, inviteEmail);
 		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
 			{
 				timeout: 10_000,
@@ -564,6 +645,32 @@ test.describe("invitations need a verified email", () => {
 });
 
 test.describe("organization audit log", () => {
+	// Regression (QA B17b): From after To silently showed 0 rows.
+	test("a From date after the To date says so", async ({ page }) => {
+		await page.goto("/organizations/acme/settings/audit-log");
+		// Rows come from the client query: the filters are live (hydrated).
+		await expect(page.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		const from = page.getByLabel(enCopy("saas/audit.json", "audit.view.from"), {
+			exact: true,
+		});
+		const to = page.getByLabel(enCopy("saas/audit.json", "audit.view.to"), {
+			exact: true,
+		});
+		await from.fill("2026-12-05");
+		await to.fill("2026-12-01");
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toBeVisible();
+		await expect(to).toHaveAttribute("aria-invalid", "true");
+
+		await to.fill("2026-12-06");
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toHaveCount(0);
+	});
+
 	test("a paid org reads its log inside the plan's retention window", async ({
 		page,
 	}) => {
@@ -637,12 +744,7 @@ test.describe("organization audit log", () => {
 			);
 		} finally {
 			await page.goto("/organizations/acme/settings/members");
-			await page
-				.locator("main")
-				.getByRole("listitem")
-				.filter({ hasText: email })
-				.getByRole("button", { name: "Cancel invite" })
-				.click();
+			await cancelInvitation(page, email);
 		}
 	});
 
@@ -677,6 +779,46 @@ test.describe("organization audit log", () => {
 			await page.getByRole("option", { name: "Member", exact: true }).click();
 			await expect(roleOf).toContainText("Member");
 		}
+	});
+
+	// Regression (QA B27): details showed a user target's raw account id.
+	test("details name a target user, or a former member — never by id", async ({
+		page,
+	}) => {
+		const rawId = "qa-b27-raw-account-id";
+		// The first two rows become a member target and a removed one.
+		await page.route(
+			"**/api/rpc/organizations/auditLogs/list",
+			async (route) => {
+				const response = await route.fetch();
+				const body = (await response.json()) as {
+					json: { items: Record<string, unknown>[] };
+				};
+				const [member, former] = body.json.items;
+				if (member && former) {
+					Object.assign(member, {
+						target: { type: "user", id: rawId, label: "Bob Member" },
+						targetEmail: "bob@example.com",
+					});
+					Object.assign(former, {
+						target: { type: "user", id: rawId, label: null, former: true },
+						targetEmail: null,
+					});
+				}
+				await route.fulfill({ response, json: body });
+			},
+		);
+		await page.goto("/organizations/acme/settings/audit-log");
+		const rows = page.getByTestId("audit-log-table").getByRole("row");
+		const details = page.getByTestId("audit-entry-details");
+
+		await rows.nth(1).getByTestId("audit-entry-toggle").click();
+		await expect(details).toContainText("Bob Member (bob@example.com)");
+		await rows.nth(2).getByTestId("audit-entry-toggle").click();
+		await expect(details.nth(1)).toContainText(
+			enCopy("saas/audit.json", "audit.view.formerMember"),
+		);
+		await expect(page.getByTestId("audit-log-table")).not.toContainText(rawId);
 	});
 
 	test("a free org gets the upgrade notice instead of the log", async ({

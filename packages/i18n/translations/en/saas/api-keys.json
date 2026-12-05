@@ -28,6 +28,7 @@
 			"namePlaceholder": "Production server",
 			"expiryLabel": "Expiry date (optional)",
 			"expiryPlaceholder": "Pick a date",
+			"expiryInPast": "Pick a date after today.",
 			"typeLabel": "Key type",
 			"types": {
 				"personal": "Personal",

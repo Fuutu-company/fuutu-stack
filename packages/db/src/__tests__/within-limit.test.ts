@@ -56,6 +56,12 @@ async function runTx(tx: unknown) {
 	);
 }
 
+/** Expired keys never count toward the limit (QA B10). */
+const UNEXPIRED = [
+	{ expiresAt: null },
+	{ expiresAt: { gt: expect.any(Date) } },
+];
+
 describe("createApiKeyWithinLimit", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -75,7 +81,7 @@ describe("createApiKeyWithinLimit", () => {
 			isolationLevel: "Serializable",
 		});
 		expect(tx.apiKey.count).toHaveBeenCalledWith({
-			where: { userId: "user-1", revokedAt: null },
+			where: { userId: "user-1", revokedAt: null, OR: UNEXPIRED },
 		});
 		expect(tx.apiKey.create).toHaveBeenCalledOnce();
 		expect(result).toMatchObject({ id: "key-1" });
@@ -94,7 +100,7 @@ describe("createApiKeyWithinLimit", () => {
 		});
 
 		expect(tx.apiKey.count).toHaveBeenCalledWith({
-			where: { organizationId: "org-1", revokedAt: null },
+			where: { organizationId: "org-1", revokedAt: null, OR: UNEXPIRED },
 		});
 	});
 

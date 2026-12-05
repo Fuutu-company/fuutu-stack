@@ -9,6 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@fuutu/ui";
+import { isDayBefore } from "@fuutu/utils/day-input";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
@@ -56,10 +57,13 @@ export function AuditDateFilter({
 	label,
 	value,
 	onChange,
+	errorId,
 }: {
 	label: string;
 	value: string;
 	onChange: (value: string) => void;
+	/** The id of the message saying why the value is invalid; marks the field invalid. */
+	errorId?: string;
 }) {
 	const id = useId();
 	return (
@@ -70,8 +74,25 @@ export function AuditDateFilter({
 				type="date"
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
+				aria-invalid={errorId ? true : undefined}
+				aria-describedby={errorId}
 			/>
 		</div>
+	);
+}
+
+/** A From day after the To day: no entry can match the filter. */
+export function isDateRangeInvalid(from: string, to: string): boolean {
+	return isDayBefore(to, from);
+}
+
+/** Says that the From day is after the To day (`isDateRangeInvalid`). */
+export function AuditDateRangeError({ id }: { id: string }) {
+	const t = useTranslations("audit.view");
+	return (
+		<p id={id} role="alert" className="text-destructive text-sm">
+			{t("dateRangeInvalid")}
+		</p>
 	);
 }
 

@@ -4,7 +4,7 @@ import { Button, Card, CardContent, PageHeader } from "@fuutu/ui";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Download, ScrollText } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { orpc } from "@/utils/orpc";
 import { downloadCsv } from "../download-csv";
@@ -12,7 +12,9 @@ import { AuditEntry } from "./audit-entry";
 import { AuditActor } from "./audit-event";
 import {
 	AuditDateFilter,
+	AuditDateRangeError,
 	AuditSelectFilter,
+	isDateRangeInvalid,
 	parseDay,
 	useCategoryOptions,
 	useOutcomeOptions,
@@ -119,6 +121,8 @@ export function OrgAuditLog({
 		setFilters((current) => ({ ...current, [key]: value }));
 	};
 	const hasFilters = Object.values(filters).some((value) => value !== "");
+	const rangeErrorId = useId();
+	const rangeInvalid = isDateRangeInvalid(filters.from, filters.to);
 	const data = list.data;
 
 	return (
@@ -182,8 +186,10 @@ export function OrgAuditLog({
 							label={t("to")}
 							value={filters.to}
 							onChange={set("to")}
+							errorId={rangeInvalid ? rangeErrorId : undefined}
 						/>
 					</div>
+					{rangeInvalid ? <AuditDateRangeError id={rangeErrorId} /> : null}
 					{hasFilters ? (
 						<Button
 							variant="ghost"

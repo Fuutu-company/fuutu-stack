@@ -64,6 +64,24 @@ describe("findAuditLogsByOrg", () => {
 		);
 	});
 
+	// Regression (QA B11): the dashboard feed showed the generic
+	// `api.<procedure>` rows as "performed an action".
+	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
+		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
+
+		await findAuditLogsByOrg("org1", { take: 8, withoutApiNet: true });
+
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: {
+					organizationId: "org1",
+					NOT: { eventId: { startsWith: "api." } },
+				},
+				take: 8,
+			}),
+		);
+	});
+
 	it("applies the action prefix convention for bare domains", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 

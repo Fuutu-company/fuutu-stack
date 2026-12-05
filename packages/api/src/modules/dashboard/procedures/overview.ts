@@ -41,6 +41,8 @@ import {
 } from "@fuutu/rbac";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
+import { toOrgAuditLogViews } from "../../audit-logs/org-scope";
+import { type AuditLogPrivacy, toAuditLogView } from "../../audit-logs/shared";
 import {
 	type ActivityDay,
 	type ActivityEvent,
@@ -66,6 +68,8 @@ const orgAC = new OrgAccessControl(ORG_POLICY);
 /** Rows read per non-audit source for the 30-day series (newest first). */
 const SERIES_SOURCE_TAKE = 200;
 const AI_METER = "ai_tokens";
+/** The feed never shows IP or user agent. */
+const NO_CLIENT_DATA: AuditLogPrivacy = { showIp: false, showUserAgent: false };
 
 export type DashboardOverview = {
 	scope: "user" | "organization";
@@ -158,16 +162,22 @@ export const dashboardOverviewProcedure = authProcedure({
 			// Grants a due free/lifetime plan period first, so `remaining`
 			// matches `included`.
 			canCredits ? getPlanCreditBalanceSummary(owner) : null,
+			// Against the plan limit: expired keys keep no slot.
 			canApi
 				? org
-					? countOrgApiKeys(org.id)
-					: countApiKeys(user.id, { personalOnly: true })
+					? countOrgApiKeys(org.id, { live: true })
+					: countApiKeys(user.id, { personalOnly: true, live: true })
 				: null,
 			canWebhooks && org ? countWebhooks(org.id) : null,
+			// Not the generic `api.<procedure>` rows — no activity to tell.
 			canAuditOrg && org
-				? findAuditLogsByOrg(org.id, { take: FEED_MAX })
+				? findAuditLogsByOrg(org.id, { take: FEED_MAX, withoutApiNet: true })
 				: canOwnActivity
-					? listAuditLogs({ ...ownAuditScope, take: FEED_MAX })
+					? listAuditLogs({
+							...ownAuditScope,
+							take: FEED_MAX,
+							withoutApiNet: true,
+						})
 					: [],
 			canAuditOrg && org
 				? listAuditLogDates({ organizationId: org.id, since })
@@ -199,6 +209,20 @@ export const dashboardOverviewProcedure = authProcedure({
 
 		const { planId, limits } = entitlement;
 		const consumption = creditEvents.filter(isCreditConsumption);
+		// Targets named like the audit log: inside an org a member's name or
+		// "former member"; personally only the user's own account.
+		const auditViews = org
+			? await toOrgAuditLogViews(org.id, auditRows, NO_CLIENT_DATA)
+			: auditRows.map((row) =>
+					toAuditLogView(
+						{
+							...row,
+							targetUser:
+								row.targetUser?.id === user.id ? row.targetUser : null,
+						},
+						NO_CLIENT_DATA,
+					),
+				);
 		const aiBalance = creditSummary?.find((s) => s.meterKey === AI_METER);
 
 		const events: ActivityEvent[] = [
@@ -261,7 +285,7 @@ export const dashboardOverviewProcedure = authProcedure({
 						},
 			activity: { days: buildActivitySeries(events, now) },
 			feed: mergeFeed([
-				auditRows.map(auditFeedItem),
+				auditViews.map(auditFeedItem),
 				invoices.flatMap((invoice) => invoiceFeedItem(invoice) ?? []),
 				apiKeys.slice(0, FEED_MAX).map(apiKeyFeedItem),
 				consumption.slice(0, FEED_MAX).map(creditFeedItem),

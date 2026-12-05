@@ -15,6 +15,7 @@ import {
 	SelectValue,
 	Textarea,
 } from "@fuutu/ui";
+import { dayInputFromToday, isDayBefore } from "@fuutu/utils/day-input";
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
@@ -278,9 +279,14 @@ function PlanDialog({
 	const planFieldId = useId();
 	const termId = useId();
 	const untilId = useId();
+	const untilErrorId = useId();
 
 	const endsAt = term === "unlimited" ? null : until ? endOfDay(until) : null;
-	const termValid = term === "unlimited" || until !== "";
+	// A typed earlier day gets a message — `min` alone blocks the submit
+	// without a word.
+	const today = dayInputFromToday(0);
+	const untilPast = term === "until" && isDayBefore(until, today);
+	const termValid = term === "unlimited" || (until !== "" && !untilPast);
 	const endChanged =
 		!plan ||
 		(endsAt === null
@@ -359,11 +365,18 @@ function PlanDialog({
 					<Input
 						id={untilId}
 						type="date"
-						min={toDayInput(new Date().toISOString())}
+						min={today}
 						value={until}
 						onChange={(e) => setUntil(e.target.value)}
 						required
+						aria-invalid={untilPast || undefined}
+						aria-describedby={untilPast ? untilErrorId : undefined}
 					/>
+					{untilPast ? (
+						<p id={untilErrorId} className="text-destructive text-sm">
+							{t("endsAtPast")}
+						</p>
+					) : null}
 					<p className="text-muted-foreground text-xs">
 						{t("endsAtHint", {
 							days: paymentsConfig.manualBilling.reminderDays,
@@ -573,11 +586,15 @@ function GrantDialog({
 	const amountId = useId();
 	const validityId = useId();
 	const untilId = useId();
+	const untilErrorId = useId();
 	const categoryId = useId();
 
 	const parsedAmount = Number(amount);
 	const amountValid = Number.isInteger(parsedAmount) && parsedAmount > 0;
-	const validityValid = validity !== "untilDate" || until !== "";
+	const today = dayInputFromToday(0);
+	const untilPast = validity === "untilDate" && isDayBefore(until, today);
+	const validityValid =
+		validity !== "untilDate" || (until !== "" && !untilPast);
 
 	const action = useAdminAction({
 		mutationFn: () =>
@@ -663,11 +680,18 @@ function GrantDialog({
 					<Input
 						id={untilId}
 						type="date"
-						min={toDayInput(new Date().toISOString())}
+						min={today}
 						value={until}
 						onChange={(e) => setUntil(e.target.value)}
 						required
+						aria-invalid={untilPast || undefined}
+						aria-describedby={untilPast ? untilErrorId : undefined}
 					/>
+					{untilPast ? (
+						<p id={untilErrorId} className="text-destructive text-sm">
+							{t("expiresPast")}
+						</p>
+					) : null}
 				</div>
 			) : null}
 			<div className="space-y-2">

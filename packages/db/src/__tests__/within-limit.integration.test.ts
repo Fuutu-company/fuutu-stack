@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
-import { createApiKeyWithinLimit } from "../../prisma/queries/api-key";
+import {
+	countApiKeys,
+	createApiKeyWithinLimit,
+} from "../../prisma/queries/api-key";
 
 // process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
 // no-process.env rule.
@@ -70,6 +73,39 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				where: { userId, revokedAt: null },
 			});
 			expect(rows).toBe(3);
+		});
+
+		// Regression (QA B10): an expired key still took a slot of the plan limit.
+		it("does not count expired or revoked keys toward the limit", async () => {
+			await db.apiKey.createMany({
+				data: [
+					{
+						key: `it-expired-${randomUUID()}`,
+						prefix: "futu_sk_exp...",
+						name: "expired",
+						userId,
+						expiresAt: new Date(Date.now() - 60_000),
+					},
+					{
+						key: `it-revoked-${randomUUID()}`,
+						prefix: "futu_sk_rev...",
+						name: "revoked",
+						userId,
+						revokedAt: new Date(),
+					},
+				],
+			});
+
+			const result = await createApiKeyWithinLimit({
+				userId,
+				name: "live",
+				max: 1,
+			});
+
+			expect(result).not.toBeNull();
+			expect(await countApiKeys(userId, { live: true })).toBe(1);
+			// The key list still shows the expired key (it can be revoked there).
+			expect(await countApiKeys(userId)).toBe(2);
 		});
 
 		it("returns null once the limit is already reached", async () => {
