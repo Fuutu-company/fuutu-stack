@@ -147,6 +147,38 @@ describe("Button status", () => {
 		expect(html).not.toContain("aria-disabled");
 	});
 
+	// Regression: Button passed `onClick={undefined}` (and `aria-disabled`)
+	// to its asChild child, which overwrote the child's own handler — the
+	// docs sidebar trigger (`<Button asChild><SidebarCollapseTrigger>`)
+	// stopped toggling.
+	it("passes no undefined handler or status props to an asChild child", () => {
+		let received: Record<string, unknown> = {};
+		const Trigger = (props: Record<string, unknown>) => {
+			received = props;
+			return createElement("button", { type: "button" }, "Toggle");
+		};
+		renderToString(
+			createElement(Button, { asChild: true }, createElement(Trigger)),
+		);
+		expect("onClick" in received).toBe(false);
+		expect("aria-disabled" in received).toBe(false);
+		expect("aria-busy" in received).toBe(false);
+		expect("data-status" in received).toBe(false);
+	});
+
+	it("still hands a given onClick to an asChild child", () => {
+		let received: Record<string, unknown> = {};
+		const Trigger = (props: Record<string, unknown>) => {
+			received = props;
+			return createElement("button", { type: "button" }, "Toggle");
+		};
+		const onClick = () => {};
+		renderToString(
+			createElement(Button, { asChild: true, onClick }, createElement(Trigger)),
+		);
+		expect(received.onClick).toBe(onClick);
+	});
+
 	it("keeps an explicit disabled", () => {
 		const html = renderToString(
 			createElement(Button, { status: "idle", disabled: true }, "Save"),

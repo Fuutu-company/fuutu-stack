@@ -70,6 +70,23 @@ function Button({
 	const Comp = asChild ? Slot : "button";
 	const withStatus = status !== undefined && !asChild;
 	const busy = withStatus && status !== "idle";
+	// Only set what is defined: an `undefined` prop would reach an asChild
+	// child through Slot and overwrite the child's own handler or state.
+	const statusProps = withStatus
+		? {
+				"data-status": status,
+				"aria-busy": busy && status === "pending" ? true : undefined,
+				"aria-disabled": busy ? true : props["aria-disabled"],
+			}
+		: {};
+	const clickProps = busy
+		? {
+				onClick: (event: React.MouseEvent<HTMLButtonElement>) =>
+					event.preventDefault(),
+			}
+		: onClick
+			? { onClick }
+			: {};
 
 	return (
 		<Comp
@@ -77,19 +94,12 @@ function Button({
 			data-variant={variant}
 			data-size={size}
 			{...props}
-			data-status={withStatus ? status : undefined}
-			aria-busy={busy && status === "pending" ? true : undefined}
-			aria-disabled={busy ? true : props["aria-disabled"]}
+			{...statusProps}
+			{...clickProps}
 			className={cn(
 				buttonVariants({ variant, size, className }),
 				withStatus && "relative",
 			)}
-			onClick={
-				busy
-					? (event: React.MouseEvent<HTMLButtonElement>) =>
-							event.preventDefault()
-					: onClick
-			}
 		>
 			{withStatus ? (
 				<>
