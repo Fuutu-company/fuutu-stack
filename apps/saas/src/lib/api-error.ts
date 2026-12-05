@@ -296,3 +296,36 @@ export function isAiCreditsExhausted(err: unknown): boolean {
 		(data as Record<string, unknown>).meterKey === "ai_tokens"
 	);
 }
+
+export type AiCreditsRefusal = {
+	/**
+	 * `memberLimit`: the member's cap or share an org admin set is used up
+	 * (the org may still have credits); `insufficient`: credits are left,
+	 * but fewer than the request reserves (prompt estimate plus web-search
+	 * and image surcharges); `exhausted`: nothing left.
+	 */
+	reason: "memberLimit" | "insufficient" | "exhausted";
+	/** Credits the request needed; null from a server that does not say. */
+	required: number | null;
+	/** Credits left; null from a server that does not say. */
+	remaining: number | null;
+};
+
+/**
+ * Why the API refused an AI request for credits (`PAYMENT_REQUIRED`, data
+ * `{ meterKey: "ai_tokens", memberLimit?, required?, remaining? }`), else
+ * null.
+ */
+export function aiCreditsRefusal(err: unknown): AiCreditsRefusal | null {
+	if (!isAiCreditsExhausted(err) || !(err instanceof ORPCError)) return null;
+	const data = err.data as Record<string, unknown>;
+	const required = typeof data.required === "number" ? data.required : null;
+	const remaining = typeof data.remaining === "number" ? data.remaining : null;
+	const reason =
+		data.memberLimit === true
+			? "memberLimit"
+			: remaining !== null && remaining > 0
+				? "insufficient"
+				: "exhausted";
+	return { reason, required, remaining };
+}

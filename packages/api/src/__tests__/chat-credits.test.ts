@@ -355,6 +355,22 @@ describe("chat.messages.stream — credits", () => {
 		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
 	});
 
+	// QA B09: "used up" while 1,243 credits were left — the request needed
+	// more (history estimate + search and image reservation). The 402 says
+	// how much the request needs and how much is left.
+	it("a 402 for a request that needs more than is left carries both amounts", async () => {
+		if (aiMeter) aiMeter.allowOverage = false;
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 100,
+			recurringConsumed: 95,
+		});
+		const response = await sendChatFresh();
+		expect(response.status).toBe(402);
+		const body = await response.text();
+		expect(body).toContain(`"required":${PROMPT_TOKENS}`);
+		expect(body).toContain('"remaining":5');
+	});
+
 	it("answers 402 past the balance for an owner without a paid plan, even on an overage meter", async () => {
 		mocks.getCreditBalance.mockResolvedValue(exhaustedBalance);
 		const response = await sendChat();

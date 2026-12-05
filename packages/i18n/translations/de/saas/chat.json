@@ -150,7 +150,13 @@
 			"creditsAction": "Credits aufladen",
 			"conflict": "Diese Unterhaltung kann nicht fortgesetzt werden. Starte eine neue.",
 			"busy": "In diesem Chat wird gerade noch eine Antwort geschrieben. Versuche es gleich noch einmal.",
-			"dismiss": "Schließen"
+			"dismiss": "Schließen",
+			"memberLimitTitle": "Dein KI-Limit ist erreicht",
+			"memberLimit": "Ein Admin dieser Organisation hat ein Limit für deine KI-Nutzung gesetzt, und es ist für diesen Zeitraum aufgebraucht. Bitte einen Admin, es zu erhöhen.",
+			"insufficientTitle": "Nicht genug KI-Credits für diese Nachricht",
+			"insufficient": "Diese Nachricht braucht etwa {required, number} KI-Credits, es sind aber nur noch {remaining, number} übrig. Der bisherige Chatverlauf zählt mit, Websuche und Bilder reservieren zusätzlich. Ein neuer Chat oder weniger Werkzeuge brauchen weniger.",
+			"creditsExhaustedAskAdmin": "Diese Organisation hat ihre KI-Credits aufgebraucht. Bitte einen Admin, Credits nachzuladen oder den Plan zu wechseln.",
+			"askAdminToTopUp": "Bitte einen Admin dieser Organisation, Credits nachzuladen."
 		},
 		"scrollToBottom": "Zur neuesten Nachricht",
 		"loadingMessages": "Nachrichten werden geladen…",

@@ -1,6 +1,14 @@
 "use client";
 
+import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
+import {
+	hasOrgPermission,
+	ORG_POLICY,
+	OrgAccessControl,
+	PERMISSIONS,
+	toOrgRole,
+} from "@fuutu/rbac";
 import {
 	Alert,
 	AlertDescription,
@@ -39,7 +47,14 @@ const log = createLogger({ scope: "chat-layout" });
 /** Messages loaded when a conversation opens (the API's page cap). */
 const MESSAGE_PAGE = 100;
 
-const fullOrgSchema = z.object({ id: z.string() });
+const fullOrgSchema = z.object({
+	id: z.string(),
+	members: z
+		.array(z.object({ userId: z.string(), role: z.string() }))
+		.optional(),
+});
+
+const orgAccess = new OrgAccessControl(ORG_POLICY);
 
 type ChatLayoutProps = {
 	slug?: string;
@@ -66,6 +81,16 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	// Org route: nothing loads or is created until the org has resolved —
 	// otherwise the first requests would run in the personal scope.
 	const scopeReady = !slug || organizationId !== null;
+	// Who may buy credits for this chat's owner: anyone for themselves; in
+	// an org the members `topupCheckout.create` lets buy (PAYMENT.CREATE).
+	const { data: session } = authClient.useSession();
+	const role = parsedOrg.success
+		? parsedOrg.data.members?.find((m) => m.userId === session?.user?.id)?.role
+		: undefined;
+	const canTopUp =
+		!slug ||
+		(role !== undefined &&
+			hasOrgPermission(orgAccess, toOrgRole(role), PERMISSIONS.PAYMENT.CREATE));
 
 	const activeId = searchParams.get("c");
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -260,6 +285,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 					onStartConversation={startConversation}
 					pending={isPendingThread ? pending?.message : null}
 					settings={settings}
+					canTopUp={canTopUp}
 					starting={createConversation.isPending || !scopeReady}
 				/>
 			)}

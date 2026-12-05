@@ -64,10 +64,11 @@ export async function assertAiCredits(
 	// balance.
 	const allowOverage =
 		overageEligible && getMeter(AI_TOKENS_METER)?.allowOverage === true;
-	const { allowed, error } = await checkCredits({
+	const required = Math.max(1, promptTokens);
+	const { allowed, error, remaining } = await checkCredits({
 		...ownerParams(owner),
 		meterKey: AI_TOKENS_METER,
-		amount: Math.max(1, promptTokens),
+		amount: required,
 		allowOverage,
 		...(actorUserId && { actorUserId }),
 		...(memberIncluded !== undefined && { memberIncluded }),
@@ -80,6 +81,11 @@ export async function assertAiCredits(
 				meterKey: AI_TOKENS_METER,
 				// The member's cap or share — not the org's credits — is used up.
 				...(error === "member_limit_exceeded" && { memberLimit: true }),
+				// What the request reserves (prompt estimate plus surcharges)
+				// and what is left — credits can remain while one request
+				// needs more than that.
+				required,
+				remaining: Math.max(0, remaining),
 			},
 		});
 	}

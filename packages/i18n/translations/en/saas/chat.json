@@ -150,7 +150,13 @@
 			"creditsAction": "Top up credits",
 			"conflict": "This conversation can no longer be continued. Start a new one.",
 			"busy": "Another reply is still being written in this conversation. Try again in a moment.",
-			"dismiss": "Dismiss"
+			"dismiss": "Dismiss",
+			"memberLimitTitle": "Your AI limit is reached",
+			"memberLimit": "An admin of this organization set a limit on your AI use, and it is used up for this period. Ask an admin to raise it.",
+			"insufficientTitle": "Not enough AI credits for this message",
+			"insufficient": "This message needs about {required, number} AI credits, but only {remaining, number} are left. The conversation so far counts, and web search and images reserve extra. A new chat or fewer tools need less.",
+			"creditsExhaustedAskAdmin": "This organization has used up its AI credits. Ask an admin to top up or upgrade the plan.",
+			"askAdminToTopUp": "Ask an admin of this organization to top up."
 		},
 		"scrollToBottom": "Scroll to the latest message",
 		"loadingMessages": "Loading messages…",
