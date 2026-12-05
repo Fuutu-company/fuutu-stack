@@ -42,7 +42,7 @@ export interface CreditMeter {
 	/**
 	 * How an organization's members share this meter (org-owned credits
 	 * only; personal accounts always have one pot). Default: one pool,
-	 * org admins may cap members.
+	 * no member caps — who spent what stays on `CreditEvent.actorUserId`.
 	 */
 	organization?: MeterOrganizationConfig;
 }
@@ -59,7 +59,10 @@ export interface MeterOrganizationConfig {
 	 * default) or spends the org's top-ups and overage ("shared").
 	 */
 	beyondIncluded?: "block" | "shared";
-	/** Org admins may set a cap per member. Default true. */
+	/**
+	 * Org admins may set a cap per member. Default false (opt-in): only
+	 * caps or a "perMember" allocation keep per-member usage rows.
+	 */
 	memberCaps?: boolean;
 }
 
@@ -70,7 +73,7 @@ export function meterOrganizationConfig(
 	return {
 		allocation: meter.organization?.allocation ?? "pool",
 		beyondIncluded: meter.organization?.beyondIncluded ?? "block",
-		memberCaps: meter.organization?.memberCaps ?? true,
+		memberCaps: meter.organization?.memberCaps ?? false,
 	};
 }
 

@@ -168,6 +168,7 @@ const largeBalance = { recurringGranted: 1_000_000, recurringConsumed: 0 };
 
 const aiMeter = getMeter("ai_tokens");
 const kitAllowOverage = aiMeter?.allowOverage;
+const kitOrganization = aiMeter?.organization;
 const kitCreditsEnabled = paymentsConfig.creditsEnabled;
 
 beforeEach(() => {
@@ -211,6 +212,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	if (aiMeter) aiMeter.allowOverage = kitAllowOverage;
+	if (aiMeter) aiMeter.organization = kitOrganization;
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
 });
 
@@ -261,6 +263,8 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("applies the member allocation to an org consume: the acting member is checked and counted", async () => {
+		// Member caps are opt-in per meter (review D2).
+		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
 			organizationId: "org-1",
@@ -297,6 +301,8 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("answers 402 with memberLimit when the member's cap is used up while the org still has credits", async () => {
+		// Member caps are opt-in per meter (review D2).
+		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
 			organizationId: "org-1",

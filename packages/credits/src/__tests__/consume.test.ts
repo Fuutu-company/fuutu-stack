@@ -23,6 +23,7 @@ import {
 	getCreditBalance,
 } from "@fuutu/db";
 import { checkCredits, consumeCredits } from "../consume";
+import { meterOrganizationConfig } from "../meters";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -282,6 +283,28 @@ describe("consumeCredits", () => {
 				actorUserId: "user-7",
 			}),
 		);
+	});
+
+	// Review D2: member caps are opt-in. A plain pool meter writes no
+	// per-member usage row; who spent it stays on CreditEvent.actorUserId.
+	it("a pool meter without caps attributes the spend but keeps no member usage", async () => {
+		vi.mocked(consumeCreditsTx).mockResolvedValue({
+			ok: true,
+			consumed: 10,
+			remaining: 90,
+			source: "recurring",
+		});
+		expect(meterOrganizationConfig({}).memberCaps).toBe(false);
+		await consumeCredits({
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 10,
+			reason: "test",
+			actorUserId: "user-7",
+		});
+		const params = vi.mocked(consumeCreditsTx).mock.calls[0]?.[0];
+		expect(params).toMatchObject({ actorUserId: "user-7" });
+		expect(params?.member).toBeUndefined();
 	});
 
 	it("omits actorUserId when the caller does not pass one", async () => {

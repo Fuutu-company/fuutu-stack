@@ -123,6 +123,11 @@ beforeEach(() => {
 	}));
 });
 
+beforeEach(() => {
+	// Member caps are opt-in per meter (review D2); these tests cap members.
+	if (aiMeter) aiMeter.organization = { memberCaps: true };
+});
+
 afterEach(() => {
 	if (aiMeter) aiMeter.organization = kitOrgConfig;
 	paymentsConfig.memberUsageVisibility = kitVisibility;
