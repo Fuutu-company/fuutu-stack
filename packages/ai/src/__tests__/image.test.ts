@@ -164,3 +164,10 @@ describe("generateChatImage", () => {
 		await expect(generateChatImage("A lake")).rejects.toThrow(/not configured/);
 	});
 });
+
+describe("@fuutu/ai entry", () => {
+	it("exports the image resolver for app code", async () => {
+		const entry = await import("../index");
+		expect(entry.resolveImageModel).toBe(resolveImageModel);
+	});
+});

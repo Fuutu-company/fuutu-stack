@@ -8,6 +8,12 @@ export {
 } from "./chat-models";
 export { aiConfig } from "./config";
 export {
+	DEFAULT_IMAGE_MODELS,
+	type ImageConfig,
+	imageConfig,
+	resolveImageModel,
+} from "./image";
+export {
 	createScriptedModel,
 	type ScriptedReply,
 } from "./lib/scripted-model";
