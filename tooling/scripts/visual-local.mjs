@@ -27,6 +27,7 @@ import { pathToFileURL } from "node:url";
 import {
 	appPaths,
 	isCiBaseline,
+	isKitSource,
 	parseArgs,
 	playwrightImage,
 	playwrightVersion,
@@ -36,8 +37,15 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const SCRIPTS = path.join(ROOT, "tooling", "scripts");
 const PG_IMAGE = "postgres:16-alpine"; // same as the CI service
 const STORE_VOLUME = "fuutu-visual-pnpm-store";
-// Specs tagged `@kit-demo` (the kit's own demo) run only with this flag set.
-const KIT_SOURCE = process.env.FUUTU_KIT_SOURCE === "1";
+// Specs tagged `@kit-demo` (the kit's own demo) run only in the kit
+// repository: detected from the git origin like CI, FUUTU_KIT_SOURCE wins.
+const KIT_SOURCE = isKitSource(
+	process.env,
+	spawnSync("git", ["remote", "get-url", "origin"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	}).stdout?.trim(),
+);
 
 let opts;
 try {

@@ -59,6 +59,40 @@ describe("visual-local: argument parsing", () => {
 	});
 });
 
+// Regression: the marketing visual specs are tagged @kit-demo, so in the
+// kit repository the container found no tests unless FUUTU_KIT_SOURCE=1
+// was set by hand. CI sets it from the repository name; so does the
+// local run (git origin), with the env var still winning.
+describe("visual-local: kit-source detection", () => {
+	it("detects the kit repository from the origin URL, like CI", () => {
+		for (const url of [
+			"git@github.com:Fuutu-company/fuutu-stack.git",
+			"https://github.com/Fuutu-company/fuutu-stack.git",
+			"https://github.com/Fuutu-company/fuutu-stack",
+		]) {
+			expect(lib.isKitSource({}, url), url).toBe(true);
+		}
+		for (const url of [
+			"git@github.com:Fuutu-company/fuutu-stack-platform.git",
+			"https://github.com/acme/my-saas.git",
+			"",
+			undefined,
+		]) {
+			expect(lib.isKitSource({}, url), String(url)).toBe(false);
+		}
+	});
+
+	it("lets FUUTU_KIT_SOURCE override the detection", () => {
+		expect(lib.isKitSource({ FUUTU_KIT_SOURCE: "1" }, "")).toBe(true);
+		expect(
+			lib.isKitSource(
+				{ FUUTU_KIT_SOURCE: "0" },
+				"git@github.com:Fuutu-company/fuutu-stack.git",
+			),
+		).toBe(false);
+	});
+});
+
 describe("visual-local: playwright image", () => {
 	it("reads the exact pin from the pnpm catalog", () => {
 		const yaml = [
