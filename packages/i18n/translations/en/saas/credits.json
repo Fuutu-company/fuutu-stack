@@ -14,7 +14,7 @@
 		"granted": "Granted",
 		"expired": "Expired",
 		"expiresAt": "Expires {date}",
-		"packages": "from {count} packages",
+		"packages": "from {count, plural, one {# package} other {# packages}}",
 		"loadError": "Failed to load credits",
 		"noBalances": "No credit balances configured.",
 		"unlimited": "Unlimited",

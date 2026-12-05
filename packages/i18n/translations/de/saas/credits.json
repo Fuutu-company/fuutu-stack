@@ -14,7 +14,7 @@
 		"granted": "Gewährt",
 		"expired": "Abgelaufen",
 		"expiresAt": "Läuft ab {date}",
-		"packages": "aus {count} Paketen",
+		"packages": "aus {count, plural, one {# Paket} other {# Paketen}}",
 		"loadError": "Fehler beim Laden der Credits",
 		"noBalances": "Keine Credit-Guthaben konfiguriert.",
 		"unlimited": "Unbegrenzt",
