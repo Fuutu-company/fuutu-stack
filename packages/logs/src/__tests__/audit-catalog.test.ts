@@ -9,7 +9,7 @@ import {
 	KIT_AUDIT_EVENTS,
 	resolveAuditEvent,
 } from "../audit-catalog";
-import { isSensitiveAuditKey } from "../audit-redact";
+import { isSensitiveAuditKey, redactMetadata } from "../audit-redact";
 
 describe("audit catalog", () => {
 	it("has unique ids", () => {
@@ -111,5 +111,23 @@ describe("audit catalog", () => {
 		expect(resolveAuditEvent("admin.user.impersonate_stop").required).toBe(
 			true,
 		);
+	});
+});
+
+describe("admin.billing.* (manual billing change history)", () => {
+	it("keeps the typed billing values of a manual plan or credit change", () => {
+		const billing = {
+			kind: "assign",
+			planId: "pro",
+			from: null,
+			to: { planId: "pro", endsAt: "2027-01-01T00:00:00.000Z" },
+		};
+		const { metadata, dropped } = redactMetadata(
+			{ details: { reason: "contract", billing } },
+			resolveAuditEvent("admin.billing.plan_assign"),
+			{ maxStringLength: 500, maxMetadataBytes: 8192 },
+		);
+		expect(dropped).toEqual([]);
+		expect(metadata).toMatchObject({ reason: "contract", billing });
 	});
 });

@@ -165,6 +165,8 @@ const ADMIN_DETAILS = {
 	changedFields: "list",
 	outcome: "string",
 	rows: "number",
+	/** `admin.billing.*`: the manual plan or credit change, as typed values. */
+	billing: "json",
 } as const satisfies AuditDetailsSchema;
 
 const ADMIN_CHANGES = {
