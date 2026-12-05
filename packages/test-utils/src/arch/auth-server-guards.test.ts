@@ -48,6 +48,7 @@ type AuthServer = {
 	requireAuth: () => Promise<unknown>;
 	requireAdmin: () => Promise<unknown>;
 	requireOnboarded: () => Promise<unknown>;
+	requireUnfinishedOnboarding: () => Promise<unknown>;
 	requireOrgMembership: (slug: string) => Promise<{ org: { id: string } }>;
 	notFoundUnlessOrgMember: () => Promise<void>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
@@ -398,6 +399,27 @@ describe("requireOnboarded (the (app) layout gate)", () => {
 			.mockResolvedValueOnce(session({ onboardingComplete: false }))
 			.mockResolvedValueOnce(session({ onboardingComplete: true }));
 		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+});
+
+describe("requireUnfinishedOnboarding (the /onboarding layout)", () => {
+	it("sends a finished user to the post-sign-in page (QA B13)", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBe(
+			authConfig.redirects.afterSignIn,
+		);
+	});
+
+	it("lets an unfinished user in", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: false }));
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBeNull();
+	});
+
+	it("sends a signed-out visitor to sign-in", async () => {
+		mocks.getSession.mockResolvedValue(null);
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBe(
+			"/auth/sign-in",
+		);
 	});
 });
 

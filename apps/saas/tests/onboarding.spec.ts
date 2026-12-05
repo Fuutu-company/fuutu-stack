@@ -241,6 +241,17 @@ test.describe("onboarding flow", () => {
 	);
 });
 
+test.describe("onboarding — once it is finished", () => {
+	test("an onboarded user who opens /onboarding lands on the dashboard", async ({
+		page,
+	}) => {
+		// The seeded admin finished onboarding (QA B13: the wizard restarted).
+		await page.goto("/onboarding");
+		await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+		await expect(page.getByLabel(/full name/i)).toHaveCount(0);
+	});
+});
+
 test.describe("onboarding — signing in before it is finished", () => {
 	test("a not-onboarded user who signs in sees the wizard, without an RSC loop", async ({
 		browser,

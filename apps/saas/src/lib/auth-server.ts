@@ -189,6 +189,22 @@ export async function requireOnboarded() {
 }
 
 /**
+ * The `/onboarding` layout's gate: signed in, onboarding not finished. A
+ * user who finished it goes to the post-sign-in page instead of starting
+ * the wizard over (QA B13). The cookie cache can only lag behind towards
+ * "not finished" (the wizard refreshes it on completion), which at worst
+ * shows the wizard once more.
+ */
+export async function requireUnfinishedOnboarding() {
+	const session = await requireAuth();
+	const user = session.user as { onboardingComplete?: boolean };
+	if (user.onboardingComplete === true) {
+		redirect(authConfig.redirects.afterSignIn);
+	}
+	return session;
+}
+
+/**
  * Require authentication AND — when `features.organizationsMode === "forced"`
  * — membership in at least one organization. A user with zero memberships is
  * redirected to `/organizations` (the forced-mode landing where they can

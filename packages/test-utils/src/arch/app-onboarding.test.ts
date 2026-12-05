@@ -268,7 +268,9 @@ describe("the onboarding route sits outside the (app) layout that redirects to i
 
 	it("its own layout signs in but does not require a finished onboarding", () => {
 		const layout = readFileSync(join(APP, "(onboarding)/layout.tsx"), "utf8");
-		expect(layout).toMatch(/await requireAuth\(\)/);
+		// Signed in, onboarding not finished — finished users go to the
+		// dashboard (QA B13).
+		expect(layout).toMatch(/await requireUnfinishedOnboarding\(\)/);
 		expect(layout).not.toMatch(/requireOnboarded\(/);
 	});
 });

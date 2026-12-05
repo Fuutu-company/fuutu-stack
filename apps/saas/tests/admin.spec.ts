@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { createFreshUser } from "./fresh-user";
 import { orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
 
 const MEMBER_EMAIL = "member@fuutu.local";
@@ -231,46 +232,63 @@ test.describe("admin user management", () => {
 
 	test("onboarding tells support the name step is closed while impersonating", async ({
 		page,
+		browser,
+		baseURL,
+		request,
 	}) => {
-		await page.goto("/admin/users?q=member@");
-		await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
-		await page.getByRole("button", { name: /^actions$/i }).click();
-		await page.getByRole("menuitem", { name: /^impersonate/i }).click();
-		const dialog = page.getByRole("dialog");
-		await dialog.getByLabel("Reason").fill("E2E onboarding check");
-		await dialog.getByRole("button", { name: /^impersonate$/i }).click();
-		await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+		// Only a user who has not finished onboarding sees the wizard.
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			await page.goto(`/admin/users?q=${encodeURIComponent(user.email)}`);
+			await page.getByRole("link", { name: user.email }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
+			await page.getByRole("button", { name: /^actions$/i }).click();
+			await page.getByRole("menuitem", { name: /^impersonate/i }).click();
+			const dialog = page.getByRole("dialog");
+			await dialog.getByLabel("Reason").fill("E2E onboarding check");
+			await dialog.getByRole("button", { name: /^impersonate$/i }).click();
+			await expect(page).toHaveURL(/\/dashboard|\/onboarding/, {
+				timeout: 15_000,
+			});
 
-		// The name update would answer 403 (IMPERSONATION_FORBIDDEN).
-		const updateUser: string[] = [];
-		page.on("request", (request) => {
-			if (request.url().includes("/api/auth/update-user")) {
-				updateUser.push(request.url());
-			}
-		});
-		await page.goto("/onboarding");
-		// Streaming SSR briefly keeps a hidden copy of the step in React's
-		// `<div hidden id="S:…">` — role locators and the visible filter skip it.
-		const reason = /can't change this user's name while impersonating/i;
-		await expect(page.getByText(reason).filter({ visible: true })).toBeVisible({
-			timeout: 10_000,
-		});
-		const fullName = page.getByRole("textbox", { name: /full name/i });
-		await expect(fullName).toBeDisabled();
-		await expect(fullName).toHaveAccessibleDescription(reason);
-		await expect(
-			page.getByRole("button", { name: /continue/i }),
-		).toBeDisabled();
-		expect(updateUser).toEqual([]);
+			// The name update would answer 403 (IMPERSONATION_FORBIDDEN).
+			const updateUser: string[] = [];
+			page.on("request", (request) => {
+				if (request.url().includes("/api/auth/update-user")) {
+					updateUser.push(request.url());
+				}
+			});
+			await page.goto("/onboarding");
+			// Streaming SSR briefly keeps a hidden copy of the step in React's
+			// `<div hidden id="S:…">` — role locators and the visible filter skip it.
+			const reason = /can't change this user's name while impersonating/i;
+			await expect(
+				page.getByText(reason).filter({ visible: true }),
+			).toBeVisible({
+				timeout: 10_000,
+			});
+			const fullName = page.getByRole("textbox", { name: /full name/i });
+			await expect(fullName).toBeDisabled();
+			await expect(fullName).toHaveAccessibleDescription(reason);
+			await expect(
+				page.getByRole("button", { name: /continue/i }),
+			).toBeDisabled();
+			expect(updateUser).toEqual([]);
 
-		const banner = page.getByRole("status").filter({
-			hasText: /you are impersonating/i,
-		});
-		await banner.getByRole("button", { name: /stop impersonating/i }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
-			timeout: 15_000,
-		});
+			const banner = page.getByRole("status").filter({
+				hasText: /you are impersonating/i,
+			});
+			await banner.getByRole("button", { name: /stop impersonating/i }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
+				timeout: 15_000,
+			});
+		} finally {
+			await user.cleanup();
+		}
 	});
 
 	test("billing and API-key creation are closed up front while impersonating", async ({
