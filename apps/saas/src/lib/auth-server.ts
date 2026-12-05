@@ -353,19 +353,27 @@ export async function requireOrgMembership(slug: string) {
 		(session.session as { activeOrganizationId?: string | null })
 			.activeOrganizationId !== org.id
 	) {
-		try {
-			await auth.api.setActiveOrganization({
-				headers: await headers(),
-				body: { organizationId: org.id },
-			});
-		} catch {
-			// Membership is already proven — a failed active-org update
-			// must not block the route.
-		}
+		await activateOrganization(org.id);
 	}
 
 	return { session, org };
 }
+
+/**
+ * Sets the active org once per request — the `[slug]` layout and the page
+ * both call `requireOrgMembership` on a hard load (QA N10).
+ */
+const activateOrganization = cache(async (organizationId: string) => {
+	try {
+		await auth.api.setActiveOrganization({
+			headers: await headers(),
+			body: { organizationId },
+		});
+	} catch {
+		// Membership is already proven — a failed active-org update
+		// must not block the route.
+	}
+});
 
 /**
  * Whether Better Auth still knows a password-reset token (unused, not
