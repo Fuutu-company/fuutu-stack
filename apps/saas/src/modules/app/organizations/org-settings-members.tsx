@@ -37,7 +37,7 @@ import {
 import { Mail, Sparkles, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
 	invitationRefusalKey,
@@ -99,7 +99,10 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const [actionError, setActionError] = useState<string | null>(null);
 	// Set from the server's PAYMENT_REQUIRED answer — seats are never
 	// pre-counted here; the auth seat hook is the single source of truth.
+	// Once known, Invite waits for a freed seat (QA N12): removing a member
+	// or cancelling an invitation clears it.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
+	const seatLimitHintId = useId();
 	const [busy, setBusy] = useState<string | null>(null);
 	// Removing a member and cancelling an invitation ask first. The action
 	// outlives `confirmOpen` so the dialog keeps its text while it closes.
@@ -182,6 +185,12 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			const limit = seatLimitFromError(e);
 			if (limit) {
 				setSeatLimit(limit);
+				// Every refusal says so, not only the banner (QA N12).
+				toast.error(
+					t("organizations.settings.seatLimitReached", {
+						seats: limit.seatsTotal,
+					}),
+				);
 			} else {
 				const refusalKey = invitationRefusalKey(e);
 				setInviteError(
@@ -291,7 +300,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 										seats: seatLimit.seatsTotal,
 									})}
 								</p>
-								<p className="font-medium text-xs">
+								<p id={seatLimitHintId} className="font-medium text-xs">
 									{t("organizations.settings.seatLimitHint")}
 								</p>
 							</div>
@@ -337,7 +346,8 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 								type="submit"
 								status={inviteStatus}
 								pendingLabel={t("organizations.settings.sending")}
-								disabled={!inviting && !inviteEmail}
+								disabled={!inviting && (!inviteEmail || seatLimit !== null)}
+								aria-describedby={seatLimit ? seatLimitHintId : undefined}
 							>
 								<Mail className="size-4" />
 								{t("organizations.settings.sendInvite")}

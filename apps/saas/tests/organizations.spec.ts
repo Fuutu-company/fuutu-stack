@@ -465,12 +465,29 @@ test.describe("organization settings — invite & members", () => {
 		await emailInput.fill(`qa-seat-${Date.now()}@fuutu.local`);
 		await page.getByRole("button", { name: /^invite$/i }).click();
 
+		// The banner (the toast says the same — below).
 		await expect(
-			page.getByText(orgSettingsCopy("seatLimitReached", { seats: 3 })),
+			page
+				.getByRole("main")
+				.getByText(orgSettingsCopy("seatLimitReached", { seats: 3 })),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
 			page.getByRole("link", { name: orgSettingsCopy("seatLimitCta") }),
 		).toHaveAttribute("href", "/organizations/acme/settings/billing");
+
+		// Regression (QA N12): Invite stayed enabled at the limit and a
+		// further click was refused without any feedback.
+		await expect(
+			page.locator("[data-sonner-toast]").filter({
+				hasText: orgSettingsCopy("seatLimitReached", { seats: 3 }),
+			}),
+		).toBeVisible();
+		const inviteButton = page.getByRole("button", { name: /^invite$/i });
+		await emailInput.fill(`qa-seat-next-${Date.now()}@fuutu.local`);
+		await expect(inviteButton).toBeDisabled();
+		await expect(inviteButton).toHaveAccessibleDescription(
+			orgSettingsCopy("seatLimitHint"),
+		);
 	});
 });
 
