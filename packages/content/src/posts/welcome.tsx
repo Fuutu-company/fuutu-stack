@@ -7,6 +7,13 @@ export const frontmatter: PostFrontmatter = {
 	publishedAt: "2026-04-26",
 	authors: ["Fuutu Team"],
 	tags: ["announcements"],
+	translations: {
+		de: {
+			title: "Willkommen bei Fuutu",
+			description:
+				"Eine kurze Einführung in den Fuutu Stack — was drin ist, was nicht, und wie du in Tagen statt Monaten live gehst.",
+		},
+	},
 	cover: {
 		// Kit-made illustration (source: `welcome-cover.svg` next to it).
 		src: "/blog/welcome-cover.png",

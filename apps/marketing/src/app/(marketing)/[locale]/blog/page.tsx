@@ -1,4 +1,4 @@
-import { posts } from "@fuutu/content";
+import { getPostText, posts } from "@fuutu/content";
 import { Card } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
 import { PageIntro } from "@shared/components/page-intro";
@@ -51,6 +51,7 @@ export default async function BlogPage({ params }: BlogPageProps) {
 							...(post.frontmatter.tags ?? []).map((tag) => `#${tag}`),
 						];
 						const { cover } = post.frontmatter;
+						const text = getPostText(post, locale);
 						return (
 							<li key={post.slug}>
 								<Card
@@ -80,12 +81,12 @@ export default async function BlogPage({ params }: BlogPageProps) {
 											href={`/blog/${post.slug}`}
 											className="underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-2xl hover:underline focus-visible:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
 										>
-											{post.frontmatter.title}
+											{text.title}
 										</Link>
 									</h2>
-									{post.frontmatter.description ? (
+									{text.description ? (
 										<p className="text-muted-foreground leading-7">
-											{post.frontmatter.description}
+											{text.description}
 										</p>
 									) : null}
 								</Card>

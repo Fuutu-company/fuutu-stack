@@ -1,5 +1,5 @@
 import { config } from "@fuutu/config";
-import { getPost, getPostBody, posts } from "@fuutu/content";
+import { getPost, getPostBody, getPostText, posts } from "@fuutu/content";
 import { cn } from "@fuutu/utils/cn";
 import { PageIntro } from "@shared/components/page-intro";
 import { ArrowLeft } from "lucide-react";
@@ -36,12 +36,13 @@ export async function generateMetadata({
 		return { title: t("title") };
 	}
 	const blogT = await getTranslations({ locale, namespace: "blog" });
+	const text = getPostText(post, locale);
 	return withAppMetadata(
 		pageMetadata({
 			locale,
 			path: `/blog/${slug}`,
-			title: post.frontmatter.title,
-			description: post.frontmatter.description,
+			title: text.title,
+			description: text.description,
 			// The post's own OG card (`og/route.tsx`), for Open Graph and Twitter.
 			ogImage: {
 				url: localeUrl("", locale, `/blog/${slug}/og`),
@@ -67,6 +68,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 	}).format(new Date(post.frontmatter.publishedAt));
 	const authors = post.frontmatter.authors ?? [];
 	const { cover } = post.frontmatter;
+	const text = getPostText(post, locale);
 
 	const Body = getPostBody(post, locale);
 
@@ -82,8 +84,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 						{t("backToList")}
 					</Link>
 				}
-				title={post.frontmatter.title}
-				description={post.frontmatter.description}
+				title={text.title}
+				description={text.description}
 			>
 				<p className="text-muted-foreground text-sm">
 					<time dateTime={post.frontmatter.publishedAt}>{publishedAt}</time>

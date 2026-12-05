@@ -1,5 +1,5 @@
 import { config } from "@fuutu/config";
-import { getPost } from "@fuutu/content";
+import { getPost, getPostText } from "@fuutu/content";
 import { ImageResponse } from "next/og";
 import { getTranslations } from "next-intl/server";
 import { isKitRouteEnabled } from "@/lib/kit-routes";
@@ -28,8 +28,7 @@ export async function GET(_request: Request, { params }: OgImageProps) {
 	if (!post || post.frontmatter.draft) {
 		return new Response(null, { status: 404 });
 	}
-	const title = post.frontmatter.title;
-	const description = post.frontmatter.description ?? "";
+	const { title, description = "" } = getPostText(post, locale);
 	const cover = await loadPostCoverForOg(post.frontmatter.cover);
 	const badge = `${config.app.name} · ${t("title")}`;
 

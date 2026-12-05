@@ -163,6 +163,22 @@ test.describe("not found", () => {
 			expect(res?.status()).toBe(404);
 		});
 	}
+
+	test("the 404 page has its own, translated title (not Next's default)", async ({
+		page,
+	}) => {
+		const titles: string[] = [];
+		for (const locale of LOCALES) {
+			await page.goto(`${localePrefix(locale)}/docs/this-page-does-not-exist`);
+			const title = await page.title();
+			expect(title).not.toMatch(/404: This page could not be found/);
+			expect(title.trim()).not.toBe("");
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+			titles.push(title);
+		}
+		// One title per language.
+		expect(new Set(titles).size).toBe(LOCALES.length);
+	});
 });
 
 test.describe("console", () => {
