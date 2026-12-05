@@ -363,6 +363,18 @@ describe("dashboard.overview — access", () => {
 		);
 	});
 
+	it("an org member's activity counts only the credits they used", async () => {
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.getCreditEventsForOrganization).toHaveBeenCalledWith(
+			"org-1",
+			expect.any(Number),
+			{ actorUserId: "user-1" },
+		);
+	});
+
 	it("an org owner's feed lists every org API key", async () => {
 		useOrgRole("owner");
 

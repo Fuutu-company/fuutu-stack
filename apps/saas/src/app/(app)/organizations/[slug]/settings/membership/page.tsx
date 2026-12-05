@@ -20,6 +20,7 @@ export default async function MembershipPage({ params }: Props) {
 				organizationId={org.id}
 				orgName={org.name}
 				role={role}
+				userId={session.user.id}
 				isSystemAdmin={
 					toSystemRole((session.user as UserWithRole).role) === "admin"
 				}

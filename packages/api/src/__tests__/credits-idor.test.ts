@@ -205,9 +205,11 @@ describe("credits.history — IDOR protection", () => {
 			{ context: authenticatedContext },
 		);
 
+		// The owner manages the org's credits: every event, no actor filter.
 		expect(getCreditEventsForOrganization).toHaveBeenCalledWith(
 			"12345678-1234-1234-8123-123456789abc",
 			50,
+			{},
 		);
 		expect(getCreditEventsForUser).not.toHaveBeenCalled();
 	});
@@ -267,11 +269,13 @@ describe("credits.history — IDOR protection", () => {
 			{ context: authenticatedContext },
 		);
 
+		// A plain member sees only the events they caused.
 		expect(getCreditEventsForMeter).toHaveBeenCalledWith({
 			userId: undefined,
 			organizationId: "12345678-1234-1234-8123-123456789abc",
 			meterKey: "ai.tokens",
 			limit: 50,
+			actorUserId: "user-1",
 		});
 		expect(getCreditEventsForOrganization).not.toHaveBeenCalled();
 		expect(getCreditEventsForUser).not.toHaveBeenCalled();

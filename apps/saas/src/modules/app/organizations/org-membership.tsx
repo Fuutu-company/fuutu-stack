@@ -1,7 +1,9 @@
+import { paymentsConfig } from "@fuutu/payments/config";
 import { orgCan, toOrgRole } from "@fuutu/rbac";
 import { Badge, Card, CardContent, PageHeader } from "@fuutu/ui";
 import { getTranslations } from "next-intl/server";
 import { ApiKeyList } from "@/modules/app/api-keys/components/api-key-list";
+import { MyOrgCreditsCard } from "@/modules/app/credits/my-org-credits-card";
 import { LeaveOrganizationCard } from "./leave-organization-card";
 import {
 	canSeeOrgSettingsSection,
@@ -14,6 +16,7 @@ interface OrgMembershipProps {
 	orgName: string;
 	/** Raw Better Auth member role (kit or app role). */
 	role: string;
+	userId: string;
 	isSystemAdmin: boolean;
 }
 
@@ -34,6 +37,7 @@ export async function OrgMembership({
 	organizationId,
 	orgName,
 	role,
+	userId,
 	isSystemAdmin,
 }: OrgMembershipProps) {
 	const t = await getTranslations("organizations.settings");
@@ -65,6 +69,9 @@ export async function OrgMembership({
 					</p>
 				</CardContent>
 			</Card>
+			{paymentsConfig.creditsEnabled && (
+				<MyOrgCreditsCard organizationId={organizationId} userId={userId} />
+			)}
 			{/* Keys this member created for the org — they act with the
 			    member's own role and are revoked when they leave. */}
 			<ApiKeyList

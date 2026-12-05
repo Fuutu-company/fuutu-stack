@@ -285,6 +285,44 @@ test.describe("My membership — API keys and leaving", () => {
 		}
 	});
 
+	test("a member sees their own credits, no other member's history", async ({
+		browser,
+		baseURL,
+	}) => {
+		test.skip(...featureOff("credits"));
+		const { context, page: member } = await signIn(
+			browser,
+			baseURL ?? "",
+			"member@fuutu.local",
+		);
+		try {
+			const orgs = await member.request.get("/api/organizations");
+			const acme = (
+				(await orgs.json()) as { items: { slug: string; id: string }[] }
+			).items.find((org) => org.slug === "acme");
+			const session = (await (
+				await member.request.get("/api/auth/get-session")
+			).json()) as { user: { id: string } };
+			const history = await member.request.get(
+				`/api/credits/history?organizationId=${acme?.id}&limit=100`,
+			);
+			expect(history.ok(), await history.text()).toBe(true);
+			const { events } = (await history.json()) as {
+				events: { actorUserId: string | null }[];
+			};
+			for (const event of events) {
+				expect(event.actorUserId).toBe(session.user.id);
+			}
+
+			await member.goto("/organizations/acme/settings/membership");
+			const card = member.getByTestId("membership-credits");
+			await expect(card).toBeVisible({ timeout: 15_000 });
+			await expect(card.getByRole("button")).toHaveCount(0);
+		} finally {
+			await context.close();
+		}
+	});
+
 	test("the only owner cannot leave", async ({ page }) => {
 		await page.goto("/organizations/acme/settings/membership");
 		const leave = page.getByTestId("membership-leave");

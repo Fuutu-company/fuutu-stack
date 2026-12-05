@@ -130,6 +130,8 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canCredits =
 			paymentsConfig.creditsEnabled && can(PERMISSIONS.CREDIT.VIEW);
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
+		const seeAllCredits =
+			can(PERMISSIONS.CREDIT.UPDATE) || can(PERMISSIONS.ORG_SETTINGS.CREDITS);
 		const seeAllApiKeys =
 			can(PERMISSIONS.API_KEY.DELETE) || can(PERMISSIONS.ORG_SETTINGS.API_KEYS);
 		const canWebhooks =
@@ -199,7 +201,12 @@ export const dashboardOverviewProcedure = authProcedure({
 				: [],
 			canCredits
 				? org
-					? getCreditEventsForOrganization(org.id, SERIES_SOURCE_TAKE)
+					? getCreditEventsForOrganization(
+							org.id,
+							SERIES_SOURCE_TAKE,
+							// Other members' usage only for those who manage credits.
+							seeAllCredits ? {} : { actorUserId: user.id },
+						)
 					: getCreditEventsForUser(user.id, SERIES_SOURCE_TAKE)
 				: [],
 		]);
