@@ -82,7 +82,8 @@
 			"cancel": "Abbrechen",
 			"save": "Speichern",
 			"saved": "Kontingent gespeichert",
-			"saveError": "Das Kontingent konnte nicht gespeichert werden."
+			"saveError": "Das Kontingent konnte nicht gespeichert werden.",
+			"shareTooHigh": "Höchstens {max, number} – die Credits der Organisation in diesem Zeitraum."
 		},
 		"manualGrant": {
 			"granted": "Credits vom Support · {category}",

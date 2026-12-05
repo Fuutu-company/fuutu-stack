@@ -42,7 +42,7 @@ export const updateMemberAllowance = authProcedure({
 		tags: ["Credits"],
 		summary: "Set a member's credit cap or share",
 		description:
-			"Sets a member's cap on an organization meter (null removes it) or raises the member's share of a per-member meter for the current period. Org admin role required.",
+			"Sets a member's cap on an organization meter (null removes it) or raises the member's share of a per-member meter for the current period — at most the organization's grant this period (400 `share_above_grant` with `max`). Org admin role required.",
 	})
 	.input(updateMemberSchema)
 	.use(
@@ -97,6 +97,15 @@ export const updateMemberAllowance = authProcedure({
 		if (!allocation.periodEnd || allocation.unlimited) {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "The meter has no credit period",
+			});
+		}
+		// A share can only go up until the period ends — bound it by the
+		// org's whole grant this period, so a typo cannot stick.
+		const maxIncluded = allocation.pool?.granted ?? 0;
+		if (input.included !== undefined && input.included > maxIncluded) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "The share exceeds the organization's credits this period",
+				data: { reason: "share_above_grant", max: maxIncluded },
 			});
 		}
 		const row = await updateCreditMemberAllowance({

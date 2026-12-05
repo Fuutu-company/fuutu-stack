@@ -82,7 +82,8 @@
 			"cancel": "Cancel",
 			"save": "Save",
 			"saved": "Allowance saved",
-			"saveError": "The allowance could not be saved."
+			"saveError": "The allowance could not be saved.",
+			"shareTooHigh": "At most {max, number} — the organization's credits this period."
 		},
 		"manualGrant": {
 			"granted": "Credits from support · {category}",
