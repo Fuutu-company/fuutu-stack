@@ -97,3 +97,30 @@ export async function expectNoReload(page: Page): Promise<void> {
 	);
 	expect(marked, "the page reloaded instead of updating in place").toBe(true);
 }
+
+/**
+ * Right after creating an org, without a reload: the switcher names it,
+ * its menu lists it, and it is the session's active organization.
+ */
+export async function expectActiveOrg(
+	page: Page,
+	org: { name: string; slug: string },
+): Promise<void> {
+	const header = page.locator('[data-sidebar="header"]');
+	await expect(header).toContainText(org.name);
+	await expect
+		.poll(() =>
+			page.evaluate(async () => {
+				const res = await fetch("/api/auth/organization/get-full-organization");
+				const active = (await res.json()) as { slug?: string } | null;
+				return active?.slug ?? null;
+			}),
+		)
+		.toBe(org.slug);
+	await header.getByRole("button").first().click();
+	await expect(
+		page.getByRole("menuitem", { name: new RegExp(org.name) }),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expectNoReload(page);
+}

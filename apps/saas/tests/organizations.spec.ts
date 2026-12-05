@@ -2,7 +2,7 @@ import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
 import {
 	createFreshUser,
-	expectNoReload,
+	expectActiveOrg,
 	finishOnboardingWithoutOrg,
 	markDocument,
 } from "./fresh-user";
@@ -501,8 +501,7 @@ test.describe("creating an organization", () => {
 				{ timeout: 15_000 },
 			);
 			// Regression: the switcher kept the zero-org link until a reload.
-			await expect(page.locator('[data-sidebar="header"]')).toContainText(slug);
-			await expectNoReload(page);
+			await expectActiveOrg(page, { name: slug, slug });
 		} finally {
 			await user.cleanup();
 		}
