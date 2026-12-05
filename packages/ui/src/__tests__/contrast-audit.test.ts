@@ -67,6 +67,22 @@ describe("CONTRAST_PAIRS", () => {
 		).toBe(true);
 	});
 
+	it("checks text on every tinted status toast", () => {
+		for (const status of ["success", "destructive", "warning", "info"]) {
+			for (const fg of ["popover-foreground", "muted-foreground"]) {
+				expect(
+					CONTRAST_PAIRS.some(
+						(p) =>
+							p.effective === "toast-tint" &&
+							p.fg === fg &&
+							p.bg === status &&
+							p.min === 4.5,
+					),
+				).toBe(true);
+			}
+		}
+	});
+
 	it("checks the effective destructive fill", () => {
 		expect(CONTRAST_PAIRS.some((p) => p.effective === "destructive-fill")).toBe(
 			true,

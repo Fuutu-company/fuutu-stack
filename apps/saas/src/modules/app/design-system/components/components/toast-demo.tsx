@@ -38,6 +38,28 @@ export function ToastDemo() {
 			>
 				{t("error.trigger")}
 			</Button>
+			<Button
+				variant="outline"
+				onClick={() =>
+					toast.warning(t("warning.title"), {
+						description: t("warning.description"),
+						position: POSITION,
+					})
+				}
+			>
+				{t("warning.trigger")}
+			</Button>
+			<Button
+				variant="outline"
+				onClick={() =>
+					toast.info(t("info.title"), {
+						description: t("info.description"),
+						position: POSITION,
+					})
+				}
+			>
+				{t("info.trigger")}
+			</Button>
 		</div>
 	);
 }

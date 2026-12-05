@@ -95,7 +95,8 @@ export type ContrastGroup =
 	| "primaryHover"
 	| "primaryBand"
 	| "focusRing"
-	| "nonText";
+	| "nonText"
+	| "toastTint";
 
 /** Display order of the contrast groups; `key` doubles as the i18n key. */
 export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
@@ -107,6 +108,7 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
 	"primaryBand",
 	"focusRing",
 	"nonText",
+	"toastTint",
 ];
 
 /**
@@ -122,6 +124,7 @@ export function contrastGroupOf(pair: ContrastPair): ContrastGroup {
 	if (pair.effective === "primary-hover-blend") return "primaryHover";
 	if (pair.effective === "primary-band-tile") return "primaryBand";
 	if (pair.effective === "focus-ring") return "focusRing";
+	if (pair.effective === "toast-tint") return "toastTint";
 	if (pair.fg.startsWith("area-")) return "areas";
 	if (pair.min < 4.5) return "nonText";
 	return isPartnerPair(pair) ? "roles" : "textUse";

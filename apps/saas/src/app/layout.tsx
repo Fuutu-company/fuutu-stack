@@ -4,11 +4,11 @@ import { AnalyticsScript } from "@fuutu/analytics/script";
 import { config, KIT_GENERATOR_META } from "@fuutu/config";
 import type { Locale } from "@fuutu/i18n";
 import { getDirection } from "@fuutu/i18n";
-import { Toaster } from "@fuutu/ui";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { PropsWithChildren } from "react";
 import { getLegalLinks } from "@/lib/legal-links";
+import { AppToaster } from "@/modules/shared/components/app-toaster";
 import { Providers } from "@/modules/shared/providers";
 import { fontVariables } from "./fonts";
 
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: PropsWithChildren) {
 						{children}
 						<ConsentBanner privacyHref={legal?.privacy} />
 						<AnalyticsScript />
-						<Toaster />
+						<AppToaster />
 					</Providers>
 				</NextIntlClientProvider>
 			</body>

@@ -9,6 +9,7 @@ import {
 	type Vec3,
 } from "../../lib/color";
 import type { ContrastPair } from "../../lib/contrast-pairs";
+import { TOAST_TINT_PERCENT } from "../../lib/toast-tint";
 
 export type ThemeMode = "light" | "dark";
 export type ThemeBlocks = Record<ThemeMode, Record<string, string>>;
@@ -319,6 +320,28 @@ function measurePrimaryBandTile(
 }
 
 /**
+ * `fg` on a status toast: the `bg` status token mixed into popover at
+ * TOAST_TINT_PERCENT (`color-mix(in srgb, …)`, the same gamma-space blend).
+ */
+function measureToastTint(
+	blocks: ThemeBlocks,
+	mode: ThemeMode,
+	pair: ContrastPair,
+): PairResult {
+	const popover = surface(blocks, mode, "popover");
+	if ("error" in popover) return popover;
+	const status = parseToken(blocks, mode, pair.bg);
+	if ("error" in status) return status;
+	const fg = parseToken(blocks, mode, pair.fg);
+	if ("error" in fg) return fg;
+	const fill = compositeOver(
+		{ rgb: status.rgb, alpha: status.alpha * (TOAST_TINT_PERCENT / 100) },
+		popover.rgb,
+	);
+	return { ratio: contrastRatio(compositeOver(fg, fill), fill) };
+}
+
+/**
  * Contrast of one pair in one mode. Alpha tokens are composited over the
  * pair's surface (which itself sits on `background`). The destructive fill
  * pair ignores `fg` and `--destructive-foreground`: see measureDestructiveFill.
@@ -339,6 +362,9 @@ export function measurePair(
 	}
 	if (pair.effective === "focus-ring") {
 		return measureFocusRing(blocks, mode, pair);
+	}
+	if (pair.effective === "toast-tint") {
+		return measureToastTint(blocks, mode, pair);
 	}
 	const bg = surface(blocks, mode, pair.bg);
 	if ("error" in bg) return bg;

@@ -90,6 +90,10 @@
 					"nonText": {
 						"title": "Fokus, Formularränder und Diagramme",
 						"description": "Nicht-Text-Elemente brauchen 3:1 gegenüber ihrer Fläche."
+					},
+					"toastTint": {
+						"title": "Status-Toasts",
+						"description": "Toast-Text auf Popover mit 12 % Tönung seiner Statusfarbe (success, destructive, warning, info). Gemessen wie dargestellt."
 					}
 				}
 			},
@@ -645,6 +649,16 @@
 					"error": {
 						"trigger": "Fehler",
 						"title": "Einladung konnte nicht gesendet werden"
+					},
+					"warning": {
+						"trigger": "Warnung",
+						"title": "Platzlimit fast erreicht",
+						"description": "Noch 2 von 10 Plätzen in deinem Tarif frei."
+					},
+					"info": {
+						"trigger": "Info",
+						"title": "Neue Version verfügbar",
+						"description": "Lade neu, um die neuesten Änderungen zu sehen."
 					}
 				},
 				"secretReveal": {
