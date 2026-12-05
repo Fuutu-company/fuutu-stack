@@ -16,6 +16,7 @@ import {
 	Label,
 	Progress,
 } from "@fuutu/ui";
+import { ORPCError } from "@orpc/client";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -197,6 +198,7 @@ function MeterMembers({
 					meterKey={meter.meterKey}
 					member={editing.member}
 					mode={editing.mode}
+					maxIncluded={meter.pool?.granted ?? null}
 					onClose={() => setEditing(null)}
 					onSaved={async () => {
 						setEditing(null);
@@ -208,11 +210,21 @@ function MeterMembers({
 	);
 }
 
+/** `max` of the API's refusal of a share above the org's grant, else null. */
+function shareAboveGrantMax(err: unknown): number | null {
+	if (!(err instanceof ORPCError)) return null;
+	const data = err.data as { reason?: unknown; max?: unknown } | undefined;
+	return data?.reason === "share_above_grant" && typeof data.max === "number"
+		? data.max
+		: null;
+}
+
 function EditAllowanceDialog({
 	organizationId,
 	meterKey,
 	member,
 	mode,
+	maxIncluded,
 	onClose,
 	onSaved,
 }: {
@@ -220,6 +232,8 @@ function EditAllowanceDialog({
 	meterKey: string;
 	member: Member;
 	mode: EditMode;
+	/** The org's grant this period — the most a member's share may be. */
+	maxIncluded: number | null;
 	onClose: () => void;
 	onSaved: () => Promise<void>;
 }) {
@@ -229,11 +243,16 @@ function EditAllowanceDialog({
 	const [value, setValue] = useState(String(initial));
 	const [saving, setSaving] = useState(false);
 	const parsed = value.trim() === "" ? null : Number(value);
-	const invalid =
+	const notWhole = parsed !== null && (!Number.isInteger(parsed) || parsed < 0);
+	const tooLow =
+		mode === "included" && parsed !== null && parsed < (member.included ?? 0);
+	// The server refuses a share above the org's grant this period.
+	const tooHigh =
+		mode === "included" &&
 		parsed !== null &&
-		(!Number.isInteger(parsed) ||
-			parsed < 0 ||
-			(mode === "included" && parsed < (member.included ?? 0)));
+		maxIncluded !== null &&
+		parsed > maxIncluded;
+	const invalid = notWhole || tooLow || tooHigh;
 	const blocked = invalid || (mode === "included" && parsed === null);
 
 	const save = async () => {
@@ -249,7 +268,12 @@ function EditAllowanceDialog({
 			await onSaved();
 		} catch (err) {
 			log.warn("member allowance update failed", { err });
-			toast.error(t("members.saveError"));
+			const max = shareAboveGrantMax(err);
+			toast.error(
+				max === null
+					? t("members.saveError")
+					: t("members.shareTooHigh", { max }),
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -277,15 +301,22 @@ function EditAllowanceDialog({
 						type="number"
 						inputMode="numeric"
 						min={0}
+						max={
+							mode === "included" && maxIncluded !== null
+								? maxIncluded
+								: undefined
+						}
 						value={value}
 						aria-invalid={invalid}
 						onChange={(e) => setValue(e.target.value)}
 					/>
 					{invalid && (
 						<p className="text-destructive text-sm">
-							{mode === "included"
-								? t("members.shareTooLow")
-								: t("members.invalidAmount")}
+							{notWhole
+								? t("members.invalidAmount")
+								: tooHigh && maxIncluded !== null
+									? t("members.shareTooHigh", { max: maxIncluded })
+									: t("members.shareTooLow")}
 						</p>
 					)}
 				</div>

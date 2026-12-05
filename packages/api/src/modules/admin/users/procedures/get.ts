@@ -4,7 +4,7 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { systemAdminProcedure } from "../../../../orpc/procedures";
-import { withPlanId } from "../../organizations/shared";
+import { toAdminPurchase, withPlanId } from "../../organizations/shared";
 import { adminIdSchema } from "../../shared";
 
 export const getUserProcedure = systemAdminProcedure(PERMISSIONS.USER.VIEW)
@@ -23,9 +23,10 @@ export const getUserProcedure = systemAdminProcedure(PERMISSIONS.USER.VIEW)
 		if (!user) {
 			throw new ORPCError("NOT_FOUND", { message: "User not found" });
 		}
+		const now = new Date();
 		return {
 			...user,
-			purchases: user.purchases.map(withPlanId),
+			purchases: user.purchases.map((p) => toAdminPurchase(p, now)),
 			memberships: user.memberships.map((membership) => {
 				const { purchases, activeSubscription, ...org } =
 					membership.organization;
@@ -33,7 +34,7 @@ export const getUserProcedure = systemAdminProcedure(PERMISSIONS.USER.VIEW)
 					...membership,
 					organization: {
 						...org,
-						purchases: purchases.map(withPlanId),
+						purchases: purchases.map((p) => toAdminPurchase(p, now)),
 						activeSubscription: activeSubscription
 							? withPlanId(activeSubscription)
 							: null,

@@ -204,3 +204,36 @@ describe("getCreditBalanceSummary — ended period", () => {
 		expect(ai?.total).toBe(0);
 	});
 });
+
+// QA B18: credits support granted by hand showed as "Top-up packages · from
+// 2 packages". Packages with a manual-grant category are support credits.
+describe("getCreditBalanceSummary — support credits", () => {
+	it("breaks the packages that support granted out of the top-ups", async () => {
+		vi.mocked(getCreditBalancesForUser).mockResolvedValue([]);
+		vi.mocked(getActiveCreditPackages).mockImplementation(async (params) =>
+			params.meterKey === "ai_tokens"
+				? ([
+						{ amount: 5_000, consumed: 1_000, category: "goodwill" },
+						{ amount: 2_000, consumed: 0, category: "support" },
+						{ amount: 100_000, consumed: 40_000, category: null },
+					] as never)
+				: [],
+		);
+		const summaries = await getCreditBalanceSummary({ userId: "user-1" });
+		const ai = summaries.find((s) => s.meterKey === "ai_tokens");
+		expect(ai?.manual).toEqual({
+			total: 7_000,
+			consumed: 1_000,
+			remaining: 6_000,
+			packageCount: 2,
+		});
+		// `topups` stays every package (the total spendable), as before.
+		expect(ai?.topups).toEqual({
+			total: 107_000,
+			consumed: 41_000,
+			remaining: 66_000,
+			packageCount: 3,
+		});
+		expect(ai?.total).toBe(66_000);
+	});
+});

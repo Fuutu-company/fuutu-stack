@@ -384,6 +384,71 @@ test.describe("AI chat", () => {
 			page.getByRole("link", { name: /top up credits/i }),
 		).toHaveAttribute("href", "/settings/credits");
 	});
+
+	/** The API's 402 credit gate with the given data (wire shape above). */
+	async function refuseCredits(page: Page, data: Record<string, unknown>) {
+		await page.route("**/api/rpc/chat/messages/send", async (route) => {
+			await route.fulfill({
+				status: 402,
+				contentType: "application/json",
+				body: JSON.stringify({
+					json: {
+						defined: false,
+						code: "PAYMENT_REQUIRED",
+						status: 402,
+						message: "AI credits exhausted",
+						data: { meterKey: "ai_tokens", ...data },
+					},
+				}),
+			});
+		});
+	}
+
+	// QA B09: an admin's cap on the member showed "out of AI credits" with
+	// "Top up credits" — buying does not lift a cap, and the org had credits.
+	test("a member cap set by an admin says so, without a top-up link", async ({
+		page,
+	}) => {
+		await refuseCredits(page, {
+			memberLimit: true,
+			required: 40,
+			remaining: 0,
+		});
+		await page.goto("/organizations/acme/chat");
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await composer(page).fill("Hello");
+		await composer(page).press("Enter");
+
+		await expect(page.getByText(/your ai limit is reached/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(page.getByText(/ask an admin to raise it/i)).toBeVisible();
+		await expect(page.getByText(/out of ai credits/i)).toHaveCount(0);
+		await expect(
+			page.getByRole("link", { name: /top up credits/i }),
+		).toHaveCount(0);
+	});
+
+	// QA B09: "used up" while 1,243 credits were left — the request reserved
+	// more (history estimate plus web search and image).
+	test("a request that needs more than is left says how much", async ({
+		page,
+	}) => {
+		await refuseCredits(page, { required: 3400, remaining: 1243 });
+		await page.goto("/chat");
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+		await composer(page).fill("Hello");
+		await composer(page).press("Enter");
+
+		await expect(
+			page.getByText(/not enough ai credits for this message/i),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/3,400.*1,243 are left/)).toBeVisible();
+		await expect(page.getByText(/used up/i)).toHaveCount(0);
+		await expect(
+			page.getByRole("link", { name: /top up credits/i }),
+		).toHaveAttribute("href", "/settings/credits");
+	});
 });
 
 test.describe("AI chat: + menu, search and the AI Elements showcase", () => {

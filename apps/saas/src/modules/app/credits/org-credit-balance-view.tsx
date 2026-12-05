@@ -24,7 +24,8 @@ import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
-import { CreditEventLabel } from "./credit-event-label";
+import { CreditEventAmount, CreditEventLabel } from "./credit-event-label";
+import { CreditPackagesSummary } from "./credit-packages-summary";
 import { MemberUsageSection } from "./member-usage-section";
 import { TopUpDialog } from "./topup-dialog";
 import { useTopupPackages } from "./use-topup-packages";
@@ -183,26 +184,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 									</div>
 								)}
 
-								{balance.topups.packageCount > 0 && (
-									<div className="space-y-2">
-										<div className="flex items-center justify-between text-sm">
-											<span className="text-muted-foreground">
-												{t("topups")}
-											</span>
-											<span className="font-medium">
-												{t("packages", { count: balance.topups.packageCount })}
-											</span>
-										</div>
-										<div className="flex items-center justify-between text-sm">
-											<span className="text-muted-foreground">
-												{t("remainingLabel")}
-											</span>
-											<span className="font-medium">
-												{balance.topups.remaining} {balance.unit}
-											</span>
-										</div>
-									</div>
-								)}
+								<CreditPackagesSummary balance={balance} />
 
 								<TopUpDialog
 									meterKey={balance.meterKey}
@@ -234,6 +216,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 							{history.map((event) => (
 								<div
 									key={event.id}
+									data-testid="credit-event"
 									className="flex items-center justify-between rounded-xl bg-muted/60 p-3"
 								>
 									<div className="min-w-0">
@@ -242,10 +225,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 											{new Date(event.createdAt).toLocaleString(locale)}
 										</p>
 									</div>
-									<Badge variant={event.amount > 0 ? "default" : "destructive"}>
-										{event.amount > 0 ? "+" : ""}
-										{event.amount}
-									</Badge>
+									<CreditEventAmount event={event} />
 								</div>
 							))}
 						</div>

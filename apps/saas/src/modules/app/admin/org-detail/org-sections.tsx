@@ -1,5 +1,6 @@
 "use client";
 
+import { getFreePlanId } from "@fuutu/payments/plans";
 import { toOrgRole } from "@fuutu/rbac";
 import {
 	Avatar,
@@ -261,6 +262,12 @@ export function BillingSection({ org }: SectionProps) {
 			// A plan assigned by hand bills no seats.
 			p.provider !== "manual",
 	);
+	// The plan the org is on (a manual one too) — not "no active
+	// subscription" just because no seats are billed.
+	const heldPlanId =
+		org.plan.planId !== getFreePlanId() && tPlans.has(`${org.plan.planId}.name`)
+			? org.plan.planId
+			: null;
 
 	return (
 		<div className="space-y-6">
@@ -274,7 +281,12 @@ export function BillingSection({ org }: SectionProps) {
 										members: org.memberCount,
 										seats: seatSubscription.quantity,
 									})
-								: t("summaryNoSeats", { members: org.memberCount })}
+								: heldPlanId
+									? t("summaryPlanNoSeats", {
+											members: org.memberCount,
+											plan: tPlans(`${heldPlanId}.name`),
+										})
+									: t("summaryNoSeats", { members: org.memberCount })}
 						</p>
 					</div>
 					{org.purchases.length === 0 ? (

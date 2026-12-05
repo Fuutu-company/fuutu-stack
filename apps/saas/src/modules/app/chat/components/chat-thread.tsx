@@ -27,9 +27,7 @@ import {
 	ThumbsDown,
 	ThumbsUp,
 	Volume2,
-	Wallet,
 } from "lucide-react";
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
 	lazy,
@@ -59,7 +57,7 @@ import {
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
-import { isAiCreditsExhausted } from "@/lib/api-error";
+import { aiCreditsRefusal } from "@/lib/api-error";
 import { client } from "@/utils/orpc";
 import { OrpcChatTransport } from "../lib/chat-transport";
 import type { HtmlArtifact } from "../lib/html-artifact";
@@ -71,6 +69,7 @@ import {
 	isOn,
 	modelSupports,
 } from "./chat-composer";
+import { ChatCreditsAlert } from "./chat-credits-alert";
 import { ChatMessageParts } from "./chat-message-parts";
 import type { ChatCapabilities, ChatSettings } from "./chat-types";
 
@@ -177,6 +176,8 @@ type ChatThreadProps = {
 	onReplyFinished: () => void;
 	starting?: boolean;
 	settings: ChatSettings;
+	/** The user may buy credits for this chat's owner (org: PAYMENT.CREATE). */
+	canTopUp?: boolean;
 };
 
 /** One conversation: messages, streaming, tools, approvals and the composer. */
@@ -188,6 +189,7 @@ export function ChatThread({
 	onReplyFinished,
 	starting,
 	settings,
+	canTopUp = true,
 }: ChatThreadProps) {
 	const t = useTranslations("chat");
 	const locale = useLocale();
@@ -440,7 +442,7 @@ export function ChatThread({
 		return { used: inputTokens + outputTokens, inputTokens, outputTokens };
 	}, [messages]);
 
-	const creditsExhausted = isAiCreditsExhausted(error);
+	const creditsRefusal = aiCreditsRefusal(error);
 	const conflictReason =
 		error instanceof ORPCError && error.code === "CONFLICT"
 			? (error.data as { reason?: string } | undefined)?.reason
@@ -746,19 +748,12 @@ export function ChatThread({
 								</Message>
 							) : null}
 							{error ? (
-								creditsExhausted ? (
-									<Alert>
-										<Wallet className="size-4" />
-										<AlertTitle>{t("errors.creditsTitle")}</AlertTitle>
-										<AlertDescription className="flex flex-col gap-3">
-											<span>{t("creditsExhausted")}</span>
-											<Button asChild className="self-start" size="sm">
-												<Link href={settings.creditsHref}>
-													{t("errors.creditsAction")}
-												</Link>
-											</Button>
-										</AlertDescription>
-									</Alert>
+								creditsRefusal ? (
+									<ChatCreditsAlert
+										refusal={creditsRefusal}
+										creditsHref={settings.creditsHref}
+										canTopUp={canTopUp}
+									/>
 								) : (
 									<Alert variant="destructive">
 										<AlertCircle className="size-4" />

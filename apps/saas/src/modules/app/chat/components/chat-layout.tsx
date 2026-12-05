@@ -2,6 +2,13 @@
 
 import { createLogger } from "@fuutu/logs";
 import {
+	hasOrgPermission,
+	ORG_POLICY,
+	OrgAccessControl,
+	PERMISSIONS,
+	toOrgRole,
+} from "@fuutu/rbac";
+import {
 	Alert,
 	AlertDescription,
 	AlertTitle,
@@ -28,6 +35,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
+import { useOrgRole } from "@/modules/app/organizations/use-org-role";
 import { client, orpc } from "@/utils/orpc";
 import { toUIMessages } from "../lib/to-ui-messages";
 import { ChatSearchDialog } from "./chat-search-dialog";
@@ -40,6 +48,8 @@ const log = createLogger({ scope: "chat-layout" });
 const MESSAGE_PAGE = 100;
 
 const fullOrgSchema = z.object({ id: z.string() });
+
+const orgAccess = new OrgAccessControl(ORG_POLICY);
 
 type ChatLayoutProps = {
 	slug?: string;
@@ -66,6 +76,14 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	// Org route: nothing loads or is created until the org has resolved —
 	// otherwise the first requests would run in the personal scope.
 	const scopeReady = !slug || organizationId !== null;
+	// Who may buy credits for this chat's owner: anyone for themselves; in
+	// the URL's org the members `topupCheckout.create` lets buy
+	// (PAYMENT.CREATE).
+	const role = useOrgRole(slug ?? null);
+	const canTopUp =
+		!slug ||
+		(role !== undefined &&
+			hasOrgPermission(orgAccess, toOrgRole(role), PERMISSIONS.PAYMENT.CREATE));
 
 	const activeId = searchParams.get("c");
 	const [searchOpen, setSearchOpen] = useState(false);
@@ -260,6 +278,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 					onStartConversation={startConversation}
 					pending={isPendingThread ? pending?.message : null}
 					settings={settings}
+					canTopUp={canTopUp}
 					starting={createConversation.isPending || !scopeReady}
 				/>
 			)}

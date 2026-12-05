@@ -46,6 +46,27 @@ export function withPlanId<
 }
 
 /**
+ * A purchase as support sees it: its plan, and a timed subscription whose
+ * end has passed as `EXPIRED` — nothing renews it (a manual plan has no
+ * cron, a provider one no grace), but the row keeps `SCHEDULED_CANCEL`.
+ */
+export function toAdminPurchase<
+	T extends {
+		priceId: string;
+		productId: string | null;
+		provider?: string;
+		status: string;
+		currentPeriodEnd: Date | null;
+	},
+>(purchase: T, now: Date = new Date()): T & { planId: PlanId | null } {
+	const ended =
+		purchase.status === "SCHEDULED_CANCEL" &&
+		purchase.currentPeriodEnd !== null &&
+		purchase.currentPeriodEnd <= now;
+	return withPlanId(ended ? { ...purchase, status: "EXPIRED" } : purchase);
+}
+
+/**
  * The outgoing webhook the regular organization procedure sends for the
  * same change. Best effort, as there: a failed dispatch never fails the
  * support action. No `userId` — customers' endpoints are not told which

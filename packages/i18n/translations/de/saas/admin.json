@@ -335,7 +335,8 @@
 				"meter": "Zähler",
 				"remaining": "Verbleibend",
 				"remainingValue": "{remaining} von {granted}",
-				"resets": "Wird zurückgesetzt"
+				"resets": "Wird zurückgesetzt",
+				"summaryPlanNoSeats": "{members, plural, one {# Mitglied} other {# Mitglieder}} · Plan {plan}, ohne Sitzplatzabrechnung"
 			},
 			"apiKeys": {
 				"empty": "Keine API-Schlüssel.",

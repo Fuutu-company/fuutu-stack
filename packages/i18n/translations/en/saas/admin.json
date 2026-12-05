@@ -335,7 +335,8 @@
 				"meter": "Meter",
 				"remaining": "Remaining",
 				"remainingValue": "{remaining} of {granted}",
-				"resets": "Resets"
+				"resets": "Resets",
+				"summaryPlanNoSeats": "{members, plural, one {# member} other {# members}} · {plan} plan, no seat billing"
 			},
 			"apiKeys": {
 				"empty": "No API keys.",

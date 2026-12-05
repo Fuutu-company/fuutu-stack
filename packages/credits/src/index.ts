@@ -13,6 +13,11 @@ export {
 	consumeCredits,
 } from "./consume";
 export {
+	type CreditEventKind,
+	creditEventKind,
+	isCreditDebit,
+} from "./events";
+export {
 	GrantRecurringCreditsSchema,
 	GrantTopUpCreditsSchema,
 	grantManualCredits,

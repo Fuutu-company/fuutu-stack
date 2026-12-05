@@ -488,6 +488,30 @@ describe("admin.users.get", () => {
 		expect(org?.activeSubscription?.planId).toBe("enterprise");
 	});
 
+	// QA B07: a manual plan past its end date showed "Cancels at period end".
+	it("a timed personal plan past its end shows as expired", async () => {
+		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
+			id: "user-2",
+			purchases: [
+				{
+					id: "pur-ended",
+					status: "SCHEDULED_CANCEL",
+					provider: "manual",
+					priceId: "manual:pro",
+					productId: null,
+					currentPeriodEnd: new Date(Date.now() - 60_000),
+				},
+			],
+			memberships: [],
+		} as never);
+		const detail = await call(
+			users.get,
+			{ userId: "user-2" },
+			{ context: adminContext() },
+		);
+		expect(detail.purchases.map((p) => p.status)).toEqual(["EXPIRED"]);
+	});
+
 	it("returns 404 for an unknown user", async () => {
 		vi.mocked(db.adminGetUserDetail).mockResolvedValue(null);
 		await expect(

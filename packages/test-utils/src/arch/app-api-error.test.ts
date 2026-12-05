@@ -20,6 +20,11 @@ type ApiError = {
 	planGateMessage: (err: unknown, t: Translate, fallbackKey: string) => string;
 	invitationRefusalKey: (err: unknown) => string | null;
 	organizationLimitKey: (err: unknown) => string | null;
+	aiCreditsRefusal: (err: unknown) => {
+		reason: "memberLimit" | "insufficient" | "exhausted";
+		required: number | null;
+		remaining: number | null;
+	} | null;
 };
 type ErrorCtor = new (
 	code: string,
@@ -203,5 +208,61 @@ describe("organizationLimitKey", () => {
 		expect(
 			apiError.organizationLimitKey(new ORPCError("FORBIDDEN")),
 		).toBeNull();
+	});
+});
+
+/**
+ * Why the chat was refused AI credits (QA B09): an admin's cap on the
+ * member — not the org's credits — showed "You are out of AI credits · Top
+ * up"; a request that needed more than the 1,243 credits left said "used
+ * up". The 402's data tells them apart.
+ */
+describe("aiCreditsRefusal", () => {
+	const refusal = (data: unknown) =>
+		new ORPCError("PAYMENT_REQUIRED", {
+			message: "AI credits exhausted",
+			data,
+		});
+
+	it("the member's cap set by an admin", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({
+					meterKey: "ai_tokens",
+					memberLimit: true,
+					required: 300,
+					remaining: 0,
+				}),
+			),
+		).toEqual({ reason: "memberLimit", required: 300, remaining: 0 });
+	});
+
+	it("credits left, but fewer than the request needs", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({ meterKey: "ai_tokens", required: 3_400, remaining: 1_243 }),
+			),
+		).toEqual({ reason: "insufficient", required: 3_400, remaining: 1_243 });
+	});
+
+	it("nothing left", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({ meterKey: "ai_tokens", required: 20, remaining: 0 }),
+			),
+		).toEqual({ reason: "exhausted", required: 20, remaining: 0 });
+	});
+
+	it("an older server without the amounts: used up", () => {
+		expect(
+			apiError.aiCreditsRefusal(refusal({ meterKey: "ai_tokens" })),
+		).toEqual({ reason: "exhausted", required: null, remaining: null });
+	});
+
+	it("not an AI credit refusal: null", () => {
+		expect(
+			apiError.aiCreditsRefusal(refusal({ seatsTotal: 3, upgradeUrl: "/x" })),
+		).toBeNull();
+		expect(apiError.aiCreditsRefusal(new ORPCError("FORBIDDEN"))).toBeNull();
 	});
 });

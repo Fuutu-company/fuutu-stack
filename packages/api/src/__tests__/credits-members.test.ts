@@ -355,6 +355,37 @@ describe("credits.updateMember", () => {
 		);
 	});
 
+	// QA B16: "Give more" took 99,999,999 — a share above the org's whole
+	// grant, and it can only go up until the period ends, so a typo stuck.
+	it("a share above the organization's grant this period is refused with the maximum", async () => {
+		if (aiMeter) aiMeter.organization = { allocation: "perMember" };
+		orgWithRole("owner");
+		await expect(
+			call(
+				updateMemberAllowance,
+				{ ...capInput, cap: undefined, included: 99_999_999 },
+				{ context: asUser("user-1") },
+			),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			data: { reason: "share_above_grant", max: 1_000 },
+		});
+		expect(mocks.updateCreditMemberAllowance).not.toHaveBeenCalled();
+	});
+
+	it("a share equal to the organization's grant is accepted", async () => {
+		if (aiMeter) aiMeter.organization = { allocation: "perMember" };
+		orgWithRole("owner");
+		await call(
+			updateMemberAllowance,
+			{ ...capInput, cap: undefined, included: 1_000 },
+			{ context: asUser("user-1") },
+		);
+		expect(mocks.updateCreditMemberAllowance).toHaveBeenCalledWith(
+			expect.objectContaining({ included: 1_000 }),
+		);
+	});
+
 	it("rejects an input with neither cap nor included", async () => {
 		orgWithRole("owner");
 		await expect(

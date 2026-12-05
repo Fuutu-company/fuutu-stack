@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import type { orpc } from "@/utils/orpc";
 
@@ -11,8 +12,9 @@ type CreditEvent = Awaited<
 const MANUAL_REVOKE_REASON = "manual_revoke";
 
 /**
- * What a credit history row is: its source, or for credits support granted
- * by hand (`manualBilling`) the category and the note support left.
+ * What a credit history row is (`event.kind`): usage, the plan's monthly
+ * allowance, a top-up, or for credits support granted by hand
+ * (`manualBilling`) the category and the note support left.
  */
 export function CreditEventLabel({ event }: { event: CreditEvent }) {
 	const t = useTranslations("credits");
@@ -20,7 +22,17 @@ export function CreditEventLabel({ event }: { event: CreditEvent }) {
 	const source = t.has(`source.${event.source}`)
 		? t(`source.${event.source}`)
 		: event.source;
-	if (!manual) return <p className="font-medium text-sm">{source}</p>;
+	if (!manual) {
+		const label =
+			event.kind === "usage"
+				? t("usage")
+				: event.kind === "allowance"
+					? t("recurring")
+					: event.kind === "topup"
+						? t("source.topup")
+						: source;
+		return <p className="font-medium text-sm">{label}</p>;
+	}
 	const category =
 		manual.category && t.has(`manualGrant.category.${manual.category}`)
 			? t(`manualGrant.category.${manual.category}`)
@@ -38,5 +50,19 @@ export function CreditEventLabel({ event }: { event: CreditEvent }) {
 				</p>
 			) : null}
 		</>
+	);
+}
+
+/** The row's amount: negative for usage and removals, positive for grants. */
+export function CreditEventAmount({ event }: { event: CreditEvent }) {
+	const debit = event.signedAmount < 0;
+	return (
+		<Badge
+			variant={debit ? "secondary" : "default"}
+			data-testid="credit-event-amount"
+		>
+			{debit ? "−" : "+"}
+			{Math.abs(event.signedAmount)}
+		</Badge>
 	);
 }

@@ -163,9 +163,17 @@ export function buildPricingTiers(
 /**
  * The plan priced per seat — the first `seatBased` plan in `PLANS` order.
  * The seat selector shows its price; undefined when no plan has seats.
+ * With `owner`, only a seat plan that owner kind may buy
+ * (`Plan.audience.purchase`) — an assign-only plan has no seat selector.
  */
-export function getSeatPlan(): { id: PlanId; plan: Plan } | undefined {
-	const id = PLAN_IDS.find((planId) => (PLANS[planId] as Plan).seatBased);
+export function getSeatPlan(
+	owner?: BillingAttachedTo,
+): { id: PlanId; plan: Plan } | undefined {
+	const id = PLAN_IDS.find(
+		(planId) =>
+			(PLANS[planId] as Plan).seatBased &&
+			(owner === undefined || isPlanPurchasableBy(planId, owner)),
+	);
 	return id === undefined ? undefined : { id, plan: PLANS[id] as Plan };
 }
 
