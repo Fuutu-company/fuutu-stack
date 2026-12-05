@@ -158,10 +158,11 @@ export const dashboardOverviewProcedure = authProcedure({
 			// Grants a due free/lifetime plan period first, so `remaining`
 			// matches `included`.
 			canCredits ? getPlanCreditBalanceSummary(owner) : null,
+			// Against the plan limit: expired keys keep no slot.
 			canApi
 				? org
-					? countOrgApiKeys(org.id)
-					: countApiKeys(user.id, { personalOnly: true })
+					? countOrgApiKeys(org.id, { live: true })
+					: countApiKeys(user.id, { personalOnly: true, live: true })
 				: null,
 			canWebhooks && org ? countWebhooks(org.id) : null,
 			canAuditOrg && org

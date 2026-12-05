@@ -23,8 +23,16 @@ const createApiKeySchema = z.object({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** `expiresAt` within `apiConfig.apiKeyMaxLifetimeDays` (defaulted to it when unset). */
+/**
+ * `expiresAt` in the future and within `apiConfig.apiKeyMaxLifetimeDays`
+ * (defaulted to it when unset).
+ */
 function resolveExpiresAt(requested: Date | undefined): Date | null {
+	if (requested && requested.getTime() <= Date.now()) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: "The expiry date must be in the future",
+		});
+	}
 	const maxDays = apiConfig.apiKeyMaxLifetimeDays;
 	if (maxDays === undefined) return requested ?? null;
 	const latest = new Date(Date.now() + maxDays * DAY_MS);
@@ -47,8 +55,11 @@ export const createApiKeyProcedure = authProcedure({
 	},
 	limit: {
 		key: "apiKeys",
+		// Expired keys keep no slot — like createApiKeyWithinLimit below.
 		count: async (ctx) =>
-			ctx.org ? countOrgApiKeys(ctx.org.id) : countApiKeys(ctx.user.id),
+			ctx.org
+				? countOrgApiKeys(ctx.org.id, { live: true })
+				: countApiKeys(ctx.user.id, { live: true }),
 	},
 })
 	.use(createRateLimitMiddleware({ endpoint: "apiKeyMutation" }))

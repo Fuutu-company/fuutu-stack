@@ -43,6 +43,9 @@
 		},
 		"./signed-in-hint": {
 			"default": "./src/signed-in-hint.ts"
+		},
+		"./day-input": {
+			"default": "./src/day-input.ts"
 		}
 	},
 	"dependencies": {

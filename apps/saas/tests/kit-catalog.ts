@@ -105,6 +105,11 @@ export function apiKeyScopeLabel(scope: string): string {
 	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.scopes.${scope}`);
 }
 
+/** English copy under `apiKeys.*`. */
+export function apiKeysCopy(key: string): string {
+	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.${key}`);
+}
+
 /** English copy under `organizations.settings.*`, formatted with `values`. */
 export function orgSettingsCopy(
 	key: string,

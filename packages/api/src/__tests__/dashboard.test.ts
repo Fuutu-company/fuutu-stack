@@ -635,8 +635,10 @@ describe("dashboard.overview — shape", () => {
 			"user-1",
 			expect.objectContaining({ personalOnly: true }),
 		);
+		// The usage meter counts against the plan limit: live keys only (QA B10).
 		expect(db.countApiKeys).toHaveBeenCalledWith("user-1", {
 			personalOnly: true,
+			live: true,
 		});
 		expect(db.getCreditEventsForUser).toHaveBeenCalledWith(
 			"user-1",

@@ -125,6 +125,31 @@ describe("personal-only owner filters", () => {
 			where: { userId: "u1", revokedAt: null },
 		});
 	});
+
+	// Regression (QA B10): plan limits counted expired keys.
+	it("countApiKeys and countOrgApiKeys with live leave out expired keys", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const now = new Date("2026-12-05T12:00:00Z");
+		vi.setSystemTime(now);
+		try {
+			await countApiKeys("u1", { personalOnly: true, live: true });
+			await countOrgApiKeys("org-1", { live: true });
+		} finally {
+			vi.useRealTimers();
+		}
+		const unexpired = [{ expiresAt: null }, { expiresAt: { gt: now } }];
+		expect(db.apiKey.count).toHaveBeenNthCalledWith(1, {
+			where: {
+				userId: "u1",
+				revokedAt: null,
+				organizationId: null,
+				OR: unexpired,
+			},
+		});
+		expect(db.apiKey.count).toHaveBeenNthCalledWith(2, {
+			where: { organizationId: "org-1", revokedAt: null, OR: unexpired },
+		});
+	});
 });
 
 // Scope filter for the contextual key lists (e.g. only `mcp` keys).
