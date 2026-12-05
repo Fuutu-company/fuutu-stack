@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 	getPlanSubscription: vi.fn(),
 	getCreditEventsForUser: vi.fn(),
 	getCreditEventsForOrganization: vi.fn(),
+	getCreditPackagesForUser: vi.fn(),
 }));
 
 vi.mock("@fuutu/payments", async (importOriginal) => ({
@@ -24,6 +25,8 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForMeter: vi.fn(),
 	getCreditEventsForOrganization: mocks.getCreditEventsForOrganization,
 	getCreditEventsForUser: mocks.getCreditEventsForUser,
+	getCreditPackagesForOrganization: vi.fn(),
+	getCreditPackagesForUser: mocks.getCreditPackagesForUser,
 }));
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 vi.mock("@fuutu/auth", () => ({
@@ -165,5 +168,36 @@ describe("credits.history — actors in an organization", () => {
 			expect(await asRole("admin")).toEqual(["user-1", null]);
 		}
 		paymentsConfig.memberUsageVisibility = kitVisibility;
+	});
+});
+
+describe("credits.packages — explicit view", () => {
+	it("returns the package counters, never owner or purchase ids", async () => {
+		mocks.getCreditPackagesForUser.mockResolvedValue([
+			{
+				id: "pkg-1",
+				userId: "user-1",
+				organizationId: null,
+				meterKey: "ai_tokens",
+				amount: 500,
+				consumed: 120,
+				expiresAt: null,
+				purchaseId: "pur-9",
+				priority: 10,
+				createdAt: new Date("2026-12-01T00:00:00Z"),
+				updatedAt: new Date("2026-12-01T00:00:00Z"),
+			},
+		]);
+		const { packages } = await call(creditsRouter.packages, {}, { context });
+		expect(packages).toEqual([
+			{
+				id: "pkg-1",
+				meterKey: "ai_tokens",
+				amount: 500,
+				consumed: 120,
+				expiresAt: null,
+				createdAt: new Date("2026-12-01T00:00:00Z"),
+			},
+		]);
 	});
 });
