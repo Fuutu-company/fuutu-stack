@@ -1,6 +1,14 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { authConfig } from "../../../auth/src/config";
 
 /**
@@ -41,6 +49,7 @@ const mocks = vi.hoisted(() => ({
 	getUserAccessState: vi.fn(),
 	isUserSessionLive: vi.fn(),
 	hasAcceptedInvitation: vi.fn(),
+	countOrganizationsForUser: vi.fn(),
 	pathname: "/dashboard",
 }));
 
@@ -50,6 +59,7 @@ type AuthServer = {
 	requireAdmin: () => Promise<unknown>;
 	requireOnboarded: () => Promise<unknown>;
 	requireUnfinishedOnboarding: () => Promise<unknown>;
+	requireOrg: () => Promise<unknown>;
 	requireOrgMembership: (slug: string) => Promise<{ org: { id: string } }>;
 	notFoundUnlessOrgMember: () => Promise<void>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
@@ -75,7 +85,7 @@ beforeAll(async () => {
 		endImpersonationIfAccessLost: mocks.endImpersonationIfAccessLost,
 	}));
 	vi.doMock(resolveFromApp("@fuutu/db"), () => ({
-		countOrganizationsForUser: vi.fn(),
+		countOrganizationsForUser: mocks.countOrganizationsForUser,
 		getOrganizationBySlug: mocks.getOrganizationBySlug,
 		isOrganizationMember: mocks.isOrganizationMember,
 		getUserAccessState: mocks.getUserAccessState,
@@ -402,6 +412,40 @@ describe("requireOnboarded (the (app) layout gate)", () => {
 			.mockResolvedValueOnce(session({ onboardingComplete: false }))
 			.mockResolvedValueOnce(session({ onboardingComplete: true }));
 		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+});
+
+describe("requireOrg (forced organizations)", () => {
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "forced";
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		mocks.countOrganizationsForUser.mockReset().mockResolvedValue(0);
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
+	it("sends a user without an organization to /organizations", async () => {
+		mocks.pathname = "/dashboard";
+		expect(await redirectOf(authServer.requireOrg)).toBe("/organizations");
+	});
+
+	// Regression: a user who deleted their only organization could not reach
+	// account settings any more — and so could not delete the account.
+	it("keeps account settings open to a user without an organization", async () => {
+		for (const pathname of ["/settings", "/settings/api-keys"]) {
+			mocks.pathname = pathname;
+			expect(await redirectOf(authServer.requireOrg)).toBeNull();
+		}
 	});
 });
 

@@ -223,9 +223,15 @@ export async function requireOrg() {
 	const orgCount = await countOrganizationsForUser(session.user.id);
 	if (orgCount === 0) {
 		const pathname = (await headers()).get("x-pathname") ?? "";
+		// Account settings are the user's own (profile, security, account
+		// deletion) and need no organization: someone who deleted their only
+		// one must still be able to delete the account.
+		const accountSettings =
+			pathname === "/settings" || pathname.startsWith("/settings/");
 		if (
 			!pathname.startsWith("/organizations") &&
-			!pathname.startsWith("/onboarding")
+			!pathname.startsWith("/onboarding") &&
+			!accountSettings
 		) {
 			redirect("/organizations");
 		}
