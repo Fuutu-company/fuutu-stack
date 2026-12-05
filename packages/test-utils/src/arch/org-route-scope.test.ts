@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 	requireOnboarded: vi.fn(),
 	listMembershipsForUser: vi.fn(),
 	organizationsMode: "on" as "off" | "on" | "forced",
+	requestHeaders: new Headers(),
 }));
 
 type OrgRoute = {
@@ -44,6 +45,7 @@ type OrgRoute = {
 			notifications?: string | string[];
 		},
 	) => Promise<never>;
+	forwardedQuery: () => Promise<Record<string, string>>;
 	ORG_PICKER_PATH: string;
 };
 let orgRoute: OrgRoute;
@@ -71,6 +73,9 @@ beforeAll(async () => {
 		notFound: () => {
 			throw new NotFoundSignal();
 		},
+	}));
+	vi.doMock(resolveFromApp("next/headers"), () => ({
+		headers: async () => mocks.requestHeaders,
 	}));
 	orgRoute = (await import(/* @vite-ignore */ ORG_ROUTE)) as OrgRoute;
 }, 30_000);
@@ -168,6 +173,21 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 		).toBe("/organizations/globex/dashboard?error=forbidden");
 	});
 
+	// The forced /dashboard redirects from its layout, which gets no
+	// searchParams: the query comes from the proxy's `x-search` header.
+	it("forwardedQuery reads only the forwarded params of the request query", async () => {
+		mocks.requestHeaders = new Headers({
+			"x-search":
+				"?error=forbidden&next=%2Fevil&notifications=open&notifications=again",
+		});
+		expect(await orgRoute.forwardedQuery()).toEqual({
+			error: "forbidden",
+			notifications: "open",
+		});
+		mocks.requestHeaders = new Headers();
+		expect(await orgRoute.forwardedQuery()).toEqual({});
+	});
+
 	it("forwards the notice to the org picker too, encoded", async () => {
 		signedIn(null);
 		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
@@ -224,13 +244,16 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("org scope comes from the URL", () => {
-	it("the personal /crm page only redirects — it renders no CRM", () => {
-		const page = readFileSync(
-			join(SRC, "app/(app)/(org-required)/crm/page.tsx"),
-			"utf8",
+	// The redirect sits in the route's layout, above its loading.tsx
+	// (org-redirect-status-guard.test.ts).
+	it("the personal /crm route only redirects — it renders no CRM", () => {
+		const route = join(SRC, "app/(app)/(org-required)/crm");
+		const layout = readFileSync(join(route, "layout.tsx"), "utf8");
+		expect(layout).toContain('redirectToOrgRoute("crm")');
+		expect(layout).not.toMatch(/\{children\}/);
+		expect(readFileSync(join(route, "page.tsx"), "utf8")).not.toMatch(
+			/CrmLayout/,
 		);
-		expect(page).toContain('redirectToOrgRoute("crm")');
-		expect(page).not.toMatch(/CrmLayout/);
 	});
 
 	it("CrmLayout requires the slug and never reads the session's active org", () => {
@@ -255,11 +278,11 @@ describe("org scope comes from the URL", () => {
 	});
 
 	it("/choose-plan never buys for the active org — org billing redirects into the URL's org", () => {
-		const page = readFileSync(
-			join(SRC, "app/(app)/(org-required)/choose-plan/page.tsx"),
+		const layout = readFileSync(
+			join(SRC, "app/(app)/(org-required)/choose-plan/layout.tsx"),
 			"utf8",
 		);
-		expect(page).toContain('redirectToOrgRoute("settings/billing")');
+		expect(layout).toContain('redirectToOrgRoute("settings/billing")');
 		const component = readFileSync(
 			join(SRC, "modules/app/payments/choose-plan.tsx"),
 			"utf8",

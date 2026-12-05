@@ -1,12 +1,12 @@
 import { config } from "@fuutu/config";
 import { notFound } from "next/navigation";
-import { redirectToOrgRoute } from "@/lib/org-route";
 
 /**
- * CRM is org-only ("Personal = me, Org = we"): no personal contact list.
- * `/crm` opens the CRM of the last-used org, or the org picker.
+ * Never rendered with CRM on: `/crm` is org-only and redirects into an org
+ * from `./layout.tsx`, above `./loading.tsx` (a real 307). The page only
+ * makes the route exist.
  */
-export default async function CrmPage() {
+export default function CrmPage() {
 	if (!config.features.crm) notFound();
-	return redirectToOrgRoute("crm");
+	return null;
 }

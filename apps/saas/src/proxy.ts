@@ -92,6 +92,10 @@ export async function proxy(req: NextRequest) {
 	// (e.g. the org gates in `requireOrg` / `notFoundUnlessOrgMember`).
 	const requestHeaders = new Headers(req.headers);
 	requestHeaders.set("x-pathname", pathname);
+	// The query, for a route layout that redirects on with it (forced
+	// `/dashboard`: `forwardedQuery` in lib/org-route.ts) — layouts get no
+	// searchParams.
+	requestHeaders.set("x-search", req.nextUrl.search);
 
 	if (isPublic(pathname)) {
 		return stamp(NextResponse.next({ request: { headers: requestHeaders } }));
