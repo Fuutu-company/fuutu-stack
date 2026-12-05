@@ -161,6 +161,53 @@ test.describe("admin user management", () => {
 		).toBeVisible();
 	});
 
+	// Regression (QA N8): deleting a sole owner showed the generic conflict
+	// toast ("…for example an email already in use or…").
+	test("deleting a sole owner names their organization and asks to transfer ownership first", async ({
+		page,
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const owner = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const orgName = `Soleorg ${suffix}`;
+			const created = await owner.context.request.post("/api/organizations", {
+				data: { name: orgName, slug: `e2e-sole-${suffix}` },
+				headers: { origin: new URL(baseURL ?? "").origin },
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			const session = await owner.context.request.get("/api/auth/get-session");
+			const userId = ((await session.json()) as { user: { id: string } }).user
+				.id;
+
+			await page.goto(`/admin/users/${userId}`);
+			await page.getByRole("button", { name: /^actions$/i }).click();
+			await page.getByRole("menuitem", { name: /^delete user/i }).click();
+			const dialog = page.getByRole("dialog");
+			await dialog.getByLabel(/type .* to confirm/i).fill(owner.email);
+			await dialog.getByLabel("Reason").fill("E2E sole owner check");
+			await dialog.getByRole("button", { name: /^delete user$/i }).click();
+
+			const toast = page.locator("[data-sonner-toast]").filter({
+				hasText: /only owner/i,
+			});
+			await expect(toast).toBeVisible({ timeout: 10_000 });
+			await expect(toast).toContainText(orgName);
+			await expect(toast).toContainText(/transfer ownership/i);
+			await expect(
+				page.getByText(/that conflicts with the current state/i),
+			).toHaveCount(0);
+		} finally {
+			await owner.cleanup();
+		}
+	});
+
 	test("user billing lists the organizations the user pays through", async ({
 		page,
 	}) => {

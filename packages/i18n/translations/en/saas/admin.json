@@ -248,7 +248,8 @@
 					"title": "Delete user",
 					"description": "Permanently deletes {email} and their data. This cannot be undone.",
 					"confirmLabel": "Type {email} to confirm",
-					"confirm": "Delete user"
+					"confirm": "Delete user",
+					"soleOwner": "This user is the only owner of {count, plural, one {the organization} other {the organizations}} {organizations}. Transfer ownership or delete {count, plural, one {it} other {them}} first."
 				},
 				"revokeAll": {
 					"title": "Revoke all sessions",

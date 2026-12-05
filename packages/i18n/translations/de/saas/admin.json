@@ -248,7 +248,8 @@
 					"title": "Benutzer löschen",
 					"description": "Löscht {email} und alle Daten dauerhaft. Das kann nicht rückgängig gemacht werden.",
 					"confirmLabel": "Zur Bestätigung {email} eingeben",
-					"confirm": "Benutzer löschen"
+					"confirm": "Benutzer löschen",
+					"soleOwner": "Dieser Benutzer ist der einzige Owner {count, plural, one {der Organisation} other {der Organisationen}} {organizations}. Übertrage die Inhaberschaft oder lösche {count, plural, one {die Organisation} other {die Organisationen}} zuerst."
 				},
 				"revokeAll": {
 					"title": "Alle Sitzungen beenden",

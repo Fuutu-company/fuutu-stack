@@ -1480,7 +1480,7 @@ describe("admin.users.delete", () => {
 			call(users.delete, input, { context: adminContext() }),
 		).rejects.toMatchObject({
 			code: "CONFLICT",
-			data: { organizations: [{ id: "org-1", slug: "acme" }] },
+			data: { organizations: [{ id: "org-1", name: "Acme", slug: "acme" }] },
 		});
 		expect(auth.api.removeUser).not.toHaveBeenCalled();
 		expect(audit.record).not.toHaveBeenCalled();
