@@ -469,18 +469,46 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				extraOrgs.push(org.id);
 				return org.id;
 			};
-			const ensureOrg = (orgId: string, cap: number) =>
+			let creatorLookups = 0;
+			const ensureOrg = (
+				orgId: string,
+				cap: number,
+				creator: string | null = userId,
+			) =>
 				ensurePlanRecurringCreditsTx({
 					organizationId: orgId,
 					meterKey,
 					amount: FREE,
 					periodEnd: new Date(Date.now() + 30 * DAY),
 					orgGrantCap: {
-						creatorUserId: userId,
-						cap,
 						since: new Date(Date.now() - 30 * DAY),
+						resolve: async () => {
+							creatorLookups++;
+							return creator ? { creatorUserId: creator, cap } : null;
+						},
 					},
 				});
+
+			// Regression: every consume of a free organization loaded the
+			// creator's full entitlement before the fast path.
+			it("looks the creator up only when a grant is due", async () => {
+				creatorLookups = 0;
+				expect(await ensureOrg(organizationId, 1)).toBe("granted");
+				expect(creatorLookups).toBe(1);
+				expect(await ensureOrg(organizationId, 1)).toBe("current");
+				expect(await ensureOrg(organizationId, 1)).toBe("current");
+				expect(creatorLookups).toBe(1);
+			});
+
+			it("an organization without a creator gets no free grant", async () => {
+				const orphan = await newOrg();
+				expect(await ensureOrg(orphan, 5, null)).toBe("capped");
+				expect(
+					await db.creditBalance.count({
+						where: { organizationId: orphan, meterKey },
+					}),
+				).toBe(0);
+			});
 
 			afterEach(async () => {
 				await db.organization.deleteMany({ where: { id: { in: extraOrgs } } });

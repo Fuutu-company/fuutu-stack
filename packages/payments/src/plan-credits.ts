@@ -105,6 +105,29 @@ const ownerParams = (owner: PlanCreditsOwner) =>
 const ownerScope = (owner: PlanCreditsOwner) =>
 	"organizationId" in owner ? "organization" : "user";
 
+/**
+ * The creator (owner) of an organization and their free-org grant cap —
+ * looked up once, on first use.
+ */
+function memoizeCreator(
+	organizationId: string,
+): () => Promise<{ creatorUserId: string; cap: number } | null> {
+	let pending: Promise<{ creatorUserId: string; cap: number } | null> | null =
+		null;
+	return () => {
+		pending ??= (async () => {
+			const creatorUserId = await getOrganizationOwnerUserId(organizationId);
+			if (!creatorUserId) {
+				log.warn("organization has no owner — free credits not granted");
+				return null;
+			}
+			const { planId } = await getUserEntitlement(creatorUserId);
+			return { creatorUserId, cap: orgGrantCapFor(planId) };
+		})();
+		return pending;
+	};
+}
+
 /** Organizations a creator may hold a free plan grant for, per period. */
 function orgGrantCapFor(creatorPlanId: PlanId): number {
 	const limit = LIMITS[creatorPlanId]?.organizations;
@@ -214,30 +237,17 @@ export async function ensurePlanCredits(
 	// pre-merge rule) — never grant a plan period on top of it.
 	if (lazy.length === 0 || credits.unmapped.length > 0) return state;
 
-	// Free organizations: capped per creator (the org's owner).
-	let creator: { userId: string; cap: number } | null = null;
+	// Free organizations: capped per creator (the org's owner). Looked up
+	// only when a grant is actually due — never on the consume fast path.
 	const freeLed = lazy.some((m) => PLANS[m.planId]?.billingType === "free");
-	if ("organizationId" in owner && freeLed) {
-		const creatorUserId = await getOrganizationOwnerUserId(
-			owner.organizationId,
-		);
-		if (!creatorUserId) {
-			state.capped = lazy
-				.filter((m) => PLANS[m.planId]?.billingType === "free")
-				.map((m) => m.key);
-			log.warn("organization has no owner — free credits not granted");
-		} else {
-			creator = {
-				userId: creatorUserId,
-				cap: orgGrantCapFor((await getUserEntitlement(creatorUserId)).planId),
-			};
-		}
-	}
+	const creatorResolver =
+		"organizationId" in owner && freeLed
+			? memoizeCreator(owner.organizationId)
+			: null;
 
 	const lazyGranted: string[] = [];
 	for (const { key, amount, planId } of lazy) {
 		const isFree = PLANS[planId]?.billingType === "free";
-		if (isFree && "organizationId" in owner && !creator) continue;
 		const result = await ensurePlanRecurringCreditsTx({
 			...ownerParams(owner),
 			meterKey: key,
@@ -246,11 +256,10 @@ export async function ensurePlanCredits(
 			now,
 			metadata: { planId },
 			...(isFree &&
-				creator && {
+				creatorResolver && {
 					orgGrantCap: {
-						creatorUserId: creator.userId,
-						cap: creator.cap,
 						since: planPeriodStart(key, now),
+						resolve: creatorResolver,
 					},
 				}),
 		});
@@ -270,7 +279,6 @@ export async function ensurePlanCredits(
 	if (state.capped.length > 0) {
 		log.warn("free organization credits capped for the creator", {
 			meters: state.capped,
-			cap: creator?.cap,
 		});
 	}
 	return state;
