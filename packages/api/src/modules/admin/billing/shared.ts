@@ -90,18 +90,18 @@ export const ownerParams = (owner: PurchaseOwner) =>
 type Package = NonNullable<Awaited<ReturnType<typeof getCreditPackageById>>>;
 
 export function toAdminGrant(pkg: Package, now = new Date()) {
+	const usable =
+		pkg.revokedAt === null && (pkg.expiresAt === null || pkg.expiresAt > now);
 	return {
 		packageId: pkg.id,
 		meterKey: pkg.meterKey,
 		amount: pkg.amount,
 		consumed: pkg.consumed,
-		remaining: Math.max(0, pkg.amount - pkg.consumed),
+		// What can still be spent: nothing once revoked or expired.
+		remaining: usable ? Math.max(0, pkg.amount - pkg.consumed) : 0,
 		expiresAt: pkg.expiresAt?.toISOString() ?? null,
 		revokedAt: pkg.revokedAt?.toISOString() ?? null,
-		active:
-			pkg.revokedAt === null &&
-			(pkg.expiresAt === null || pkg.expiresAt > now) &&
-			pkg.consumed < pkg.amount,
+		active: usable && pkg.consumed < pkg.amount,
 		category: pkg.category,
 		customerNote: pkg.customerNote,
 		createdAt: pkg.createdAt.toISOString(),

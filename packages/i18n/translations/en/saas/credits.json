@@ -82,6 +82,17 @@
 			"save": "Save",
 			"saved": "Allowance saved",
 			"saveError": "The allowance could not be saved."
+		},
+		"manualGrant": {
+			"granted": "Credits from support · {category}",
+			"revoked": "Credits taken back · {category}",
+			"category": {
+				"support": "Support",
+				"goodwill": "Goodwill",
+				"refund": "Refund",
+				"promotion": "Promotion",
+				"other": "Other"
+			}
 		}
 	}
 }

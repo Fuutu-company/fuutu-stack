@@ -1322,3 +1322,12 @@ export const revokeCreditPackageForPurchaseTx = (
 		}
 		return true;
 	});
+
+/** Category and customer note of the given packages (credit history labels). */
+export const getCreditPackageLabels = (ids: readonly string[]) =>
+	ids.length === 0
+		? Promise.resolve([])
+		: db.creditPackage.findMany({
+				where: { id: { in: [...ids] } },
+				select: { id: true, category: true, customerNote: true },
+			});

@@ -1,4 +1,4 @@
-import { listManualPlans } from "@fuutu/payments";
+import { assignableManualPlans, listManualPlans } from "@fuutu/payments";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { systemAdminProcedure } from "../../../../orpc/procedures";
@@ -14,11 +14,14 @@ export const listManualPlansProcedure = systemAdminProcedure(
 		tags: ["Admin"],
 		summary: "List manual plans",
 		description:
-			"Lists the plans support assigned by hand to a user or an organization (active and ended). Manual billing must be on. System admin only.",
+			"Lists the plans support assigned by hand to a user or an organization (active and ended), and the plans that can be assigned to it. Manual billing must be on. System admin only.",
 	})
 	.input(ownerSchema)
 	.handler(async ({ input }) => {
 		const owner = await loadTarget(input);
 		const plans = await listManualPlans(owner);
-		return { items: plans.map(toAdminPlan) };
+		return {
+			items: plans.map(toAdminPlan),
+			assignablePlans: assignableManualPlans(owner),
+		};
 	});

@@ -16,6 +16,7 @@ export {
 	type CheckoutDecision,
 	type CheckoutRequest,
 	getPlanSubscription,
+	getProviderPlanSubscription,
 	isAddonPlan,
 	RESUME_INSTEAD,
 } from "./billing-policy";
@@ -102,6 +103,7 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	assignableManualPlans,
 	assignManualPlan,
 	describeManualPlanChange,
 	getManualPlan,

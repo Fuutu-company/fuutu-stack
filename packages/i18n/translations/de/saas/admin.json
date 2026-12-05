@@ -495,6 +495,82 @@
 			"next": "Weiter",
 			"page": "Seite {page} · {total}"
 		},
-		"sections": {}
+		"sections": {},
+		"manualBilling": {
+			"customerNote": "Hinweis an den Kunden",
+			"customerNotePlaceholder": "Erscheint beim Kunden in den Abrechnungseinstellungen und in der Benachrichtigung.",
+			"customerNoteHint": "Optional. Der Kunde sieht ihn; die Begründung unten bleibt intern.",
+			"plan": {
+				"title": "Manueller Plan",
+				"hint": "Ein vom Support von Hand vergebener Plan. Kein Zahlungsanbieter, keine Verlängerung: Er endet zum Datum oder läuft, bis er entfernt wird.",
+				"none": "Kein manueller Plan.",
+				"assign": "Plan vergeben",
+				"change": "Ändern",
+				"end": "Plan beenden",
+				"plan": "Plan",
+				"manualBadge": "Manuell",
+				"endsAt": "Endet am",
+				"endsAtHint": "Der Zugang endet am Ende dieses Tages. Der Kunde wird {days, plural, one {# Tag} other {# Tage}} vorher erinnert.",
+				"unlimited": "Unbegrenzt",
+				"customerNote": "Hinweis an den Kunden",
+				"noNote": "—",
+				"reason": "Letzte Begründung",
+				"term": "Laufzeit",
+				"termUntil": "Bis zu einem Datum",
+				"termUnlimited": "Unbegrenzt",
+				"assignTitle": "Plan vergeben",
+				"assignDescription": "Gibt diesem Konto den Plan ohne Zahlung. Der Kunde wird benachrichtigt.",
+				"assignConfirm": "Plan vergeben",
+				"changeTitle": "Manuellen Plan ändern",
+				"changeDescription": "Plan wechseln, verlängern oder verkürzen oder zwischen Datum und unbegrenzt wechseln. Der Kunde wird benachrichtigt.",
+				"changeConfirm": "Änderungen speichern",
+				"endTitle": "Manuellen Plan beenden",
+				"endDescription": "Der Zugang zum Plan endet sofort. Von Hand vergebene Credits bleiben. Der Kunde wird benachrichtigt.",
+				"endConfirm": "Plan beenden"
+			},
+			"credits": {
+				"title": "Manuelle Credits",
+				"hint": "Vom Support von Hand vergebene Credits zusätzlich zum Plan. Sie werden nach den Credits des Plans verbraucht.",
+				"none": "Keine manuellen Credits.",
+				"grant": "Credits vergeben",
+				"meter": "Zähler",
+				"amount": "Menge",
+				"remaining": "Übrig",
+				"remainingValue": "{remaining} von {amount}",
+				"category": "Kategorie",
+				"expires": "Läuft ab",
+				"status": "Status",
+				"actions": "Aktionen",
+				"noValue": "—",
+				"statusActive": "Aktiv",
+				"statusUsed": "Verbraucht oder abgelaufen",
+				"statusRevoked": "Zurückgenommen",
+				"revoke": "Zurücknehmen",
+				"validity": "Gültig",
+				"validityUntilUsed": "Bis verbraucht",
+				"validityUntilDate": "Bis zu einem Datum",
+				"validityUntilPeriodEnd": "Bis zum Ende des aktuellen Zeitraums",
+				"categoryValue": {
+					"support": "Support",
+					"goodwill": "Kulanz",
+					"refund": "Erstattung",
+					"promotion": "Aktion",
+					"other": "Sonstiges"
+				},
+				"grantTitle": "Credits vergeben",
+				"grantDescription": "Fügt diesem Konto Credits ohne Zahlung hinzu. Der Kunde wird benachrichtigt.",
+				"grantConfirm": "Credits vergeben",
+				"revokeTitle": "Credits zurücknehmen",
+				"revokeDescription": "Nimmt die {remaining} übrigen Credits zurück. Bereits verbrauchte Credits bleiben verbraucht. Der Kunde wird benachrichtigt.",
+				"revokeConfirm": "Zurücknehmen"
+			},
+			"toast": {
+				"planAssigned": "Plan vergeben.",
+				"planChanged": "Manueller Plan geändert.",
+				"planRemoved": "Manueller Plan beendet.",
+				"creditsGranted": "Credits vergeben.",
+				"creditsRevoked": "Credits zurückgenommen."
+			}
+		}
 	}
 }

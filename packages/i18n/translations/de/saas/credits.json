@@ -82,6 +82,17 @@
 			"save": "Speichern",
 			"saved": "Kontingent gespeichert",
 			"saveError": "Das Kontingent konnte nicht gespeichert werden."
+		},
+		"manualGrant": {
+			"granted": "Credits vom Support · {category}",
+			"revoked": "Credits zurückgenommen · {category}",
+			"category": {
+				"support": "Support",
+				"goodwill": "Kulanz",
+				"refund": "Erstattung",
+				"promotion": "Aktion",
+				"other": "Sonstiges"
+			}
 		}
 	}
 }

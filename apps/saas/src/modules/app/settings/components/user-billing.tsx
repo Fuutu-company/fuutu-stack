@@ -25,6 +25,7 @@ import { useCallback, useEffect, useState } from "react";
 import { paymentsErrorKey } from "@/lib/api-error";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
+import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
 import { orpc } from "@/utils/orpc";
 
 const log = createLogger({ scope: "user-billing" });
@@ -185,6 +186,7 @@ export function UserSettingsBilling({
 
 	return (
 		<div className="space-y-6">
+			<ManualPlanNotice />
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">
 					<div className="flex flex-wrap items-center justify-between gap-4">

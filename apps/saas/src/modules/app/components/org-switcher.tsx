@@ -85,10 +85,20 @@ export function OrgSwitcher() {
 		(orgPlans?.items ?? []).map((item) => [item.organizationId, item.planId]),
 	);
 
+	// Orgs holding a plan support assigned by hand (`manualBilling`).
+	const manualOrgs = new Set(
+		(orgPlans?.items ?? [])
+			.filter((item) => item.hasManual)
+			.map((item) => item.organizationId),
+	);
+
 	function getPlanLabel(org: Org | null): string {
 		const planId = org ? planByOrg.get(org.id) : undefined;
 		if (!planId || planId === "free") return t("dashboard.freePlan");
-		return t(`payments.plans.${planId}.name`);
+		const name = t(`payments.plans.${planId}.name`);
+		return org && manualOrgs.has(org.id)
+			? t("payments.manualBilling.switcherLabel", { plan: name })
+			: name;
 	}
 
 	if (orgsLoading) {

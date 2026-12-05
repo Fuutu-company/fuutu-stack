@@ -158,7 +158,13 @@
 					"title": "Credits removed",
 					"body": "Support removed {amount} unused {meter} from your account."
 				}
-			}
+			},
+			"banner": {
+				"title": "{plan} plan from {appName} support",
+				"until": "Valid until {date}. It does not renew.",
+				"unlimited": "No end date."
+			},
+			"switcherLabel": "{plan} · manual"
 		}
 	}
 }

@@ -34,7 +34,7 @@ vi.mock("../config.server", () => ({
 	getPlanForProductId: () => undefined,
 }));
 
-import { planIdOfPurchase } from "../billing-policy";
+import { isAddonPlan, planIdOfPurchase } from "../billing-policy";
 import {
 	MANUAL_PROVIDER_ID,
 	manualPriceId,
@@ -42,6 +42,7 @@ import {
 	planIdOfManualPrice,
 } from "../config";
 import {
+	assignableManualPlans,
 	assignManualPlan,
 	ManualBillingError,
 	removeManualPlan,
@@ -214,6 +215,8 @@ describe("assignManualPlan", () => {
 
 	it.each([
 		["an unknown plan", { planId: "gold" }, "unknown_plan"],
+		// Every owner has the free plan already.
+		["the free plan", { planId: "free" }, "unknown_plan"],
 		[
 			"an end in the past",
 			{ endsAt: new Date(NOW.getTime() - DAY) },
@@ -269,6 +272,15 @@ describe("assignManualPlan", () => {
 			now: NOW,
 		});
 		expect(mocks.createPurchase).toHaveBeenCalled();
+	});
+});
+
+describe("assignableManualPlans", () => {
+	it("offers paid plans only — never the free plan or an add-on", () => {
+		const plans = assignableManualPlans(orgOwner);
+		expect(plans).toContain("pro");
+		expect(plans).not.toContain("free");
+		expect(plans.some((id) => isAddonPlan(id))).toBe(false);
 	});
 });
 

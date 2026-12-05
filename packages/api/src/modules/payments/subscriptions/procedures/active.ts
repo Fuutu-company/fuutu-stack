@@ -1,4 +1,4 @@
-import { getPlanSubscription } from "@fuutu/payments";
+import { getProviderPlanSubscription } from "@fuutu/payments";
 import { getPlanForProductId } from "@fuutu/payments/config.server";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
@@ -28,12 +28,13 @@ export const getActiveSubscription = protectedProcedure
 				context,
 			);
 		}
-		// The plan subscription — never an add-on (`Plan.addonOf`).
-		const subscription = await getPlanSubscription(
-			input.organizationId
-				? { organizationId: input.organizationId }
-				: { userId: context.user.id },
-		);
+		const owner = input.organizationId
+			? { organizationId: input.organizationId }
+			: { userId: context.user.id };
+		// The plan subscription — never an add-on (`Plan.addonOf`) and never
+		// a plan support assigned by hand (`subscription.manual`): this one
+		// is the subscription the customer manages at the provider.
+		const subscription = await getProviderPlanSubscription(owner);
 		if (!subscription) return subscription;
 		// Resolved here: a client matching price IDs misses no-trial products.
 		const plan = getPlanForProductId(

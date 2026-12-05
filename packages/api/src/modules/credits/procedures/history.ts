@@ -1,7 +1,9 @@
+import { MANUAL_GRANT_REASON, MANUAL_REVOKE_REASON } from "@fuutu/credits";
 import {
 	getCreditEventsForMeter,
 	getCreditEventsForOrganization,
 	getCreditEventsForUser,
+	getCreditPackageLabels,
 } from "@fuutu/db";
 import { PERMISSIONS } from "@fuutu/rbac";
 
@@ -46,5 +48,31 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 						input.limit,
 					)
 				: await getCreditEventsForUser(context.user.id, input.limit);
-		return { events };
+		// Manual grants and revokes: the grant's category and the note for
+		// the customer; never who granted it (admin ids stay internal).
+		const manual = (reason: string) =>
+			reason === MANUAL_GRANT_REASON || reason === MANUAL_REVOKE_REASON;
+		const labels = new Map(
+			(
+				await getCreditPackageLabels(
+					events
+						.filter((e) => manual(e.reason) && e.packageId)
+						.map((e) => e.packageId as string),
+				)
+			).map((pkg) => [pkg.id, pkg]),
+		);
+		return {
+			events: events.map((event) => {
+				if (!manual(event.reason)) return { ...event, manualGrant: null };
+				const pkg = event.packageId ? labels.get(event.packageId) : undefined;
+				return {
+					...event,
+					metadata: null,
+					manualGrant: {
+						category: pkg?.category ?? null,
+						customerNote: pkg?.customerNote ?? null,
+					},
+				};
+			}),
+		};
 	});

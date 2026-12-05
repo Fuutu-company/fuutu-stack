@@ -554,5 +554,55 @@ describe("admin.billing.creditGrants", () => {
 			active: true,
 			category: "support",
 		});
+		// The choices the admin UI offers for a new grant.
+		expect(result.meterKeys).toContain("ai_tokens");
+		expect(result.categories).toEqual([
+			"support",
+			"goodwill",
+			"refund",
+			"promotion",
+			"other",
+		]);
+	});
+});
+
+describe("admin.billing.creditGrants.list — what is left", () => {
+	// Regression: a revoked grant still showed its full amount as remaining.
+	it.each([
+		["revoked", { revokedAt: new Date(), expiresAt: new Date() }],
+		["expired", { expiresAt: new Date(Date.now() - 1_000) }],
+	])("a %s grant has nothing left and is not active", async (_n, extra) => {
+		mocks.listManualCreditPackages.mockResolvedValue([pkg(extra)]);
+		const result = await call(
+			adminRouter.billing.creditGrants.list,
+			{ organizationId: "org-1" },
+			{ context: asAdmin() },
+		);
+		expect(result.items[0]).toMatchObject({
+			remaining: 0,
+			consumed: 400,
+			active: false,
+		});
+	});
+});
+
+describe("admin.billing.manualPlans.list", () => {
+	it("returns the plans and which plans can be assigned to the owner", async () => {
+		const result = await call(
+			adminRouter.billing.manualPlans.list,
+			{ organizationId: "org-1" },
+			{ context: asAdmin() },
+		);
+		expect(result.items[0]).toMatchObject({
+			purchaseId: "pur-1",
+			planId: "pro",
+			reason: REASON,
+		});
+		expect(result.assignablePlans).toContain("pro");
+		// Add-ons stack on a plan; they are never assigned on their own.
+		const { isAddonPlan } = await import("@fuutu/payments");
+		expect(result.assignablePlans.some((id) => isAddonPlan(id as never))).toBe(
+			false,
+		);
 	});
 });

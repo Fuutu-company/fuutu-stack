@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
 	consumeCreditsTx,
+	getCreditPackageLabels,
 	grantTopUpCreditsTx,
 	listManualCreditPackages,
 	revokeManualCreditPackageTx,
@@ -103,6 +104,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				}),
 			).toBeNull();
 			expect((await spend(500)).ok).toBe(true);
+		});
+
+		it("reads the history labels of grants — nothing for unknown ids", async () => {
+			const packageId = await grant(100);
+			expect(await getCreditPackageLabels([])).toEqual([]);
+			expect(
+				await getCreditPackageLabels([packageId ?? "", "missing"]),
+			).toEqual([
+				{ id: packageId, category: "support", customerNote: "Sorry" },
+			]);
 		});
 
 		it("lists only manual grants, with their note", async () => {

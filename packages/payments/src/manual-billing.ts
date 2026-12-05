@@ -37,6 +37,7 @@ import {
 } from "./config";
 import { isAccessGating } from "./credit-sources";
 import { notifyPurchaseChanged } from "./extensions";
+import { isFreePlan } from "./merge";
 import { isPlanAssignableTo } from "./plans";
 
 /** Longest a timed manual plan may run from now (10 years). */
@@ -150,8 +151,25 @@ function toManualPlan(row: PurchaseRow, now: Date): ManualPlan {
 	};
 }
 
+/**
+ * The plans support can assign by hand to this owner: no add-ons (they
+ * stack on a plan) and not the free plan (every owner has it already).
+ */
+export function assignableManualPlans(owner: PurchaseOwner): PlanId[] {
+	return (Object.keys(PLANS) as PlanId[]).filter(
+		(planId) =>
+			!isAddonPlan(planId) &&
+			!isFreePlan(planId) &&
+			isPlanAssignableTo(planId, ownerKind(owner)),
+	);
+}
+
 function assertPlan(planId: string, owner: PurchaseOwner): PlanId {
-	if (!Object.hasOwn(PLANS, planId) || isAddonPlan(planId as PlanId)) {
+	if (
+		!Object.hasOwn(PLANS, planId) ||
+		isAddonPlan(planId as PlanId) ||
+		isFreePlan(planId as PlanId)
+	) {
 		throw new ManualBillingError("unknown_plan", "Unknown plan");
 	}
 	if (!isPlanAssignableTo(planId as PlanId, ownerKind(owner))) {
