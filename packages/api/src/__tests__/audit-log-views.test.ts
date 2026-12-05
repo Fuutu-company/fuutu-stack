@@ -89,8 +89,41 @@ beforeEach(() => {
 	setAuditConfigForTesting(null);
 });
 
+/** The app opts into showing IP and user agent to org admins. */
+function showClientData() {
+	setAuditConfigForTesting({
+		...auditConfig,
+		privacy: {
+			...auditConfig.privacy,
+			org: { ...auditConfig.privacy.org, showIp: true, showUserAgent: true },
+		},
+	});
+}
+
 describe("organizations.auditLogs.list", () => {
+	// Review D4: IP and user agent are opt-in for org admins.
+	it("hides IP and user agent from org admins unless the app opts in", async () => {
+		setAuditConfigForTesting({
+			...auditConfig,
+			privacy: {
+				...auditConfig.privacy,
+				org: {
+					...auditConfig.privacy.org,
+					showIp: false,
+					showUserAgent: false,
+				},
+			},
+		});
+		const result = await call(
+			listOrgAuditLogsProcedure,
+			{ organizationId: "org-1" },
+			{ context },
+		);
+		expect(result.items[0]).toMatchObject({ ip: null, userAgent: null });
+	});
+
 	it("checks audit-log:view and reads only the org's rows within the plan window", async () => {
+		showClientData();
 		const result = await call(
 			listOrgAuditLogsProcedure,
 			{ organizationId: "org-1", categories: ["members"] },
@@ -166,6 +199,8 @@ describe("organizations.auditLogs.list", () => {
  * support staff on a generic row.
  */
 describe("organizations.auditLogs IP visibility", () => {
+	beforeEach(showClientData);
+
 	it("shows IP and user agent only for rows of current members", async () => {
 		vi.mocked(listAuditLogsPage).mockResolvedValue({
 			items: [

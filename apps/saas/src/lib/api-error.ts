@@ -107,6 +107,33 @@ export function isOrganizationLimitError(err: unknown): boolean {
 }
 
 /**
+ * The message key for a refused `organizations.create`, else null:
+ * Better Auth's `organizationLimit` counts every membership (joined orgs
+ * too, `data.reason: "membership_limit"`); the plan's
+ * `LIMITS[plan].organizations` counts owned orgs only ("Limit exceeded").
+ */
+export function organizationLimitKey(
+	err: unknown,
+):
+	| "organizations.list.membershipLimitReached"
+	| "organizations.list.limitReachedTitle"
+	| null {
+	if (err instanceof ORPCError) {
+		const data: unknown = err.data;
+		if (
+			typeof data === "object" &&
+			data !== null &&
+			(data as Record<string, unknown>).reason === "membership_limit"
+		) {
+			return "organizations.list.membershipLimitReached";
+		}
+	}
+	return isOrganizationLimitError(err)
+		? "organizations.list.limitReachedTitle"
+		: null;
+}
+
+/**
  * `organizations.settings.*` message of each invitation refusal the API
  * reports as `data.reason` (`toInvitationError` in `@fuutu/api`).
  */
