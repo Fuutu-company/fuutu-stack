@@ -187,7 +187,7 @@ export function AuthSignUp({
 			}
 			{...props}
 		>
-			<form onSubmit={handleSubmit}>
+			<form method="post" onSubmit={handleSubmit}>
 				<FieldGroup>
 					{error && (
 						<div className="rounded-lg bg-destructive/10 p-3 text-destructive text-sm">

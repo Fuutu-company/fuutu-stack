@@ -116,7 +116,9 @@
 			"subscriptionNotCancelled": "Dein Abonnement konnte nicht gekündigt werden, daher wurde nichts gelöscht. Versuche es gleich noch einmal.",
 			"failed": "Konto konnte nicht gelöscht werden.",
 			"passwordlessHint": "Dein Konto hat kein Passwort. Zum Löschen brauchst du eine frische Anmeldung.",
-			"reauthRequired": "Melde dich zu deiner Sicherheit ab und wieder an und lösche dann dein Konto."
+			"reauthRequired": "Melde dich zu deiner Sicherheit ab und wieder an und lösche dann dein Konto.",
+			"wrongPassword": "Das Passwort ist nicht korrekt.",
+			"deleted": "Dein Konto wurde gelöscht."
 		},
 		"billing": {
 			"title": "Abrechnung",

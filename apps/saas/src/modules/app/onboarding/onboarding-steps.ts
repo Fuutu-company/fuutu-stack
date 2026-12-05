@@ -103,16 +103,25 @@ export function previousOnboardingStep(
  * Where the wizard opens: the step this tab had reached (`saved`), or the
  * step after it when it was completed meanwhile; a fresh visit, or a saved
  * step gone from the flow, starts at the first step.
+ *
+ * `reached` is the last step the user's data proves done (an org
+ * membership → `organization`): the wizard opens no earlier than the step
+ * after it — the tab's progress lives in sessionStorage, so a new tab or
+ * an accepted invitation would otherwise start over (QA B12).
  */
 export function resumeOnboardingStep(
 	steps: readonly string[],
 	completed: readonly string[],
 	saved: string | null,
+	reached: string | null = null,
 ): string {
-	if (saved && steps.includes(saved)) {
-		return completed.includes(saved)
-			? nextOnboardingStep(steps, saved, completed)
-			: saved;
-	}
-	return steps[0] ?? DONE_STEP;
+	const local =
+		saved && steps.includes(saved)
+			? completed.includes(saved)
+				? nextOnboardingStep(steps, saved, completed)
+				: saved
+			: (steps[0] ?? DONE_STEP);
+	if (!reached || !steps.includes(reached)) return local;
+	const proven = nextOnboardingStep(steps, reached, completed);
+	return steps.indexOf(local) >= steps.indexOf(proven) ? local : proven;
 }

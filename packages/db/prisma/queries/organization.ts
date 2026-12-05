@@ -123,6 +123,23 @@ export const isOrganizationMember = async (
 	(await db.member.count({ where: { userId, organizationId } })) > 0;
 
 /**
+ * Whether `email` once accepted an invitation to the org — a member removed
+ * (or gone) since. The row outlives the membership; a stranger never has
+ * one. Lets the org guard tell "you lost access" from "no such org".
+ */
+export const hasAcceptedInvitation = async (input: {
+	email: string;
+	organizationId: string;
+}): Promise<boolean> =>
+	(await db.invitation.count({
+		where: {
+			organizationId: input.organizationId,
+			email: { equals: input.email, mode: "insensitive" },
+			status: "accepted",
+		},
+	})) > 0;
+
+/**
  * Which of `userIds` are members of the org right now — one query, for
  * deciding whose IP and user agent an org's audit log may show.
  */

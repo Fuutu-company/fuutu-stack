@@ -57,6 +57,12 @@ interface OnboardingWizardProps {
 	 * the org step is left out of the flow.
 	 */
 	hasOrganization: boolean;
+	/**
+	 * The user is a member of an org (created here or an accepted
+	 * invitation) — the org step counts as done, so a new tab resumes
+	 * after it instead of starting over.
+	 */
+	belongsToOrganization?: boolean;
 }
 
 type SavedProgress = {
@@ -107,6 +113,7 @@ export function OnboardingWizard({
 	orgLimitReached = false,
 	impersonating,
 	hasOrganization,
+	belongsToOrganization = false,
 }: OnboardingWizardProps) {
 	const t = useTranslations("onboarding");
 	const router = useRouter();
@@ -124,9 +131,10 @@ export function OnboardingWizard({
 	// skips the org step so "Create" can't run a second time.
 	const [orgCreated, setOrgCreated] = useState(false);
 	const [orgSlug, setOrgSlug] = useState<string | null>(null);
-	const completed = orgCreated ? ["organization"] : [];
+	const completed = orgCreated || belongsToOrganization ? ["organization"] : [];
+	const reached = belongsToOrganization ? "organization" : null;
 	const [step, setStep] = useState<string>(() =>
-		resumeOnboardingStep(steps, completed, null),
+		resumeOnboardingStep(steps, completed, null, reached),
 	);
 	// Saving starts on the render after the restore — the first commit
 	// still holds the initial step and must not overwrite the saved one.
@@ -137,10 +145,11 @@ export function OnboardingWizard({
 	useEffect(() => {
 		const saved = readProgress(progressKey);
 		if (saved) {
-			const savedCompleted = saved.orgCreated ? ["organization"] : [];
+			const savedCompleted =
+				saved.orgCreated || belongsToOrganization ? ["organization"] : [];
 			setOrgCreated(saved.orgCreated);
 			setOrgSlug(saved.orgSlug);
-			setStep(resumeOnboardingStep(steps, savedCompleted, saved.step));
+			setStep(resumeOnboardingStep(steps, savedCompleted, saved.step, reached));
 		}
 		setRestored(true);
 	}, []);

@@ -63,7 +63,7 @@ export function ChangePasswordForm() {
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="space-y-6">
+		<form method="post" onSubmit={onSubmit} className="space-y-6">
 			<div>
 				<h3 className="font-bold font-heading text-lg tracking-heading">
 					{t("title")}

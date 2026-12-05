@@ -13,6 +13,7 @@ vi.mock("../../prisma/client", () => ({
 		},
 		invitation: {
 			findUnique: vi.fn(),
+			count: vi.fn(),
 		},
 		passkey: {
 			count: vi.fn(),
@@ -183,6 +184,33 @@ describe("DB query functions - smoke tests", () => {
 			vi.mocked(db.member.count).mockResolvedValueOnce(0);
 			await expect(
 				organizationQueries.isOrganizationMember("user-1", "org-2"),
+			).resolves.toBe(false);
+		});
+
+		it("hasAcceptedInvitation looks for an accepted invitation of that address to that org", async () => {
+			vi.mocked(db.invitation.count).mockResolvedValueOnce(1);
+			await expect(
+				organizationQueries.hasAcceptedInvitation({
+					email: "Ada@Example.com",
+					organizationId: "org-1",
+				}),
+			).resolves.toBe(true);
+			expect(db.invitation.count).toHaveBeenCalledWith({
+				where: {
+					organizationId: "org-1",
+					email: { equals: "Ada@Example.com", mode: "insensitive" },
+					status: "accepted",
+				},
+			});
+		});
+
+		it("hasAcceptedInvitation is false without one", async () => {
+			vi.mocked(db.invitation.count).mockResolvedValueOnce(0);
+			await expect(
+				organizationQueries.hasAcceptedInvitation({
+					email: "ada@example.com",
+					organizationId: "org-2",
+				}),
 			).resolves.toBe(false);
 		});
 

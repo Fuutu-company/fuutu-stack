@@ -14,6 +14,7 @@ import {
 	countOrganizationsForUser,
 	getOrganizationBySlug,
 	getUserAccessState,
+	hasAcceptedInvitation,
 	isOrganizationMember,
 	isUserSessionLive,
 } from "@fuutu/db";
@@ -162,7 +163,11 @@ export async function requireAdmin() {
  * authenticated `(app)` layout to force new users through `/onboarding`
  * before they can access dashboard / settings / etc.
  *
- * The `/onboarding` page itself uses `requireAuth()` (no recursion).
+ * The answer depends on the user only, never on the pathname: layouts
+ * are not re-rendered on soft navigation, so a redirect streamed once
+ * stays in the client's cached segment. `/onboarding` therefore lives in
+ * its own route group (`(onboarding)`, `requireAuth()` only), outside the
+ * layout that sends users there (QA B01).
  */
 export async function requireOnboarded() {
 	const session = await requireAuth();
@@ -178,11 +183,24 @@ export async function requireOnboarded() {
 		});
 		user = (fresh?.user ?? user) as typeof user;
 		if (user.onboardingComplete === false) {
-			const pathname = (await headers()).get("x-pathname") ?? "";
-			if (!pathname.startsWith("/onboarding")) {
-				redirect("/onboarding");
-			}
+			redirect("/onboarding");
 		}
+	}
+	return session;
+}
+
+/**
+ * The `/onboarding` layout's gate: signed in, onboarding not finished. A
+ * user who finished it goes to the post-sign-in page instead of starting
+ * the wizard over (QA B13). The cookie cache can only lag behind towards
+ * "not finished" (the wizard refreshes it on completion), which at worst
+ * shows the wizard once more.
+ */
+export async function requireUnfinishedOnboarding() {
+	const session = await requireAuth();
+	const user = session.user as { onboardingComplete?: boolean };
+	if (user.onboardingComplete === true) {
+		redirect(authConfig.redirects.afterSignIn);
 	}
 	return session;
 }
@@ -215,17 +233,57 @@ export async function requireOrg() {
 	return session;
 }
 
+/** Where a member removed from an org lands: the personal home, with a notice. */
+const ORG_ACCESS_LOST_REDIRECT = "/dashboard?error=org-access-lost";
+
+type GuardSession = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+
 /**
- * The organization behind `slug` when the user is a member of it; 404
- * otherwise. An unknown slug and someone else's org answer the same, so
- * the response never tells whether an org exists or what it is called.
+ * The org was this user's workspace — active on the session or the last
+ * active one — so they are a member removed since. A stranger never has
+ * it there, so telling them it is gone reveals nothing new.
  */
-async function orgForMember(slug: string, userId: string) {
+function wasWorkspaceOf(session: GuardSession, orgId: string): boolean {
+	const activeOrganizationId = (
+		session.session as { activeOrganizationId?: string | null }
+	).activeOrganizationId;
+	const lastActiveOrganizationId = (
+		session.user as { lastActiveOrganizationId?: string | null }
+	).lastActiveOrganizationId;
+	return activeOrganizationId === orgId || lastActiveOrganizationId === orgId;
+}
+
+/**
+ * The user's access to the org behind `slug`. An unknown slug and someone
+ * else's org answer the same (`none`), so the response never tells
+ * whether an org exists or what it is called; `lost` is a former member —
+ * it was their workspace or they had accepted an invitation (QA B21).
+ */
+async function orgAccess(slug: string, session: GuardSession) {
 	const org = await getOrganizationBySlug(slug);
-	if (!org || !(await isOrganizationMember(userId, org.id))) {
-		notFound();
+	if (!org) return { status: "none" } as const;
+	if (await isOrganizationMember(session.user.id, org.id)) {
+		return { status: "member", org } as const;
 	}
-	return org;
+	if (wasWorkspaceOf(session, org.id)) return { status: "lost" } as const;
+	// Better Auth clears the active org once a non-member asks for the org
+	// (the shell's refetch after the removal): the accepted invitation
+	// outlives both. The cookie cache (5 min) can also predate the switch.
+	if (
+		await hasAcceptedInvitation({
+			email: session.user.email,
+			organizationId: org.id,
+		})
+	) {
+		return { status: "lost" } as const;
+	}
+	const fresh = await auth.api.getSession({
+		headers: await headers(),
+		query: { disableCookieCache: true },
+	});
+	return fresh !== null && wasWorkspaceOf(fresh, org.id)
+		? ({ status: "lost" } as const)
+		: ({ status: "none" } as const);
 }
 
 /** `/organizations/<slug>/…` → `<slug>`; null outside an org route. */
@@ -237,13 +295,17 @@ const ORG_ROUTE = /^\/organizations\/([^/]+)\/?/;
  * real 404 and no org chrome is streamed. Reads the pathname the proxy
  * forwards (`x-pathname`); the org layouts' `requireOrgMembership` still
  * applies without it.
+ *
+ * A removed member passes: the org layout sends them home. A redirect
+ * thrown here, in the shared `(app)` segment, would stay in the client's
+ * cached segment and fire again on `/dashboard` itself (QA B01).
  */
 export async function notFoundUnlessOrgMember(): Promise<void> {
 	const pathname = (await headers()).get("x-pathname") ?? "";
 	const slug = pathname.match(ORG_ROUTE)?.[1];
 	if (!slug) return;
 	const session = await requireAuth();
-	await orgForMember(slug, session.user.id);
+	if ((await orgAccess(slug, session)).status === "none") notFound();
 }
 
 /**
@@ -252,11 +314,16 @@ export async function notFoundUnlessOrgMember(): Promise<void> {
  * org permissions server-side, but the layout guard keeps the page shell
  * (nav, settings chrome) from rendering for non-members.
  *
- * 404 when the org doesn't exist or the user is not a member.
+ * 404 when the org doesn't exist or the user is not a member; a member
+ * removed while it was their workspace goes to the personal home with a
+ * notice instead (QA B21).
  */
 export async function requireOrgMembership(slug: string) {
 	const session = await requireOnboarded();
-	const org = await orgForMember(slug, session.user.id);
+	const access = await orgAccess(slug, session);
+	if (access.status === "lost") redirect(ORG_ACCESS_LOST_REDIRECT);
+	if (access.status !== "member") notFound();
+	const { org } = access;
 
 	// Forced mode: entering an org route implies org context — activate the
 	// org on the session so the proxy hint and active-org resolution work

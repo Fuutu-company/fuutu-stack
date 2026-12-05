@@ -89,7 +89,7 @@ export async function proxy(req: NextRequest) {
 	const { pathname } = req.nextUrl;
 
 	// Forward pathname so server components / layouts can branch on it
-	// (e.g. the onboarding gate in `requireOnboarded`).
+	// (e.g. the org gates in `requireOrg` / `notFoundUnlessOrgMember`).
 	const requestHeaders = new Headers(req.headers);
 	requestHeaders.set("x-pathname", pathname);
 

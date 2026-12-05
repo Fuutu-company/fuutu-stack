@@ -234,7 +234,7 @@ export function TwoFactorBlock() {
 						</div>
 					)}
 
-					<form onSubmit={verify} className="space-y-3">
+					<form method="post" onSubmit={verify} className="space-y-3">
 						<div>
 							<p className="font-medium text-sm">{t("verifyTitle")}</p>
 							<p className="text-muted-foreground text-xs">
