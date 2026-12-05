@@ -60,7 +60,9 @@ export class OpenRouterProvider implements AIProvider {
 		});
 		const devtools = options.devtools === true;
 		this.createModel = (modelId: string) => {
-			const baseModel = openai(modelId);
+			// Chat Completions — OpenRouter's stable API (`openai(id)` would
+			// use the Responses API, which OpenRouter only offers as a beta).
+			const baseModel = openai.chat(modelId);
 			return devtools
 				? wrapLanguageModel({
 						model: baseModel,

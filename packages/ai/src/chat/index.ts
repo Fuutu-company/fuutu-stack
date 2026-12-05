@@ -5,6 +5,11 @@
  */
 export type { ToolApprovalConfiguration, ToolSet, UIMessageChunk } from "ai";
 export { createIdGenerator, tool } from "ai";
+export type {
+	ChatModeId,
+	ChatModelOption,
+	ChatModeOption,
+} from "../config";
 export {
 	applyToolApprovals,
 	type ChatToolApprovalDecision,

@@ -431,4 +431,83 @@ describe("hasReplyContent", () => {
 			} as ChatUIMessage),
 		).toBe(true);
 	});
+
+	it("streams sources and generated files as UI parts; generated files never go back to the model", async () => {
+		let seenPrompt: ScriptedPrompt | undefined;
+		const first = await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("Draw a lake")],
+			{ instructions: "test\nChat mode: image." },
+		).finish();
+		const image = first.end.responseMessage.parts.find(
+			(p) => p.type === "file",
+		);
+		expect(image).toMatchObject({ mediaType: "image/svg+xml" });
+		expect((image as { url: string }).url).toMatch(
+			/^data:image\/svg\+xml;base64,/,
+		);
+
+		await run(
+			(prompt) => {
+				seenPrompt = prompt;
+				return { parts: [{ type: "text", text: "ok" }], chunkDelayMs: 0 };
+			},
+			[
+				userMessage("Draw a lake"),
+				first.end.responseMessage,
+				userMessage("Thanks", "u2"),
+			],
+		).finish();
+		expect(JSON.stringify(seenPrompt)).not.toContain("image/svg+xml");
+
+		const search = await run(
+			(prompt) => mockReply(prompt),
+			[userMessage("Tell me about chat UIs")],
+			{ instructions: "test\nChat mode: search." },
+		).finish();
+		const sources = search.end.responseMessage.parts.filter(
+			(p) => p.type === "source-url",
+		);
+		expect(sources).toHaveLength(3);
+		expect(messageText(search.end.responseMessage)).toContain("[1]");
+		expect(search.end.responseMessage.metadata?.inputTokens).toBeGreaterThan(0);
+	});
+
+	it("marks scripted demo replies in the metadata", async () => {
+		const { end } = await run(
+			() => ({ parts: [{ type: "text", text: "demo" }], chunkDelayMs: 0 }),
+			[userMessage("Hi")],
+			{ demo: true },
+		).finish();
+		expect(end.responseMessage.metadata?.demo).toBe(true);
+	});
+});
+
+describe("mockReply", () => {
+	const prompt = (text: string, mode?: string): ScriptedPrompt => [
+		{ role: "system", content: mode ? `x\nChat mode: ${mode}.` : "x" },
+		{ role: "user", content: [{ type: "text", text }] },
+	];
+	const types = (reply: ScriptedReply) => reply.parts.map((p) => p.type);
+
+	it("answers each demo keyword and mode with the matching parts", () => {
+		expect(types(mockReply(prompt("hello", "image")))).toContain("file");
+		expect(types(mockReply(prompt("hello", "search")))).toContain("source");
+		expect(mockReply(prompt("Plan a launch")).parts).toContainEqual(
+			expect.objectContaining({ type: "tool-call", toolName: "createPlan" }),
+		);
+		const html = mockReply(prompt("Build a landing page in HTML"));
+		expect(JSON.stringify(html)).toContain("```html");
+		const deep = mockReply(prompt("hello", "reasoning")).parts[0];
+		expect(deep?.type === "reasoning" && deep.text.split("\n").length).toBe(5);
+		expect(
+			mockReply(prompt("hello"), { modelId: "mock-reasoning" }).parts[0],
+		).toMatchObject({ type: "reasoning" });
+	});
+
+	it("keeps the exfiltration demo for 'image' without a generated file", () => {
+		expect(types(mockReply(prompt("Show me the image please")))).toEqual([
+			"text",
+		]);
+	});
 });

@@ -24,7 +24,11 @@ vi.mock("@fuutu/logs", () => ({
 }));
 
 vi.mock("@ai-sdk/openai", () => ({
-	createOpenAI: vi.fn(() => (model: string) => ({ modelId: model })),
+	createOpenAI: vi.fn(() =>
+		Object.assign((model: string) => ({ modelId: model }), {
+			chat: (model: string) => ({ modelId: model }),
+		}),
+	),
 }));
 
 vi.mock("@ai-sdk/google", () => ({

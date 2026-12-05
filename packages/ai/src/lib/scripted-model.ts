@@ -19,6 +19,9 @@ export interface ScriptedReply {
 		| { type: "reasoning"; text: string }
 		| { type: "text"; text: string }
 		| { type: "tool-call"; toolName: string; input: unknown }
+		| { type: "source"; url: string; title: string }
+		/** A generated file, e.g. an image (base64 data). */
+		| { type: "file"; mediaType: string; base64: string }
 		| { type: "error"; message: string }
 	>;
 	/** Delay between streamed chunks. Default 15ms. */
@@ -72,6 +75,20 @@ export function createScriptedModel(
 						toolCallId: `call-${Date.now().toString(36)}-${index}`,
 						toolName: part.toolName,
 						input,
+					});
+				} else if (part.type === "source") {
+					chunks.push({
+						type: "source",
+						sourceType: "url",
+						id: `source-${index}`,
+						url: part.url,
+						title: part.title,
+					});
+				} else if (part.type === "file") {
+					chunks.push({
+						type: "file",
+						mediaType: part.mediaType,
+						data: { type: "data", data: part.base64 },
 					});
 				} else {
 					chunks.push({ type: "error", error: new Error(part.message) });

@@ -24,6 +24,12 @@ export type ChatMessageMetadata = {
 	model?: string;
 	/** Total tokens of the reply as reported by the provider (all steps). */
 	totalTokens?: number;
+	/** Prompt tokens of the reply (all steps) — the context in use. */
+	inputTokens?: number;
+	/** Generated tokens of the reply (all steps). */
+	outputTokens?: number;
+	/** The reply is scripted demo output (a mode the provider cannot do). */
+	demo?: boolean;
 };
 
 /** A chat UI message — text, reasoning, files and tool parts. */
@@ -61,6 +67,8 @@ export type CreateChatStreamOptions = {
 	/** HMAC secret binding approval requests to this server. */
 	approvalSecret?: string;
 	maxSteps: number;
+	/** The reply is scripted demo output — marked in the message metadata. */
+	demo?: boolean;
 	maxOutputTokens?: number;
 	abortSignal?: AbortSignal;
 	generateMessageId: IdGenerator;
@@ -98,6 +106,19 @@ function addUsage(sum: ChatUsage | null, step: ChatUsage | null) {
 }
 
 /**
+ * Files an assistant generated (images) stay in the history for the UI
+ * but are not sent back to the model — models accept files from users only.
+ */
+function withoutGeneratedFiles(messages: ChatUIMessage[]): ChatUIMessage[] {
+	return messages.map((message) =>
+		message.role === "assistant" &&
+		message.parts.some((part) => part.type === "file")
+			? { ...message, parts: message.parts.filter((p) => p.type !== "file") }
+			: message,
+	);
+}
+
+/**
  * Checks a history against the tool set without calling a model — run it
  * before anything is written, so an invalid history changes nothing.
  * Throws `InvalidChatHistoryError`.
@@ -127,10 +148,13 @@ export async function createChatStream(
 	options: CreateChatStreamOptions,
 ): Promise<ReadableStream<UIMessageChunk<ChatMessageMetadata>>> {
 	const validated = await validateChatHistory(options.messages, options.tools);
-	const modelMessages = await convertToModelMessages(validated, {
-		tools: options.tools,
-		ignoreIncompleteToolCalls: true,
-	});
+	const modelMessages = await convertToModelMessages(
+		withoutGeneratedFiles(validated),
+		{
+			tools: options.tools,
+			ignoreIncompleteToolCalls: true,
+		},
+	);
 
 	const result = streamText({
 		model: options.model,
@@ -171,12 +195,17 @@ export async function createChatStream(
 		originalMessages: validated,
 		generateMessageId: options.generateMessageId,
 		sendReasoning: true,
+		sendSources: true,
 		messageMetadata: ({ part }) => {
-			if (part.type === "start") return { model: modelId };
+			const demo = options.demo === true ? { demo: true } : {};
+			if (part.type === "start") return { model: modelId, ...demo };
 			if (part.type === "finish") {
 				return {
 					model: modelId,
+					...demo,
 					totalTokens: part.totalUsage.totalTokens,
+					inputTokens: part.totalUsage.inputTokens,
+					outputTokens: part.totalUsage.outputTokens,
 				};
 			}
 			return undefined;

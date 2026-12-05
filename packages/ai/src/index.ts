@@ -1,3 +1,8 @@
+export {
+	chatInstructionsFor,
+	type ResolvedChatModel,
+	resolveChatModel,
+} from "./chat-models";
 export { aiConfig } from "./config";
 export {
 	createScriptedModel,
