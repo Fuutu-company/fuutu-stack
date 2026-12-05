@@ -12,14 +12,14 @@ import type { ComponentProps } from "react";
 import { DocsActions } from "./docs-actions";
 
 /**
- * `slots.header`: the SaaS app's header — sidebar toggle on the left (plus
- * search while the sidebar is collapsed), the docs actions on the right —
- * and its mobile bar (brand, search and the button that opens the sidebar
- * sheet). The fumadocs triggers keep their translated labels and ARIA.
+ * `slots.header`: the SaaS app's header — sidebar toggle on the left, the
+ * docs top bar actions (search, theme, GitHub, language — as on the docs
+ * home) on the right — and its mobile bar (brand, search and the button
+ * that opens the sidebar sheet, which holds the other actions). The
+ * fumadocs triggers keep their translated labels and ARIA.
  */
 export function DocsHeader({ className, ...props }: ComponentProps<"header">) {
-	const { slots } = useDocsLayout();
-	const { collapsed } = slots.sidebar.useSidebar();
+	const { slots, menuItems } = useDocsLayout();
 	const { navTitle: NavTitle, searchTrigger } = slots;
 
 	return (
@@ -37,10 +37,12 @@ export function DocsHeader({ className, ...props }: ComponentProps<"header">) {
 							<PanelLeft className="size-4" />
 						</SidebarCollapseTrigger>
 					</Button>
-					{collapsed && searchTrigger ? (
-						<searchTrigger.sm hideIfDisabled className="size-10 rounded-full" />
-					) : null}
-					<DocsActions className="ml-auto" />
+					<DocsActions
+						slots={slots}
+						menuItems={menuItems}
+						search
+						className="flex-1 justify-end"
+					/>
 				</div>
 			</header>
 			<header className="sticky top-(--fd-docs-row-1) z-50 h-14 w-0 min-w-full bg-background [grid-area:header] md:hidden">

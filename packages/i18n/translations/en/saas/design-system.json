@@ -617,6 +617,10 @@
 					"export": "Export data",
 					"import": "Import data"
 				},
+				"localeSwitcher": {
+					"title": "Locale switcher",
+					"description": "The language menu of every app, next to the theme toggle. Each app keeps its own switch: a cookie in the app, the URL in marketing and docs. Here it only changes this demo."
+				},
 				"tooltip": {
 					"title": "Tooltip",
 					"description": "A short hint on hover and keyboard focus.",

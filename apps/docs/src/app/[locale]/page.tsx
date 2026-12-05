@@ -1,5 +1,6 @@
 import { PrivacySettingsButton } from "@fuutu/analytics/consent";
 import { config } from "@fuutu/config";
+import { BrandLogo } from "@fuutu/ui";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { LanguageSelectText } from "fumadocs-ui/layouts/shared/slots/language-select";
 import type { Metadata } from "next";
@@ -9,6 +10,7 @@ import { DocsHome } from "@/components/home/docs-home";
 import { LanguageSelect } from "@/components/language-select";
 import { LegalLinks } from "@/components/legal-links";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { HomeHeader } from "@/components/shell/slots";
 import { locales } from "@/i18n/config";
 import { baseOptions, PRIVACY_LINK_CLASS } from "@/lib/layout.shared";
 import { docsHomeMetadata } from "@/lib/page-metadata";
@@ -45,10 +47,25 @@ export default async function HomePage({ params }: HomePageProps) {
 	return (
 		<HomeLayout
 			{...baseOptions()}
-			nav={{ title: t("title", { appName: config.app.name }) }}
+			nav={{
+				title: (
+					<span className="flex items-center gap-2.5">
+						<BrandLogo
+							size="md"
+							alt={config.app.name}
+							className="size-6 dark:invert"
+						/>
+						<span className="font-semibold text-sm tracking-tight">
+							{t("title", { appName: config.app.name })}
+						</span>
+					</span>
+				),
+			}}
 			slots={{
 				languageSelect: { root: LanguageSelect, text: LanguageSelectText },
 				themeSwitch: ThemeToggle,
+				// The docs pages' top bar: search, theme, GitHub, language.
+				header: HomeHeader,
 			}}
 		>
 			{appDocs.Home ? (

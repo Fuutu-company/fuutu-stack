@@ -617,6 +617,10 @@
 					"export": "Daten exportieren",
 					"import": "Daten importieren"
 				},
+				"localeSwitcher": {
+					"title": "Sprachauswahl",
+					"description": "Das Sprachmenü jeder App, neben dem Theme-Umschalter. Jede App behält ihren eigenen Wechsel: ein Cookie in der App, die URL in Marketing und Docs. Hier ändert sie nur diese Demo."
+				},
 				"tooltip": {
 					"title": "Tooltip",
 					"description": "Ein kurzer Hinweis bei Hover und Tastaturfokus.",
