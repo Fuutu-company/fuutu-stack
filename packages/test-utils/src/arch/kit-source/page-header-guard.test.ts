@@ -14,6 +14,8 @@ const SCAN_DIRS = ["apps/saas/src"];
 const H1_ALLOWLIST = [
 	"apps/saas/src/modules/app/design-system/",
 	"apps/saas/src/modules/app/onboarding/",
+	// Standalone 404 outside the app shell (no PageHeader there; QA B25).
+	"apps/saas/src/app/not-found.tsx",
 ];
 
 const H1 = /<h1[\s>]/;
