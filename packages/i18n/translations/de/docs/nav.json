@@ -3,5 +3,6 @@
 	"home": "Startseite",
 	"switchLanguage": "Sprache wechseln",
 	"getStarted": "Loslegen",
-	"toggleTheme": "Farbschema wechseln"
+	"toggleTheme": "Farbschema wechseln",
+	"toggleMenu": "Menü"
 }
