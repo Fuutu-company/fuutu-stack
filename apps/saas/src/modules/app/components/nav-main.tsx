@@ -29,8 +29,8 @@ import {
 	orgSettingsBase,
 } from "./nav-config";
 import { NavGroup } from "./nav-group";
-import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
 import { PendingLabel } from "./pending-label";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 

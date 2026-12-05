@@ -46,14 +46,14 @@ export function MobileHeader() {
 				<div className="flex shrink-0 items-center gap-1">
 					<NotificationBell surface="sheet" />
 					<Button
-					variant="ghost"
-					size="icon"
-					className="h-8 w-8 shrink-0"
-					onClick={toggleSidebar}
-					aria-label={tNav("aria.toggleNavigation")}
-				>
-					<Menu className="size-5" />
-				</Button>
+						variant="ghost"
+						size="icon"
+						className="h-8 w-8 shrink-0"
+						onClick={toggleSidebar}
+						aria-label={tNav("aria.toggleNavigation")}
+					>
+						<Menu className="size-5" />
+					</Button>
 				</div>
 			)}
 		</header>

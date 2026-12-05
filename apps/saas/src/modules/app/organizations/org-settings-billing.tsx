@@ -30,8 +30,8 @@ import { useCallback, useEffect, useState } from "react";
 import { paymentsErrorKey } from "@/lib/api-error";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
-import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
 import { BillingSkeleton } from "@/modules/app/components/route-skeletons";
+import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,

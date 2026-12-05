@@ -15,10 +15,10 @@ import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
+import { CreditEventLabel } from "./credit-event-label";
 import { TopUpDialog } from "./topup-dialog";
 import { useTopupPackages } from "./use-topup-packages";
 import { useTopupReturn } from "./use-topup-return";
-import { CreditEventLabel } from "./credit-event-label";
 
 const log = createLogger({ scope: "credit-balance-view" });
 

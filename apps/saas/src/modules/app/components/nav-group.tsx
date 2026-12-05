@@ -22,8 +22,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { isNavItemActive, isPathWithin, type NavSubItem } from "./nav-config";
-import { useShellPathname, useShellTab } from "./shell-preview";
 import { PendingLabel } from "./pending-label";
+import { useShellPathname, useShellTab } from "./shell-preview";
 
 /** Expanded groups mark the active leaf with the ink pill; the trigger stays soft. */
 const SOFT_ACTIVE =
