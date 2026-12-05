@@ -127,8 +127,8 @@ async function expectKeyShown(dialog: Locator) {
 }
 
 /** Creates an org key from the org settings page; leaves the reveal open. */
-async function createOrgKey(page: Page, name: string) {
-	await page.goto(ORG_KEYS_PATH);
+async function createOrgKey(page: Page, name: string, path = ORG_KEYS_PATH) {
+	await page.goto(path);
 	await page
 		.getByRole("button", {
 			name: /^(create api key|api-schlüssel erstellen)$/i,
@@ -347,7 +347,7 @@ test.describe("API keys — org settings list", () => {
 		}
 	});
 
-	test("a member sees Revoke only on org keys they created", async ({
+	test("a member sees and revokes only the org keys they created", async ({
 		browser,
 		baseURL,
 	}) => {
@@ -367,15 +367,19 @@ test.describe("API keys — org settings list", () => {
 			await page.getByRole("button", { name: "Sign in", exact: true }).click();
 			await page.waitForURL(/\/dashboard|\/onboarding/, { timeout: 30_000 });
 
-			const dialog = await createOrgKey(page, name);
+			// Members keep their org keys on My membership; the org's key
+			// list (every member's keys) is for those who manage the org.
+			const dialog = await createOrgKey(
+				page,
+				name,
+				"/organizations/acme/settings/membership",
+			);
 			await dialog.getByRole("button", { name: "I've copied it" }).click();
 
-			// Seeded by the admin: visible, but not revocable by a member.
-			const adminRow = page.getByRole("row", { name: /Acme CI\/CD/ });
-			await expect(adminRow).toBeVisible();
-			await expect(
-				adminRow.getByRole("button", { name: "Revoke" }),
-			).toHaveCount(0);
+			// Seeded by the admin: not listed for a member at all.
+			await expect(page.getByRole("row", { name: /Acme CI\/CD/ })).toHaveCount(
+				0,
+			);
 
 			const ownRow = page.getByRole("row", { name: new RegExp(name) });
 			await ownRow.getByRole("button", { name: "Revoke" }).click();

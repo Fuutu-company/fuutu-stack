@@ -86,6 +86,7 @@ import {
 } from "../hooks/member-api-keys";
 import { hideInvitationsFromNonInviters } from "../hooks/organization-invitations";
 import { assertPasswordPolicy } from "../hooks/password-policy";
+import { syncSeatsAfterLeave } from "../hooks/payments-sync";
 import { assertProfileInput } from "../hooks/profile-input";
 import {
 	assertSecondFactorForNewAccountLink,
@@ -238,6 +239,11 @@ export const securityHooks = {
 			returned: ctx.context.returned,
 			body: ctx.body,
 			userId: ctx.context.session?.user.id,
+		});
+		await syncSeatsAfterLeave({
+			path: ctx.path,
+			returned: ctx.context.returned,
+			body: ctx.body,
 		});
 		if (!mcpOAuth.active) return;
 		if (ctx.path === "/oauth2/authorize") {

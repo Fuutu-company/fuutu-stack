@@ -108,7 +108,17 @@
 				"description": "Your membership in {org}.",
 				"roleTitle": "Your role",
 				"roleManages": "You manage this organization — its settings are in the sidebar under Settings.",
-				"roleMember": "Here is everything that concerns you in this organization. Owners and admins manage its settings."
+				"roleMember": "Here is everything that concerns you in this organization. Owners and admins manage its settings.",
+				"apiKeysTitle": "My API keys",
+				"apiKeysDescription": "Keys you created for {org}. They act with your role here and stop working when you leave.",
+				"leaveTitle": "Leave organization",
+				"leaveDescription": "You lose access to {org}. Your API keys for it stop working; an admin can invite you again.",
+				"leaveCta": "Leave organization",
+				"leaveCancel": "Cancel",
+				"leaveConfirmTitle": "Leave {org}?",
+				"leaveConfirmDescription": "Your API keys for this organization are revoked. This cannot be undone.",
+				"leaveOnlyOwner": "You are the only owner. Make someone else an owner before you leave.",
+				"leaveFailed": "Could not leave the organization. Please try again."
 			}
 		},
 		"create": {

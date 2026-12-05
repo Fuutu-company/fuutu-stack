@@ -119,8 +119,8 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 		},
 		{
 			key: "settings",
-			// The settings index lands on the first section the role sees.
-			href: `${base}/settings`,
+			// General for those who manage the org, else My membership.
+			href: `${base}/settings/${sees("general") ? "general" : "membership"}`,
 			icon: <Settings />,
 			label: t("dashboard.orgHome.actions.settings"),
 		},

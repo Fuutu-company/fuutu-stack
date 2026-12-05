@@ -141,11 +141,17 @@ export const countApiKeys = (
 
 export const listOrgApiKeys = (
 	organizationId: string,
-	opts: { take?: number; skip?: number; scope?: string } = {},
+	opts: { take?: number; skip?: number; scope?: string; userId?: string } = {},
 ) => {
-	const { take = 50, skip = 0, scope } = opts;
+	const { take = 50, skip = 0, scope, userId } = opts;
 	return db.apiKey.findMany({
-		where: { organizationId, revokedAt: null, ...scopeFilter(scope) },
+		where: {
+			organizationId,
+			revokedAt: null,
+			...scopeFilter(scope),
+			// Only the keys this member created (members without key admin).
+			...(userId ? { userId } : {}),
+		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 		take,
 		skip,
@@ -155,10 +161,15 @@ export const listOrgApiKeys = (
 
 export const countOrgApiKeys = (
 	organizationId: string,
-	opts: { scope?: string } = {},
+	opts: { scope?: string; userId?: string } = {},
 ) =>
 	db.apiKey.count({
-		where: { organizationId, revokedAt: null, ...scopeFilter(opts.scope) },
+		where: {
+			organizationId,
+			revokedAt: null,
+			...scopeFilter(opts.scope),
+			...(opts.userId ? { userId: opts.userId } : {}),
+		},
 	});
 
 /** `lastUsedAt` is written at most this often per key — not on every request. */

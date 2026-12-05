@@ -460,6 +460,52 @@ describe("apiKeys.list", () => {
 		]);
 	});
 
+	it("lists a member only their own org keys (least privilege)", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: memberContext },
+		);
+
+		expect(listOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-2",
+		});
+		expect(countOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			userId: "user-2",
+		});
+	});
+
+	it("lists an owner every org key, or only their own with mine", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+		});
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1", mine: "true" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-1",
+		});
+	});
+
 	it("returns empty items when no keys exist", async () => {
 		vi.mocked(listApiKeys).mockResolvedValue([] as never);
 		vi.mocked(countApiKeys).mockResolvedValue(0);

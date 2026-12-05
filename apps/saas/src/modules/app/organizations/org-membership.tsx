@@ -1,12 +1,20 @@
-import { toOrgRole } from "@fuutu/rbac";
+import { orgCan, toOrgRole } from "@fuutu/rbac";
 import { Badge, Card, CardContent, PageHeader } from "@fuutu/ui";
 import { getTranslations } from "next-intl/server";
+import { ApiKeyList } from "@/modules/app/api-keys/components/api-key-list";
+import { LeaveOrganizationCard } from "./leave-organization-card";
+import {
+	canSeeOrgSettingsSection,
+	orgSettingsSectionHref,
+} from "./settings-sections";
 
 interface OrgMembershipProps {
 	slug: string;
+	organizationId: string;
 	orgName: string;
 	/** Raw Better Auth member role (kit or app role). */
 	role: string;
+	isSystemAdmin: boolean;
 }
 
 const KIT_ROLE_KEYS = {
@@ -21,7 +29,13 @@ const KIT_ROLE_KEYS = {
  * and leaving. The org's own settings are for the roles that hold the
  * section permissions (settings-sections.ts).
  */
-export async function OrgMembership({ orgName, role }: OrgMembershipProps) {
+export async function OrgMembership({
+	slug,
+	organizationId,
+	orgName,
+	role,
+	isSystemAdmin,
+}: OrgMembershipProps) {
 	const t = await getTranslations("organizations.settings");
 	const kitRole = role.split(",").map((part) => part.trim());
 	const known = (["owner", "admin", "member"] as const).find((r) =>
@@ -29,6 +43,8 @@ export async function OrgMembership({ orgName, role }: OrgMembershipProps) {
 	);
 	const roleLabel = known ? t(KIT_ROLE_KEYS[known]) : role;
 	const manages = toOrgRole(role) !== "member";
+	const can = (permission: Parameters<typeof orgCan>[1]) =>
+		orgCan(role, permission);
 
 	return (
 		<div className="motion-reveal space-y-6">
@@ -49,6 +65,27 @@ export async function OrgMembership({ orgName, role }: OrgMembershipProps) {
 					</p>
 				</CardContent>
 			</Card>
+			{/* Keys this member created for the org — they act with the
+			    member's own role and are revoked when they leave. */}
+			<ApiKeyList
+				slug={slug}
+				variant="section"
+				id="my-api-keys"
+				mine
+				isSystemAdmin={isSystemAdmin}
+				title={t("membership.apiKeysTitle")}
+				description={t("membership.apiKeysDescription", { org: orgName })}
+				manageHref={
+					canSeeOrgSettingsSection("apiKeys", can)
+						? orgSettingsSectionHref(slug, "apiKeys")
+						: undefined
+				}
+			/>
+			<LeaveOrganizationCard
+				slug={slug}
+				organizationId={organizationId}
+				orgName={orgName}
+			/>
 		</div>
 	);
 }

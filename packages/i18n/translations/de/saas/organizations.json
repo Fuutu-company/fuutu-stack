@@ -108,7 +108,17 @@
 				"description": "Deine Mitgliedschaft in {org}.",
 				"roleTitle": "Deine Rolle",
 				"roleManages": "Du verwaltest diese Organisation – ihre Einstellungen findest du in der Seitenleiste unter Einstellungen.",
-				"roleMember": "Hier findest du alles, was dich in dieser Organisation betrifft. Die Einstellungen der Organisation verwalten Owner und Admins."
+				"roleMember": "Hier findest du alles, was dich in dieser Organisation betrifft. Die Einstellungen der Organisation verwalten Inhaber und Admins.",
+				"apiKeysTitle": "Meine API-Schlüssel",
+				"apiKeysDescription": "Schlüssel, die du für {org} erstellt hast. Sie handeln mit deiner Rolle hier und werden ungültig, wenn du die Organisation verlässt.",
+				"leaveTitle": "Organisation verlassen",
+				"leaveDescription": "Du verlierst den Zugriff auf {org}. Deine API-Schlüssel dafür werden ungültig; ein Admin kann dich erneut einladen.",
+				"leaveCta": "Organisation verlassen",
+				"leaveCancel": "Abbrechen",
+				"leaveConfirmTitle": "{org} verlassen?",
+				"leaveConfirmDescription": "Deine API-Schlüssel für diese Organisation werden widerrufen. Das lässt sich nicht rückgängig machen.",
+				"leaveOnlyOwner": "Du bist der einzige Inhaber. Mache zuerst jemand anderen zum Inhaber, bevor du gehst.",
+				"leaveFailed": "Die Organisation konnte nicht verlassen werden. Bitte versuche es erneut."
 			}
 		},
 		"create": {
