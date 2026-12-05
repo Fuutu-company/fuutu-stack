@@ -80,7 +80,10 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@fuutu/credits", () => ({
+vi.mock("@fuutu/credits", async (importOriginal) => ({
+	// The real catalog (meters, grant categories) — the app router reads
+	// it at import; only the DB-backed summary is faked.
+	...(await importOriginal<typeof import("@fuutu/credits")>()),
 	getCreditBalanceSummary: vi.fn(),
 }));
 

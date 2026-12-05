@@ -210,7 +210,8 @@ describe("credit-balance queries - concurrency safety", () => {
 					amount: 100,
 					purchaseId: "pur-1",
 				}),
-			).resolves.toBeUndefined();
+				// null: no new package — the first delivery created it.
+			).resolves.toBeNull();
 		});
 
 		it("rethrows a P2002 targeting any other column", async () => {

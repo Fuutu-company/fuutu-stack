@@ -1,4 +1,4 @@
-import type { PurchaseOwner } from "@fuutu/db";
+import type { getCreditPackageById, PurchaseOwner } from "@fuutu/db";
 import { ManualBillingError, type ManualPlan } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -79,4 +79,31 @@ export function auditTarget(owner: PurchaseOwner) {
 	return "userId" in owner
 		? { targetUserId: owner.userId }
 		: { targetOrganizationId: owner.organizationId };
+}
+
+/** Owner params of the credit query functions. */
+export const ownerParams = (owner: PurchaseOwner) =>
+	"userId" in owner
+		? { userId: owner.userId }
+		: { organizationId: owner.organizationId };
+
+type Package = NonNullable<Awaited<ReturnType<typeof getCreditPackageById>>>;
+
+export function toAdminGrant(pkg: Package, now = new Date()) {
+	return {
+		packageId: pkg.id,
+		meterKey: pkg.meterKey,
+		amount: pkg.amount,
+		consumed: pkg.consumed,
+		remaining: Math.max(0, pkg.amount - pkg.consumed),
+		expiresAt: pkg.expiresAt?.toISOString() ?? null,
+		revokedAt: pkg.revokedAt?.toISOString() ?? null,
+		active:
+			pkg.revokedAt === null &&
+			(pkg.expiresAt === null || pkg.expiresAt > now) &&
+			pkg.consumed < pkg.amount,
+		category: pkg.category,
+		customerNote: pkg.customerNote,
+		createdAt: pkg.createdAt.toISOString(),
+	};
 }

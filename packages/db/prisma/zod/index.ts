@@ -134,7 +134,7 @@ export type CreditBalanceScalarFieldEnum = z.infer<typeof CreditBalanceScalarFie
 
 // File: CreditPackageScalarFieldEnum.schema.ts
 
-export const CreditPackageScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'meterKey', 'amount', 'consumed', 'expiresAt', 'purchaseId', 'priority', 'createdAt'])
+export const CreditPackageScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'meterKey', 'amount', 'consumed', 'expiresAt', 'purchaseId', 'priority', 'category', 'customerNote', 'revokedAt', 'createdAt'])
 
 export type CreditPackageScalarFieldEnum = z.infer<typeof CreditPackageScalarFieldEnumSchema>;
 
@@ -1491,6 +1491,9 @@ const creditpackagewhereinputSchema = z.object({
   expiresAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   purchaseId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   priority: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  category: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  customerNote: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  revokedAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
   user: z.union([z.lazy(() => UserNullableScalarRelationFilterObjectSchema), z.lazy(() => UserWhereInputObjectSchema)]).optional(),
   organization: z.union([z.lazy(() => OrganizationNullableScalarRelationFilterObjectSchema), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional(),
@@ -1512,6 +1515,9 @@ const __makeSchema_CreditPackageOrderByWithRelationInput_schema = () => z.object
   expiresAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   purchaseId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   priority: SortOrderSchema.optional(),
+  category: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  customerNote: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  revokedAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
   user: z.lazy(() => UserOrderByWithRelationInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationOrderByWithRelationInputObjectSchema).optional(),
@@ -1542,6 +1548,9 @@ const __makeSchema_CreditPackageOrderByWithAggregationInput_schema = () => z.obj
   expiresAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   purchaseId: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   priority: SortOrderSchema.optional(),
+  category: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  customerNote: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  revokedAt: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
   createdAt: SortOrderSchema.optional(),
   _count: z.lazy(() => CreditPackageCountOrderByAggregateInputObjectSchema).optional(),
   _avg: z.lazy(() => CreditPackageAvgOrderByAggregateInputObjectSchema).optional(),
@@ -1568,6 +1577,9 @@ const creditpackagescalarwherewithaggregatesinputSchema = z.object({
   expiresAt: z.union([z.lazy(() => DateTimeNullableWithAggregatesFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   purchaseId: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
   priority: z.union([z.lazy(() => IntWithAggregatesFilterObjectSchema), z.number().int()]).optional(),
+  category: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  customerNote: z.union([z.lazy(() => StringNullableWithAggregatesFilterObjectSchema), z.string()]).optional().nullable(),
+  revokedAt: z.union([z.lazy(() => DateTimeNullableWithAggregatesFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional()
 }).strict();
 export const CreditPackageScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma.CreditPackageScalarWhereWithAggregatesInput> = creditpackagescalarwherewithaggregatesinputSchema as unknown as z.ZodType<Prisma.CreditPackageScalarWhereWithAggregatesInput>;
@@ -4991,6 +5003,9 @@ const __makeSchema_CreditPackageCreateInput_schema = () => z.object({
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   user: z.lazy(() => UserCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
@@ -5012,6 +5027,9 @@ const __makeSchema_CreditPackageUncheckedCreateInput_schema = () => z.object({
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   events: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutPackageInputObjectSchema).optional()
 }).strict();
@@ -5027,6 +5045,9 @@ const __makeSchema_CreditPackageUpdateInput_schema = () => z.object({
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   user: z.lazy(() => UserUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
@@ -5048,6 +5069,9 @@ const __makeSchema_CreditPackageUncheckedUpdateInput_schema = () => z.object({
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   events: z.lazy(() => CreditEventUncheckedUpdateManyWithoutPackageNestedInputObjectSchema).optional()
 }).strict();
@@ -5066,6 +5090,9 @@ const __makeSchema_CreditPackageCreateManyInput_schema = () => z.object({
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const CreditPackageCreateManyInputObjectSchema: z.ZodType<Prisma.CreditPackageCreateManyInput> = __makeSchema_CreditPackageCreateManyInput_schema() as unknown as z.ZodType<Prisma.CreditPackageCreateManyInput>;
@@ -5080,6 +5107,9 @@ const __makeSchema_CreditPackageUpdateManyMutationInput_schema = () => z.object(
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUpdateManyMutationInputObjectSchema: z.ZodType<Prisma.CreditPackageUpdateManyMutationInput> = __makeSchema_CreditPackageUpdateManyMutationInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUpdateManyMutationInput>;
@@ -5097,6 +5127,9 @@ const __makeSchema_CreditPackageUncheckedUpdateManyInput_schema = () => z.object
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedUpdateManyInput> = __makeSchema_CreditPackageUncheckedUpdateManyInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedUpdateManyInput>;
@@ -9112,6 +9145,9 @@ const __makeSchema_CreditPackageCountOrderByAggregateInput_schema = () => z.obje
   expiresAt: SortOrderSchema.optional(),
   purchaseId: SortOrderSchema.optional(),
   priority: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  customerNote: SortOrderSchema.optional(),
+  revokedAt: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional()
 }).strict();
 export const CreditPackageCountOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditPackageCountOrderByAggregateInput> = __makeSchema_CreditPackageCountOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditPackageCountOrderByAggregateInput>;
@@ -9139,6 +9175,9 @@ const __makeSchema_CreditPackageMaxOrderByAggregateInput_schema = () => z.object
   expiresAt: SortOrderSchema.optional(),
   purchaseId: SortOrderSchema.optional(),
   priority: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  customerNote: SortOrderSchema.optional(),
+  revokedAt: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional()
 }).strict();
 export const CreditPackageMaxOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditPackageMaxOrderByAggregateInput> = __makeSchema_CreditPackageMaxOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditPackageMaxOrderByAggregateInput>;
@@ -9156,6 +9195,9 @@ const __makeSchema_CreditPackageMinOrderByAggregateInput_schema = () => z.object
   expiresAt: SortOrderSchema.optional(),
   purchaseId: SortOrderSchema.optional(),
   priority: SortOrderSchema.optional(),
+  category: SortOrderSchema.optional(),
+  customerNote: SortOrderSchema.optional(),
+  revokedAt: SortOrderSchema.optional(),
   createdAt: SortOrderSchema.optional()
 }).strict();
 export const CreditPackageMinOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditPackageMinOrderByAggregateInput> = __makeSchema_CreditPackageMinOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditPackageMinOrderByAggregateInput>;
@@ -15742,6 +15784,9 @@ const __makeSchema_CreditPackageCreateWithoutPurchaseInput_schema = () => z.obje
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   user: z.lazy(() => UserCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
@@ -15761,6 +15806,9 @@ const __makeSchema_CreditPackageUncheckedCreateWithoutPurchaseInput_schema = () 
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   events: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutPackageInputObjectSchema).optional()
 }).strict();
@@ -16011,6 +16059,9 @@ const creditpackagescalarwhereinputSchema = z.object({
   expiresAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   purchaseId: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
   priority: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  category: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  customerNote: z.union([z.lazy(() => StringNullableFilterObjectSchema), z.string()]).optional().nullable(),
+  revokedAt: z.union([z.lazy(() => DateTimeNullableFilterObjectSchema), z.coerce.date()]).optional().nullable(),
   createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional()
 }).strict();
 export const CreditPackageScalarWhereInputObjectSchema: z.ZodType<Prisma.CreditPackageScalarWhereInput> = creditpackagescalarwhereinputSchema as unknown as z.ZodType<Prisma.CreditPackageScalarWhereInput>;
@@ -19751,6 +19802,9 @@ const __makeSchema_CreditPackageCreateWithoutEventsInput_schema = () => z.object
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   user: z.lazy(() => UserCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
@@ -19771,6 +19825,9 @@ const __makeSchema_CreditPackageUncheckedCreateWithoutEventsInput_schema = () =>
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const CreditPackageUncheckedCreateWithoutEventsInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedCreateWithoutEventsInput> = __makeSchema_CreditPackageUncheckedCreateWithoutEventsInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedCreateWithoutEventsInput>;
@@ -20106,6 +20163,9 @@ const __makeSchema_CreditPackageUpdateWithoutEventsInput_schema = () => z.object
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   user: z.lazy(() => UserUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
@@ -20126,6 +20186,9 @@ const __makeSchema_CreditPackageUncheckedUpdateWithoutEventsInput_schema = () =>
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUncheckedUpdateWithoutEventsInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedUpdateWithoutEventsInput> = __makeSchema_CreditPackageUncheckedUpdateWithoutEventsInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedUpdateWithoutEventsInput>;
@@ -20854,6 +20917,9 @@ const __makeSchema_CreditPackageCreateWithoutUserInput_schema = () => z.object({
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
   purchase: z.lazy(() => PurchaseCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
@@ -20873,6 +20939,9 @@ const __makeSchema_CreditPackageUncheckedCreateWithoutUserInput_schema = () => z
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   events: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutPackageInputObjectSchema).optional()
 }).strict();
@@ -23429,6 +23498,9 @@ const __makeSchema_CreditPackageCreateWithoutOrganizationInput_schema = () => z.
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   user: z.lazy(() => UserCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
   purchase: z.lazy(() => PurchaseCreateNestedOneWithoutCreditPackagesInputObjectSchema).optional(),
@@ -23448,6 +23520,9 @@ const __makeSchema_CreditPackageUncheckedCreateWithoutOrganizationInput_schema =
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional(),
   events: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutPackageInputObjectSchema).optional()
 }).strict();
@@ -27739,6 +27814,9 @@ const __makeSchema_CreditPackageCreateManyPurchaseInput_schema = () => z.object(
   consumed: z.number().int().optional(),
   expiresAt: z.coerce.date().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const CreditPackageCreateManyPurchaseInputObjectSchema: z.ZodType<Prisma.CreditPackageCreateManyPurchaseInput> = __makeSchema_CreditPackageCreateManyPurchaseInput_schema() as unknown as z.ZodType<Prisma.CreditPackageCreateManyPurchaseInput>;
@@ -27753,6 +27831,9 @@ const __makeSchema_CreditPackageUpdateWithoutPurchaseInput_schema = () => z.obje
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   user: z.lazy(() => UserUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
@@ -27772,6 +27853,9 @@ const __makeSchema_CreditPackageUncheckedUpdateWithoutPurchaseInput_schema = () 
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   events: z.lazy(() => CreditEventUncheckedUpdateManyWithoutPackageNestedInputObjectSchema).optional()
 }).strict();
@@ -27789,6 +27873,9 @@ const __makeSchema_CreditPackageUncheckedUpdateManyWithoutPurchaseInput_schema =
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUncheckedUpdateManyWithoutPurchaseInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutPurchaseInput> = __makeSchema_CreditPackageUncheckedUpdateManyWithoutPurchaseInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutPurchaseInput>;
@@ -28216,6 +28303,9 @@ const __makeSchema_CreditPackageCreateManyUserInput_schema = () => z.object({
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const CreditPackageCreateManyUserInputObjectSchema: z.ZodType<Prisma.CreditPackageCreateManyUserInput> = __makeSchema_CreditPackageCreateManyUserInput_schema() as unknown as z.ZodType<Prisma.CreditPackageCreateManyUserInput>;
@@ -29057,6 +29147,9 @@ const __makeSchema_CreditPackageUpdateWithoutUserInput_schema = () => z.object({
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   organization: z.lazy(() => OrganizationUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
   purchase: z.lazy(() => PurchaseUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
@@ -29076,6 +29169,9 @@ const __makeSchema_CreditPackageUncheckedUpdateWithoutUserInput_schema = () => z
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   events: z.lazy(() => CreditEventUncheckedUpdateManyWithoutPackageNestedInputObjectSchema).optional()
 }).strict();
@@ -29093,6 +29189,9 @@ const __makeSchema_CreditPackageUncheckedUpdateManyWithoutUserInput_schema = () 
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUncheckedUpdateManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutUserInput> = __makeSchema_CreditPackageUncheckedUpdateManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutUserInput>;
@@ -29879,6 +29978,9 @@ const __makeSchema_CreditPackageCreateManyOrganizationInput_schema = () => z.obj
   expiresAt: z.coerce.date().optional().nullable(),
   purchaseId: z.string().optional().nullable(),
   priority: z.number().int().optional(),
+  category: z.string().optional().nullable(),
+  customerNote: z.string().optional().nullable(),
+  revokedAt: z.coerce.date().optional().nullable(),
   createdAt: z.coerce.date().optional()
 }).strict();
 export const CreditPackageCreateManyOrganizationInputObjectSchema: z.ZodType<Prisma.CreditPackageCreateManyOrganizationInput> = __makeSchema_CreditPackageCreateManyOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditPackageCreateManyOrganizationInput>;
@@ -30423,6 +30525,9 @@ const __makeSchema_CreditPackageUpdateWithoutOrganizationInput_schema = () => z.
   consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   user: z.lazy(() => UserUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
   purchase: z.lazy(() => PurchaseUpdateOneWithoutCreditPackagesNestedInputObjectSchema).optional(),
@@ -30442,6 +30547,9 @@ const __makeSchema_CreditPackageUncheckedUpdateWithoutOrganizationInput_schema =
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
   events: z.lazy(() => CreditEventUncheckedUpdateManyWithoutPackageNestedInputObjectSchema).optional()
 }).strict();
@@ -30459,6 +30567,9 @@ const __makeSchema_CreditPackageUncheckedUpdateManyWithoutOrganizationInput_sche
   expiresAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   purchaseId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   priority: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  category: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  customerNote: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  revokedAt: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
   createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
 }).strict();
 export const CreditPackageUncheckedUpdateManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutOrganizationInput> = __makeSchema_CreditPackageUncheckedUpdateManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditPackageUncheckedUpdateManyWithoutOrganizationInput>;
@@ -31711,6 +31822,9 @@ const __makeSchema_CreditPackageCountAggregateInput_schema = () => z.object({
   expiresAt: z.literal(true).optional(),
   purchaseId: z.literal(true).optional(),
   priority: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  customerNote: z.literal(true).optional(),
+  revokedAt: z.literal(true).optional(),
   createdAt: z.literal(true).optional(),
   _all: z.literal(true).optional()
 }).strict();
@@ -31749,6 +31863,9 @@ const __makeSchema_CreditPackageMinAggregateInput_schema = () => z.object({
   expiresAt: z.literal(true).optional(),
   purchaseId: z.literal(true).optional(),
   priority: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  customerNote: z.literal(true).optional(),
+  revokedAt: z.literal(true).optional(),
   createdAt: z.literal(true).optional()
 }).strict();
 export const CreditPackageMinAggregateInputObjectSchema: z.ZodType<Prisma.CreditPackageMinAggregateInputType> = __makeSchema_CreditPackageMinAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditPackageMinAggregateInputType>;
@@ -31766,6 +31883,9 @@ const __makeSchema_CreditPackageMaxAggregateInput_schema = () => z.object({
   expiresAt: z.literal(true).optional(),
   purchaseId: z.literal(true).optional(),
   priority: z.literal(true).optional(),
+  category: z.literal(true).optional(),
+  customerNote: z.literal(true).optional(),
+  revokedAt: z.literal(true).optional(),
   createdAt: z.literal(true).optional()
 }).strict();
 export const CreditPackageMaxAggregateInputObjectSchema: z.ZodType<Prisma.CreditPackageMaxAggregateInputType> = __makeSchema_CreditPackageMaxAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditPackageMaxAggregateInputType>;
@@ -33682,6 +33802,9 @@ const __makeSchema_CreditPackageSelect_schema = () => z.object({
   purchaseId: z.boolean().optional(),
   purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
   priority: z.boolean().optional(),
+  category: z.boolean().optional(),
+  customerNote: z.boolean().optional(),
+  revokedAt: z.boolean().optional(),
   events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
   createdAt: z.boolean().optional(),
   _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37277,6 +37400,9 @@ export const CreditPackageFindFirstSelectSchema__findFirstCreditPackage_schema: 
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37295,6 +37421,9 @@ export const CreditPackageFindFirstSelectZodSchema__findFirstCreditPackage_schem
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37322,6 +37451,9 @@ export const CreditPackageFindFirstOrThrowSelectSchema__findFirstOrThrowCreditPa
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37340,6 +37472,9 @@ export const CreditPackageFindFirstOrThrowSelectZodSchema__findFirstOrThrowCredi
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37367,6 +37502,9 @@ export const CreditPackageFindManySelectSchema__findManyCreditPackage_schema: z.
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -37385,6 +37523,9 @@ export const CreditPackageFindManySelectZodSchema__findManyCreditPackage_schema 
     purchaseId: z.boolean().optional(),
     purchase: z.union([z.boolean(), z.lazy(() => PurchaseArgsObjectSchema)]).optional(),
     priority: z.boolean().optional(),
+    category: z.boolean().optional(),
+    customerNote: z.boolean().optional(),
+    revokedAt: z.boolean().optional(),
     events: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     createdAt: z.boolean().optional(),
     _count: z.union([z.boolean(), z.lazy(() => CreditPackageCountOutputTypeArgsObjectSchema)]).optional()
@@ -41844,6 +41985,9 @@ export const CreditPackageSchema = z.object({
   expiresAt: z.date().nullish(),
   purchaseId: z.string().nullish(),
   priority: z.number().int().default(10),
+  category: z.string().nullish(),
+  customerNote: z.string().nullish(),
+  revokedAt: z.date().nullish(),
   createdAt: z.date(),
 });
 

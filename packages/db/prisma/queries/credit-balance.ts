@@ -986,7 +986,12 @@ export const grantTopUpCreditsTx = async (params: {
 	priority?: number;
 	/** Ledger reason. Default "topup_purchase"; e.g. "manual_grant". */
 	reason?: string;
-}): Promise<void> => {
+	/** Manual grants: why (history label) and the note shown to the customer. */
+	category?: string | null;
+	customerNote?: string | null;
+	/** Ledger metadata of the grant event (e.g. who granted it). */
+	metadata?: Record<string, unknown>;
+}): Promise<string | null> => {
 	assertSingleOwner(params);
 	const {
 		userId,
@@ -1000,7 +1005,7 @@ export const grantTopUpCreditsTx = async (params: {
 	const reason = params.reason ?? TOPUP_PURCHASE_REASON;
 
 	try {
-		await db.$transaction(async (tx) => {
+		return await db.$transaction(async (tx) => {
 			const pkg = await tx.creditPackage.create({
 				data: {
 					userId: userId ?? null,
@@ -1010,6 +1015,8 @@ export const grantTopUpCreditsTx = async (params: {
 					expiresAt: expiresAt ?? null,
 					purchaseId: purchaseId ?? null,
 					priority: priority ?? 10,
+					category: params.category ?? null,
+					customerNote: params.customerNote ?? null,
 				},
 			});
 
@@ -1022,17 +1029,104 @@ export const grantTopUpCreditsTx = async (params: {
 					source: "admin_grant",
 					reason,
 					packageId: pkg.id,
+					...(params.metadata && {
+						metadata: params.metadata as Prisma.InputJsonValue,
+					}),
 				},
 			});
+			return pkg.id;
 		});
 	} catch (err) {
 		// A partial unique index on credit_package(purchaseId) makes a
 		// duplicate top-up grant (e.g. webhook redelivery) a no-op. Any
 		// other unique violation is a real conflict — re-throw it.
-		if (isPurchaseIdViolation(err)) return;
+		if (isPurchaseIdViolation(err)) return null;
 		throw err;
 	}
 };
+
+/**
+ * Take back the unused rest of a manual credit grant (a package with a
+ * `category`, never a purchased top-up): it expires now, `revokedAt` is
+ * set and a `reset` event records the amount taken back. Consumed credits
+ * stay consumed. `null` when the package is no manual grant, already
+ * revoked or expired.
+ */
+export const revokeManualCreditPackageTx = (params: {
+	packageId: string;
+	reason: string;
+	metadata?: Record<string, unknown>;
+}): Promise<{
+	packageId: string;
+	userId: string | null;
+	organizationId: string | null;
+	meterKey: string;
+	revoked: number;
+} | null> =>
+	db.$transaction(async (tx) => {
+		const pkg = await tx.creditPackage.findUnique({
+			where: { id: params.packageId },
+		});
+		const now = new Date();
+		if (
+			!pkg ||
+			pkg.category === null ||
+			pkg.purchaseId !== null ||
+			pkg.revokedAt !== null ||
+			(pkg.expiresAt !== null && pkg.expiresAt <= now)
+		) {
+			return null;
+		}
+		const updated = await tx.creditPackage.updateMany({
+			where: { id: pkg.id, revokedAt: null },
+			data: { revokedAt: now, expiresAt: now },
+		});
+		if (updated.count === 0) return null;
+		const revoked = Math.max(0, pkg.amount - pkg.consumed);
+		if (revoked > 0) {
+			await tx.creditEvent.create({
+				data: {
+					userId: pkg.userId,
+					organizationId: pkg.organizationId,
+					meterKey: pkg.meterKey,
+					amount: revoked,
+					source: "reset",
+					reason: params.reason,
+					packageId: pkg.id,
+					...(params.metadata && {
+						metadata: params.metadata as Prisma.InputJsonValue,
+					}),
+				},
+			});
+		}
+		return {
+			packageId: pkg.id,
+			userId: pkg.userId,
+			organizationId: pkg.organizationId,
+			meterKey: pkg.meterKey,
+			revoked,
+		};
+	});
+
+/** An owner's manual credit grants (packages with a category), newest first. */
+export const listManualCreditPackages = (params: {
+	userId?: string;
+	organizationId?: string;
+}) => {
+	assertSingleOwner(params);
+	return db.creditPackage.findMany({
+		where: {
+			...ownerWhere(params.userId, params.organizationId),
+			category: { not: null },
+			purchaseId: null,
+		},
+		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+	});
+};
+
+/** One credit package by id. */
+export const getCreditPackageById = (id: string) =>
+	db.creditPackage.findUnique({ where: { id } });
 
 /**
  * Reset every recurring balance owned by the given user or org inside a

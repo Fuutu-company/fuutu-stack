@@ -4,6 +4,19 @@ import { getClientIp } from "../../client-ip";
 
 const audit = createAuditLogger({ scope: "admin" });
 
+/** Typed audit values of a manual credit grant or revoke (`admin.billing.credits_*`). */
+export type ManualCreditChange = {
+	kind: "credits_grant" | "credits_revoke";
+	/** null on the row written before a grant creates the package. */
+	packageId: string | null;
+	meterKey: string;
+	/** Granted amount, or the unused rest taken back (null: not known yet). */
+	amount: number | null;
+	validity?: "untilUsed" | "untilDate" | "untilPeriodEnd";
+	expiresAt?: string | null;
+	category?: string;
+};
+
 /** `admin.<domain>.<verb>`, e.g. `admin.user.ban`, `admin.org.rename`. */
 export type AdminAuditAction = `admin.${string}.${string}`;
 
@@ -24,7 +37,7 @@ export type AdminAuditEntry = {
 	 * `admin.billing.*`: what a manual billing change did, as typed values
 	 * (plan from → to, end date from → to, term) — the change history.
 	 */
-	billing?: ManualPlanChange;
+	billing?: ManualPlanChange | ManualCreditChange;
 };
 
 /**

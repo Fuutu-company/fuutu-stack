@@ -320,6 +320,14 @@ model CreditPackage {
   purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
   priority   Int       @default(10) // lower = consumed first; recurring has implicit priority 0
 
+  // Manual grants (support credits): why, for the history ("support",
+  // "goodwill", "refund", "promotion", "other"); null for purchased
+  // top-ups. `customerNote` is shown to the customer. `revokedAt`: an
+  // admin took the unused rest back (the package also expires then).
+  category     String?
+  customerNote String?
+  revokedAt    DateTime?
+
   events CreditEvent[]
 
   createdAt DateTime @default(now())

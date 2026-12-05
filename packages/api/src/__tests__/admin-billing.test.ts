@@ -22,6 +22,12 @@ const mocks = vi.hoisted(() => ({
 	listManualPlans: vi.fn(),
 	sendManualBillingNotice: vi.fn(),
 	auditRecord: vi.fn(),
+	grantManualCredits: vi.fn(),
+	revokeManualCredits: vi.fn(),
+	getCreditPackageById: vi.fn(),
+	listManualCreditPackages: vi.fn(),
+	getCreditBalance: vi.fn(),
+	ensureCreditsBeforeConsume: vi.fn(),
 }));
 
 vi.mock("@fuutu/payments", async (importOriginal) => ({
@@ -31,6 +37,12 @@ vi.mock("@fuutu/payments", async (importOriginal) => ({
 	removeManualPlan: mocks.removeManualPlan,
 	getManualPlan: mocks.getManualPlan,
 	listManualPlans: mocks.listManualPlans,
+	ensureCreditsBeforeConsume: mocks.ensureCreditsBeforeConsume,
+}));
+vi.mock("@fuutu/credits", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/credits")>()),
+	grantManualCredits: mocks.grantManualCredits,
+	revokeManualCredits: mocks.revokeManualCredits,
 }));
 vi.mock("@fuutu/cron", () => ({
 	sendManualBillingNotice: mocks.sendManualBillingNotice,
@@ -39,6 +51,9 @@ vi.mock("@fuutu/db", () => ({
 	getUserAccessState: vi.fn(),
 	isUserSessionLive: vi.fn(async () => true),
 	getOrganizationById: vi.fn(),
+	getCreditPackageById: mocks.getCreditPackageById,
+	listManualCreditPackages: mocks.listManualCreditPackages,
+	getCreditBalance: mocks.getCreditBalance,
 }));
 vi.mock("@fuutu/logs", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/logs")>()),
@@ -122,7 +137,40 @@ beforeEach(() => {
 	mocks.getManualPlan.mockResolvedValue(plan());
 	mocks.listManualPlans.mockResolvedValue([plan()]);
 	mocks.sendManualBillingNotice.mockResolvedValue({ sent: 1, errors: [] });
+	mocks.grantManualCredits.mockResolvedValue("pkg-1");
+	mocks.getCreditPackageById.mockResolvedValue(pkg());
+	mocks.listManualCreditPackages.mockResolvedValue([pkg()]);
+	mocks.revokeManualCredits.mockResolvedValue({
+		packageId: "pkg-1",
+		userId: null,
+		organizationId: "org-1",
+		meterKey: "ai_tokens",
+		revoked: 600,
+	});
+	mocks.ensureCreditsBeforeConsume.mockResolvedValue({ unlimited: false });
+	mocks.getCreditBalance.mockResolvedValue({
+		recurringPeriodEnd: new Date(Date.now() + 10 * 86_400_000),
+	});
 });
+
+function pkg(extra: Record<string, unknown> = {}) {
+	return {
+		id: "pkg-1",
+		userId: null,
+		organizationId: "org-1",
+		meterKey: "ai_tokens",
+		amount: 1_000,
+		consumed: 400,
+		expiresAt: null,
+		purchaseId: null,
+		priority: 10,
+		category: "support",
+		customerNote: null,
+		revokedAt: null,
+		createdAt: new Date("2026-12-01T00:00:00Z"),
+		...extra,
+	};
+}
 
 afterEach(() => {
 	paymentsConfig.manualBilling = kitManual;
@@ -151,6 +199,28 @@ const ROUTES = [
 		"remove",
 		() => adminRouter.billing.manualPlans.remove,
 		{ purchaseId: "pur-1", reason: REASON },
+	],
+	[
+		"creditGrants.list",
+		() => adminRouter.billing.creditGrants.list,
+		{ organizationId: "org-1" },
+	],
+	[
+		"creditGrants.grant",
+		() => adminRouter.billing.creditGrants.grant,
+		{
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 1_000,
+			validity: { kind: "untilUsed" },
+			category: "support",
+			reason: REASON,
+		},
+	],
+	[
+		"creditGrants.revoke",
+		() => adminRouter.billing.creditGrants.revoke,
+		{ packageId: "pkg-1", reason: REASON },
 	],
 ] as const;
 
@@ -333,5 +403,156 @@ describe("admin.billing.manualPlans", () => {
 				context: asAdmin(),
 			}),
 		).resolves.toBeDefined();
+	});
+});
+
+describe("admin.billing.creditGrants", () => {
+	const grantInput = {
+		organizationId: "org-1",
+		meterKey: "ai_tokens",
+		amount: 1_000,
+		category: "goodwill" as const,
+		reason: REASON,
+		customerNote: "Sorry for the outage",
+	};
+
+	it.each([
+		["untilUsed", { kind: "untilUsed" }, null],
+		["untilDate", { kind: "untilDate", date: END }, END],
+	] as const)(
+		"grant %s: audited first, then granted and notified",
+		async (_n, validity, expiresAt) => {
+			await call(
+				adminRouter.billing.creditGrants.grant,
+				{ ...grantInput, validity },
+				{ context: asAdmin() },
+			);
+			expect(mocks.grantManualCredits).toHaveBeenCalledWith({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				amount: 1_000,
+				expiresAt,
+				category: "goodwill",
+				customerNote: "Sorry for the outage",
+				grantedById: ADMIN_ID,
+			});
+			expect(mocks.auditRecord).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "admin.billing.credits_grant",
+					metadata: expect.objectContaining({
+						targetOrganizationId: "org-1",
+						billing: expect.objectContaining({
+							kind: "credits_grant",
+							amount: 1_000,
+							validity: validity.kind,
+							category: "goodwill",
+						}),
+					}),
+				}),
+			);
+			expect(mocks.auditRecord.mock.invocationCallOrder[0]).toBeLessThan(
+				mocks.grantManualCredits.mock.invocationCallOrder[0] ?? 0,
+			);
+			expect(mocks.sendManualBillingNotice).toHaveBeenCalledWith(
+				{ organizationId: "org-1" },
+				{ kind: "creditsGranted", meterKey: "ai_tokens", amount: 1_000 },
+			);
+		},
+	);
+
+	it("grant untilPeriodEnd expires with the owner's running credit period", async () => {
+		const periodEnd = new Date(Date.now() + 5 * 86_400_000);
+		mocks.getCreditBalance.mockResolvedValue({ recurringPeriodEnd: periodEnd });
+		await call(
+			adminRouter.billing.creditGrants.grant,
+			{ ...grantInput, validity: { kind: "untilPeriodEnd" } },
+			{ context: asAdmin() },
+		);
+		expect(mocks.ensureCreditsBeforeConsume).toHaveBeenCalledWith(
+			{ organizationId: "org-1" },
+			"ai_tokens",
+		);
+		expect(mocks.grantManualCredits).toHaveBeenCalledWith(
+			expect.objectContaining({ expiresAt: periodEnd }),
+		);
+	});
+
+	it.each([
+		[
+			"a date in the past",
+			{ validity: { kind: "untilDate", date: new Date("2020-01-01") } },
+		],
+		["an unknown meter", { meterKey: "nope", validity: { kind: "untilUsed" } }],
+		[
+			"an unknown category",
+			{ category: "bribe", validity: { kind: "untilUsed" } },
+		],
+		["no reason", { reason: "", validity: { kind: "untilUsed" } }],
+	])("grant refuses %s without granting or auditing", async (_n, override) => {
+		await expect(
+			call(
+				adminRouter.billing.creditGrants.grant,
+				{ ...grantInput, ...override } as never,
+				{ context: asAdmin() },
+			),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(mocks.grantManualCredits).not.toHaveBeenCalled();
+		expect(mocks.auditRecord).not.toHaveBeenCalled();
+	});
+
+	it("revoke: takes back the unused rest, audited, owner notified", async () => {
+		const result = await call(
+			adminRouter.billing.creditGrants.revoke,
+			{ packageId: "pkg-1", reason: REASON },
+			{ context: asAdmin() },
+		);
+		expect(result).toEqual({ revoked: 600 });
+		expect(mocks.auditRecord).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "admin.billing.credits_revoke",
+				metadata: expect.objectContaining({
+					billing: expect.objectContaining({
+						kind: "credits_revoke",
+						packageId: "pkg-1",
+						amount: 600,
+					}),
+				}),
+			}),
+		);
+		expect(mocks.sendManualBillingNotice).toHaveBeenCalledWith(
+			{ organizationId: "org-1" },
+			{ kind: "creditsRevoked", meterKey: "ai_tokens", amount: 600 },
+		);
+	});
+
+	it.each([
+		["a purchased top-up", { purchaseId: "pur-9", category: null }],
+		["an already revoked grant", { revokedAt: new Date() }],
+		["an expired grant", { expiresAt: new Date("2020-01-01") }],
+	])("revoke refuses %s (NOT_FOUND, nothing audited)", async (_n, extra) => {
+		mocks.getCreditPackageById.mockResolvedValue(pkg(extra));
+		await expect(
+			call(
+				adminRouter.billing.creditGrants.revoke,
+				{ packageId: "pkg-1", reason: REASON },
+				{ context: asAdmin() },
+			),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+		expect(mocks.revokeManualCredits).not.toHaveBeenCalled();
+		expect(mocks.auditRecord).not.toHaveBeenCalled();
+	});
+
+	it("list shows what is left of each grant", async () => {
+		const result = await call(
+			adminRouter.billing.creditGrants.list,
+			{ organizationId: "org-1" },
+			{ context: asAdmin() },
+		);
+		expect(result.items[0]).toMatchObject({
+			packageId: "pkg-1",
+			remaining: 600,
+			active: true,
+			category: "support",
+		});
 	});
 });
