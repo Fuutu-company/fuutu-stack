@@ -35,6 +35,9 @@ const log = (page: Page) => page.getByRole("log");
 const chatTitle = (page: Page, title: string) =>
 	page.getByRole("heading", { level: 2, name: title, exact: true });
 
+/** Unique per call, also across parallel workers (Date.now() can collide). */
+const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 /** The reply finished (its actions are shown). */
 async function replyDone(page: Page) {
 	await expect(
@@ -68,7 +71,7 @@ test.describe("AI chat", () => {
 	test("send → stream → persist → reload: reasoning, markdown and code survive a reload", async ({
 		page,
 	}) => {
-		const text = `Persist me ${Date.now()}`;
+		const text = `Persist me ${uid()}`;
 		await startChat(page, text);
 
 		await expect(log(page).getByText(text).first()).toBeVisible();
@@ -110,7 +113,7 @@ test.describe("AI chat", () => {
 	test("a tool that needs approval runs only after Approve", async ({
 		page,
 	}) => {
-		const title = `Approved ${Date.now()}`;
+		const title = `Approved ${uid()}`;
 		await startChat(page, `Rename this chat to "${title}"`);
 
 		await expect(log(page).getByText(/allow it\?/i)).toBeVisible({
@@ -137,7 +140,7 @@ test.describe("AI chat", () => {
 	test("a denied tool does not run and the assistant answers without it", async ({
 		page,
 	}) => {
-		const title = `Denied ${Date.now()}`;
+		const title = `Denied ${uid()}`;
 		await startChat(page, `Rename this chat to "${title}"`);
 		await page.getByRole("button", { name: /^deny$/i }).click({
 			timeout: 15_000,
@@ -170,8 +173,8 @@ test.describe("AI chat", () => {
 	});
 
 	test("edit the last message replaces it and its reply", async ({ page }) => {
-		const first = `First draft ${Date.now()}`;
-		const second = `Second draft ${Date.now()}`;
+		const first = `First draft ${uid()}`;
+		const second = `Second draft ${uid()}`;
 		await startChat(page, first);
 		await expect(
 			log(page)
@@ -202,7 +205,7 @@ test.describe("AI chat", () => {
 	test("an edit whose reply fails keeps the previous messages, and retry re-sends the edit", async ({
 		page,
 	}) => {
-		const original = `Keep me ${Date.now()}`;
+		const original = `Keep me ${uid()}`;
 		await startChat(page, original);
 		await expect(log(page).getByText(`You said: ${original}`)).toBeVisible({
 			timeout: 15_000,
@@ -237,7 +240,7 @@ test.describe("AI chat", () => {
 	});
 
 	test("regenerate replaces the last reply", async ({ page }) => {
-		await startChat(page, `Regenerate ${Date.now()}`);
+		await startChat(page, `Regenerate ${uid()}`);
 		await expect(
 			log(page)
 				.getByText(/mock provider/i)
@@ -359,7 +362,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		// Regression: the old history panel collapsed to width 0 but its
 		// content stayed on screen and covered the header buttons, so
 		// "new chat" did nothing. Playwright clicks only the topmost element.
-		const text = `Leave me ${Date.now()}`;
+		const text = `Leave me ${uid()}`;
 		await startChat(page, text);
 		await replyDone(page);
 
@@ -398,7 +401,11 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 	test("search chats: open, filter, select, rename and delete", async ({
 		page,
 	}) => {
-		const unique = `Searchable ${Date.now()}`;
+		const unique = `Searchable ${uid()}`;
+		let sends = 0;
+		page.on("request", (request) => {
+			if (request.url().includes("/chat/messages/send")) sends += 1;
+		});
 		await startChat(page, unique);
 		await replyDone(page);
 		const url = page.url();
@@ -421,6 +428,12 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(url);
 		await expect(chatTitle(page, unique)).toBeVisible();
+		// Regression: coming back to a new chat must not send its first
+		// message again — the stored conversation is shown as it is.
+		await replyDone(page);
+		await page.waitForLoadState("networkidle");
+		await expect(log(page).locator(".is-user")).toHaveCount(1);
+		expect(sends).toBe(1);
 
 		// Rename inline with F2.
 		const renamed = `${unique} renamed`;
@@ -430,6 +443,8 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(dialog.getByRole("option", { name: unique })).toBeVisible({
 			timeout: 15_000,
 		});
+		// The filtered list, not the previous one still shown while it loads.
+		await expect(dialog.getByRole("option")).toHaveCount(2);
 		await search.press("ArrowDown");
 		await search.press("F2");
 		const title = dialog.getByRole("textbox", { name: /new title/i });
@@ -608,6 +623,13 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			.click({ timeout: 15_000 });
 		const panel = page.getByRole("region", { name: /artifact: launch page/i });
 		await expect(panel).toBeVisible();
+		// The code view is the default: nothing model-written runs yet.
+		await expect(panel.locator("pre").first()).toContainText(
+			"<title>Launch page</title>",
+		);
+		await expect(panel.locator("iframe")).toHaveCount(0);
+
+		await panel.getByRole("button", { name: /^preview$/i }).click();
 		const frame = panel.locator("iframe");
 		// Static preview: no scripts, and the page's meta refresh is gone.
 		await expect(frame).toHaveAttribute("sandbox", "");
@@ -636,14 +658,15 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			frame.contentFrame().getByRole("button", { name: /clicked 1 times/i }),
 		).toBeVisible();
 		await panel.getByRole("button", { name: /close preview/i }).click();
-		// The code view is the default: nothing model-written runs yet.
-		await expect(panel.locator("pre").first()).toContainText(
-			"<title>Launch page</title>",
-		);
-		await expect(panel.locator("iframe")).toHaveCount(0);
-
-		await panel.getByRole("button", { name: /^preview$/i }).click();
 		await expect(panel).toBeHidden();
+
+		// Not remembered: opening it again starts in the code view, scripts off.
+		await log(page)
+			.getByRole("button", { name: /open preview/i })
+			.click();
+		await expect(panel.locator("pre").first()).toBeVisible();
+		await panel.getByRole("button", { name: /^preview$/i }).click();
+		await expect(panel.locator("iframe")).toHaveAttribute("sandbox", "");
 	});
 });
 
@@ -659,14 +682,6 @@ test.describe("AI chat on a phone-width viewport", () => {
 		expect(box?.width ?? 0).toBeGreaterThan(250);
 
 		await openChatMenu(page);
-
-		// Not remembered: opening it again starts in the code view, scripts off.
-		await log(page)
-			.getByRole("button", { name: /open preview/i })
-			.click();
-		await expect(panel.locator("pre").first()).toBeVisible();
-		await panel.getByRole("button", { name: /^preview$/i }).click();
-		await expect(panel.locator("iframe")).toHaveAttribute("sandbox", "");
 		await page.getByRole("menuitem", { name: /search chats/i }).click();
 		const dialog = page.getByRole("dialog", { name: /search chats/i });
 		await expect(dialog).toBeVisible();

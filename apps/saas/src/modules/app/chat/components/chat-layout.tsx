@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, SquarePen } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
@@ -64,6 +64,16 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		id: string;
 		message: PromptInputMessage;
 	} | null>(null);
+
+	// The first message of a new chat is sent once, by its thread. Leaving
+	// that chat ends it — coming back loads the stored messages instead of
+	// mounting a thread that would send the first message again.
+	const previousActiveId = useRef(activeId);
+	useEffect(() => {
+		if (previousActiveId.current === activeId) return;
+		if (pending && previousActiveId.current === pending.id) setPending(null);
+		previousActiveId.current = activeId;
+	}, [activeId, pending]);
 
 	// The History API (not the router): Next keeps `useSearchParams` in
 	// sync without re-rendering the page on the server.
