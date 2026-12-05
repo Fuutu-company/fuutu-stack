@@ -6,6 +6,7 @@ import type {
 	PurchaseType,
 } from "../generated/client";
 import { assertSingleOwner } from "./owner";
+import { withSerializationRetry } from "./transaction";
 
 const ACTIVE_STATUSES: PurchaseStatus[] = ["ACTIVE", "TRIALING"];
 
@@ -286,6 +287,61 @@ export const createPurchase = (
 			checkoutEventId: input.checkoutEventId ?? null,
 		},
 	});
+};
+
+/**
+ * Create a subscription purchase of `provider` unless the owner already
+ * holds a live one of that provider (ACTIVE / TRIALING, or
+ * SCHEDULED_CANCEL before its end) — `null` then. Serializable and
+ * retried on conflict, so two parallel calls never both create one (one
+ * manual plan per owner).
+ */
+export const createExclusiveSubscriptionPurchase = (
+	input: CreatePurchaseInput,
+	now: Date = new Date(),
+): Promise<Purchase | null> => {
+	assertSingleOwner(input);
+	return withSerializationRetry(() =>
+		db.$transaction(
+			async (tx) => {
+				const live = await tx.purchase.count({
+					where: {
+						...(input.organizationId
+							? { organizationId: input.organizationId }
+							: { userId: input.userId }),
+						type: "SUBSCRIPTION",
+						provider: input.provider,
+						OR: [
+							{ status: { in: ["ACTIVE", "TRIALING"] } },
+							{
+								status: "SCHEDULED_CANCEL",
+								currentPeriodEnd: { gt: now },
+							},
+						],
+					},
+				});
+				if (live > 0) return null;
+				return tx.purchase.create({
+					data: {
+						type: input.type,
+						status: input.status,
+						provider: input.provider,
+						priceId: input.priceId,
+						productId: input.productId ?? null,
+						subscriptionId: input.subscriptionId ?? null,
+						customerId: input.customerId ?? null,
+						quantity: input.quantity ?? 1,
+						currentPeriodEnd: input.currentPeriodEnd ?? null,
+						userId: input.userId ?? null,
+						organizationId: input.organizationId ?? null,
+						metadata: input.metadata as Prisma.InputJsonValue,
+						checkoutEventId: input.checkoutEventId ?? null,
+					},
+				});
+			},
+			{ isolationLevel: "Serializable" },
+		),
+	);
 };
 
 export type UpdatePurchaseInput = {
