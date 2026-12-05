@@ -1,6 +1,5 @@
 "use client";
 
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
 	hasOrgPermission,
@@ -36,6 +35,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
+import { useOrgRole } from "@/modules/app/organizations/use-org-role";
 import { client, orpc } from "@/utils/orpc";
 import { toUIMessages } from "../lib/to-ui-messages";
 import { ChatSearchDialog } from "./chat-search-dialog";
@@ -47,12 +47,7 @@ const log = createLogger({ scope: "chat-layout" });
 /** Messages loaded when a conversation opens (the API's page cap). */
 const MESSAGE_PAGE = 100;
 
-const fullOrgSchema = z.object({
-	id: z.string(),
-	members: z
-		.array(z.object({ userId: z.string(), role: z.string() }))
-		.optional(),
-});
+const fullOrgSchema = z.object({ id: z.string() });
 
 const orgAccess = new OrgAccessControl(ORG_POLICY);
 
@@ -82,11 +77,9 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	// otherwise the first requests would run in the personal scope.
 	const scopeReady = !slug || organizationId !== null;
 	// Who may buy credits for this chat's owner: anyone for themselves; in
-	// an org the members `topupCheckout.create` lets buy (PAYMENT.CREATE).
-	const { data: session } = authClient.useSession();
-	const role = parsedOrg.success
-		? parsedOrg.data.members?.find((m) => m.userId === session?.user?.id)?.role
-		: undefined;
+	// the URL's org the members `topupCheckout.create` lets buy
+	// (PAYMENT.CREATE).
+	const role = useOrgRole(slug ?? null);
 	const canTopUp =
 		!slug ||
 		(role !== undefined &&
