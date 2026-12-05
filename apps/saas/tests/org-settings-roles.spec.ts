@@ -1,3 +1,4 @@
+import { authConfig } from "@fuutu/auth/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { featureOff } from "./features";
@@ -231,6 +232,19 @@ test.describe("org settings — member", () => {
 			);
 		}
 	});
+
+	test("the org home team card lists no other members (directory off)", async () => {
+		test.skip(
+			authConfig.organizations.memberDirectory,
+			"The member directory is on: members may see the team",
+		);
+		await member.goto("/organizations/acme/dashboard");
+		const team = member.getByTestId("org-home-team");
+		await expect(team).toBeVisible({ timeout: 15_000 });
+		await expect(team).toContainText(/member user|member@fuutu\.local/i);
+		await expect(team).not.toContainText(/admin user|admin@fuutu\.local/i);
+		await expect(team.getByTestId("org-home-team-count")).toBeVisible();
+	});
 });
 
 test.describe("My membership — API keys and leaving", () => {
@@ -318,6 +332,15 @@ test.describe("My membership — API keys and leaving", () => {
 			const card = member.getByTestId("membership-credits");
 			await expect(card).toBeVisible({ timeout: 15_000 });
 			await expect(card.getByRole("button")).toHaveCount(0);
+			// Units are labelled and numbers grouped, never "454850 count".
+			const pools = await card
+				.getByText(/left for the organization/i)
+				.allTextContents();
+			expect(pools.length).toBeGreaterThan(0);
+			for (const text of pools) {
+				expect(text).not.toMatch(/\bcount\b/);
+				expect(text).not.toMatch(/\d{4,}/);
+			}
 		} finally {
 			await context.close();
 		}

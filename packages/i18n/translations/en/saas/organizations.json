@@ -121,9 +121,9 @@
 				"leaveFailed": "Could not leave the organization. Please try again.",
 				"creditsTitle": "My credits in this organization",
 				"creditsDescription": "What you used this period and what is left for the organization. The organization's owners and admins manage its credits.",
-				"poolLeft": "{count} {unit} left for the organization",
-				"youUsed": "You used {used}",
-				"youUsedOf": "You used {used} of {total}",
+				"poolLeft": "{amount} left for the organization",
+				"youUsed": "You used {used, number}",
+				"youUsedOf": "You used {used, number} of {total, number}",
 				"creditsRecent": "Your recent activity"
 			}
 		},

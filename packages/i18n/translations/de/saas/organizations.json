@@ -121,9 +121,9 @@
 				"leaveFailed": "Die Organisation konnte nicht verlassen werden. Bitte versuche es erneut.",
 				"creditsTitle": "Meine Credits in dieser Organisation",
 				"creditsDescription": "Was du in diesem Zeitraum verbraucht hast und was der Organisation noch bleibt. Die Credits der Organisation verwalten Inhaber und Admins.",
-				"poolLeft": "Noch {count} {unit} für die Organisation",
-				"youUsed": "Du hast {used} verbraucht",
-				"youUsedOf": "Du hast {used} von {total} verbraucht",
+				"poolLeft": "Noch {amount} für die Organisation",
+				"youUsed": "Du hast {used, number} verbraucht",
+				"youUsedOf": "Du hast {used, number} von {total, number} verbraucht",
 				"creditsRecent": "Deine letzten Buchungen"
 			}
 		},

@@ -5,6 +5,7 @@ import { Badge, Card, CardContent, Progress, Skeleton } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 import { CreditEventLabel } from "./credit-event-label";
 
 const log = createLogger({ scope: "my-org-credits" });
@@ -98,7 +99,9 @@ export function MyOrgCreditsCard({
 								<Badge variant="secondary">
 									{b.unlimited
 										? t("unlimited")
-										: tm("poolLeft", { count: b.total, unit: b.unit })}
+										: tm("poolLeft", {
+												amount: formatCreditAmount(t, locale, b.unit, b.total),
+											})}
 								</Badge>
 							</div>
 							{mine && (
