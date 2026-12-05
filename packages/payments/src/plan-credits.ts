@@ -43,7 +43,13 @@ import {
 	takeOverPlanGrantTx,
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
-import { LIMITS, PLANS, type PlanId, paymentsConfig } from "./config";
+import {
+	LIMITS,
+	type LimitValue,
+	PLANS,
+	type PlanId,
+	paymentsConfig,
+} from "./config";
 import {
 	type CreditPurchase,
 	isAccessGating,
@@ -140,7 +146,9 @@ function memoizeCreator(
 
 /** Organizations a creator may hold a free plan grant for, per period. */
 function orgGrantCapFor(creatorPlanId: PlanId): number {
-	const limit = LIMITS[creatorPlanId]?.organizations;
+	// Widened: an app whose plans all set a number (no "unlimited") narrows
+	// LIMITS' literal type until the comparison below would not compile.
+	const limit: LimitValue | undefined = LIMITS[creatorPlanId]?.organizations;
 	if (limit === "unlimited") return Number.MAX_SAFE_INTEGER;
 	return typeof limit === "number" ? limit : 0;
 }
