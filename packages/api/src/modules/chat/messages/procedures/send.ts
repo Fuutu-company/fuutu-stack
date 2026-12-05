@@ -347,6 +347,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		promptTokens +
 			resolved.surcharge.searchPerRequest +
 			resolved.surcharge.imagePerImage,
+		userId,
 	);
 	const languageModel = resolved.languageModel();
 	try {
@@ -443,6 +444,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 					idempotencyKey,
 					reason: "chat.messages.send",
 					spend,
+					actorUserId: userId,
 					reportedTokens: usage
 						? usage.inputTokens + usage.outputTokens
 						: undefined,

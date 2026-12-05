@@ -27,6 +27,10 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionsForOwner: vi.fn(),
+	ensurePlanRecurringCreditsTx: vi.fn(),
+	getOrganizationOwnerUserId: vi.fn(),
+	grantRecurringCreditsTx: vi.fn(),
+	getMemberLimits: vi.fn(),
 	/** Overrides the resolved capability surcharges when set. */
 	surcharge: undefined as
 		| { searchPerRequest: number; imagePerImage: number }
@@ -74,6 +78,23 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionForOrganization:
 		mocks.getActiveSubscriptionForOrganization,
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
+	// Lazy plan credits (`ensureCreditsBeforeConsume`) run before every
+	// consume: the credit sync sees the same subscription mocks, and the
+	// free plan's period is already granted.
+	getCreditManagingSubscriptionsForOwner: async (
+		owner: { userId: string } | { organizationId: string },
+	) => {
+		const sub =
+			"organizationId" in owner
+				? await mocks.getActiveSubscriptionForOrganization(owner.organizationId)
+				: await mocks.getActiveSubscriptionForUser(owner.userId);
+		return sub ? [sub] : [];
+	},
+	ensurePlanRecurringCreditsTx: mocks.ensurePlanRecurringCreditsTx,
+	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
+	grantRecurringCreditsTx: mocks.grantRecurringCreditsTx,
+	getMemberLimits: mocks.getMemberLimits,
+	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
 	verifyApiKeyWithOwner: vi.fn(),
 }));
 // An app that took CHAT.CREATE away from org members (custom policy).
@@ -209,6 +230,15 @@ beforeEach(() => {
 	mocks.getActiveSubscriptionForUser.mockResolvedValue(null);
 	mocks.getActiveSubscriptionForOrganization.mockResolvedValue(null);
 	mocks.getActiveSubscriptionsForOwner.mockResolvedValue([]);
+	mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
+	mocks.getOrganizationOwnerUserId.mockResolvedValue("u-owner");
+	// An org member without a cap: no member limit.
+	mocks.getMemberLimits.mockResolvedValue({
+		consumed: 0,
+		included: 0,
+		recurringLimit: Number.POSITIVE_INFINITY,
+		hardLimit: Number.POSITIVE_INFINITY,
+	});
 	mocks.consumeCreditsTx.mockResolvedValue({
 		ok: true,
 		consumed: 1,
@@ -283,6 +313,8 @@ describe("chat.messages.send", () => {
 			organizationId: undefined,
 			meterKey: "ai_tokens",
 			reason: "chat.messages.send",
+			// The sender, for the per-member usage (`CreditEvent.actorUserId`).
+			actorUserId: "user-1",
 		});
 		expect(call.idempotencyKey).toMatch(/^chat-turn:/);
 		expect(call.amount).toBeGreaterThan(1);
