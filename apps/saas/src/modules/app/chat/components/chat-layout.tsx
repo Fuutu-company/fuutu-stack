@@ -27,6 +27,7 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
+import { isNotFound } from "@/lib/api-error";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { client, orpc } from "@/utils/orpc";
 import { toUIMessages } from "../lib/to-ui-messages";
@@ -87,16 +88,14 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	// The History API (not the router): Next keeps `useSearchParams` in
 	// sync without re-rendering the page on the server.
 	const setActive = useCallback(
-		(id: string | null) => {
+		(id: string | null, mode: "push" | "replace" = "push") => {
 			const params = new URLSearchParams(searchParams.toString());
 			if (id) params.set("c", id);
 			else params.delete("c");
 			const query = params.toString();
-			window.history.pushState(
-				null,
-				"",
-				query ? `${pathname}?${query}` : pathname,
-			);
+			const url = query ? `${pathname}?${query}` : pathname;
+			if (mode === "replace") window.history.replaceState(null, "", url);
+			else window.history.pushState(null, "", url);
 		},
 		[pathname, searchParams],
 	);
@@ -112,8 +111,9 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		// Org route: wait for the URL's org like every chat request.
 		enabled: scopeReady && Boolean(activeId) && pending?.id !== activeId,
 		// One retry, then the chat's own error state with "Try again" — no
-		// long spinner and no global error toast on top of it.
-		retry: 1,
+		// long spinner and no global error toast on top of it. A chat that
+		// does not exist is not retried: it is simply a new chat.
+		retry: (failures, error) => !isNotFound(error) && failures < 1,
 		meta: { silent: true },
 		staleTime: Number.POSITIVE_INFINITY,
 		refetchOnWindowFocus: false,
@@ -138,12 +138,14 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 
 	const onDeleted = useCallback(
 		(id: string) => {
+			// Leave the chat first: dropping its messages while it is still the
+			// open one would make the thread query load it again (it is gone).
+			if (activeId === id) setActive(null);
 			queryClient.removeQueries({
 				queryKey: orpc.chat.messages.list.key({
 					input: { conversationId: id, limit: MESSAGE_PAGE },
 				}),
 			});
-			if (activeId === id) setActive(null);
 		},
 		[queryClient, activeId, setActive],
 	);
@@ -181,17 +183,30 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	}, [newChat]);
 
 	const isPendingThread = pending !== null && pending.id === activeId;
+	// A `?c=` id that does not exist (deleted, mistyped, someone else's) is
+	// a new chat — the stale id leaves the address bar.
+	const threadGone =
+		Boolean(activeId) && !isPendingThread && isNotFound(messagesQuery.error);
+	useEffect(() => {
+		if (threadGone) setActive(null, "replace");
+	}, [threadGone, setActive]);
 	const loadingThread =
 		Boolean(activeId) && !isPendingThread && messagesQuery.isPending;
 	// Loading a stored conversation failed (network, server): a calm error
 	// with "Try again" — never an empty thread that would look like a new chat.
 	const threadFailed =
-		Boolean(activeId) && !isPendingThread && messagesQuery.isError;
+		Boolean(activeId) &&
+		!isPendingThread &&
+		messagesQuery.isError &&
+		!threadGone;
 	const initialMessages = useMemo(
 		() =>
-			isPendingThread ? [] : toUIMessages(messagesQuery.data?.items ?? []),
-		[isPendingThread, messagesQuery.data],
+			isPendingThread || threadGone
+				? []
+				: toUIMessages(messagesQuery.data?.items ?? []),
+		[isPendingThread, threadGone, messagesQuery.data],
 	);
+	const threadId = threadGone ? null : activeId;
 
 	return (
 		<div className="-mx-4 -mt-4 -mb-10 flex h-[calc(100dvh-3.5rem)] min-h-[24rem] flex-col overflow-hidden border-t md:-mx-8 md:mt-0">
@@ -253,9 +268,9 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 				</div>
 			) : (
 				<ChatThread
-					conversationId={activeId}
+					conversationId={threadId}
 					initialMessages={initialMessages}
-					key={activeId ?? "new"}
+					key={threadId ?? "new"}
 					onReplyFinished={refreshList}
 					onStartConversation={startConversation}
 					pending={isPendingThread ? pending?.message : null}

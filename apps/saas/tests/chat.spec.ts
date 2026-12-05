@@ -499,6 +499,63 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(page).not.toHaveURL(/[?&]c=/);
 	});
 
+	test("deleting the open chat from the search starts a new chat, never a load error (QA B14)", async ({
+		page,
+	}) => {
+		const failedLoads: number[] = [];
+		page.on("response", (response) => {
+			if (
+				response.url().includes("/chat/messages/list") &&
+				response.status() >= 400
+			) {
+				failedLoads.push(response.status());
+			}
+		});
+		const unique = `Delete me ${uid()}`;
+		await startChat(page, unique);
+		await replyDone(page);
+
+		await page.keyboard.press("ControlOrMeta+k");
+		const dialog = page.getByRole("dialog", { name: /search chats/i });
+		const search = dialog.getByRole("combobox", { name: /search chats/i });
+		await search.fill(unique);
+		await expect(dialog.getByRole("option", { name: unique })).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(dialog.getByRole("option")).toHaveCount(2);
+		await search.press("ArrowDown");
+		// ⌘/Ctrl + ⌫ asks to delete the highlighted chat.
+		await search.press("ControlOrMeta+Backspace");
+		await dialog.getByRole("button", { name: /^delete$/i }).click();
+		await expect(page.getByText(/chat deleted/i)).toBeVisible();
+		await page.keyboard.press("Escape");
+
+		await expect(page).not.toHaveURL(/[?&]c=/);
+		await expect(
+			page.getByRole("heading", { name: /how can i help/i }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
+		).toHaveCount(0);
+		await page.waitForLoadState("networkidle");
+		expect(failedLoads).toEqual([]);
+	});
+
+	test("an unknown or deleted ?c= id shows a new chat, not a load error (QA B14)", async ({
+		page,
+	}) => {
+		await page.goto(`${ORG_CHAT}?c=does-not-exist-0000`);
+		await expect(
+			page.getByRole("heading", { name: /how can i help/i }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
+		).toHaveCount(0);
+		// The stale id leaves the address bar; the composer is ready.
+		await expect(page).not.toHaveURL(/[?&]c=/);
+		await expect(composer(page)).toBeEnabled();
+	});
+
 	test("switching the model sends it and the reply follows it", async ({
 		page,
 	}) => {
