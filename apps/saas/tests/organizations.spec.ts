@@ -1431,6 +1431,29 @@ test.describe("switcher context", () => {
 		await expect(trigger).toContainText(/personal account/i);
 	});
 
+	// QA N7: on an account settings page the menu offered no "Personal"
+	// entry. Reported in forced mode, which has no personal workspace (QA
+	// N4); with organizations "on" the switch must work from there too.
+	test("account settings offer the switch to Personal", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The switcher sits in the sidebar sheet on mobile");
+		test.skip(
+			config.features.organizationsMode !== "on",
+			'Personal exists only with organizationsMode "on"',
+		);
+		await page.goto("/organizations/acme/dashboard");
+		await page.goto("/settings?tab=sessions");
+		await page.getByTestId("org-switcher-trigger").click();
+		await page.getByRole("menuitem", { name: /personal account/i }).click();
+		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page.getByTestId("org-switcher-trigger")).toHaveAttribute(
+			"data-context",
+			"personal",
+		);
+	});
+
 	test("the mobile top bar names the context without opening the sheet", async ({
 		page,
 	}) => {

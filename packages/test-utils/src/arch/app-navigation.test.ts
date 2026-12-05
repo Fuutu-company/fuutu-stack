@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 
 /**
  * App-owned sidebar + breadcrumb extensions (`apps/saas/src/app-navigation.ts`)
@@ -23,7 +27,12 @@ vi.mock("../../../../apps/saas/src/app-main-nav", () => mainExtras);
 
 // Kit demo flags, fixed: an app that switches the demo modules off keeps
 // these tests meaningful.
-const flags = vi.hoisted(() => ({ aiChat: true, crm: true, webhooks: true }));
+const flags = vi.hoisted(() => ({
+	aiChat: true,
+	crm: true,
+	webhooks: true,
+	organizationsMode: "on" as "off" | "on" | "forced",
+}));
 vi.mock("@fuutu/config", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/config")>();
 	return {
@@ -47,12 +56,18 @@ const { buildBreadcrumbs } = await import(
 	"../../../../apps/saas/src/modules/app/components/breadcrumbs"
 );
 
+// Resolved from the app — this package does not depend on @fuutu/payments.
+const { paymentsConfig } = (await import(
+	createRequire(join(SAAS, "package.json")).resolve("@fuutu/payments/config")
+)) as typeof import("../../../payments/src/config");
+
 const keys = (items: { titleKey: string }[]) => items.map((i) => i.titleKey);
 
 beforeEach(() => {
 	flags.aiChat = true;
 	flags.crm = true;
 	flags.webhooks = true;
+	flags.organizationsMode = "on";
 	mainExtras.appMainNavItems = [];
 	extras.appOrgSettingsNavItems = [];
 	extras.appAccountNavItems = [];
@@ -516,6 +531,27 @@ describe("org settings — webhooks flag", () => {
 		expect(on[on.indexOf("webhooks") + 1]).toBe("usage");
 		flags.webhooks = false;
 		expect(keys(nav.getOrgSettingsItems("acme", true)).at(-1)).toBe("usage");
+	});
+});
+
+describe("account settings — personal credits", () => {
+	// Kit default, set here: an app may ship credits off.
+	const creditsEnabled = paymentsConfig.creditsEnabled;
+	beforeEach(() => {
+		paymentsConfig.creditsEnabled = true;
+	});
+	afterAll(() => {
+		paymentsConfig.creditsEnabled = creditsEnabled;
+	});
+
+	it("lists the personal Credits item with organizations on", () => {
+		expect(keys(nav.getAccountItems())).toContain("credits");
+	});
+
+	// Forced organizations mode bills orgs only — no personal credits (QA N4).
+	it("hides it in forced organizations mode", () => {
+		flags.organizationsMode = "forced";
+		expect(keys(nav.getAccountItems())).not.toContain("credits");
 	});
 });
 

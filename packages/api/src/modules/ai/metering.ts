@@ -3,6 +3,7 @@ import { createLogger } from "@fuutu/logs";
 import { ensureCreditsBeforeConsume } from "@fuutu/payments";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { ORPCError } from "@orpc/server";
+import { requireOrganizationWhenForced } from "../../orpc/organization-required";
 
 const log = createLogger({ scope: "ai-metering" });
 
@@ -47,7 +48,8 @@ export type AiSpend = {
  * balance — recorded as overage; everyone else is blocked at the balance.
  * Grants a due plan period first (`ensureCreditsBeforeConsume`: free and
  * lifetime plans have no webhook that would); an "unlimited" plan meter
- * never blocks. No-op when credits are disabled.
+ * never blocks. No-op when credits are disabled. Forced organizations
+ * mode refuses a personal owner (FORBIDDEN, `organization_required`).
  */
 export async function assertAiCredits(
 	owner: AiCreditOwner,
@@ -55,6 +57,10 @@ export async function assertAiCredits(
 	/** The acting user — an org member's cap and share apply to them. */
 	actorUserId?: string,
 ): Promise<AiSpend> {
+	// Forced organizations mode: no personal spending, credits on or off.
+	requireOrganizationWhenForced(
+		"organizationId" in owner ? owner.organizationId : null,
+	);
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
 	const { unlimited, overageEligible, memberIncluded } =
 		await ensureCreditsBeforeConsume(owner, AI_TOKENS_METER);

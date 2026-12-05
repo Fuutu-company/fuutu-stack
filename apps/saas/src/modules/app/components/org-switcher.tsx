@@ -44,8 +44,9 @@ const ROLE_KEYS: Record<string, string> = {
 
 /**
  * The sidebar's "where am I?" anchor. The trigger shows the context the
- * URL is in — an org (mark, name, your role, plan badge) or Personal —
- * and the menu switches between them. Without organizations it is an
+ * URL is in — an org (mark, name, your role, plan badge) or Personal (in
+ * forced organizations mode, which has no personal workspace: "choose an
+ * organization") — and the menu switches between them. Without organizations it is an
  * explicit call to action: create the first one (dialog) or, when the
  * user may not create, join one via `/organizations` (invitations).
  */
@@ -70,7 +71,9 @@ export function OrgSwitcher() {
 	);
 	const [creating, setCreating] = useState(false);
 
-	// Forced mode: no personal scope — users always operate inside an org.
+	// Forced mode is org-only (QA N4): no "Personal Account" anywhere —
+	// outside an org route (account settings, the org picker) the trigger
+	// asks to choose an org, and the menu lists only organizations.
 	const forcedOrgs = config.features.organizationsMode === "forced";
 
 	// Plans come from the same entitlement resolution the billing gates use
@@ -215,16 +218,18 @@ export function OrgSwitcher() {
 							size="lg"
 							className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 							data-testid="org-switcher-trigger"
-							data-context={inOrgRoute ? "organization" : "personal"}
+							data-context={
+								inOrgRoute ? "organization" : forcedOrgs ? "none" : "personal"
+							}
 						>
 							{inOrgRoute ? (
 								<OrgMark name={active?.name ?? ""} logo={active?.logo} />
 							) : (
-								<OrgMark name="" personal />
+								<OrgMark name="" personal={!forcedOrgs} none={forcedOrgs} />
 							)}
 							<div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
 								<span className="truncate font-semibold">
-									{inOrgRoute
+									{inOrgRoute || forcedOrgs
 										? (active?.name ?? t("navigation.organizations"))
 										: t("navigation.personalAccount")}
 								</span>
@@ -233,7 +238,9 @@ export function OrgSwitcher() {
 										? activeRole
 											? t("navigation.yourRole", { role: activeRole })
 											: getPlanLabel(active)
-										: t("navigation.personalAccountSubtitle")}
+										: forcedOrgs
+											? t("navigation.chooseOrganization")
+											: t("navigation.personalAccountSubtitle")}
 								</span>
 							</div>
 							{inOrgRoute && activeRole && (

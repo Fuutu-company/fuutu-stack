@@ -6,6 +6,7 @@ import { z } from "zod";
 import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../orpc/org-access";
+import { requireOrganizationWhenForced } from "../../../orpc/organization-required";
 import {
 	denyImpersonation,
 	protectedProcedure,
@@ -30,7 +31,7 @@ export const createTopupCheckout = protectedProcedure
 		tags: ["Payments"],
 		summary: "Create top-up checkout link",
 		description:
-			"Creates a provider checkout URL for a one-time credit top-up package.",
+			'Creates a provider checkout URL for a one-time credit top-up package. Forced organizations mode: `organizationId` is required (403, `data.reason: "organization_required"`).',
 	})
 	.input(topupSchema)
 	.use(
@@ -42,6 +43,8 @@ export const createTopupCheckout = protectedProcedure
 		}),
 	)
 	.handler(async ({ input, context }) => {
+		// Forced organizations mode: personal credits could never be spent.
+		requireOrganizationWhenForced(input.organizationId);
 		if (input.organizationId) {
 			await requireOrgPermissionAccess(
 				input.organizationId,

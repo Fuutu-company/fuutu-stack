@@ -2,7 +2,7 @@ import { ProfileForm } from "@app/settings";
 import { renderSlot } from "@app/slots";
 import { authConfig } from "@fuutu/auth/config";
 import { mcpOAuth } from "@fuutu/auth/mcp-oauth";
-import { paymentsConfig } from "@fuutu/payments/config";
+import { paymentsConfig, personalCreditsEnabled } from "@fuutu/payments/config";
 import { getPlanPriceIds } from "@fuutu/payments/config.server";
 import { AreaIcon, Button, Card, CardContent, PageHeader } from "@fuutu/ui";
 import { CreditCard } from "lucide-react";
@@ -38,7 +38,8 @@ export default async function SettingsPage({
 	const t = await getTranslations("settings");
 	const { tab } = await searchParams;
 	const showBillingTab = paymentsConfig.billingAttachedTo === "user";
-	const showCreditsTab = paymentsConfig.creditsEnabled;
+	// Forced organizations mode: no personal credits (QA N4).
+	const showCreditsTab = personalCreditsEnabled();
 	const validTabs = [
 		...BASE_TABS,
 		...(showBillingTab ? (["billing"] as const) : []),

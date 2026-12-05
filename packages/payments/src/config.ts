@@ -175,6 +175,19 @@ export function getSeatUpgradeUrl(orgSlug: string): string {
 }
 
 /**
+ * Whether users have personal credits (the account settings' Credits tab,
+ * `/settings/credits`): credits on and organizations not "forced" — forced
+ * mode is org-only and bills orgs, so a personal balance could never be
+ * spent (QA N4). Org credits are unaffected.
+ */
+export function personalCreditsEnabled(): boolean {
+	return (
+		paymentsConfig.creditsEnabled &&
+		config.features.organizationsMode !== "forced"
+	);
+}
+
+/**
  * Whether a real payment provider is active. False when the provider is
  * "noop" — either set directly or derived from `config.features.payments`.
  */

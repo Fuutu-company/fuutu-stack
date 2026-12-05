@@ -2,7 +2,7 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
-import { User } from "lucide-react";
+import { Building2, User } from "lucide-react";
 
 const SIZES = {
 	xs: "size-6 rounded-md text-[10px]",
@@ -24,33 +24,44 @@ export function orgInitials(name: string): string {
 /**
  * The context mark used wherever the app says "where am I": an org's
  * logo, else its initials on the primary fill; `personal` shows the user
- * icon on a muted fill. Decorative — the name next to it is the label.
+ * icon on a muted fill, `none` (forced organizations mode outside an org
+ * route — there is no personal workspace) a building icon. Decorative —
+ * the name next to it is the label.
  */
 export function OrgMark({
 	name,
 	logo,
 	size = "sm",
 	personal = false,
+	none = false,
 	className,
 }: {
 	name: string;
 	logo?: string | null;
 	size?: keyof typeof SIZES;
 	personal?: boolean;
+	none?: boolean;
 	className?: string;
 }) {
+	const muted = personal || none;
 	return (
 		<Avatar aria-hidden="true" className={cn(SIZES[size], className)}>
-			{logo && !personal ? <AvatarImage src={logo} alt="" /> : null}
+			{logo && !muted ? <AvatarImage src={logo} alt="" /> : null}
 			<AvatarFallback
 				className={cn(
 					"rounded-[inherit] font-bold",
-					personal
+					muted
 						? "bg-muted text-muted-foreground"
 						: "bg-primary text-primary-foreground",
 				)}
 			>
-				{personal ? <User className="size-4" /> : orgInitials(name)}
+				{none ? (
+					<Building2 className="size-4" />
+				) : personal ? (
+					<User className="size-4" />
+				) : (
+					orgInitials(name)
+				)}
 			</AvatarFallback>
 		</Avatar>
 	);

@@ -1,5 +1,6 @@
 import { config } from "@fuutu/config";
 import type { Page } from "@playwright/test";
+import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
 
@@ -39,7 +40,10 @@ const noOrgTest = test.extend<{
 		try {
 			const headers = { origin: new URL(baseURL ?? "").origin };
 			const created = await user.context.request.post("/api/organizations", {
-				data: { name: "Forced Gate Org", slug: `forced-gate-${Date.now()}` },
+				data: {
+					name: "Forced Gate Org",
+					slug: `forced-gate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+				},
 				headers,
 			});
 			expect(created.ok(), await created.text()).toBe(true);
@@ -106,6 +110,171 @@ test.describe("forced organizations — a user without an organization", () => {
 			await page.locator('a[href="/dashboard"]').first().click();
 			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		},
+	);
+
+	// Regression (QA N6): the admin area sat in (org-required), so a system
+	// admin who belongs to no customer org was sent to /organizations.
+	noOrgTest(
+		"a system admin without an organization opens the admin area",
+		async ({ noOrg, request, baseURL }) => {
+			const { page, context } = noOrg;
+			const headers = { origin: new URL(baseURL ?? "").origin };
+			const me = await context.request.get("/api/auth/get-session");
+			const { user } = (await me.json()) as { user: { id: string } };
+			const setRole = (role: "admin" | "user") =>
+				request.post(`/api/admin/users/${user.id}/role`, {
+					data: { role, reason: "E2E: admin without an organization" },
+					headers,
+				});
+			const promoted = await setRole("admin");
+			expect(promoted.ok(), await promoted.text()).toBe(true);
+			try {
+				// A fresh session carries the new role.
+				await context.clearCookies();
+				await context.addCookies([
+					{ name: "fuutu.consent.v1", value: "granted", url: baseURL ?? "" },
+				]);
+				await page.goto("/auth/sign-in");
+				await page.getByLabel("Email").fill(noOrg.email);
+				await page.getByLabel("Password").fill("FreshPassword!2345");
+				await page
+					.getByRole("button", { name: "Sign in", exact: true })
+					.click();
+				await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
+
+				// A layout redirect streams behind loading.tsx and fires on the
+				// client: wait for the page, then check it stayed.
+				await page.goto("/admin");
+				await page.waitForLoadState("networkidle");
+				await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+					/users/i,
+				);
+				await expect(page).toHaveURL(/\/admin\/users$/);
+			} finally {
+				// Admins cannot be deleted: demote before the cleanup.
+				await setRole("user");
+			}
+		},
+	);
+});
+
+/**
+ * Forced mode is org-only (QA N4): no personal workspace. The personal
+ * landing (/dashboard — sign-in, onboarding, the logo) and the personal
+ * AI chat redirect into the org; the account settings stay personal but
+ * show no personal credits; the switcher never says "Personal Account".
+ */
+const withOrgTest = test.extend<{
+	withOrg: Awaited<ReturnType<typeof createFreshUser>> & { slug: string };
+}>({
+	withOrg: async ({ browser, baseURL, request }, use) => {
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const slug = `forced-org-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const created = await user.context.request.post("/api/organizations", {
+				data: { name: "Forced Org", slug },
+				headers: { origin: new URL(baseURL ?? "").origin },
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			const { page } = user;
+			await page.goto("/onboarding");
+			await page.getByLabel(/full name/i).fill("Forced Org User");
+			await page.getByRole("button", { name: /continue/i }).click();
+			await page.getByRole("button", { name: /go to dashboard/i }).click();
+			// Onboarding ends on /dashboard, which goes on into the org.
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+				{ timeout: 15_000 },
+			);
+			await use({ ...user, slug });
+		} finally {
+			await user.cleanup();
+		}
+	},
+});
+
+test.describe("forced organizations — org-only, no personal workspace", () => {
+	test.skip(!FORCED, 'organizationsMode is not "forced"');
+
+	withOrgTest("/dashboard opens the org dashboard", async ({ withOrg }) => {
+		const { page, slug } = withOrg;
+		await page.goto("/dashboard");
+		await expect(page).toHaveURL(
+			new RegExp(`/organizations/${slug}/dashboard$`),
+		);
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+	});
+
+	withOrgTest("/chat opens the org chat", async ({ withOrg }) => {
+		test.skip(...featureOff("aiChat"));
+		const { page, slug } = withOrg;
+		await page.goto("/chat");
+		await expect(page).toHaveURL(new RegExp(`/organizations/${slug}/chat$`));
+	});
+
+	withOrgTest("signing in lands in the org", async ({ withOrg, baseURL }) => {
+		const { page, context, slug } = withOrg;
+		await context.clearCookies();
+		await context.addCookies([
+			{ name: "fuutu.consent.v1", value: "granted", url: baseURL ?? "" },
+		]);
+		await page.goto("/auth/sign-in");
+		await page.getByLabel("Email").fill(withOrg.email);
+		await page.getByLabel("Password").fill("FreshPassword!2345");
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await expect(page).toHaveURL(
+			new RegExp(`/organizations/${slug}/dashboard$`),
+			{ timeout: 15_000 },
+		);
+	});
+
+	withOrgTest(
+		"account settings stay open and show no personal Credits",
+		async ({ withOrg }) => {
+			test.skip(...featureOff("credits"));
+			const { page } = withOrg;
+			await page.goto("/settings?tab=credits");
+			await expect(page).toHaveURL(/\/settings\?tab=credits$/);
+			// No Credits tab: the settings fall back to the profile.
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+				/profile/i,
+			);
+			await expect(page.locator('a[href="/settings?tab=credits"]')).toHaveCount(
+				0,
+			);
+			const credits = await page.goto("/settings/credits");
+			expect(credits?.status()).toBe(404);
+		},
+	);
+
+	withOrgTest(
+		'the switcher never says "Personal Account"',
+		async ({ withOrg, isMobile }) => {
+			const { page } = withOrg;
+			await page.goto("/settings");
+			if (isMobile) {
+				const context = page.getByTestId("mobile-context");
+				await expect(context).toBeVisible();
+				await expect(context).not.toHaveAttribute("data-context", "personal");
+				await expect(context).not.toContainText(/personal account/i);
+				return;
+			}
+			const trigger = page.getByTestId("org-switcher-trigger");
+			await expect(trigger).toBeVisible();
+			await expect(trigger).not.toHaveAttribute("data-context", "personal");
+			await expect(trigger).not.toContainText(/personal account/i);
+			await trigger.click();
+			await expect(
+				page.getByRole("menuitem", { name: /forced org/i }),
+			).toBeVisible();
+			await expect(page.getByRole("menu")).not.toContainText(
+				/personal account/i,
+			);
 		},
 	);
 });
