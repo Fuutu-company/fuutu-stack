@@ -126,6 +126,11 @@ test.describe("notification bell", () => {
 				),
 			)
 			.toBe(true);
+		// The list loads after the menu opens; under load an arrow key pressed
+		// before its items exist has nothing to move to.
+		await expect(menu.getByRole("menuitem").first()).toBeVisible({
+			timeout: 10_000,
+		});
 		await page.keyboard.press("ArrowDown");
 		await expect(menu.locator(":focus")).toHaveCount(1);
 		await page.keyboard.press("Escape");
