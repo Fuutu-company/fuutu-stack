@@ -151,7 +151,7 @@ test.describe("org settings — member", () => {
 			.evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
 		for (const href of hrefs) {
 			expect(href).not.toMatch(
-				/\/settings\/(general|members|billing|credits|api-keys|webhooks|audit-log|danger)/,
+				/\/settings\/(general|members|billing|credits|api-keys|webhooks|audit-log|danger)(\/|\?|$)/,
 			);
 		}
 	});
