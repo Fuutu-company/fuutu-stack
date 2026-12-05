@@ -16,6 +16,9 @@ const SECTION_IDS = [
 	"example",
 ];
 
+/** The app's own sidebar — not the shell previews rendered on /design. */
+const REAL_SIDEBAR = "[data-sidebar='sidebar']:not([data-preview-frame] *)";
+
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
 	page.on("pageerror", (err) => errors.push(err.message));
@@ -33,7 +36,7 @@ test.describe("/design", () => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
 		await page.goto("/dashboard");
 
-		const sidebar = page.locator("[data-sidebar='sidebar']");
+		const sidebar = page.locator(REAL_SIDEBAR);
 		const group = (name: RegExp) =>
 			sidebar.locator("[data-sidebar='group']").filter({
 				has: page.locator("[data-sidebar='group-label']", { hasText: name }),
@@ -69,9 +72,9 @@ test.describe("/design", () => {
 		await expect(
 			page.getByRole("heading", { level: 1, name: /^design system$/i }),
 		).toBeVisible({ timeout: 10_000 });
-		await expect(page.locator("header [aria-current='page']")).toHaveText(
-			/^design system$/i,
-		);
+		await expect(
+			page.locator("header:not([data-preview-frame] *) [aria-current='page']"),
+		).toHaveText(/^design system$/i);
 		await expect(
 			administration.getByRole("link", { name: /^design system$/i }),
 		).toHaveAttribute("data-active", "true");
@@ -573,4 +576,73 @@ test.describe("/design", () => {
 			await expectContentInsideDialog(page, page.getByRole("dialog"));
 		});
 	}
+	test("shows the real app shell and auth forms, inert and fed with demo data", async ({
+		page,
+		context,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The shell preview's sidebar is a sheet on mobile");
+		const errors = collectErrors(page);
+		const authRequests: string[] = [];
+		page.on("request", (request) => {
+			if (/\/api\/auth\/(sign-|organization\/set-active)/.test(request.url())) {
+				authRequests.push(request.url());
+			}
+		});
+		await page.goto("/design");
+		const shell = page.getByRole("group", {
+			name: /app shell preview on an organization route/i,
+		});
+		await expect(shell.locator("[data-sidebar='sidebar']")).toBeVisible({
+			timeout: 10_000,
+		});
+		const sidebarCookie = async () =>
+			(await context.cookies()).find((c) => c.name === "sidebar_state")?.value;
+		const cookieBefore = await sidebarCookie();
+
+		// The real sidebar parts: switcher, org settings group, user menu.
+		await expect(
+			shell.locator("[data-nav-group='org-settings']"),
+		).toBeVisible();
+		await expect(
+			shell.getByRole("link", { name: /^members$/i }),
+		).toHaveAttribute("aria-current", "page");
+		await expect(
+			shell.getByRole("button", { name: /ada lovelace/i }),
+		).toBeVisible();
+
+		// Links do not navigate, menu actions do nothing.
+		await shell.getByRole("link", { name: /^dashboard$/i }).click();
+		await shell.getByRole("button", { name: /ada lovelace/i }).click();
+		await page.getByRole("menuitem", { name: /sign out/i }).click();
+		await shell.getByRole("button", { name: /^acme/i }).click();
+		await page.getByRole("menuitem", { name: /globex/i }).click();
+		await expect(page).toHaveURL(/\/design$/);
+
+		// Collapsing the preview leaves the real sidebar and its cookie alone.
+		await shell.locator("header [data-sidebar='trigger']").click();
+		await expect(shell.locator("[data-slot='sidebar-gap']")).toHaveAttribute(
+			"data-state",
+			"collapsed",
+		);
+		await expect(
+			page
+				.locator(REAL_SIDEBAR)
+				.locator("xpath=ancestor::*[@data-slot='sidebar-gap']"),
+		).toHaveAttribute("data-state", "expanded");
+		expect(await sidebarCookie()).toBe(cookieBefore);
+
+		// The real sign-in form never submits.
+		const auth = page.getByRole("group", { name: /auth form preview/i });
+		await auth.getByLabel(/^email$/i).fill("someone@example.com");
+		await auth.getByLabel(/^password$/i).fill("not-a-password");
+		await auth.getByRole("button", { name: /^sign in$/i }).click();
+		await expect(page).toHaveURL(/\/design$/);
+		await expect(
+			page.locator(REAL_SIDEBAR).getByText("admin@fuutu.local"),
+		).toBeVisible();
+
+		expect(authRequests).toEqual([]);
+		expect(errors).toEqual([]);
+	});
 });

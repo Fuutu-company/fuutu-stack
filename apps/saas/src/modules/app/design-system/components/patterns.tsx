@@ -1,3 +1,4 @@
+import { getAuthMethods } from "@fuutu/auth/methods";
 import { config } from "@fuutu/config";
 import { i18nConfig } from "@fuutu/i18n/config";
 import { PLAN_IDS, PLANS, type Plan } from "@fuutu/payments/config";
@@ -29,7 +30,7 @@ import {
 } from "@fuutu/ui";
 import { Blocks, ChevronsUpDown, CreditCard, Languages } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { AuthDemo } from "./auth-demo";
+import { AuthPreview } from "./auth-preview";
 import { richCode } from "./design-section";
 import { DesignSubsection } from "./design-subsection";
 import { PricingParts } from "./pricing-parts";
@@ -189,7 +190,7 @@ export async function Patterns() {
 				title={t("auth.title")}
 				description={t("auth.description")}
 			>
-				<AuthDemo />
+				<AuthPreview methods={getAuthMethods()} />
 			</DesignSubsection>
 
 			<DesignSubsection

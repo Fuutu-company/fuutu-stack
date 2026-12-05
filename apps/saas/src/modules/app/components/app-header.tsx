@@ -12,22 +12,31 @@ import {
 } from "@fuutu/ui";
 import { LocaleSwitcher } from "@shared/components/locale-switcher";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { NotificationBell } from "@/modules/app/notifications/components/notification-bell";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { type BreadcrumbSegment, buildBreadcrumbs } from "./breadcrumbs";
+import {
+	orgSlugOf,
+	useShellPathname,
+	useShellPreview,
+	useShellTab,
+} from "./shell-preview";
 import { ThemeToggle } from "./theme-toggle";
 
-const ORG_SLUG = /^\/organizations\/([^/]+)/;
-
 function useBreadcrumbs(): BreadcrumbSegment[] {
-	const pathname = usePathname();
-	const tab = useSearchParams().get("tab");
-	// Same cache entry the sidebar reads — no extra request.
-	const org = useFullOrganization(pathname.match(ORG_SLUG)?.[1]).data;
-	return buildBreadcrumbs(pathname, tab, org?.name);
+	const preview = useShellPreview();
+	const pathname = useShellPathname();
+	const tab = useShellTab();
+	const slug = orgSlugOf(pathname);
+	// Same cache entry the sidebar reads — no extra request. A shell
+	// preview never loads a real organization.
+	const org = useFullOrganization(preview ? null : slug).data;
+	const orgName = preview
+		? preview.organizations.find((o) => o.slug === slug)?.name
+		: org?.name;
+	return buildBreadcrumbs(pathname, tab, orgName);
 }
 
 function BreadcrumbLabel({

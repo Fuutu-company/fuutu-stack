@@ -4,7 +4,7 @@ import {
 	DesignHeader,
 	DesignSection,
 	DoDont,
-	ExampleScreen,
+	ExampleShell,
 	Foundations,
 	Patterns,
 	richCode,
@@ -23,7 +23,7 @@ export default async function DesignPage() {
 		components: <ComponentMatrix />,
 		patterns: <Patterns />,
 		"do-dont": <DoDont />,
-		example: <ExampleScreen />,
+		example: <ExampleShell />,
 	};
 
 	return (

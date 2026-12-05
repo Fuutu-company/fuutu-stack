@@ -46,7 +46,7 @@
 			},
 			"example": {
 				"title": "Beispielscreen",
-				"description": "Ein vollständiger Einstellungs-Screen, nur aus Tokens und <code>@fuutu/ui</code> gebaut: So sieht dein Produkt aus, bevor du eine Zeile CSS schreibst."
+				"description": "Die echte App-Shell — Seitenleiste, Organisationswechsler, Header und Benutzermenü — mit Demodaten statt deiner Sitzung: genau der Rahmen, in dem die Seiten deines Produkts stehen. Hier navigiert und ändert nichts."
 			}
 		},
 		"foundations": {
@@ -265,18 +265,13 @@
 				"fullToggle": "Vollständiger Planvergleich"
 			},
 			"auth": {
-				"title": "Auth-Karte",
-				"description": "Die Hülle um jeden Anmelde- und Registrierungsbildschirm. Dieses Formular sendet nichts ab.",
-				"card": {
-					"title": "Willkommen zurück",
-					"description": "Melde dich an, um in deinen Arbeitsbereich zu gelangen.",
-					"email": "E-Mail",
-					"emailPlaceholder": "du@firma.de",
-					"password": "Passwort",
-					"forgot": "Passwort vergessen?",
-					"submit": "Anmelden",
-					"footer": "Sitzungen, OAuth und Zwei-Faktor-Authentifizierung sind im Kit enthalten."
-				}
+				"title": "Auth-Formulare",
+				"description": "Die echten Formulare für Anmelden, Registrieren und Passwort vergessen, mit den Anmeldemethoden, die dieser Server anbietet. Hier wird nichts abgeschickt und niemand angemeldet.",
+				"tabsLabel": "Auth-Formular",
+				"signIn": "Anmelden",
+				"signUp": "Registrieren",
+				"forgotPassword": "Passwort vergessen",
+				"frameLabel": "Vorschau der Auth-Formulare"
 			},
 			"media": {
 				"title": "Medien-Rahmen",
@@ -408,64 +403,8 @@
 			}
 		},
 		"example": {
-			"orgName": "Acme",
-			"plan": "Pro",
-			"heading": "Organisationseinstellungen",
-			"subheading": "Lege fest, wie dein Team in Acme arbeitet.",
-			"tabs": {
-				"label": "Bereiche der Organisation",
-				"general": "Allgemein",
-				"members": "Mitglieder",
-				"billing": "Abrechnung"
-			},
-			"general": {
-				"nameLabel": "Name der Organisation",
-				"nameValue": "Acme",
-				"slugLabel": "URL-Kürzel",
-				"slugValue": "acme",
-				"slugHint": "Wird in Links wie /organizations/acme verwendet. Eine Änderung bricht bestehende Links.",
-				"roleLabel": "Standardrolle für neue Mitglieder",
-				"rolePlaceholder": "Rolle wählen",
-				"roles": {
-					"admin": "Admin",
-					"member": "Mitglied",
-					"viewer": "Betrachter"
-				},
-				"twoFactorLabel": "Zwei-Faktor-Authentifizierung verlangen",
-				"twoFactorHint": "Mitglieder ohne 2FA werden bei der nächsten Anmeldung zur Einrichtung aufgefordert.",
-				"inviteLabel": "Mitglieder dürfen Teamkollegen einladen",
-				"inviteHint": "Admins dürfen immer einladen."
-			},
-			"members": {
-				"title": "Mitglieder",
-				"owner": "Inhaber",
-				"admin": "Admin",
-				"member": "Mitglied",
-				"items": {
-					"one": {
-						"name": "Admin User",
-						"email": "admin@fuutu.local",
-						"initials": "AU"
-					},
-					"two": {
-						"name": "Maya Lindqvist",
-						"email": "maya@acme.test",
-						"initials": "ML"
-					},
-					"three": {
-						"name": "Tom Brandt",
-						"email": "tom@acme.test",
-						"initials": "TB"
-					}
-				}
-			},
-			"callout": "Alle 5 Plätze deines Pro-Plans sind belegt. Buche in der Abrechnung Plätze dazu, bevor du weitere Personen einlädst.",
-			"cancel": "Abbrechen",
-			"save": "Änderungen speichern",
-			"billing": {
-				"seats": "Belegte Plätze",
-				"usage": "{used} von {total} Plätzen"
-			}
+			"frameLabel": "Vorschau der App-Shell auf dem persönlichen Dashboard",
+			"placeholder": "Jede Seite des Produkts erscheint hier, unter dem Header."
 		},
 		"components": {
 			"matrix": {
@@ -734,23 +673,25 @@
 			},
 			"sidebar": {
 				"title": "Seitenleiste",
-				"description": "Jeder Teil der Seitenleiste in einer eingebetteten Kopie der App-Shell. Umschalter und Rail sind hier deaktiviert.",
-				"toggle": "Seitenleiste umschalten",
-				"brand": "Fuutu Stack",
+				"description": "Die echte App-Seitenleiste — Organisationswechsler, Navigationsgruppen, Admin-Links und Benutzermenü — mit Demodaten auf einer Organisationsroute. Links, Menüs und Aktionen sind hier wirkungslos, und das Umschalten ändert nie deine eigene Seitenleiste. Im Seitenbereich stehen die Teile, die die App-Shell noch nicht nutzt.",
+				"frameLabel": "Vorschau der App-Shell auf einer Organisationsroute",
+				"partsTitle": "Teile, die die App-Shell noch nicht nutzt",
 				"search": "Suchen",
-				"platform": "Plattform",
+				"group": "Gruppe",
 				"add": "Eintrag hinzufügen",
-				"dashboard": "Dashboard",
 				"notifications": "Benachrichtigungen",
 				"unread": "3",
-				"organizations": "Organisationen",
+				"item": "Eintrag mit Aktion",
 				"more": "Weitere Aktionen",
-				"members": "Mitglieder",
-				"billing": "Abrechnung",
-				"apiKeys": "API-Schlüssel",
-				"loading": "Lädt",
-				"footer": "admin@fuutu.local",
-				"content": "Seiteninhalt"
+				"loading": "Lädt"
+			}
+		},
+		"shell": {
+			"demo": {
+				"userName": "Ada Lovelace",
+				"userEmail": "ada@example.com",
+				"orgName": "Acme",
+				"secondOrgName": "Globex"
 			}
 		}
 	}
