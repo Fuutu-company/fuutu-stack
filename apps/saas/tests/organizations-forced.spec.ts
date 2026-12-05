@@ -252,8 +252,10 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 
 	// Regression: /dashboard and /chat redirected behind their loading.tsx
 	// boundaries — a 200 with a one-second meta refresh (axe meta-refresh).
+	// The redirects now run in each route's own layout, above the restored
+	// loading.tsx (route-skeletons.spec.ts).
 	withOrgTest(
-		"/dashboard and /chat answer an HTTP redirect into the org",
+		"/dashboard, /chat, /crm and /choose-plan answer an HTTP redirect into the org",
 		async ({ withOrg }) => {
 			const { context, slug } = withOrg;
 			const org = `^(https?://[^/]+)?/organizations/${slug}`;
@@ -269,6 +271,19 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 					new RegExp(`${org}/chat$`),
 				);
 			}
+			if (config.features.crm) {
+				await expectHttpRedirect(
+					context.request,
+					"/crm",
+					new RegExp(`${org}/crm$`),
+				);
+			}
+			// Forced mode bills organizations only.
+			await expectHttpRedirect(
+				context.request,
+				"/choose-plan",
+				new RegExp(`${org}/settings/billing$`),
+			);
 		},
 	);
 

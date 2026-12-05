@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -55,16 +55,24 @@ describe("the forced-organizations gate is not shared with its target", () => {
 	});
 
 	// Forced mode sends the personal /dashboard and /chat into an org
-	// (QA N4) from the pages: in a layout the redirect would be cached and
-	// fire again on its target (QA B01 / B4-3).
-	it("no layout redirects into an org route", () => {
-		const layouts = readdirSync(APP, { recursive: true, withFileTypes: true })
+	// (QA N4) from each route's own layout — above its loading.tsx, for a
+	// real 307 (org-redirect-status-guard.test.ts). A layout shared with
+	// other routes would keep its redirect cached and fire it again on its
+	// target (QA B01 / B4-3): only the layout of exactly one route redirects.
+	it("only a single route's own layout redirects into an org route", () => {
+		const shared = readdirSync(APP, { recursive: true, withFileTypes: true })
 			.filter((entry) => entry.isFile() && entry.name === "layout.tsx")
 			.map((entry) => join(entry.parentPath, entry.name))
 			.filter((layout) =>
 				/\bredirectToOrgRoute\(/.test(readFileSync(layout, "utf8")),
-			);
-		expect(layouts.map((layout) => relative(APP, layout))).toEqual([]);
+			)
+			.filter((layout) => {
+				const dir = dirname(layout);
+				const pages = pagesUnder(dir);
+				const group = /^\(.*\)$/.test(basename(dir));
+				return group || pages.join() !== join(dir, "page.tsx");
+			});
+		expect(shared.map((layout) => relative(APP, layout))).toEqual([]);
 	});
 
 	// Regression (c2c451e3): a user who deleted their only organization

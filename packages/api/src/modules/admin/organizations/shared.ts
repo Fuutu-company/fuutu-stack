@@ -1,5 +1,6 @@
 import { getOrganizationById } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
+import { ensurePlanCredits, type PlanCreditsOwner } from "@fuutu/payments";
 import {
 	MANUAL_PROVIDER_ID,
 	type PlanId,
@@ -64,6 +65,44 @@ export function toAdminPurchase<
 		purchase.currentPeriodEnd !== null &&
 		purchase.currentPeriodEnd <= now;
 	return withPlanId(ended ? { ...purchase, status: "EXPIRED" } : purchase);
+}
+
+/**
+ * The credit balances support sees for an owner (organization or user),
+ * as the customer's own balance read: plan credits are granted lazily
+ * (manual, lifetime and free plans have no webhook), so a due period is
+ * granted before `read` runs — else the table shows the plan held before.
+ * Each balance carries `unlimited` when a held plan grants that meter
+ * without a cap: a row granted earlier (the free plan's documents) is no
+ * cap once a plan lifts it (QA N2). A failed grant never fails the admin
+ * read; no meter is marked then.
+ */
+export async function readAdminCreditBalances<
+	T extends { creditBalances: { meterKey: string }[] },
+>(
+	owner: PlanCreditsOwner,
+	read: () => Promise<T | null>,
+): Promise<
+	| (Omit<T, "creditBalances"> & {
+			creditBalances: (T["creditBalances"][number] & { unlimited: boolean })[];
+	  })
+	| null
+> {
+	let unlimitedMeters: string[] = [];
+	try {
+		({ unlimitedMeters } = await ensurePlanCredits(owner));
+	} catch (err) {
+		log.warn("plan credits not granted before the admin read", { err });
+	}
+	const detail = await read();
+	if (!detail) return null;
+	return {
+		...detail,
+		creditBalances: detail.creditBalances.map((c) => ({
+			...c,
+			unlimited: unlimitedMeters.includes(c.meterKey),
+		})),
+	};
 }
 
 /**

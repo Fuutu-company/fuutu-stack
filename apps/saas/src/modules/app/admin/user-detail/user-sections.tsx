@@ -354,6 +354,8 @@ function PurchaseTable({
 
 export function BillingSection({ user }: { user: AdminUserDetailData }) {
 	const t = useTranslations("admin.userDetail.billing");
+	// Same wording as the organization's credit table (QA N2).
+	const tCredits = useTranslations("admin.organizationDetail.billing");
 	const tRole = useTranslations("admin.users.roleValue");
 	const format = useFormatter();
 	return (
@@ -448,21 +450,24 @@ export function BillingSection({ user }: { user: AdminUserDetailData }) {
 												{c.meterKey}
 											</td>
 											<td className="px-4 py-3 text-xs">
-												{t("remainingValue", {
-													remaining: format.number(
-														Math.max(
-															0,
-															c.recurringGranted - c.recurringConsumed,
-														),
-													),
-													granted: format.number(c.recurringGranted),
-												})}
+												{/* A held plan lifts the cap: the row's grant is stale. */}
+												{c.unlimited
+													? tCredits("unlimited")
+													: t("remainingValue", {
+															remaining: format.number(
+																Math.max(
+																	0,
+																	c.recurringGranted - c.recurringConsumed,
+																),
+															),
+															granted: format.number(c.recurringGranted),
+														})}
 											</td>
 											<td
 												className="whitespace-nowrap px-4 py-3 text-muted-foreground text-xs"
 												data-volatile
 											>
-												{c.recurringPeriodEnd
+												{c.recurringPeriodEnd && !c.unlimited
 													? format.dateTime(c.recurringPeriodEnd, {
 															dateStyle: "medium",
 														})

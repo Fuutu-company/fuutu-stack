@@ -1,5 +1,6 @@
 import { config } from "@fuutu/config";
 import { listMembershipsForUser } from "@fuutu/db";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requireOnboarded } from "./auth-server";
 
@@ -38,12 +39,30 @@ export function pickOrgSlugForRedirect(
 }
 
 /**
+ * The `FORWARDED_PARAMS` of the request's query, for a route layout that
+ * redirects on (layouts get no `searchParams`): `x-search`, which the
+ * proxy sets from the request URL.
+ */
+export async function forwardedQuery(): Promise<ForwardedQuery> {
+	const query = new URLSearchParams((await headers()).get("x-search") ?? "");
+	const notice: ForwardedQuery = {};
+	for (const name of FORWARDED_PARAMS) {
+		const value = query.get(name);
+		if (value) notice[name] = value;
+	}
+	return notice;
+}
+
+/**
  * Org-only features have no personal route: their personal URL redirects
  * to `/organizations/<slug>/<segment>` of the org `pickOrgSlugForRedirect`
  * chooses, or to the org picker. The org page then scopes everything by
  * the slug in its URL (`requireOrgMembership`). 404 with orgs switched off.
- * The `FORWARDED_PARAMS` of `notice` (the page's search params) travel
- * along. Call it from a page, never a layout (QA B01 / B4-3).
+ * The `FORWARDED_PARAMS` of `notice` (`forwardedQuery()`) travel along.
+ * Call it from the route's own `layout.tsx`, above its `loading.tsx` (a
+ * real 307, not a meta refresh after a streamed skeleton) — never from a
+ * layout shared with other routes, nor below a `loading.tsx`
+ * (QA B01 / B4-3; `org-redirect-status-guard.test.ts`).
  */
 export async function redirectToOrgRoute(
 	segment: string,

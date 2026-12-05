@@ -61,6 +61,11 @@ vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: (productId: string) =>
 		({ prod_pro: "pro", prod_ent: "enterprise" })[productId],
 }));
+const payments = vi.hoisted(() => ({ ensurePlanCredits: vi.fn() }));
+vi.mock("@fuutu/payments", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments")>()),
+	ensurePlanCredits: payments.ensurePlanCredits,
+}));
 // Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
 // the generic `api.*` capture rows are not what these tests are about.
 vi.mock("@fuutu/logs", async (importOriginal) => {
@@ -178,7 +183,9 @@ beforeEach(() => {
 		id: "user-2",
 		purchases: [],
 		memberships: [],
+		creditBalances: [],
 	} as never);
+	payments.ensurePlanCredits.mockResolvedValue({ unlimitedMeters: [] });
 	vi.mocked(db.countAdminUsers).mockResolvedValue(2);
 	vi.mocked(db.adminSetSystemRole).mockImplementation((async (input: {
 		userId: string;
@@ -476,6 +483,7 @@ describe("admin.users.get", () => {
 					},
 				},
 			],
+			creditBalances: [],
 		} as never);
 		const detail = await call(
 			users.get,
@@ -503,6 +511,7 @@ describe("admin.users.get", () => {
 				},
 			],
 			memberships: [],
+			creditBalances: [],
 		} as never);
 		const detail = await call(
 			users.get,
@@ -510,6 +519,71 @@ describe("admin.users.get", () => {
 			{ context: adminContext() },
 		);
 		expect(detail.purchases.map((p) => p.status)).toEqual(["EXPIRED"]);
+	});
+
+	// QA N2 (user detail): as the organization read — personal plan credits
+	// are granted lazily, so a due period is granted before the read.
+	it("grants the held plans' due credits before it reads the balances", async () => {
+		await call(users.get, { userId: "user-2" }, { context: adminContext() });
+		expect(payments.ensurePlanCredits).toHaveBeenCalledWith({
+			userId: "user-2",
+		});
+		const granted = payments.ensurePlanCredits.mock.invocationCallOrder[0];
+		const read = vi.mocked(db.adminGetUserDetail).mock.invocationCallOrder[0];
+		expect(granted).toBeLessThan(read ?? 0);
+	});
+
+	// QA N2 (user detail): a manual Pro plan grants documents "unlimited" —
+	// the customer sees Unlimited, the admin table showed "50 of 50".
+	it("marks the meters the held plans grant as unlimited", async () => {
+		payments.ensurePlanCredits.mockResolvedValue({
+			unlimitedMeters: ["documents"],
+		});
+		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
+			id: "user-2",
+			purchases: [],
+			memberships: [],
+			creditBalances: [
+				{ meterKey: "ai_tokens", recurringGranted: 500, recurringConsumed: 0 },
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			users.get,
+			{ userId: "user-2" },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances.map((c) => [c.meterKey, c.unlimited])).toEqual(
+			[
+				["ai_tokens", false],
+				["documents", true],
+			],
+		);
+	});
+
+	it("marks no meter unlimited when the plan read fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
+			id: "user-2",
+			purchases: [],
+			memberships: [],
+			creditBalances: [
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			users.get,
+			{ userId: "user-2" },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances).toEqual([
+			{
+				meterKey: "documents",
+				recurringGranted: 50,
+				recurringConsumed: 0,
+				unlimited: false,
+			},
+		]);
 	});
 
 	it("returns 404 for an unknown user", async () => {
