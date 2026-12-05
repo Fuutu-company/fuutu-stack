@@ -1,7 +1,7 @@
 import { OrgHome } from "@app/dashboard";
 import { renderSlot } from "@app/slots";
 import { appSlots } from "@/app-slots";
-import { requireAuth } from "@/lib/auth-server";
+import { requireOrgMembership } from "@/lib/auth-server";
 
 export default async function OrgDashboardPage({
 	params,
@@ -9,7 +9,8 @@ export default async function OrgDashboardPage({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	const session = await requireAuth();
+	// The [slug] layout stays cached on a soft navigation (QA N10).
+	const { session } = await requireOrgMembership(slug);
 	const firstName = session.user.name?.trim().split(/\s+/)[0] || null;
 
 	return (

@@ -1,18 +1,10 @@
 import type { PropsWithChildren } from "react";
-import { requireOrgMembership } from "@/lib/auth-server";
 
-interface Props {
-	params: Promise<{ slug: string }>;
-}
-
-export default async function SettingsLayout({
-	children,
-	params,
-}: PropsWithChildren<Props>) {
-	const { slug } = await params;
-	// Defense in depth: the org-scoped oRPC procedures already enforce
-	// membership server-side — this keeps the settings shell from
-	// rendering at all for non-members.
-	await requireOrgMembership(slug);
+/**
+ * The membership is checked by the `[slug]` layout (hard loads: a real 307
+ * or 404 before any skeleton) and by every settings page (soft navigations,
+ * which do not run the layouts again — QA N10).
+ */
+export default function SettingsLayout({ children }: PropsWithChildren) {
 	return <div className="mx-auto max-w-4xl space-y-6">{children}</div>;
 }
