@@ -623,7 +623,7 @@ test.describe("creating an organization", () => {
 		["PNG", "image/png"],
 		["JPEG", "image/jpeg"],
 	] as const) {
-		test(`a ${label} logo shows in the preview, the switcher and settings`, async ({
+		test(`a ${label} logo shows in the preview, the switcher, the org home and settings`, async ({
 			browser,
 			baseURL,
 			request,
@@ -663,6 +663,11 @@ test.describe("creating an organization", () => {
 					{ timeout: 15_000 },
 				);
 				expect(storage.presigns.map((p) => p.contentType)).toEqual([type]);
+				await expectImageLoaded(
+					page
+						.getByTestId("org-home")
+						.locator('img[src*="/image-proxy/organization-logos/"]'),
+				);
 				await expectImageLoaded(
 					page
 						.locator('[data-sidebar="header"]')
