@@ -9,6 +9,7 @@ import {
 	permissionProcedure,
 	sessionOnly,
 } from "../../../orpc/procedures";
+import { apiKeyAuditFields } from "../audit-fields";
 import { requireOrgApiKeyManageAccess } from "../org-key-access";
 
 const apiKeyIdSchema = z.object({
@@ -50,7 +51,7 @@ export const revokeApiKeyProcedure = permissionProcedure(
 			}
 			await recordAudit(context, "api_key.revoked", {
 				organizationId: key.organizationId,
-				targetId: key.id,
+				...apiKeyAuditFields(key),
 			});
 			return { success: true };
 		}
@@ -61,6 +62,6 @@ export const revokeApiKeyProcedure = permissionProcedure(
 		if (!result) {
 			throw new ORPCError("NOT_FOUND", { message: "API key not found" });
 		}
-		await recordAudit(context, "api_key.revoked", { targetId: key.id });
+		await recordAudit(context, "api_key.revoked", apiKeyAuditFields(key));
 		return { success: true };
 	});

@@ -36,7 +36,9 @@ const { exportOrgAuditLogsProcedure } = await import(
 const { listMySecurityActivityProcedure } = await import(
 	"../modules/audit-logs/procedures/my-activity"
 );
-const { auditLogsToCsv } = await import("../modules/audit-logs/shared");
+const { auditLogsToCsv, toAuditLogView } = await import(
+	"../modules/audit-logs/shared"
+);
 
 const context = makeSession<Context>(makeUser({ id: "user-1" }));
 const DAY = 24 * 60 * 60 * 1000;
@@ -64,6 +66,7 @@ const row = (patch: Record<string, unknown> = {}) => ({
 	metadata: { role: "member" },
 	expiresAt: null,
 	user: { id: "user-1", email: "owner@example.com", name: "Owner" },
+	targetUser: null,
 	...patch,
 });
 
@@ -292,7 +295,7 @@ describe("organizations.auditLogs.export", () => {
 			expect.objectContaining({
 				organizationId: "org-1",
 				userId: "user-1",
-				metadata: { format: "csv", rows: 1 },
+				details: { format: "csv", rows: 1 },
 			}),
 		);
 	});
@@ -315,15 +318,79 @@ describe("organizations.auditLogs.export", () => {
 describe("auditLogsToCsv", () => {
 	it("defuses spreadsheet formulas and quotes every cell", () => {
 		const csv = auditLogsToCsv([
-			{
-				...row({ metadata: { name: '=HYPERLINK("x")' }, userAgent: "-cmd" }),
-				user: { id: "u", email: "@sum(a1)", name: null },
-			} as never,
+			toAuditLogView(
+				{
+					...row({ metadata: { name: '=HYPERLINK("x")' }, userAgent: "-cmd" }),
+					user: { id: "u", email: "@sum(a1)", name: null },
+				} as never,
+				{ showIp: true, showUserAgent: true },
+			),
 		]);
 		const line = csv.split("\r\n")[1] ?? "";
 		expect(line).toContain(`"'@sum(a1)"`);
 		expect(line).toContain(`"'-cmd"`);
 		expect(line).not.toMatch(/(^|,)"?=/);
+	});
+});
+
+describe("toAuditLogView — target and details", () => {
+	const full = { showIp: true, showUserAgent: true };
+
+	it("splits the stored metadata into details, changes and the target label", () => {
+		const view = toAuditLogView(
+			row({
+				eventId: "org.invitation.created",
+				targetType: "invitation",
+				targetId: "inv-1",
+				metadata: { role: "admin", targetLabel: "bob@example.com" },
+			}) as never,
+			full,
+		);
+		expect(view.target).toEqual({
+			type: "invitation",
+			id: "inv-1",
+			label: "bob@example.com",
+		});
+		expect(view.details).toEqual({ role: "admin" });
+		expect(view.changes).toBeNull();
+	});
+
+	it("labels a user target with the account's current name", () => {
+		const view = toAuditLogView(
+			row({
+				eventId: "org.member.role_changed",
+				metadata: { changes: { role: { from: "member", to: "admin" } } },
+				targetUser: { id: "user-2", email: "anna@example.com", name: "Anna" },
+			}) as never,
+			full,
+		);
+		expect(view.target?.label).toBe("Anna");
+		expect(view.targetEmail).toBe("anna@example.com");
+		expect(view.changes).toEqual({ role: { from: "member", to: "admin" } });
+	});
+
+	it("exports target label, details and changes as CSV columns", () => {
+		const csv = auditLogsToCsv([
+			toAuditLogView(
+				row({
+					targetType: "invitation",
+					targetId: "inv-1",
+					metadata: {
+						role: "member",
+						targetLabel: "bob@example.com",
+						changes: { role: { from: "member", to: "admin" } },
+					},
+				}) as never,
+				full,
+			),
+		]);
+		const [header, line] = csv.split("\r\n");
+		expect(header).toContain("targetLabel");
+		expect(header).toContain("details");
+		expect(header).toContain("changes");
+		expect(line).toContain('"bob@example.com"');
+		expect(line).toContain('"{""role"":""member""}"');
+		expect(line).toContain('""from"":""member""');
 	});
 });
 

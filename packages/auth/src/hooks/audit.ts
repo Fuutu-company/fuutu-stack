@@ -14,10 +14,15 @@
  * on, the audit log. Inside an API request the actor, IP and user agent
  * come from the request's audit context (`@fuutu/logs/server`).
  *
- * PII stays on the erasable `User` row: no emails or names here; a failed
- * sign-in keeps at most a keyed hash of the identifier.
+ * PII of accounts stays on the erasable `User` row: user targets carry
+ * their id only (the log reads the name when shown); a failed sign-in
+ * keeps at most a keyed hash of the identifier. An invitation's label is
+ * the invitee's email — personal data the catalog marks as such, so
+ * `auditConfig.privacy.identity` pseudonymizes or removes it.
  */
+import { getOrganizationById } from "@fuutu/db";
 import {
+	type AuditChange,
 	type AuditEventIdInput,
 	audit,
 	getActiveAuditConfig,
@@ -69,7 +74,7 @@ export async function logSessionCreated(
 			ip: null,
 			userAgent: null,
 			source: "auth",
-			metadata: { impersonatedBy: session.impersonatedBy },
+			details: { impersonatedBy: session.impersonatedBy },
 		});
 		return;
 	}
@@ -101,7 +106,7 @@ export async function logApiKeysRevoked(input: {
 		userId: input.userId,
 		organizationId: null,
 		source: "auth",
-		metadata: { count: input.count, reason: input.reason },
+		details: { count: input.count, reason: input.reason },
 	});
 }
 
@@ -154,7 +159,7 @@ export async function logSignOut(session: {
 			ip: null,
 			userAgent: null,
 			source: "auth",
-			metadata: { impersonatedBy: session.impersonatedBy },
+			details: { impersonatedBy: session.impersonatedBy },
 		});
 		return;
 	}
@@ -197,7 +202,11 @@ export const AUTH_PATH_EVENTS: Readonly<Record<string, PathEvent>> = {
 			: null,
 	"/passkey/verify-registration": ({ returned }) => ({
 		id: "security.passkey.added",
-		fields: { targetType: "passkey", targetId: field(returned, "id") },
+		fields: {
+			targetType: "passkey",
+			targetId: field(returned, "id"),
+			targetLabel: field(returned, "name"),
+		},
 	}),
 	"/passkey/delete-passkey": ({ body }) => ({
 		id: "security.passkey.removed",
@@ -206,11 +215,11 @@ export const AUTH_PATH_EVENTS: Readonly<Record<string, PathEvent>> = {
 	"/revoke-session": () => ({ id: "auth.session.revoked" }),
 	"/revoke-sessions": () => ({
 		id: "auth.session.revoked",
-		fields: { metadata: { all: true } },
+		fields: { details: { all: true } },
 	}),
 	"/revoke-other-sessions": () => ({
 		id: "auth.session.revoked",
-		fields: { metadata: { all: true } },
+		fields: { details: { all: true } },
 	}),
 	"/organization/leave": ({ body, userId }) => ({
 		id: "org.member.left",
@@ -281,7 +290,7 @@ async function recordFailedSignIn(
 		actorType: "anonymous",
 		outcome: "failure",
 		source: "auth",
-		metadata: {
+		details: {
 			method: signIn.method,
 			reason: status === 403 ? "forbidden" : "invalid_credentials",
 			identifierHash:
@@ -293,11 +302,17 @@ async function recordFailedSignIn(
 }
 
 type OrgUser = { id: string };
-type OrgRef = { id: string };
+type OrgRef = {
+	id: string;
+	name?: string | null;
+	slug?: string | null;
+	logo?: string | null;
+};
 type MemberRef = { userId: string; organizationId: string; role: string };
 type InvitationRef = {
 	id: string;
 	organizationId: string;
+	email?: string | null;
 	role?: string | null;
 };
 
@@ -309,7 +324,9 @@ const orgEvent = (
 		actorId?: string;
 		targetType?: string;
 		targetId?: string;
-		metadata?: Record<string, unknown>;
+		targetLabel?: string | null;
+		details?: Record<string, unknown>;
+		changes?: Record<string, AuditChange>;
 		/**
 		 * The actor is not (yet) a member — keep their IP and user agent out:
 		 * org admins only ever see their own members' client data.
@@ -324,18 +341,76 @@ const orgEvent = (
 			organizationId: fields.organizationId,
 			targetType: fields.targetType,
 			targetId: fields.targetId,
-			metadata: fields.metadata,
+			targetLabel: fields.targetLabel,
+			details: fields.details,
+			changes: fields.changes,
 		})
 		.catch(() => {
 			// Audit must never break an organization change.
 		});
+
+const invitationTarget = (invitation: InvitationRef) => ({
+	organizationId: invitation.organizationId,
+	targetId: invitation.id,
+	// The invitee's email — personal data (catalog), follows privacy.identity.
+	targetLabel: invitation.email ?? null,
+	details: { role: invitation.role ?? undefined },
+});
+
+/** Before-values of an organization update, from `beforeUpdateOrganization` to `afterUpdateOrganization`. */
+const orgSnapshots = new Map<string, { org: OrgRef; at: number }>();
+const SNAPSHOT_TTL_MS = 60_000;
+const snapshotKey = (organizationId: string, userId: string) =>
+	`${organizationId}:${userId}`;
+
+/**
+ * `beforeUpdateOrganization`: remembers name, slug and logo before the
+ * update so `org.updated` can store them as `{ from, to }` — one read on
+ * a rare action. Never throws.
+ */
+export async function snapshotOrganizationBeforeUpdate(data: {
+	user: OrgUser;
+	member: { organizationId: string };
+}): Promise<void> {
+	try {
+		const now = Date.now();
+		for (const [key, entry] of orgSnapshots) {
+			if (now - entry.at > SNAPSHOT_TTL_MS) orgSnapshots.delete(key);
+		}
+		const org = await getOrganizationById(data.member.organizationId);
+		if (org) {
+			orgSnapshots.set(snapshotKey(org.id, data.user.id), { org, at: now });
+		}
+	} catch {
+		// Without the snapshot the row still names the changed fields.
+	}
+}
+
+const ORG_CHANGE_FIELDS = ["name", "slug", "logo"] as const;
+
+function organizationChanges(before: OrgRef | undefined, after: OrgRef) {
+	if (!before) return { changedFields: undefined, changes: undefined };
+	const changedFields = ORG_CHANGE_FIELDS.filter(
+		(field) => (before[field] ?? null) !== (after[field] ?? null),
+	);
+	return {
+		changedFields,
+		changes: {
+			name: { from: before.name, to: after.name },
+			slug: { from: before.slug, to: after.slug },
+			// A logo is a URL — only whether one is set.
+			logo: { from: !!before.logo, to: !!after.logo },
+		},
+	};
+}
 
 /**
  * Audit part of the organization plugin's `organizationHooks` — runs for
  * member actions only (support actions write `admin.*` rows instead,
  * admin-support.ts). Where Better Auth passes the affected user rather
  * than the actor (remove, role change), the actor comes from the
- * request's audit context.
+ * request's audit context. Every value comes from the hook's arguments —
+ * no extra read, except the before-values of an organization update.
  */
 export const organizationAuditHooks = {
 	afterCreateOrganization: ({
@@ -349,21 +424,34 @@ export const organizationAuditHooks = {
 			organizationId: organization.id,
 			actorId: user.id,
 			targetId: organization.id,
+			targetLabel: organization.name,
+			details: { name: organization.name, slug: organization.slug },
 		}),
+	beforeUpdateOrganization: snapshotOrganizationBeforeUpdate,
 	afterUpdateOrganization: ({
 		organization,
 		user,
 	}: {
 		organization: OrgRef | null;
 		user: OrgUser;
-	}) =>
-		organization
-			? orgEvent("org.updated", {
-					organizationId: organization.id,
-					actorId: user.id,
-					targetId: organization.id,
-				})
-			: Promise.resolve(),
+	}) => {
+		if (!organization) return Promise.resolve();
+		const key = snapshotKey(organization.id, user.id);
+		const before = orgSnapshots.get(key)?.org;
+		orgSnapshots.delete(key);
+		const { changedFields, changes } = organizationChanges(
+			before,
+			organization,
+		);
+		return orgEvent("org.updated", {
+			organizationId: organization.id,
+			actorId: user.id,
+			targetId: organization.id,
+			targetLabel: organization.name,
+			details: { changedFields },
+			changes,
+		});
+	},
 	afterDeleteOrganization: ({
 		organization,
 		user,
@@ -375,18 +463,20 @@ export const organizationAuditHooks = {
 			organizationId: organization.id,
 			actorId: user.id,
 			targetId: organization.id,
+			targetLabel: organization.name,
+			details: { name: organization.name, slug: organization.slug },
 		}),
 	afterAddMember: ({ member }: { member: MemberRef }) =>
 		orgEvent("org.member.added", {
 			organizationId: member.organizationId,
 			targetId: member.userId,
-			metadata: { role: member.role },
+			details: { role: member.role },
 		}),
 	afterRemoveMember: ({ member }: { member: MemberRef }) =>
 		orgEvent("org.member.removed", {
 			organizationId: member.organizationId,
 			targetId: member.userId,
-			metadata: { role: member.role },
+			details: { role: member.role },
 		}),
 	afterUpdateMemberRole: ({
 		member,
@@ -398,7 +488,7 @@ export const organizationAuditHooks = {
 		orgEvent("org.member.role_changed", {
 			organizationId: member.organizationId,
 			targetId: member.userId,
-			metadata: { fromRole: previousRole, toRole: member.role },
+			changes: { role: { from: previousRole, to: member.role } },
 		}),
 	afterCreateInvitation: ({
 		invitation,
@@ -408,10 +498,8 @@ export const organizationAuditHooks = {
 		inviter: OrgUser;
 	}) =>
 		orgEvent("org.invitation.created", {
-			organizationId: invitation.organizationId,
+			...invitationTarget(invitation),
 			actorId: inviter.id,
-			targetId: invitation.id,
-			metadata: { role: invitation.role ?? undefined },
 		}),
 	afterCancelInvitation: ({
 		invitation,
@@ -421,9 +509,8 @@ export const organizationAuditHooks = {
 		cancelledBy: OrgUser;
 	}) =>
 		orgEvent("org.invitation.canceled", {
-			organizationId: invitation.organizationId,
+			...invitationTarget(invitation),
 			actorId: cancelledBy.id,
-			targetId: invitation.id,
 		}),
 	afterAcceptInvitation: ({
 		invitation,
@@ -433,10 +520,8 @@ export const organizationAuditHooks = {
 		user: OrgUser;
 	}) =>
 		orgEvent("org.invitation.accepted", {
-			organizationId: invitation.organizationId,
+			...invitationTarget(invitation),
 			actorId: user.id,
-			targetId: invitation.id,
-			metadata: { role: invitation.role ?? undefined },
 		}),
 	afterRejectInvitation: ({
 		invitation,
@@ -446,9 +531,8 @@ export const organizationAuditHooks = {
 		user: OrgUser;
 	}) =>
 		orgEvent("org.invitation.rejected", {
-			organizationId: invitation.organizationId,
+			...invitationTarget(invitation),
 			actorId: user.id,
-			targetId: invitation.id,
 			actorOutsideOrg: true,
 		}),
 };

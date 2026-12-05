@@ -11,8 +11,8 @@ const limits = { maxStringLength: 10, maxMetadataBytes: 200 };
 describe("redactMetadata", () => {
 	it("keeps only the event's allowed keys", () => {
 		const { metadata, dropped } = redactMetadata(
-			{ role: "admin", email: "a@b.c" },
-			{ metadata: ["role"] },
+			{ details: { role: "admin", email: "a@b.c" } },
+			{ details: { role: "string" } },
 			limits,
 		);
 		expect(metadata).toEqual({ role: "admin" });
@@ -21,7 +21,7 @@ describe("redactMetadata", () => {
 
 	it("drops secret-looking keys even when an event allows any key", () => {
 		const { metadata } = redactMetadata(
-			{ apiKey: "sk_1", sessionToken: "s", password: "p", ok: 1 },
+			{ details: { apiKey: "sk_1", sessionToken: "s", password: "p", ok: 1 } },
 			{},
 			limits,
 		);
@@ -30,7 +30,7 @@ describe("redactMetadata", () => {
 
 	it("drops nested secret-looking keys and cuts long strings", () => {
 		const { metadata } = redactMetadata(
-			{ nested: { token: "t", name: "abcdefghijklmnop" } },
+			{ details: { nested: { token: "t", name: "abcdefghijklmnop" } } },
 			{},
 			limits,
 		);
@@ -41,13 +41,132 @@ describe("redactMetadata", () => {
 		const big = Object.fromEntries(
 			Array.from({ length: 40 }, (_, i) => [`k${i}`, "0123456789"]),
 		);
-		expect(redactMetadata(big, {}, limits).metadata).toEqual({
+		expect(redactMetadata({ details: big }, {}, limits).metadata).toEqual({
 			truncated: true,
 		});
 	});
 
 	it("returns undefined for empty metadata", () => {
 		expect(redactMetadata({}, {}, limits).metadata).toBeUndefined();
+	});
+
+	it("drops secret-looking keys even when the schema lists them", () => {
+		const { metadata, dropped } = redactMetadata(
+			{ details: { secret: "s", name: "k" } },
+			{ details: { secret: "string", name: "string" } },
+			limits,
+		);
+		expect(metadata).toEqual({ name: "k" });
+		expect(dropped).toEqual(["secret"]);
+	});
+
+	it("drops values of the wrong type and normalizes dates and lists", () => {
+		const { metadata, dropped } = redactMetadata(
+			{
+				details: {
+					rows: "12",
+					all: true,
+					at: new Date("2026-01-02T00:00:00Z"),
+					scopes: ["a", 1, { x: 1 }],
+				},
+			},
+			{
+				details: {
+					rows: "number",
+					all: "boolean",
+					at: "date",
+					scopes: "list",
+				},
+			},
+			{ maxStringLength: 64, maxMetadataBytes: 4096 },
+		);
+		expect(metadata).toEqual({
+			all: true,
+			at: "2026-01-02T00:00:00.000Z",
+			scopes: ["a", 1],
+		});
+		expect(dropped).toEqual(["rows"]);
+	});
+
+	it("keeps changes of allowlisted fields that really changed", () => {
+		const { metadata, dropped } = redactMetadata(
+			{
+				changes: {
+					role: { from: "member", to: "admin" },
+					name: { from: "a", to: "a" },
+					password: { from: "x", to: "y" },
+					plan: { from: "free", to: "pro" },
+				},
+			},
+			{ changes: { role: "string", name: "string", password: "string" } },
+			limits,
+		);
+		expect(metadata).toEqual({
+			changes: { role: { from: "member", to: "admin" } },
+		});
+		expect(dropped.sort()).toEqual(["password", "plan"]);
+	});
+
+	it("stores the target label and never lets a detail claim a reserved key", () => {
+		const { metadata, dropped } = redactMetadata(
+			{ details: { targetLabel: "x", changes: "y" }, targetLabel: "CI key" },
+			{},
+			limits,
+		);
+		expect(metadata).toEqual({ targetLabel: "CI key" });
+		expect(dropped.sort()).toEqual(["changes", "targetLabel"]);
+	});
+});
+
+describe("applyIdentityMode — catalog personal fields", () => {
+	const event = {
+		action: "org.invitation.created",
+		targetType: "invitation",
+		targetId: "inv_1",
+		metadata: {
+			role: "member",
+			targetLabel: "bob@example.com",
+			changes: { email: { from: "a@x.io", to: "b@x.io" } },
+		},
+	};
+	const personal = {
+		details: new Set<string>(),
+		changes: new Set(["email"]),
+		targetLabel: true,
+	};
+
+	it("anonymize removes a personal label and personal changes", async () => {
+		const out = await applyIdentityMode(event, "anonymize", personal);
+		expect(out.metadata).toEqual({ role: "member" });
+		expect(out.targetId).toBeNull();
+	});
+
+	it("pseudonymize replaces them with stable pseudonyms", async () => {
+		const out = await applyIdentityMode(event, "pseudonymize", personal);
+		const meta = out.metadata as Record<string, unknown> & {
+			changes: { email: { from: string; to: string } };
+		};
+		expect(meta.role).toBe("member");
+		expect(meta.targetLabel).toMatch(/^anon_[0-9a-f]{32}$/);
+		expect(meta.changes.email.from).toMatch(/^anon_/);
+		expect(meta.changes.email.to).not.toBe(meta.changes.email.from);
+	});
+
+	it("keep stores everything as it is", async () => {
+		expect(await applyIdentityMode(event, "keep", personal)).toBe(event);
+	});
+
+	it("keeps a label of a non-personal target", async () => {
+		const out = await applyIdentityMode(
+			{
+				action: "api_key.created",
+				targetType: "api_key",
+				targetId: "k1",
+				metadata: { targetLabel: "CI" },
+			},
+			"anonymize",
+		);
+		expect(out.metadata).toEqual({ targetLabel: "CI" });
 	});
 });
 

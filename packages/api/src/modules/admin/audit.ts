@@ -1,4 +1,4 @@
-import { type AuditEventIdInput, audit } from "@fuutu/logs";
+import { type AuditChange, type AuditEventIdInput, audit } from "@fuutu/logs";
 import { getClientIp } from "../../client-ip";
 
 /** `admin.<domain>.<verb>`, e.g. `admin.user.ban`, `admin.org.rename`. */
@@ -17,14 +17,18 @@ export type AdminAuditEntry = {
 	changedFields?: string[];
 	/** How an action ended when it has more than one way to, e.g. `signed_out`. */
 	outcome?: string;
+	/** Before/after of the fields the catalog allows for `admin.*` (role, name). */
+	changes?: Record<string, AuditChange>;
+	/** What the log shows for an organization target (its name). */
+	targetLabel?: string;
 };
 
 /**
  * Audit row for a support action. `userId` is the acting admin and
  * `organizationId` stays null — customer org audit pages must not list
  * support actions. The main target (the user, else the organization or
- * invitation) is in `targetType`/`targetId`; all targets stay in metadata
- * too (timelines match either). Ids only, no emails: the audit log
+ * invitation) is in `targetType`/`targetId`; all targets stay in the
+ * details too (timelines match either). Ids only, no emails: the audit log
  * outlives user deletion.
  */
 export async function recordAdminAction(
@@ -51,9 +55,9 @@ export async function recordAdminActionStrict(
 type AdminAuditContext = { user: { id: string }; headers: Headers };
 
 function toAuditEvent(context: AdminAuditContext, entry: AdminAuditEntry) {
-	const { action, actorUserId, ...details } = entry;
-	const metadata = Object.fromEntries(
-		Object.entries(details).filter(([, value]) => value !== undefined),
+	const { action, actorUserId, changes, targetLabel, ...rest } = entry;
+	const details = Object.fromEntries(
+		Object.entries(rest).filter(([, value]) => value !== undefined),
 	);
 	const target = entry.targetUserId
 		? { targetType: "user", targetId: entry.targetUserId }
@@ -70,7 +74,9 @@ function toAuditEvent(context: AdminAuditContext, entry: AdminAuditEntry) {
 			...target,
 			ip: getClientIp(context.headers),
 			userAgent: context.headers.get("user-agent"),
-			metadata,
+			details,
+			...(changes ? { changes } : {}),
+			...(targetLabel ? { targetLabel } : {}),
 		},
 	};
 }

@@ -360,10 +360,10 @@ function expectAudit(action: string, metadata: Record<string, unknown>) {
 		userId: ADMIN_ID,
 		// Customer org audit pages must not list support actions.
 		organizationId: null,
-		metadata,
+		details: metadata,
 	});
 	// Ids only — the audit log outlives the user row.
-	expect(JSON.stringify(event?.metadata)).not.toContain("@");
+	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
 
 // ─── Reads ──────────────────────────────────────────────────────────────────
@@ -535,6 +535,10 @@ describe("admin.organizations.rename", () => {
 			reason: REASON,
 			changedFields: ["name"],
 		});
+		expect(lastAudit()).toMatchObject({
+			targetLabel: "Acme Inc",
+			changes: { name: { from: "Acme", to: "Acme Inc" } },
+		});
 	});
 
 	it("does not accept a slug", async () => {
@@ -611,6 +615,9 @@ describe("admin.organizations.updateMemberRole", () => {
 			targetUserId: "user-2",
 			reason: REASON,
 			changedFields: ["role"],
+		});
+		expect(lastAudit()?.changes).toEqual({
+			role: { from: "member", to: "admin" },
 		});
 	});
 

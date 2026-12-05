@@ -1,4 +1,4 @@
-import { resolvePaymentProvider } from "@fuutu/payments";
+import { planIdOfPurchase, resolvePaymentProvider } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { audited, recordAudit } from "../../../orpc/middleware/audit";
@@ -63,6 +63,10 @@ export const resumeSubscription = protectedProcedure
 			await recordAudit(context, "billing.subscription.resumed", {
 				organizationId: purchase.organizationId ?? null,
 				targetId: input.subscriptionId,
+				details: {
+					planId: planIdOfPurchase(purchase),
+					provider: provider.id,
+				},
 			});
 			return { success: true };
 		} catch (err) {

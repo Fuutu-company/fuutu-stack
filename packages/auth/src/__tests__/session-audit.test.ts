@@ -9,7 +9,7 @@ import {
 	setAuditSinks,
 } from "@fuutu/logs";
 import { runWithAuditContext } from "@fuutu/logs/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	logAccountDeleted,
 	logApiKeysRevoked,
@@ -18,6 +18,9 @@ import {
 	organizationAuditHooks,
 	recordAuthRequest,
 } from "../hooks/audit";
+
+const db = vi.hoisted(() => ({ getOrganizationById: vi.fn() }));
+vi.mock("@fuutu/db", () => db);
 
 let written: AuditEvent[];
 
@@ -342,34 +345,110 @@ describe("organizationAuditHooks", () => {
 		});
 	});
 
-	it("records role changes with both roles", async () => {
+	it("records role changes as { from, to }", async () => {
 		await organizationAuditHooks.afterUpdateMemberRole({
 			member: { userId: "m1", organizationId: "org-1", role: "admin" },
 			previousRole: "member",
 		});
 		expect((await events())[0]).toMatchObject({
 			eventId: "org.member.role_changed",
-			metadata: { fromRole: "member", toRole: "admin" },
+			targetType: "user",
+			targetId: "m1",
+			metadata: { changes: { role: { from: "member", to: "admin" } } },
 		});
 	});
 
-	it("records invitations by id, never the invitee's email", async () => {
+	it("records which email was invited with which role", async () => {
 		await organizationAuditHooks.afterCreateInvitation({
 			invitation: {
 				id: "inv-1",
 				organizationId: "org-1",
 				role: "member",
 				email: "invitee@example.com",
-			} as { id: string; organizationId: string; role: string },
+			},
 			inviter: { id: "owner-1" },
 		});
-		const [event] = await events();
-		expect(event).toMatchObject({
+		expect((await events())[0]).toMatchObject({
 			eventId: "org.invitation.created",
 			userId: "owner-1",
 			targetType: "invitation",
 			targetId: "inv-1",
+			metadata: { targetLabel: "invitee@example.com", role: "member" },
 		});
+	});
+
+	it("removes the invitee's email when org identities are anonymized", async () => {
+		setAuditConfigForTesting({
+			...auditConfig,
+			privacy: {
+				...auditConfig.privacy,
+				identity: { system: "keep", org: "anonymize" },
+			},
+		});
+		await organizationAuditHooks.afterCancelInvitation({
+			invitation: {
+				id: "inv-1",
+				organizationId: "org-1",
+				role: "admin",
+				email: "invitee@example.com",
+			},
+			cancelledBy: { id: "owner-1" },
+		});
+		const [event] = await events();
+		expect(event?.metadata).toEqual({ role: "admin" });
 		expect(JSON.stringify(event)).not.toContain("invitee@example.com");
+	});
+
+	it("names the deleted organization", async () => {
+		await organizationAuditHooks.afterDeleteOrganization({
+			organization: { id: "org-1", name: "Acme", slug: "acme" },
+			user: { id: "owner-1" },
+		});
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.deleted",
+			targetId: "org-1",
+			metadata: { targetLabel: "Acme", name: "Acme", slug: "acme" },
+		});
+	});
+
+	it("stores an organization update as before/after", async () => {
+		db.getOrganizationById.mockResolvedValueOnce({
+			id: "org-1",
+			name: "Acme",
+			slug: "acme",
+			logo: null,
+		});
+		await organizationAuditHooks.beforeUpdateOrganization({
+			user: { id: "owner-1" },
+			member: { organizationId: "org-1" },
+		});
+		await organizationAuditHooks.afterUpdateOrganization({
+			organization: { id: "org-1", name: "Acme Inc", slug: "acme", logo: null },
+			user: { id: "owner-1" },
+		});
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.updated",
+			metadata: {
+				targetLabel: "Acme Inc",
+				changedFields: ["name"],
+				changes: { name: { from: "Acme", to: "Acme Inc" } },
+			},
+		});
+	});
+
+	it("still records an organization update when the before-read failed", async () => {
+		db.getOrganizationById.mockRejectedValueOnce(new Error("db down"));
+		await organizationAuditHooks.beforeUpdateOrganization({
+			user: { id: "owner-1" },
+			member: { organizationId: "org-1" },
+		});
+		await organizationAuditHooks.afterUpdateOrganization({
+			organization: { id: "org-1", name: "Acme", slug: "acme" },
+			user: { id: "owner-1" },
+		});
+		expect((await events())[0]).toMatchObject({
+			eventId: "org.updated",
+			metadata: { targetLabel: "Acme" },
+		});
 	});
 });

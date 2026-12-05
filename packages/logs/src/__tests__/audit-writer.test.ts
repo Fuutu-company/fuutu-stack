@@ -83,6 +83,66 @@ describe("audit.record (batched)", () => {
 		expect(written[0]?.createdAt).toBeInstanceOf(Date);
 	});
 
+	it("stores target label, typed details and changes in metadata", async () => {
+		await audit.record("api_key.created", {
+			userId: "u1",
+			targetId: "k1",
+			targetLabel: "CI deploy",
+			details: {
+				name: "CI deploy",
+				prefix: "futu_sk_ab...",
+				key: "futu_sk_secret",
+				scopes: ["read"],
+			},
+		});
+		await audit.record("org.member.role_changed", {
+			userId: "u1",
+			organizationId: "o1",
+			targetId: "u2",
+			targetLabel: "bob@example.com",
+			changes: { role: { from: "member", to: "admin" } },
+		});
+		await flushAuditLogs();
+		const key = written.find((e) => e.eventId === "api_key.created");
+		expect(key).toMatchObject({
+			targetType: "api_key",
+			targetId: "k1",
+			metadata: {
+				targetLabel: "CI deploy",
+				name: "CI deploy",
+				prefix: "futu_sk_ab...",
+				scopes: ["read"],
+			},
+		});
+		expect(JSON.stringify(key)).not.toContain("futu_sk_secret");
+		const role = written.find((e) => e.eventId === "org.member.role_changed");
+		// User targets are labelled at read time — no email copied in.
+		expect(role?.metadata).toEqual({
+			changes: { role: { from: "member", to: "admin" } },
+		});
+	});
+
+	it("removes an invitee's email under the anonymize identity mode", async () => {
+		setAuditConfigForTesting(
+			configWith({
+				privacy: {
+					...auditConfig.privacy,
+					identity: { system: "keep", org: "anonymize" },
+				},
+			}),
+		);
+		await audit.record("org.invitation.created", {
+			userId: "u1",
+			organizationId: "o1",
+			targetId: "inv1",
+			targetLabel: "bob@example.com",
+			details: { role: "member" },
+		});
+		await flushAuditLogs();
+		expect(written[0]?.metadata).toEqual({ role: "member" });
+		expect(JSON.stringify(written[0])).not.toContain("bob@example.com");
+	});
+
 	it("resolves scope auto from the organization", async () => {
 		await audit.record("api_key.created", { userId: "u1" });
 		await audit.record("api_key.created", {

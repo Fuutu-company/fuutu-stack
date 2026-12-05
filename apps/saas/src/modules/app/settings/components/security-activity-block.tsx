@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Monitor, Smartphone } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { AuditEvent } from "@/modules/app/audit-log/components/audit-event";
+import { AuditEntry } from "@/modules/app/audit-log/components/audit-entry";
 import {
 	AuditPager,
 	useAuditCursor,
@@ -64,7 +64,7 @@ export function SecurityActivityBlock() {
 										className="mt-0.5 size-5 shrink-0 text-muted-foreground"
 									/>
 									<div className="min-w-0 space-y-1 text-sm">
-										<AuditEvent eventId={row.eventId} outcome={row.outcome} />
+										<AuditEntry row={row} />
 										<p
 											className="line-clamp-1 break-all text-muted-foreground text-xs"
 											data-volatile

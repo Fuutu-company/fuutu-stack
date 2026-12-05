@@ -8,7 +8,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { orpc } from "@/utils/orpc";
 import { downloadCsv } from "../download-csv";
-import { AuditActor, AuditEvent } from "./audit-event";
+import { AuditEntry } from "./audit-entry";
+import { AuditActor } from "./audit-event";
 import {
 	AuditDateFilter,
 	AuditSelectFilter,
@@ -242,10 +243,7 @@ export function OrgAuditLog({
 												})}
 											</td>
 											<td className="px-4 py-3">
-												<AuditEvent
-													eventId={row.eventId}
-													outcome={row.outcome}
-												/>
+												<AuditEntry row={row} />
 											</td>
 											<td className="px-4 py-3 text-xs">
 												<AuditActor row={row} />

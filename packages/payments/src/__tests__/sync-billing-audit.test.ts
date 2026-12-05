@@ -46,6 +46,12 @@ vi.mock("@fuutu/env/saas", () => ({ env: { NODE_ENV: "test" } }));
 const mockDispatchEvent = vi.fn();
 vi.mock("@fuutu/webhooks", () => ({ dispatchEvent: mockDispatchEvent }));
 
+vi.mock("../config.server", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../config.server")>()),
+	getPlanIdForProductId: (productId: string) =>
+		({ prod_1: "pro", prod_old: "starter", prod_new: "pro" })[productId],
+}));
+
 const { processWebhookEvents } = await import("../sync");
 
 const PROVIDER_ID = "test-provider";
@@ -90,7 +96,11 @@ describe("processWebhookEvents — billing audit rows", () => {
 					actorId: PROVIDER_ID,
 					targetType: "subscription",
 					targetId: "sub_1",
-					metadata: { status: "ACTIVE", provider: PROVIDER_ID },
+					details: {
+						planId: "pro",
+						status: "ACTIVE",
+						provider: PROVIDER_ID,
+					},
 				}),
 			],
 		]);
@@ -116,6 +126,36 @@ describe("processWebhookEvents — billing audit rows", () => {
 				}),
 			],
 		]);
+	});
+
+	it("records a plan change as { from, to }", async () => {
+		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+			id: "purchase_1",
+			status: "ACTIVE",
+			productId: "prod_old",
+			priceId: "prod_old",
+			userId: null,
+			organizationId: "org_1",
+			currentPeriodEnd: null,
+		});
+		await processWebhookEvents(PROVIDER_ID, [
+			{
+				type: "subscription.updated",
+				subscriptionId: "sub_1",
+				productId: "prod_new",
+				status: "ACTIVE",
+				metadata: { organization_id: "org_1" },
+			},
+		]);
+		const call = audited().find(
+			([id]) => id === "billing.subscription.updated",
+		);
+		expect(call?.[1]).toMatchObject({
+			organizationId: "org_1",
+			targetId: "sub_1",
+			details: { planId: "pro", provider: PROVIDER_ID },
+			changes: { planId: { from: "starter", to: "pro" } },
+		});
 	});
 
 	it("never fails the sync when the audit log does", async () => {

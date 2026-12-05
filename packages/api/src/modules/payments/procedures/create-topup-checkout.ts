@@ -35,7 +35,10 @@ export const createTopupCheckout = protectedProcedure
 	.input(topupSchema)
 	.use(
 		audited("billing.checkout.started", {
-			metadata: () => ({ kind: "topup" }),
+			details: ({ input }: { input: { topupId: string } }) => ({
+				kind: "topup",
+				packageId: input.topupId,
+			}),
 		}),
 	)
 	.handler(async ({ input, context }) => {

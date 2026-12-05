@@ -37,14 +37,21 @@ export {
 } from "./audit";
 export type {
 	AuditCategory,
+	AuditDetailField,
+	AuditDetailsSchema,
+	AuditDetailType,
 	AuditEventDefinition,
 	AuditEventId,
 	AuditEventIdInput,
+	AuditTargetDefinition,
 } from "./audit-catalog";
 export {
 	AUDIT_CATEGORIES,
+	AUDIT_RESERVED_DETAIL_KEYS,
 	allAuditEvents,
+	auditDetailField,
 	auditEventIdVariants,
+	auditTargetOf,
 	canonicalAuditEventId,
 	defineAuditEvent,
 	isKnownAuditEvent,
@@ -65,10 +72,13 @@ export {
 	orgAuditRetentionDays,
 	orgAuditVisibleDays,
 } from "./audit-config";
+export type { AuditChange, AuditPayload } from "./audit-redact";
 export {
 	applyIdentityMode,
 	auditHashSecretProblem,
 	hashAuditIdentifier,
+	personalFieldsOf,
+	redactMetadata,
 } from "./audit-redact";
 export type {
 	AuditContextProvider,

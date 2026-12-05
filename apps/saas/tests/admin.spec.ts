@@ -456,10 +456,10 @@ test.describe("admin audit logs", () => {
 
 		await page.getByLabel("Action starts with").fill("org.created");
 		await expect(page).toHaveURL(/action=org\.created/);
-		// The event cell shows the label and the id below it.
+		// The event cell shows the sentence and the id below it.
 		await expect(
 			page
-				.getByRole("cell", { name: /Organization created org\.created/ })
+				.getByRole("cell", { name: /created the organization .* org\.created/ })
 				.first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
@@ -498,7 +498,9 @@ test.describe("admin audit logs", () => {
 		await page.getByRole("option", { name: "Failed" }).click();
 		await expect(page).toHaveURL(/category=auth/);
 		await expect(page).toHaveURL(/outcome=failure/);
-		const row = page.getByRole("row", { name: /Sign-in failed/ }).first();
+		const row = page
+			.getByRole("row", { name: /Failed sign-in attempt/ })
+			.first();
 		await expect(row).toBeVisible({ timeout: 10_000 });
 		// The email is never stored — only a keyed hash of it.
 		await expect(row).not.toContainText("admin@fuutu.local");

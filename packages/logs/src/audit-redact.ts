@@ -2,7 +2,13 @@
  * Redaction, pseudonymization and anonymization applied to every audit event before any
  * sink sees it. Browser-safe: Web Crypto only.
  */
-import type { AuditEventDefinition } from "./audit-catalog";
+import {
+	AUDIT_RESERVED_DETAIL_KEYS,
+	type AuditDetailType,
+	type AuditEventDefinition,
+	auditDetailField,
+	auditTargetOf,
+} from "./audit-catalog";
 import type { AuditConfig, AuditIdentityMode } from "./audit-config";
 import type { AuditEvent } from "./types";
 
@@ -33,38 +39,165 @@ function capValue(value: unknown, maxString: number, depth: number): unknown {
 	);
 }
 
+/** What a call site describes; stored together in the row's `metadata`. */
+export type AuditPayload = {
+	details?: Record<string, unknown>;
+	changes?: Record<string, AuditChange>;
+	targetLabel?: string | null;
+};
+
+/** One changed field: its value before and after. */
+export type AuditChange = { from: unknown; to: unknown };
+
+type Schema = AuditEventDefinition["details"];
+
+/** `value` as `type`, or `undefined` when it is not one (dropped). */
+function coerce(
+	value: unknown,
+	type: AuditDetailType,
+	maxString: number,
+): unknown {
+	switch (type) {
+		case "string":
+			return typeof value === "string"
+				? capValue(value, maxString, 1)
+				: undefined;
+		case "number":
+			return typeof value === "number" && Number.isFinite(value)
+				? value
+				: undefined;
+		case "boolean":
+			return typeof value === "boolean" ? value : undefined;
+		case "date": {
+			const date =
+				value instanceof Date
+					? value
+					: typeof value === "string"
+						? new Date(value)
+						: null;
+			return date && !Number.isNaN(date.getTime())
+				? date.toISOString()
+				: undefined;
+		}
+		case "list":
+			return Array.isArray(value)
+				? value
+						.filter((v) => typeof v === "string" || typeof v === "number")
+						.slice(0, 50)
+						.map((v) => capValue(v, maxString, 1))
+				: undefined;
+		default:
+			return capValue(value, maxString, 1);
+	}
+}
+
+const isSensitiveKey = (key: string) =>
+	SENSITIVE_METADATA_KEY.test(key) && !SAFE_KEYS.has(key);
+
 /**
- * Metadata as stored: only the event's allowed keys (when it declares
- * them), never secret-looking keys, strings capped, nesting cut, and the
- * whole object replaced by `{ truncated: true }` above the byte limit.
- * Returns the dropped keys so callers can warn in development.
+ * Fields of `values` the schema allows, typed and capped. Without a
+ * schema (kit-reviewed prefix events) every non-secret key passes.
+ */
+function allowed(
+	values: Record<string, unknown>,
+	schema: Schema,
+	dropped: string[],
+	map: (value: unknown, type: AuditDetailType) => unknown,
+): Record<string, unknown> {
+	const kept: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(values)) {
+		if (value === undefined) continue;
+		const entry = schema ? schema[key] : "json";
+		if (
+			!entry ||
+			isSensitiveKey(key) ||
+			(AUDIT_RESERVED_DETAIL_KEYS as readonly string[]).includes(key)
+		) {
+			dropped.push(key);
+			continue;
+		}
+		const out = map(value, schema ? auditDetailField(entry).type : "json");
+		if (out === undefined) {
+			dropped.push(key);
+			continue;
+		}
+		kept[key] = out;
+	}
+	return kept;
+}
+
+const sameValue = (a: unknown, b: unknown) =>
+	JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The row's `metadata` as stored: the details the event allows (typed,
+ * capped, never secret-looking keys), `changes` of allowlisted fields
+ * whose value really changed, and the target's display label — replaced
+ * by `{ truncated: true }` above the byte limit. Returns the dropped keys
+ * so callers can warn in development.
  */
 export function redactMetadata(
-	metadata: Record<string, unknown> | undefined,
-	definition: Pick<AuditEventDefinition, "metadata">,
+	payload: AuditPayload,
+	definition: Pick<AuditEventDefinition, "details" | "changes">,
 	limits: AuditConfig["limits"],
 ): { metadata: Record<string, unknown> | undefined; dropped: string[] } {
-	if (!metadata) return { metadata: undefined, dropped: [] };
-	const allowed = definition.metadata ? new Set(definition.metadata) : null;
+	const max = limits.maxStringLength;
 	const dropped: string[] = [];
-	const kept: Record<string, unknown> = {};
-	for (const [key, value] of Object.entries(metadata)) {
-		if (value === undefined) continue;
-		if (allowed && !allowed.has(key)) {
-			dropped.push(key);
-			continue;
+	const kept = payload.details
+		? allowed(payload.details, definition.details, dropped, (v, type) =>
+				type === "json" ? capValue(v, max, 1) : coerce(v, type, max),
+			)
+		: {};
+	if (payload.changes) {
+		const changes: Record<string, AuditChange> = {};
+		const fields = allowed(
+			payload.changes,
+			definition.changes ?? {},
+			dropped,
+			(change, type) => {
+				if (!change || typeof change !== "object") return undefined;
+				const { from, to } = change as Partial<AuditChange>;
+				const before = from == null ? null : coerce(from, type, max);
+				const after = to == null ? null : coerce(to, type, max);
+				if (before === undefined || after === undefined) return undefined;
+				return { from: before, to: after };
+			},
+		);
+		for (const [key, change] of Object.entries(fields)) {
+			const { from, to } = change as AuditChange;
+			if (!sameValue(from, to)) changes[key] = { from, to };
 		}
-		if (SENSITIVE_METADATA_KEY.test(key) && !SAFE_KEYS.has(key)) {
-			dropped.push(key);
-			continue;
-		}
-		kept[key] = capValue(value, limits.maxStringLength, 1);
+		if (Object.keys(changes).length > 0) kept.changes = changes;
+	}
+	if (typeof payload.targetLabel === "string" && payload.targetLabel) {
+		kept.targetLabel = capValue(payload.targetLabel, max, 1);
 	}
 	if (Object.keys(kept).length === 0) return { metadata: undefined, dropped };
 	const bytes = new TextEncoder().encode(JSON.stringify(kept)).length;
 	return {
 		metadata: bytes > limits.maxMetadataBytes ? { truncated: true } : kept,
 		dropped,
+	};
+}
+
+/**
+ * Which stored values of `definition`'s rows name a person — the detail
+ * and change fields marked `personal`, and the target label of a
+ * personal target.
+ */
+export function personalFieldsOf(
+	definition: Pick<AuditEventDefinition, "details" | "changes" | "target">,
+): { details: Set<string>; changes: Set<string>; targetLabel: boolean } {
+	const pick = (schema: Schema) =>
+		new Set(
+			Object.entries(schema ?? {})
+				.filter(([, entry]) => auditDetailField(entry).personal)
+				.map(([key]) => key),
+		);
+	return {
+		details: pick(definition.details),
+		changes: pick(definition.changes),
+		targetLabel: auditTargetOf(definition)?.personal ?? false,
 	};
 }
 
@@ -163,6 +296,9 @@ export async function hashAuditIdentifier(value: string): Promise<string> {
 const pseudonym = async (value: string) =>
 	`anon_${await hashAuditIdentifier(value)}`;
 
+const pseudonymValue = async (value: unknown) =>
+	typeof value === "string" ? pseudonym(value) : null;
+
 /** Actors whose id leads to a person (a user, or a key/token a user owns). */
 const PERSONAL_ACTOR_TYPES: ReadonlySet<string> = new Set([
 	"user",
@@ -178,6 +314,13 @@ const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
 	"session",
 ]);
 
+type PersonalFields = ReturnType<typeof personalFieldsOf>;
+const NO_PERSONAL_FIELDS: PersonalFields = {
+	details: new Set(),
+	changes: new Set(),
+	targetLabel: false,
+};
+
 /** Metadata keys that hold a person's id, email or an identifier hash. */
 const PERSONAL_METADATA_KEY =
 	/^(impersonatedBy|userId|actorId|memberId|email|identifierHash|.*(UserId|InvitationId|Email))$/;
@@ -186,8 +329,9 @@ const PERSONAL_METADATA_KEY =
  * Applies a `privacy.identity` mode to a stored event:
  * - `keep`: unchanged.
  * - `pseudonymize`: every user-identifying value — actor, impersonator,
- *   user/member/invitation targets, personal metadata ids, IP and user
- *   agent — becomes `anon_<HMAC>` (same value → same pseudonym, so rows
+ *   user/member/invitation targets and a personal target's label,
+ *   personal metadata ids, detail and change fields the catalog marks
+ *   `personal` (an invitee's email), IP and user agent — becomes `anon_<HMAC>` (same value → same pseudonym, so rows
  *   still correlate; reversible only for whoever holds
  *   `AUDIT_HASH_SECRET` and the original value). `userId` is cleared
  *   (it references the user table).
@@ -196,6 +340,7 @@ const PERSONAL_METADATA_KEY =
 export async function applyIdentityMode<T extends AuditEvent>(
 	event: T,
 	mode: AuditIdentityMode,
+	personal: PersonalFields = NO_PERSONAL_FIELDS,
 ): Promise<T> {
 	if (mode === "keep") return event;
 	const replace = async (value: string | null | undefined) =>
@@ -213,7 +358,36 @@ export async function applyIdentityMode<T extends AuditEvent>(
 	out.userAgent = await replace(out.userAgent);
 	if (out.metadata) {
 		const metadata: Record<string, unknown> = {};
+		const personalTarget =
+			personal.targetLabel ||
+			(!!out.targetType && PERSONAL_TARGET_TYPES.has(out.targetType));
 		for (const [key, value] of Object.entries(out.metadata)) {
+			if (key === "targetLabel") {
+				if (!personalTarget) metadata[key] = value;
+				else if (mode === "pseudonymize" && typeof value === "string")
+					metadata[key] = await pseudonym(value);
+				continue;
+			}
+			if (key === "changes" && value && typeof value === "object") {
+				const changes: Record<string, AuditChange> = {};
+				for (const [field, change] of Object.entries(
+					value as Record<string, AuditChange>,
+				)) {
+					if (!personal.changes.has(field)) changes[field] = change;
+					else if (mode === "pseudonymize")
+						changes[field] = {
+							from: await pseudonymValue(change.from),
+							to: await pseudonymValue(change.to),
+						};
+				}
+				if (Object.keys(changes).length > 0) metadata[key] = changes;
+				continue;
+			}
+			if (personal.details.has(key) && !PERSONAL_METADATA_KEY.test(key)) {
+				if (mode === "pseudonymize" && typeof value === "string")
+					metadata[key] = await pseudonym(value);
+				continue;
+			}
 			if (!PERSONAL_METADATA_KEY.test(key)) {
 				metadata[key] = value;
 			} else if (mode === "pseudonymize" && typeof value === "string") {

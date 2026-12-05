@@ -30,6 +30,8 @@ export async function requireSubscriptionAccess(
 	status: string;
 	currentPeriodEnd: Date | null;
 	organizationId: string | null;
+	productId: string | null;
+	priceId: string;
 }> {
 	const purchase = await getPurchaseByProviderSubscriptionId(
 		provider.id,

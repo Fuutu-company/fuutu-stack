@@ -55,9 +55,10 @@ export const createCheckout = authProcedure({
 	.input(checkoutSchema)
 	.use(
 		audited<z.infer<typeof checkoutSchema>>("billing.checkout.started", {
-			metadata: (input) => ({
+			details: ({ input }) => ({
 				planId: input.planId,
 				interval: input.interval,
+				seats: input.seats,
 				kind: "plan",
 			}),
 		}),

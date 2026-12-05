@@ -40,6 +40,7 @@ export const deleteOrganizationProcedure = systemAdminProcedure(
 			{
 				action: "admin.org.delete",
 				targetOrganizationId: org.id,
+				targetLabel: org.name,
 				reason: input.reason,
 			},
 			async () => {

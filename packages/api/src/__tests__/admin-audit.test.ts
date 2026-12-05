@@ -53,7 +53,7 @@ describe("recordAdminAction", () => {
 			// Forwarding headers are untrusted without TRUST_PROXY_HEADERS.
 			ip: null,
 			userAgent: "Mozilla/5.0",
-			metadata: { targetUserId: "user-2", reason: "Chargeback fraud" },
+			details: { targetUserId: "user-2", reason: "Chargeback fraud" },
 		});
 	});
 
@@ -65,7 +65,7 @@ describe("recordAdminAction", () => {
 			reason: "Customer asked by ticket",
 		});
 		const event = record.mock.calls[0]?.[0];
-		expect(event.metadata).toEqual({
+		expect(event.details).toEqual({
 			targetUserId: "user-2",
 			reason: "Customer asked by ticket",
 			changedFields: ["email", "emailVerified"],
@@ -73,7 +73,7 @@ describe("recordAdminAction", () => {
 		expect(JSON.stringify(event)).not.toContain("@");
 	});
 
-	it("records an org target in metadata, keeping organizationId null", async () => {
+	it("records an org target in the details, keeping organizationId null", async () => {
 		await recordAdminAction(context, {
 			action: "admin.org.rename",
 			targetOrganizationId: "org-1",
@@ -83,7 +83,7 @@ describe("recordAdminAction", () => {
 				organizationId: null,
 				targetType: "organization",
 				targetId: "org-1",
-				metadata: { targetOrganizationId: "org-1" },
+				details: { targetOrganizationId: "org-1" },
 			}),
 		);
 	});
@@ -105,7 +105,7 @@ describe("recordAdminAction", () => {
 			targetId: "user-2",
 			ip: null,
 			userAgent: null,
-			metadata: { targetUserId: "user-2" },
+			details: { targetUserId: "user-2" },
 		});
 	});
 });
@@ -129,7 +129,7 @@ describe("recordAdminActionStrict", () => {
 			organizationId: null,
 			ip: null,
 			userAgent: "Mozilla/5.0",
-			metadata: { targetUserId: "user-2", reason: "Ticket 42" },
+			details: { targetUserId: "user-2", reason: "Ticket 42" },
 		});
 		expect(record).not.toHaveBeenCalled();
 	});

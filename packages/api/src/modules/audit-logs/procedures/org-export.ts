@@ -51,7 +51,7 @@ export const exportOrgAuditLogsProcedure = protectedProcedure
 		);
 		await recordAudit(context, "audit.exported", {
 			organizationId: input.organizationId,
-			metadata: { format: "csv", rows: rows.length },
+			details: { format: "csv", rows: rows.length },
 		});
 		return { csv, rows: rows.length, truncated };
 	});

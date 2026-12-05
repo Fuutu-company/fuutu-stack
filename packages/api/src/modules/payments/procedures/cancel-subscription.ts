@@ -1,6 +1,7 @@
 import {
 	type CancelMode,
 	type PaymentProvider,
+	planIdOfPurchase,
 	resolvePaymentProvider,
 } from "@fuutu/payments";
 import { z } from "zod";
@@ -111,7 +112,8 @@ export const cancelSubscription = protectedProcedure
 			await recordAudit(context, "billing.subscription.canceled", {
 				organizationId: purchase.organizationId ?? null,
 				targetId: input.subscriptionId,
-				metadata: {
+				details: {
+					planId: planIdOfPurchase(purchase),
 					provider: provider.id,
 					atPeriodEnd: mode === "period_end",
 				},

@@ -17,7 +17,11 @@
  * use the middleware/option, or list an exception with its reason.
  */
 
-import { isKnownAuditEvent } from "@fuutu/logs";
+import {
+	auditTargetOf,
+	isKnownAuditEvent,
+	resolveAuditEvent,
+} from "@fuutu/logs";
 import { isProcedure } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -134,6 +138,25 @@ describe("router policy (appRouter)", () => {
 			.map((leaf) => missingGuard(leaf, "audit"))
 			.filter((problem) => problem !== null);
 		expect(problems).toEqual([]);
+	});
+
+	it("maps the target of every audited() event whose catalog entry has one", () => {
+		// `audited(id)` is the only place that can fill it; a delegated
+		// event is filled where it is recorded (hooks, handler — unit tests).
+		const missing = leaves
+			.filter(
+				(leaf) =>
+					leaf.policy.audit &&
+					!leaf.policy.auditDelegated &&
+					!leaf.policy.systemAdmin &&
+					auditTargetOf(resolveAuditEvent(leaf.policy.audit)) &&
+					!leaf.policy.auditTarget,
+			)
+			.map(
+				(leaf) =>
+					`${leaf.path}: ${leaf.policy.audit} — add \`target: ({ input, result }) => ({ id, label })\` to audited()`,
+			);
+		expect(missing).toEqual([]);
 	});
 
 	it("names only audit events the catalog knows", () => {

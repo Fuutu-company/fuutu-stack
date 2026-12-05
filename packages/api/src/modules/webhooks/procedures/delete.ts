@@ -2,9 +2,10 @@ import { deleteWebhook } from "@fuutu/db";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { audited } from "../../../orpc/middleware/audit";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
+import { webhookHost } from "../audit-fields";
 
 const deleteWebhookSchema = z.object({
 	id: z.string().min(1),
@@ -26,14 +27,22 @@ export const deleteWebhookProcedure = authProcedure({
 	})
 	.input(deleteWebhookSchema)
 	.use(
-		audited<z.infer<typeof deleteWebhookSchema>>("webhook.endpoint.deleted", {
-			target: (input) => input.id,
-		}),
+		audited.delegated(
+			"webhook.endpoint.deleted",
+			"handler — host and events of the deleted endpoint",
+		),
 	)
-	.handler(async ({ input }) => {
+	.handler(async ({ input, context }) => {
 		const result = await deleteWebhook(input.id, input.organizationId);
 		if (!result) {
 			throw new ORPCError("NOT_FOUND", { message: "Webhook not found" });
 		}
+		const host = webhookHost(result.url);
+		await recordAudit(context, "webhook.endpoint.deleted", {
+			organizationId: input.organizationId,
+			targetId: result.id,
+			targetLabel: host,
+			details: { host, events: result.events },
+		});
 		return { success: true };
 	});

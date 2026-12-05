@@ -4,9 +4,9 @@ function metadataField(metadata: unknown, field: string): string | null {
 	return typeof value === "string" && value !== "" ? value : null;
 }
 
-/** An audit row as the admin views read it. */
+/** An audit row as the admin views read it (`details`: the stored metadata without target label and changes). */
 type AuditRowTarget = {
-	metadata: unknown;
+	details: unknown;
 	targetType?: string | null;
 	targetId?: string | null;
 };
@@ -18,9 +18,9 @@ export const auditReason = (metadata: unknown) =>
 /** The user an action targeted (`targetType: "user"`; older rows: `metadata.targetUserId`). */
 export const auditTargetUserId = (row: AuditRowTarget) =>
 	(row.targetType === "user" ? row.targetId : null) ??
-	metadataField(row.metadata, "targetUserId");
+	metadataField(row.details, "targetUserId");
 
 /** The organization an action targeted (`targetType: "organization"`; older rows: `metadata.targetOrganizationId`). */
 export const auditTargetOrganizationId = (row: AuditRowTarget) =>
 	(row.targetType === "organization" ? row.targetId : null) ??
-	metadataField(row.metadata, "targetOrganizationId");
+	metadataField(row.details, "targetOrganizationId");

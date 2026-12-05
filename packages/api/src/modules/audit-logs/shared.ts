@@ -24,8 +24,51 @@ export type AuditLogPrivacy = { showIp: boolean; showUserAgent: boolean };
 
 type Row = Awaited<ReturnType<typeof listAuditLogsPage>>["items"][number];
 
+type Change = { from: unknown; to: unknown };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	!!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * A row's stored `metadata` split into what it holds: the event's
+ * details, the before/after of changed fields and the target's label.
+ */
+export function splitAuditMetadata(metadata: unknown): {
+	details: Record<string, unknown>;
+	changes: Record<string, Change> | null;
+	targetLabel: string | null;
+} {
+	if (!isRecord(metadata))
+		return { details: {}, changes: null, targetLabel: null };
+	const { changes, targetLabel, ...details } = metadata;
+	return {
+		details,
+		changes: isRecord(changes) ? (changes as Record<string, Change>) : null,
+		targetLabel: typeof targetLabel === "string" ? targetLabel : null,
+	};
+}
+
+/**
+ * What the event acted on: type, id and a label — the stored label, or a
+ * user target's current name (else email), or `null` when none is known
+ * (deleted account, pseudonym, old row).
+ */
+function auditTargetView(
+	row: Row,
+	targetLabel: string | null,
+): { type: string; id: string | null; label: string | null } | null {
+	if (!row.targetType) return null;
+	const user = row.targetUser;
+	return {
+		type: row.targetType,
+		id: row.targetId,
+		label: user ? (user.name ?? user.email) : targetLabel,
+	};
+}
+
 /** One row as the log views show it — IP and user agent only when allowed. */
 export function toAuditLogView(row: Row, privacy: AuditLogPrivacy) {
+	const { details, changes, targetLabel } = splitAuditMetadata(row.metadata);
 	return {
 		id: row.id,
 		createdAt: row.createdAt,
@@ -40,8 +83,12 @@ export function toAuditLogView(row: Row, privacy: AuditLogPrivacy) {
 		organizationId: row.organizationId,
 		targetType: row.targetType,
 		targetId: row.targetId,
+		target: auditTargetView(row, targetLabel),
+		/** For user targets: the email next to the name (`target.label`). */
+		targetEmail: row.targetUser?.email ?? null,
 		source: row.source,
-		metadata: row.metadata,
+		details,
+		changes,
 		ip: privacy.showIp ? row.ip : null,
 		userAgent: privacy.showUserAgent ? row.userAgent : null,
 	};
@@ -96,11 +143,13 @@ const CSV_COLUMNS = [
 	"userEmail",
 	"targetType",
 	"targetId",
+	"targetLabel",
 	"organizationId",
 	"source",
 	"ip",
 	"userAgent",
-	"metadata",
+	"details",
+	"changes",
 ] as const;
 
 /** A CSV cell: quoted, quotes doubled, formula-leading characters defused. */
@@ -130,11 +179,13 @@ export function auditLogsToCsv(rows: readonly AuditLogView[]): string {
 			row.user?.email,
 			row.targetType,
 			row.targetId,
+			row.target?.label,
 			row.organizationId,
 			row.source,
 			row.ip,
 			row.userAgent,
-			row.metadata,
+			Object.keys(row.details).length > 0 ? row.details : null,
+			row.changes,
 		]
 			.map(csvCell)
 			.join(","),

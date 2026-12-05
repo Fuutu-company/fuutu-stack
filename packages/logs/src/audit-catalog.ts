@@ -28,6 +28,46 @@ export const AUDIT_CATEGORIES = [
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
+/**
+ * A detail field's value type — the writer drops a value of another type:
+ * `string`, `number`, `boolean`, `date` (a `Date` or ISO string, stored as
+ * ISO), `list` (strings/numbers, at most 50) or `json` (any JSON value,
+ * capped like every value).
+ */
+export type AuditDetailType =
+	| "string"
+	| "number"
+	| "boolean"
+	| "date"
+	| "list"
+	| "json";
+
+export type AuditDetailField = {
+	type: AuditDetailType;
+	/**
+	 * The value identifies a person (an invitee's email, a name). Stored
+	 * like the actor: kept, pseudonymized or removed by
+	 * `auditConfig.privacy.identity`.
+	 */
+	personal?: boolean;
+};
+
+/** Allowed fields → their type (`"string"`) or `{ type, personal }`. */
+export type AuditDetailsSchema = Readonly<
+	Record<string, AuditDetailType | AuditDetailField>
+>;
+
+export type AuditTargetDefinition = {
+	/** Stored as `targetType`, e.g. `invitation`, `api_key`. */
+	type: string;
+	/**
+	 * The label names a person (an invitee's email) — handled like other
+	 * personal data. Defaults to `true` for `user`, `member`, `invitation`
+	 * and `session` targets.
+	 */
+	personal?: boolean;
+};
+
 export type AuditEventDefinition = {
 	/**
 	 * `<area>.<entity>.<verb>`, stable — never renamed (add `legacyIds`
@@ -44,13 +84,26 @@ export type AuditEventDefinition = {
 	 * organization, else `user`.
 	 */
 	scope: AuditScope | "auto";
-	/** What the event acts on — stored as `targetType` with the caller's `targetId`. */
-	target?: string;
 	/**
-	 * Allowed metadata keys. Anything else is dropped before any sink sees
-	 * it. Omit only for prefix events whose callers are kit-reviewed.
+	 * What the event acts on — stored as `targetType` with the caller's
+	 * `targetId` and `targetLabel` (a name the log shows: the key's name,
+	 * the invitee's email, the webhook's host). `user` targets need no
+	 * label: the log reads the user's name at display time, so names and
+	 * emails of accounts are never copied into it.
 	 */
-	metadata?: readonly string[];
+	target?: string | AuditTargetDefinition;
+	/**
+	 * Allowed detail fields and their types. Anything else is dropped
+	 * before any sink sees it, and so is every secret-looking key
+	 * (password, token, secret, key material). Omit only for prefix
+	 * events whose callers are kit-reviewed.
+	 */
+	details?: AuditDetailsSchema;
+	/**
+	 * Fields whose change may be stored as `{ from, to }` (role, plan,
+	 * settings). Unchanged fields are left out.
+	 */
+	changes?: AuditDetailsSchema;
 	/** Kept `retention.shortDays` instead of the scope's retention (noisy or sensitive events). */
 	retention?: "standard" | "short";
 	/** Disabling it in `auditConfig` logs a warning at boot. */
@@ -59,19 +112,82 @@ export type AuditEventDefinition = {
 	legacyIds?: readonly string[];
 };
 
+/** Detail keys the writer reserves in the stored row's `metadata`. */
+export const AUDIT_RESERVED_DETAIL_KEYS = ["changes", "targetLabel"] as const;
+
+/** Target types whose id leads to a person. */
+const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
+	"user",
+	"member",
+	"invitation",
+	"session",
+]);
+
+/** The catalog target as `{ type, personal }`, or `null`. */
+export function auditTargetOf(
+	definition: Pick<AuditEventDefinition, "target">,
+): Required<AuditTargetDefinition> | null {
+	const target = definition.target;
+	if (!target) return null;
+	const type = typeof target === "string" ? target : target.type;
+	const personal =
+		typeof target === "string" || target.personal === undefined
+			? PERSONAL_TARGET_TYPES.has(type)
+			: target.personal;
+	return { type, personal };
+}
+
+/** A schema entry as `{ type, personal }`. */
+export function auditDetailField(
+	entry: AuditDetailType | AuditDetailField,
+): Required<AuditDetailField> {
+	return typeof entry === "string"
+		? { type: entry, personal: false }
+		: { type: entry.type, personal: entry.personal ?? false };
+}
+
 /** Typed identity helper for catalog entries. */
 export const defineAuditEvent = <const T extends AuditEventDefinition>(
 	definition: T,
 ): T => definition;
 
-const ADMIN_METADATA = [
-	"targetUserId",
-	"targetOrganizationId",
-	"targetInvitationId",
-	"reason",
-	"changedFields",
-	"outcome",
-] as const;
+const ADMIN_DETAILS = {
+	targetUserId: { type: "string", personal: true },
+	targetOrganizationId: "string",
+	targetInvitationId: { type: "string", personal: true },
+	reason: "string",
+	changedFields: "list",
+	outcome: "string",
+} as const satisfies AuditDetailsSchema;
+
+const ADMIN_CHANGES = {
+	role: "string",
+	name: "string",
+} as const satisfies AuditDetailsSchema;
+
+const MEMBER_DETAILS = { role: "string" } as const satisfies AuditDetailsSchema;
+
+const ORG_DETAILS = {
+	name: "string",
+	slug: "string",
+} as const satisfies AuditDetailsSchema;
+
+const API_KEY_DETAILS = {
+	name: "string",
+	prefix: "string",
+} as const satisfies AuditDetailsSchema;
+
+const INVITATION_TARGET = {
+	type: "invitation",
+	// The label is the invitee's email.
+	personal: true,
+} as const satisfies AuditTargetDefinition;
+
+const BILLING_DETAILS = {
+	planId: "string",
+	status: "string",
+	provider: "string",
+} as const satisfies AuditDetailsSchema;
 
 export const KIT_AUDIT_EVENTS = [
 	// ── auth ────────────────────────────────────────────────────────────
@@ -80,14 +196,18 @@ export const KIT_AUDIT_EVENTS = [
 		category: "auth",
 		severity: "info",
 		scope: "user",
-		metadata: ["method"],
+		target: "user",
+		details: { method: "string" },
 	}),
 	defineAuditEvent({
 		id: "auth.session.created",
 		category: "auth",
 		severity: "info",
 		scope: "auto",
-		metadata: ["method", "impersonatedBy"],
+		details: {
+			method: "string",
+			impersonatedBy: { type: "string", personal: true },
+		},
 		legacyIds: ["auth.session_created"],
 	}),
 	defineAuditEvent({
@@ -95,7 +215,11 @@ export const KIT_AUDIT_EVENTS = [
 		category: "auth",
 		severity: "warning",
 		scope: "system",
-		metadata: ["method", "reason", "identifierHash"],
+		details: {
+			method: "string",
+			reason: "string",
+			identifierHash: { type: "string", personal: true },
+		},
 		retention: "short",
 	}),
 	defineAuditEvent({
@@ -103,14 +227,14 @@ export const KIT_AUDIT_EVENTS = [
 		category: "auth",
 		severity: "info",
 		scope: "auto",
-		metadata: ["impersonatedBy"],
+		details: { impersonatedBy: { type: "string", personal: true } },
 	}),
 	defineAuditEvent({
 		id: "auth.session.revoked",
 		category: "auth",
 		severity: "notice",
 		scope: "user",
-		metadata: ["count", "all"],
+		details: { count: "number", all: "boolean" },
 	}),
 	// ── security (account settings) ────────────────────────────────────
 	defineAuditEvent({
@@ -118,48 +242,61 @@ export const KIT_AUDIT_EVENTS = [
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.password.reset",
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		target: "user",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.email.changed",
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		target: "user",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.two_factor.enabled",
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.two_factor.disabled",
 		category: "security",
 		severity: "warning",
 		scope: "user",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.passkey.added",
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		target: "passkey",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.passkey.removed",
 		category: "security",
 		severity: "notice",
 		scope: "user",
+		target: "passkey",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "security.account.deleted",
 		category: "security",
 		severity: "warning",
 		scope: "system",
+		target: "user",
+		details: {},
 	}),
 	// ── organizations ──────────────────────────────────────────────────
 	defineAuditEvent({
@@ -168,6 +305,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "info",
 		scope: "org",
 		target: "organization",
+		details: ORG_DETAILS,
 		legacyIds: ["org.create"],
 	}),
 	defineAuditEvent({
@@ -176,7 +314,8 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "info",
 		scope: "org",
 		target: "organization",
-		metadata: ["changedFields"],
+		details: { changedFields: "list" },
+		changes: { name: "string", slug: "string", logo: "boolean" },
 	}),
 	defineAuditEvent({
 		id: "org.deleted",
@@ -184,6 +323,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "critical",
 		scope: "org",
 		target: "organization",
+		details: ORG_DETAILS,
 	}),
 	// ── members ────────────────────────────────────────────────────────
 	defineAuditEvent({
@@ -192,7 +332,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "org",
 		target: "user",
-		metadata: ["role"],
+		details: MEMBER_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "org.member.removed",
@@ -200,7 +340,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "warning",
 		scope: "org",
 		target: "user",
-		metadata: ["role"],
+		details: MEMBER_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "org.member.left",
@@ -208,7 +348,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "org",
 		target: "user",
-		metadata: ["role"],
+		details: MEMBER_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "org.member.role_changed",
@@ -216,16 +356,17 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "warning",
 		scope: "org",
 		target: "user",
-		metadata: ["fromRole", "toRole"],
+		details: {},
+		changes: { role: "string" },
 	}),
-	// ── invitations (the invitee's email is never stored) ──────────────
+	// ── invitations (label: the invitee's email — personal data) ───────
 	defineAuditEvent({
 		id: "org.invitation.created",
 		category: "invitations",
 		severity: "info",
 		scope: "org",
-		target: "invitation",
-		metadata: ["role"],
+		target: INVITATION_TARGET,
+		details: MEMBER_DETAILS,
 		legacyIds: ["org.invite"],
 	}),
 	defineAuditEvent({
@@ -233,15 +374,16 @@ export const KIT_AUDIT_EVENTS = [
 		category: "invitations",
 		severity: "info",
 		scope: "org",
-		target: "invitation",
+		target: INVITATION_TARGET,
+		details: MEMBER_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "org.invitation.accepted",
 		category: "invitations",
 		severity: "info",
 		scope: "org",
-		target: "invitation",
-		metadata: ["role"],
+		target: INVITATION_TARGET,
+		details: MEMBER_DETAILS,
 		legacyIds: ["org.invite.accept"],
 	}),
 	defineAuditEvent({
@@ -249,16 +391,17 @@ export const KIT_AUDIT_EVENTS = [
 		category: "invitations",
 		severity: "info",
 		scope: "org",
-		target: "invitation",
+		target: INVITATION_TARGET,
+		details: MEMBER_DETAILS,
 	}),
-	// ── API keys ───────────────────────────────────────────────────────
+	// ── API keys (name and visible prefix — never key material) ────────
 	defineAuditEvent({
 		id: "api_key.created",
 		category: "apiKeys",
 		severity: "notice",
 		scope: "auto",
 		target: "api_key",
-		metadata: ["scopes", "expiresAt"],
+		details: { ...API_KEY_DETAILS, scopes: "list", expiresAt: "date" },
 	}),
 	defineAuditEvent({
 		id: "api_key.revoked",
@@ -266,6 +409,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "auto",
 		target: "api_key",
+		details: API_KEY_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "api_key.deleted",
@@ -273,23 +417,24 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "auto",
 		target: "api_key",
+		details: API_KEY_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "api_key.revoked_by_recovery",
 		category: "apiKeys",
 		severity: "warning",
 		scope: "user",
-		metadata: ["count", "reason"],
+		details: { count: "number", reason: "string" },
 		legacyIds: ["auth.api_keys_revoked"],
 	}),
-	// ── outgoing webhooks ──────────────────────────────────────────────
+	// ── outgoing webhooks (the URL's host only — paths carry tokens) ───
 	defineAuditEvent({
 		id: "webhook.endpoint.created",
 		category: "webhooks",
 		severity: "notice",
 		scope: "org",
 		target: "webhook",
-		metadata: ["events"],
+		details: { host: "string", events: "list" },
 	}),
 	defineAuditEvent({
 		id: "webhook.endpoint.updated",
@@ -297,7 +442,8 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "org",
 		target: "webhook",
-		metadata: ["changedFields"],
+		details: { host: "string", changedFields: "list" },
+		changes: { host: "string", events: "list", isActive: "boolean" },
 	}),
 	defineAuditEvent({
 		id: "webhook.endpoint.deleted",
@@ -305,6 +451,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "org",
 		target: "webhook",
+		details: { host: "string", events: "list" },
 	}),
 	// ── billing ────────────────────────────────────────────────────────
 	defineAuditEvent({
@@ -312,13 +459,20 @@ export const KIT_AUDIT_EVENTS = [
 		category: "billing",
 		severity: "info",
 		scope: "auto",
-		metadata: ["planId", "interval", "kind"],
+		details: {
+			planId: "string",
+			interval: "string",
+			kind: "string",
+			seats: "number",
+			packageId: "string",
+		},
 	}),
 	defineAuditEvent({
 		id: "billing.portal.opened",
 		category: "billing",
 		severity: "info",
 		scope: "auto",
+		details: {},
 	}),
 	defineAuditEvent({
 		id: "billing.subscription.created",
@@ -326,7 +480,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "auto",
 		target: "subscription",
-		metadata: ["planId", "status", "provider"],
+		details: BILLING_DETAILS,
 	}),
 	defineAuditEvent({
 		id: "billing.subscription.updated",
@@ -334,7 +488,8 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "auto",
 		target: "subscription",
-		metadata: ["planId", "status", "provider"],
+		details: BILLING_DETAILS,
+		changes: { planId: "string", status: "string" },
 	}),
 	defineAuditEvent({
 		id: "billing.subscription.canceled",
@@ -342,7 +497,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "warning",
 		scope: "auto",
 		target: "subscription",
-		metadata: ["planId", "provider", "atPeriodEnd"],
+		details: { planId: "string", provider: "string", atPeriodEnd: "boolean" },
 	}),
 	defineAuditEvent({
 		id: "billing.subscription.resumed",
@@ -350,7 +505,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "notice",
 		scope: "auto",
 		target: "subscription",
-		metadata: ["planId", "provider"],
+		details: { planId: "string", provider: "string" },
 	}),
 	defineAuditEvent({
 		id: "billing.invoice.paid",
@@ -358,7 +513,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "info",
 		scope: "auto",
 		target: "purchase",
-		metadata: ["planId", "provider"],
+		details: { planId: "string", provider: "string" },
 	}),
 	// ── storage ────────────────────────────────────────────────────────
 	defineAuditEvent({
@@ -367,6 +522,7 @@ export const KIT_AUDIT_EVENTS = [
 		severity: "info",
 		scope: "auto",
 		target: "file",
+		details: {},
 	}),
 	// ── audit log itself ───────────────────────────────────────────────
 	defineAuditEvent({
@@ -374,7 +530,7 @@ export const KIT_AUDIT_EVENTS = [
 		category: "audit",
 		severity: "notice",
 		scope: "auto",
-		metadata: ["format", "rows"],
+		details: { format: "string", rows: "number" },
 	}),
 	// ── MCP ────────────────────────────────────────────────────────────
 	defineAuditEvent({
@@ -382,7 +538,7 @@ export const KIT_AUDIT_EVENTS = [
 		category: "mcp",
 		severity: "info",
 		scope: "auto",
-		metadata: ["tool"],
+		details: { tool: "string" },
 	}),
 	// ── support (system admins) ────────────────────────────────────────
 	defineAuditEvent({
@@ -390,7 +546,7 @@ export const KIT_AUDIT_EVENTS = [
 		category: "impersonation",
 		severity: "critical",
 		scope: "system",
-		metadata: ADMIN_METADATA,
+		details: ADMIN_DETAILS,
 		required: true,
 	}),
 	defineAuditEvent({
@@ -398,7 +554,8 @@ export const KIT_AUDIT_EVENTS = [
 		category: "admin",
 		severity: "warning",
 		scope: "system",
-		metadata: ADMIN_METADATA,
+		details: ADMIN_DETAILS,
+		changes: ADMIN_CHANGES,
 		required: true,
 	}),
 	// ── automatic safety net: every API mutation without its own event ─
@@ -407,7 +564,7 @@ export const KIT_AUDIT_EVENTS = [
 		category: "api",
 		severity: "info",
 		scope: "auto",
-		metadata: ["inputKeys", "code"],
+		details: { inputKeys: "list", code: "string" },
 		retention: "short",
 	}),
 	// ── scheduled jobs and provider syncs ──────────────────────────────

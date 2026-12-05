@@ -10,6 +10,7 @@ import { log as evlogLog } from "evlog";
 import { getAuditSinks } from "./audit";
 import {
 	type AuditEventIdInput,
+	auditTargetOf,
 	canonicalAuditEventId,
 	resolveAuditEvent,
 } from "./audit-catalog";
@@ -18,7 +19,12 @@ import {
 	auditConfig,
 	isAuditEventEnabled,
 } from "./audit-config";
-import { applyIdentityMode, redactMetadata } from "./audit-redact";
+import {
+	type AuditChange,
+	applyIdentityMode,
+	personalFieldsOf,
+	redactMetadata,
+} from "./audit-redact";
 import type {
 	AuditActorType,
 	AuditEvent,
@@ -36,6 +42,17 @@ export type AuditRecordInput = {
 	organizationId?: string | null;
 	targetType?: string | null;
 	targetId?: string | null;
+	/**
+	 * What the log shows for the target: the API key's name, the invitee's
+	 * email, the webhook's host. Not stored for `user` targets — the log
+	 * reads the user's name at display time.
+	 */
+	targetLabel?: string | null;
+	/** What happened — only the fields the catalog event's `details` allows. */
+	details?: Record<string, unknown>;
+	/** Before/after of changed fields the catalog event's `changes` allows. */
+	changes?: Record<string, AuditChange>;
+	/** @deprecated Use `details` — merged into it (`details` wins). */
 	metadata?: Record<string, unknown>;
 	outcome?: AuditOutcome;
 	actorType?: AuditActorType;
@@ -193,15 +210,38 @@ async function prepare(
 				? "org"
 				: "user"
 			: definition.scope;
+	const target = auditTargetOf(definition);
+	const targetType =
+		merged.targetType ?? (merged.targetId ? (target?.type ?? null) : null);
 	const { metadata, dropped } = redactMetadata(
-		merged.metadata,
+		{
+			details:
+				merged.metadata || merged.details
+					? { ...merged.metadata, ...merged.details }
+					: undefined,
+			changes: merged.changes,
+			// User targets are labelled from the user table when read — no
+			// names or emails of accounts are copied into the log.
+			targetLabel: targetType === "user" ? null : merged.targetLabel,
+		},
 		definition,
 		cfg.limits,
 	);
 	for (const key of dropped) {
 		warnOnce(
 			`${eventId}:${key}`,
-			`[audit] "${eventId}" dropped metadata key "${key}" — add it to the event's \`metadata\` list to keep it.`,
+			`[audit] "${eventId}" dropped detail "${key}" — declare it in the event's \`details\` (or \`changes\`) with its type to keep it.`,
+		);
+	}
+	if (
+		merged.targetId &&
+		targetType &&
+		targetType !== "user" &&
+		!merged.targetLabel
+	) {
+		warnOnce(
+			`${eventId}:targetLabel`,
+			`[audit] "${eventId}" has a ${targetType} target without \`targetLabel\` — the log can only show its id.`,
 		);
 	}
 	const max = cfg.limits.maxStringLength;
@@ -224,10 +264,7 @@ async function prepare(
 		userId,
 		impersonatorId: merged.impersonatorId ?? null,
 		organizationId,
-		targetType: cap(
-			merged.targetType ??
-				(merged.targetId ? (definition.target ?? null) : null),
-		),
+		targetType: cap(targetType),
 		targetId: cap(merged.targetId),
 		ip: cap(merged.ip),
 		userAgent: cap(merged.userAgent),
@@ -238,7 +275,7 @@ async function prepare(
 	};
 	const mode =
 		scope === "org" ? cfg.privacy.identity.org : cfg.privacy.identity.system;
-	return applyIdentityMode(event, mode);
+	return applyIdentityMode(event, mode, personalFieldsOf(definition));
 }
 
 /** Events that must never be dropped: `critical` severity or `required`. */
@@ -428,7 +465,16 @@ async function recordEventStrict(
  * Typed audit API.
  *
  * ```ts
- * audit.record("org.member.removed", { userId, organizationId, targetId: memberUserId, metadata: { role } });
+ * audit.record("org.member.role_changed", {
+ *   organizationId,
+ *   targetId: memberUserId,
+ *   changes: { role: { from: "member", to: "admin" } },
+ * });
+ * audit.record("api_key.created", {
+ *   targetId: key.id,
+ *   targetLabel: key.name,
+ *   details: { name: key.name, prefix: key.prefix },
+ * });
  * ```
  */
 export const audit = {

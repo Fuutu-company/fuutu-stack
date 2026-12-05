@@ -485,9 +485,11 @@ test.describe("organization audit log", () => {
 		await page.getByRole("option", { name: "Invitations" }).click();
 		// Seeded invitations, written before the catalog (legacy ids) included.
 		await expect(
-			table.getByRole("cell", { name: /Invitation (sent|accepted)/ }).first(),
+			table
+				.getByRole("cell", { name: /invited|accepted the invitation/ })
+				.first(),
 		).toBeVisible({ timeout: 10_000 });
-		await expect(table.getByRole("cell", { name: /Signed in/ })).toHaveCount(0);
+		await expect(table.getByRole("cell", { name: /signed in/ })).toHaveCount(0);
 
 		const [download] = await Promise.all([
 			page.waitForEvent("download"),
@@ -499,6 +501,75 @@ test.describe("organization audit log", () => {
 		expect(text).toMatch(/org\.invit/);
 		expect(text).not.toMatch(/auth\.session/);
 		await expect(page.getByText(/entr(y|ies) exported/)).toBeVisible();
+	});
+
+	test("says whom an invitation went to, with which role", async ({ page }) => {
+		const email = `audit-invitee-${Date.now()}@example.com`;
+		await page.goto("/organizations/acme/settings/members");
+		await page.getByPlaceholder("teammate@company.com").fill(email);
+		await page.getByRole("combobox", { name: "Role", exact: true }).click();
+		await page.getByRole("option", { name: "Admin" }).click();
+		await page.getByRole("button", { name: "Invite", exact: true }).click();
+		const pending = page.getByRole("listitem").filter({ hasText: email });
+		await expect(pending).toBeVisible({ timeout: 10_000 });
+		try {
+			const row = page
+				.getByTestId("audit-log-table")
+				.getByRole("row")
+				.filter({ hasText: email });
+			// Audit rows are written in batches — reload until it is there.
+			await expect(async () => {
+				await page.goto("/organizations/acme/settings/audit-log");
+				await expect(row.getByTestId("audit-entry-summary")).toHaveText(
+					`Admin User invited ${email} as Admin`,
+					{ timeout: 2_000 },
+				);
+			}).toPass({ timeout: 20_000 });
+			await row.getByTestId("audit-entry-toggle").click();
+			await expect(row.getByTestId("audit-entry-details")).toContainText(
+				"Invitation",
+			);
+		} finally {
+			await page.goto("/organizations/acme/settings/members");
+			await page
+				.getByRole("listitem")
+				.filter({ hasText: email })
+				.getByRole("button", { name: "Cancel invite" })
+				.click();
+		}
+	});
+
+	test("says whose role changed, from what to what", async ({ page }) => {
+		const roleOf = page.getByRole("combobox", {
+			name: "Change role for Member User",
+		});
+		await page.goto("/organizations/acme/settings/members");
+		await roleOf.click();
+		await page.getByRole("option", { name: "Admin" }).click();
+		await expect(roleOf).toContainText("Admin", { timeout: 10_000 });
+		try {
+			const row = page
+				.getByTestId("audit-log-table")
+				.getByRole("row")
+				.filter({
+					hasText:
+						"Admin User changed the role of Member User from Member to Admin",
+				})
+				.first();
+			await expect(async () => {
+				await page.goto("/organizations/acme/settings/audit-log");
+				await expect(row).toBeVisible({ timeout: 2_000 });
+			}).toPass({ timeout: 20_000 });
+			await row.getByTestId("audit-entry-toggle").click();
+			await expect(row.getByTestId("audit-entry-details")).toContainText(
+				"member → admin",
+			);
+		} finally {
+			await page.goto("/organizations/acme/settings/members");
+			await roleOf.click();
+			await page.getByRole("option", { name: "Member", exact: true }).click();
+			await expect(roleOf).toContainText("Member");
+		}
 	});
 
 	test("a free org gets the upgrade notice instead of the log", async ({

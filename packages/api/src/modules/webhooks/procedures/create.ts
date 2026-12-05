@@ -9,6 +9,7 @@ import { audited } from "../../../orpc/middleware/audit";
 import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
+import { webhookHost } from "../audit-fields";
 
 const createWebhookSchema = z.object({
 	organizationId: z.string().min(1),
@@ -40,8 +41,14 @@ export const createWebhookProcedure = authProcedure({
 		audited<z.infer<typeof createWebhookSchema>, { id: string }>(
 			"webhook.endpoint.created",
 			{
-				target: (_, output) => output.id,
-				metadata: (input) => ({ events: input.events }),
+				target: ({ input, result }) => ({
+					id: result.id,
+					label: webhookHost(input.url),
+				}),
+				details: ({ input }) => ({
+					host: webhookHost(input.url),
+					events: input.events,
+				}),
 			},
 		),
 	)

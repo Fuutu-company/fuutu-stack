@@ -568,10 +568,10 @@ function expectAudit(
 		action,
 		userId: actor,
 		organizationId: null,
-		metadata,
+		details: metadata,
 	});
 	// Ids only — the audit log outlives the user row.
-	expect(JSON.stringify(event?.metadata)).not.toContain("@");
+	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
 
 // ─── update ─────────────────────────────────────────────────────────────────
@@ -915,6 +915,9 @@ describe("admin.users.setRole", () => {
 			targetUserId: "user-2",
 			reason: REASON,
 			changedFields: ["role"],
+		});
+		expect(lastAudit()?.changes).toEqual({
+			role: { from: "user", to: "admin" },
 		});
 	});
 

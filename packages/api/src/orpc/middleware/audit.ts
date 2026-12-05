@@ -18,6 +18,7 @@
  * the database.
  */
 import {
+	type AuditChange,
 	type AuditEventIdInput,
 	type AuditRecordInput,
 	audit,
@@ -136,7 +137,7 @@ export const auditCapture = markPolicy(
 						await audit.record(eventId, {
 							...caller,
 							organizationId: organizationIdOf(input),
-							metadata: { inputKeys: inputKeysOf(input) },
+							details: { inputKeys: inputKeysOf(input) },
 						});
 					}
 					return result;
@@ -155,7 +156,7 @@ export const auditCapture = markPolicy(
 							...caller,
 							organizationId: null,
 							outcome: "denied",
-							metadata: { code: error.code, inputKeys: inputKeysOf(input) },
+							details: { code: error.code, inputKeys: inputKeysOf(input) },
 						});
 					}
 					throw error;
@@ -165,47 +166,92 @@ export const auditCapture = markPolicy(
 	{ auditCapture: true },
 );
 
-type Target = { type?: string; id: string } | string | null | undefined;
+/** What an audited procedure's event acts on: an id, or `{ type?, id, label? }`. */
+export type AuditTarget =
+	| { type?: string; id: string; label?: string | null }
+	| string
+	| null
+	| undefined;
 
-export type AuditedOptions<TInput, TOutput> = {
-	/** What the event is about — an id (type from the catalog) or `{ type, id }`. */
-	target?: (input: TInput, output: TOutput) => Target;
-	/** Event metadata — keys outside the event's `metadata` list are dropped. */
-	metadata?: (
-		input: TInput,
-		output: TOutput,
-	) => Record<string, unknown> | undefined;
-	/** Defaults to `input.organizationId`. */
-	organizationId?: (input: TInput, output: TOutput) => string | null;
+/** What every mapper gets: the validated input, the handler's result, the context. */
+export type AuditMapperArgs<TInput, TOutput, TContext = unknown> = {
+	input: TInput;
+	result: TOutput;
+	context: TContext;
 };
+
+export type AuditedOptions<TInput, TOutput, TContext = unknown> = {
+	/**
+	 * What the event acts on — the type defaults to the catalog's; give a
+	 * `label` (a name, the key's prefix, a host) so the log can say which.
+	 */
+	target?: (args: AuditMapperArgs<TInput, TOutput, TContext>) => AuditTarget;
+	/** What happened — fields outside the event's `details` schema are dropped. */
+	details?: (
+		args: AuditMapperArgs<TInput, TOutput, TContext>,
+	) => Record<string, unknown> | undefined;
+	/** `{ field: { from, to } }` for the event's `changes` fields. */
+	changes?: (
+		args: AuditMapperArgs<TInput, TOutput, TContext>,
+	) => Record<string, AuditChange> | undefined;
+	/** Defaults to `input.organizationId`. */
+	organizationId?: (
+		args: AuditMapperArgs<TInput, TOutput, TContext>,
+	) => string | null;
+};
+
+/** `AuditTarget` as record fields. */
+export function auditTargetFields(
+	target: AuditTarget,
+): Pick<AuditRecordInput, "targetType" | "targetId" | "targetLabel"> {
+	if (!target) return {};
+	if (typeof target === "string") return { targetId: target };
+	return {
+		...(target.type ? { targetType: target.type } : {}),
+		targetId: target.id,
+		targetLabel: target.label ?? null,
+	};
+}
 
 /**
  * Records the catalog event `id` after the handler succeeded, with the
- * caller as actor. Place it after `.input()` for a typed `input`.
+ * caller as actor and what the mappers derive from input and result —
+ * no extra database read. Place it after `.input()` for a typed `input`.
+ * Without mappers the event is still recorded (actor, organization).
  *
  * ```ts
  * .input(createWebhookInput)
- * .use(audited("webhook.endpoint.created", { target: (_, out) => out.id }))
+ * .use(audited("webhook.endpoint.created", {
+ *   target: ({ result }) => ({ id: result.id, label: new URL(result.url).host }),
+ *   details: ({ input }) => ({ events: input.events }),
+ * }))
  * ```
  */
-export function audited<TInput = unknown, TOutput = unknown>(
+export function audited<
+	TInput = unknown,
+	TOutput = unknown,
+	TContext = unknown,
+>(
 	id: AuditEventIdInput,
-	options: AuditedOptions<TInput, TOutput> = {},
+	options: AuditedOptions<TInput, TOutput, TContext> = {},
 ) {
 	return markPolicy(
 		os
 			.$context<CallerContext>()
 			.middleware(async ({ context, next }, input) => {
 				const result = await next();
-				const typedInput = input as TInput;
-				const output = result.output as TOutput;
-				// The mutation already succeeded: a failing callback costs a
+				const args: AuditMapperArgs<TInput, TOutput, TContext> = {
+					input: input as TInput,
+					result: result.output as TOutput,
+					context: context as TContext,
+				};
+				// The mutation already succeeded: a failing mapper costs a
 				// field of the audit row, never the response.
 				const safely = <T>(field: string, fn: () => T): T | undefined => {
 					try {
 						return fn();
 					} catch (error) {
-						log.error("audited() callback failed", {
+						log.error("audited() mapper failed", {
 							event: id,
 							field,
 							error: error instanceof Error ? error.message : String(error),
@@ -213,29 +259,20 @@ export function audited<TInput = unknown, TOutput = unknown>(
 						return undefined;
 					}
 				};
-				const target = safely("target", () =>
-					options.target?.(typedInput, output),
-				);
+				const target = safely("target", () => options.target?.(args));
 				const organizationId = options.organizationId
-					? safely("organizationId", () =>
-							options.organizationId?.(typedInput, output),
-						)
+					? safely("organizationId", () => options.organizationId?.(args))
 					: organizationIdOf(input);
 				await audit.record(id, {
 					...auditCaller(context),
 					organizationId: organizationId ?? null,
-					...(typeof target === "string"
-						? { targetId: target }
-						: target
-							? { targetType: target.type, targetId: target.id }
-							: {}),
-					metadata: safely("metadata", () =>
-						options.metadata?.(typedInput, output),
-					),
+					...auditTargetFields(target),
+					details: safely("details", () => options.details?.(args)),
+					changes: safely("changes", () => options.changes?.(args)),
 				});
 				return result;
 			}),
-		{ audit: id },
+		{ audit: id, ...(options.target ? { auditTarget: true as const } : {}) },
 	);
 }
 
@@ -248,7 +285,7 @@ export function audited<TInput = unknown, TOutput = unknown>(
 audited.delegated = (id: string, _where: string) =>
 	markPolicy(
 		os.middleware(({ next }) => next()),
-		{ audit: id },
+		{ audit: id, auditDelegated: true },
 	);
 
 /**

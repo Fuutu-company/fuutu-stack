@@ -62,13 +62,16 @@ export const createApiKeyProcedure = authProcedure({
 	})
 	.input(createApiKeySchema)
 	.use(
-		audited<z.infer<typeof createApiKeySchema>, { id: string }>(
+		audited<z.infer<typeof createApiKeySchema>, { id: string; prefix: string }>(
 			"api_key.created",
 			{
-				target: (_, output) => output.id,
-				metadata: (input) => ({
+				// Name and visible prefix — never the key itself.
+				target: ({ input, result }) => ({ id: result.id, label: input.name }),
+				details: ({ input, result }) => ({
+					name: input.name,
+					prefix: result.prefix,
 					scopes: input.scopes,
-					expiresAt: input.expiresAt?.toISOString(),
+					expiresAt: input.expiresAt,
 				}),
 			},
 		),

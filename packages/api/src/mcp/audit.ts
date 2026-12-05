@@ -41,7 +41,7 @@ async function recordToolCall(
 			actorId: user?.credentialId ?? null,
 			outcome,
 			source: "mcp",
-			metadata: { tool: tool.name },
+			details: { tool: tool.name },
 		})
 		.catch(() => {
 			// Audit must never break a tool call.

@@ -368,7 +368,7 @@ test.describe("security activity", () => {
 		await expect(
 			block.getByRole("heading", { name: "Security activity" }),
 		).toBeVisible({ timeout: 10_000 });
-		await expect(block.getByText("Signed in").first()).toBeVisible({
+		await expect(block.getByText(/signed in$/).first()).toBeVisible({
 			timeout: 10_000,
 		});
 		await expect(

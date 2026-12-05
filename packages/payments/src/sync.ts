@@ -719,6 +719,16 @@ async function updateExistingPurchase(
 			status: resolvedStatus,
 			provider: providerId,
 		},
+		{
+			planId: {
+				from: planIdOf(stored.productId),
+				to: planIdOf(event.productId ?? stored.productId),
+			},
+			status: {
+				from: stored.status ?? null,
+				to: resolvedStatus ?? stored.status ?? null,
+			},
+		},
 	);
 	return resolvedStatus;
 }
@@ -940,6 +950,13 @@ async function handlePaymentReversed(
 					subscriptionId: event.subscriptionId,
 					status: "CANCELED",
 					provider: providerId,
+				},
+				{
+					planId: {
+						from: planIdOf(row.productId ?? row.priceId),
+						to: planIdOf(row.productId ?? row.priceId),
+					},
+					status: { from: row.status, to: "CANCELED" },
 				},
 			);
 		}
@@ -1279,8 +1296,15 @@ async function emitWebhookEvent(
 	userId: string | null,
 	organizationId: string | null,
 	payload: Record<string, unknown>,
+	auditChanges?: BillingAuditChanges,
 ): Promise<void> {
-	await recordBillingAudit(event, userId, organizationId, payload);
+	await recordBillingAudit(
+		event,
+		userId,
+		organizationId,
+		payload,
+		auditChanges,
+	);
 	try {
 		await dispatchEvent({
 			event,
@@ -1318,6 +1342,17 @@ const BILLING_AUDIT_EVENTS: Partial<
 	},
 };
 
+/** Plan and status before/after a provider-reported change. */
+type BillingAuditChanges = {
+	planId?: { from: string | null; to: string | null };
+	status?: { from: string | null; to: string | null };
+};
+
+const planIdOf = (productId: unknown): string | null =>
+	typeof productId === "string"
+		? (getPlanIdForProductId(productId) ?? null)
+		: null;
+
 /**
  * Audit row for a billing change the provider reported. The provider is
  * the actor; `userId` keeps the owner of a personal purchase so it shows
@@ -1328,6 +1363,7 @@ async function recordBillingAudit(
 	userId: string | null,
 	organizationId: string | null,
 	payload: Record<string, unknown>,
+	changes?: BillingAuditChanges,
 ): Promise<void> {
 	const mapped = BILLING_AUDIT_EVENTS[event];
 	if (!mapped) return;
@@ -1341,7 +1377,12 @@ async function recordBillingAudit(
 			actorId: typeof payload.provider === "string" ? payload.provider : null,
 			targetType: mapped.target,
 			targetId: typeof targetId === "string" ? targetId : null,
-			metadata: { status: payload.status, provider: payload.provider },
+			details: {
+				planId: changes?.planId?.to ?? planIdOf(payload.productId),
+				status: payload.status,
+				provider: payload.provider,
+			},
+			changes,
 		});
 	} catch {
 		// Audit must never fail a billing sync.

@@ -22,6 +22,10 @@ export type PolicyMarker = {
 	 * The generic `api.<procedure>` row is then skipped.
 	 */
 	audit?: string;
+	/** `audited(id, { target })` maps the event's target (id and label). */
+	auditTarget?: true;
+	/** The event is recorded elsewhere (`audited.delegated`), which fills its target and details. */
+	auditDelegated?: true;
 	/** The generic audit capture runs (`publicProcedure`). */
 	auditCapture?: true;
 };

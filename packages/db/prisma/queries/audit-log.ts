@@ -59,6 +59,39 @@ export const createAuditLogs = (inputs: readonly AuditLogInput[]) =>
 
 const userSelect = { select: { id: true, email: true, name: true } } as const;
 
+type AuditTargetUser = { id: string; email: string; name: string | null };
+
+/**
+ * Rows plus `targetUser` — the account a `user` target names, read in one
+ * query for the whole page. The log never copies names or emails of
+ * accounts; a deleted account (or a pseudonym) has none.
+ */
+async function withTargetUsers<
+	T extends { targetType: string | null; targetId: string | null },
+>(rows: T[]): Promise<(T & { targetUser: AuditTargetUser | null })[]> {
+	const ids = [
+		...new Set(
+			rows
+				.filter((row) => row.targetType === "user" && row.targetId)
+				.map((row) => row.targetId as string),
+		),
+	];
+	const users = ids.length
+		? await db.user.findMany({
+				where: { id: { in: ids } },
+				select: userSelect.select,
+			})
+		: [];
+	const byId = new Map(users.map((user) => [user.id, user]));
+	return rows.map((row) => ({
+		...row,
+		targetUser:
+			row.targetType === "user" && row.targetId
+				? (byId.get(row.targetId) ?? null)
+				: null,
+	}));
+}
+
 /**
  * Exact id (old rows with a legacy id included) or, for a bare domain
  * without a dot, every id under it (`"member"` → `member.*`).
@@ -93,7 +126,7 @@ export const listAuditLogs = async (opts: {
 		skip,
 		include: { user: userSelect },
 	});
-	return rows.map(withAction);
+	return withTargetUsers(rows.map(withAction));
 };
 
 export const countAuditLogs = (opts: { userId?: string; action?: string }) =>
@@ -131,7 +164,7 @@ export const findAuditLogsByOrg = async (
 		skip,
 		include: { user: userSelect },
 	});
-	return rows.map(withAction);
+	return withTargetUsers(rows.map(withAction));
 };
 
 /**
@@ -480,7 +513,7 @@ export const listFilteredAuditLogs = async (
 		skip,
 		include: { user: userSelect },
 	});
-	return rows.map(withAction);
+	return withTargetUsers(rows.map(withAction));
 };
 
 export const countFilteredAuditLogs = (opts: AuditLogFilters) =>
@@ -508,7 +541,8 @@ function decodeAuditCursor(
 /**
  * One page of audit rows, newest first, by keyset cursor — constant cost
  * on any page (no OFFSET, no COUNT). Pass the returned `nextCursor` for
- * the next page; `null` = last page. The actor is joined in the same query.
+ * the next page; `null` = last page. The actor is joined in the same
+ * query, user targets in one more (`withTargetUsers`).
  */
 export const listAuditLogsPage = async (
 	opts: AuditLogFilters & { cursor?: string | null; take?: number },
@@ -534,7 +568,7 @@ export const listAuditLogsPage = async (
 		take: take + 1,
 		include: { user: userSelect },
 	});
-	const items = rows.slice(0, take).map(withAction);
+	const items = await withTargetUsers(rows.slice(0, take).map(withAction));
 	const last = items.at(-1);
 	return {
 		items,

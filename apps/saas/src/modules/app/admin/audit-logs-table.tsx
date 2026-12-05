@@ -9,10 +9,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
-import {
-	AuditActor,
-	AuditEvent,
-} from "@/modules/app/audit-log/components/audit-event";
+import { AuditEntry } from "@/modules/app/audit-log/components/audit-entry";
+import { AuditActor } from "@/modules/app/audit-log/components/audit-event";
 import {
 	AuditSelectFilter,
 	parseDay,
@@ -296,7 +294,7 @@ export function AuditLogsTable() {
 								</thead>
 								<tbody className="divide-y">
 									{data.items.map((log) => {
-										const reason = auditReason(log.metadata);
+										const reason = auditReason(log.details);
 										const targetUserId = auditTargetUserId(log);
 										const targetOrgId =
 											auditTargetOrganizationId(log) ?? log.organizationId;
@@ -312,10 +310,7 @@ export function AuditLogsTable() {
 													})}
 												</td>
 												<td className="px-4 py-3">
-													<AuditEvent
-														eventId={log.eventId}
-														outcome={log.outcome}
-													/>
+													<AuditEntry row={log} />
 													{reason ? (
 														<span className="mt-1 block text-muted-foreground text-xs">
 															{t("reason", { reason })}

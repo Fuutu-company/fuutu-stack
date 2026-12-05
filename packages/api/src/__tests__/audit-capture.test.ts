@@ -219,8 +219,11 @@ describe("audited", () => {
 			audited<{ organizationId: string; events: string[] }, { id: string }>(
 				"webhook.endpoint.created",
 				{
-					target: (_, output) => output.id,
-					metadata: (input) => ({ events: input.events, url: "secret" }),
+					target: ({ result }) => ({
+						id: result.id,
+						label: "hooks.example.com",
+					}),
+					details: ({ input }) => ({ events: input.events, url: "secret" }),
 				},
 			),
 		)
@@ -240,10 +243,61 @@ describe("audited", () => {
 			targetType: "webhook",
 			targetId: "wh_1",
 			userId: "u1",
-			metadata: { events: ["member.added"] },
+			metadata: { events: ["member.added"], targetLabel: "hooks.example.com" },
 		});
-		// Keys outside the event's metadata list are dropped.
+		// Fields outside the event's details schema are dropped.
 		expect(written[0]?.metadata).not.toHaveProperty("url");
+	});
+
+	it("derives target, details and changes from input and result — no mapper, still a row", async () => {
+		const rename = base
+			.route({ method: "POST" })
+			.input(z.object({ organizationId: z.string(), name: z.string() }))
+			.use(
+				audited<{ organizationId: string; name: string }, { previous: string }>(
+					"org.updated",
+					{
+						target: ({ input }) => ({
+							id: input.organizationId,
+							label: input.name,
+						}),
+						changes: ({ input, result }) => ({
+							name: { from: result.previous, to: input.name },
+						}),
+					},
+				),
+			)
+			.handler(() => ({ previous: "Acme" }));
+		const bare = base
+			.route({ method: "POST" })
+			.input(z.object({ organizationId: z.string() }))
+			.use(audited("billing.portal.opened"))
+			.handler(() => ({ url: "https://pay.example.com" }));
+		await call(
+			rename,
+			{ organizationId: "o1", name: "Acme Inc" },
+			{ context: user, path: ["organizations", "update"] },
+		);
+		await call(
+			bare,
+			{ organizationId: "o1" },
+			{ context: user, path: ["payments", "portal"] },
+		);
+		await flushAuditLogs();
+		expect(written[0]).toMatchObject({
+			eventId: "org.updated",
+			targetType: "organization",
+			targetId: "o1",
+			metadata: {
+				targetLabel: "Acme Inc",
+				changes: { name: { from: "Acme", to: "Acme Inc" } },
+			},
+		});
+		expect(written[1]).toMatchObject({
+			eventId: "billing.portal.opened",
+			organizationId: "o1",
+			userId: "u1",
+		});
 	});
 
 	it("records nothing when the handler fails", async () => {
@@ -293,7 +347,7 @@ describe("audited", () => {
 					target: () => {
 						throw new Error("boom");
 					},
-					metadata: () => {
+					details: () => {
 						throw new Error("boom");
 					},
 				}),
