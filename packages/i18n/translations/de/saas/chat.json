@@ -28,7 +28,7 @@
 		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten.",
 		"emptyState": {
 			"title": "Wie kann ich helfen?",
-			"description": "Frag einfach – oder wähl einen Modus: Nachdenken, Websuche oder Bilder."
+			"description": "Frag einfach – oder schalte unten Nachdenken, Websuche oder Bilderzeugung ein."
 		},
 		"suggestions": {
 			"label": "Vorschläge",
@@ -54,32 +54,7 @@
 				"max_file_size": "Die Datei ist zu groß (max. {size}).",
 				"max_files": "Zu viele Dateien – einige wurden nicht hinzugefügt."
 			},
-			"mode": "Modus",
-			"clearMode": "{mode} ausschalten",
 			"demo": "Demo",
-			"surcharge": "+{credits, number} Credits pro Antwort (Anbietergebühr)",
-			"modes": {
-				"chat": {
-					"label": "Chat",
-					"description": "Schnelle Antworten für alltägliche Fragen",
-					"placeholder": "Nachricht an den Assistenten…"
-				},
-				"reasoning": {
-					"label": "Nachdenken",
-					"description": "Denkt Schritt für Schritt, bevor er antwortet",
-					"placeholder": "Frag etwas, das Nachdenken braucht…"
-				},
-				"search": {
-					"label": "Websuche",
-					"description": "Antwortet aus dem Web, mit Quellen",
-					"placeholder": "Im Web suchen…"
-				},
-				"image": {
-					"label": "Bild erstellen",
-					"description": "Macht aus einer Beschreibung ein Bild",
-					"placeholder": "Beschreib das Bild…"
-				}
-			},
 			"voice": {
 				"start": "Diktieren",
 				"stop": "Diktat beenden",
@@ -90,6 +65,40 @@
 				"title": "Kontextfenster",
 				"input": "Eingabe",
 				"output": "Ausgabe"
+			},
+			"capabilities": {
+				"trigger": "Werkzeuge",
+				"title": "Für diesen Chat verwenden",
+				"hint": "Beliebig kombinierbar. Sie bleiben für diesen Chat aktiv.",
+				"effort": "Denkaufwand",
+				"efforts": {
+					"low": "Niedrig",
+					"medium": "Mittel",
+					"high": "Hoch"
+				},
+				"unsupported": "Mit {model} nicht verfügbar",
+				"turnOff": "{capability} ausschalten",
+				"chip": {
+					"reasoning": "Nachdenken · {effort}"
+				},
+				"reasoning": {
+					"label": "Nachdenken",
+					"description": "Denkt Schritt für Schritt, bevor es antwortet"
+				},
+				"search": {
+					"label": "Websuche",
+					"description": "Antwortet aus dem Web mit Quellen",
+					"surcharge": "+{credits, number} Credits pro Suche (Anbietergebühr)"
+				},
+				"image": {
+					"label": "Bilderzeugung",
+					"description": "Lässt die KI Bilder erstellen",
+					"surcharge": "+{credits, number} Credits pro Bild"
+				}
+			},
+			"placeholders": {
+				"search": "Im Web suchen…",
+				"image": "Beschreibe das Bild…"
 			}
 		},
 		"message": {
@@ -110,7 +119,9 @@
 			"previousVersion": "Vorherige Version",
 			"nextVersion": "Nächste Version",
 			"versionPosition": "Version {index} von {total}",
-			"versionsDemo": "Demo: frühere Versionen bleiben bis zum Neuladen erhalten"
+			"versionsDemo": "Demo: frühere Versionen bleiben bis zum Neuladen erhalten",
+			"generatingImage": "Bild wird erstellt…",
+			"imageFailed": "Das Bild konnte nicht erstellt werden."
 		},
 		"reasoning": {
 			"thinking": "Denkt nach…",
@@ -174,7 +185,6 @@
 			"viewFullscreen": "Vollbild anzeigen"
 		},
 		"menu": {
-			"label": "Neuer Chat oder Chats durchsuchen",
 			"newChat": "Neuer Chat",
 			"newChatShortcut": "⇧⌘O",
 			"searchChats": "Chats durchsuchen",
@@ -262,6 +272,11 @@
 			"runScripts": "Skripte ausführen",
 			"scriptsRunning": "Skripte laufen – von der KI geschriebener Code; er kann Daten an andere Websites senden.",
 			"stopScripts": "Skripte stoppen"
+		},
+		"loadError": {
+			"title": "Dieser Chat konnte nicht geladen werden",
+			"description": "Prüfe die Verbindung und versuche es erneut.",
+			"retry": "Erneut versuchen"
 		}
 	}
 }

@@ -2,10 +2,12 @@
 
 import {
 	DropdownMenu,
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@fuutu/ui";
 import type { ChatStatus } from "ai";
@@ -16,7 +18,6 @@ import {
 	Globe,
 	ImageIcon,
 	type LucideIcon,
-	MessageSquare,
 	Paperclip,
 	SlidersHorizontal,
 	X,
@@ -48,16 +49,57 @@ import {
 	usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input";
 import { SpeechInput } from "@/components/ai-elements/speech-input";
-import type { ChatModelOption, ChatModeOption } from "./chat-types";
+import type {
+	ChatCapabilities,
+	ChatCapabilityId,
+	ChatCapabilityOption,
+	ChatModelOption,
+	ReasoningEffort,
+} from "./chat-types";
 
-export type ChatModeId = ChatModeOption["id"];
-
-export const MODE_ICONS: Record<ChatModeId, LucideIcon> = {
-	chat: MessageSquare,
+export const CAPABILITY_ICONS: Record<ChatCapabilityId, LucideIcon> = {
 	reasoning: Brain,
 	search: Globe,
 	image: ImageIcon,
 };
+
+const EFFORTS: ReasoningEffort[] = ["low", "medium", "high"];
+
+/** Whether `model` can do `capability` (toggles are gated on this). */
+export function modelSupports(
+	model: ChatModelOption | undefined,
+	capability: ChatCapabilityId,
+): boolean {
+	if (!model) return false;
+	if (capability === "reasoning") return model.reasoning === true;
+	if (capability === "search") return model.webSearch !== false;
+	return model.imageGeneration !== false;
+}
+
+/** Whether `capability` is switched on in `capabilities`. */
+export function isOn(
+	capabilities: ChatCapabilities,
+	capability: ChatCapabilityId,
+): boolean {
+	return capability === "reasoning"
+		? capabilities.reasoning !== undefined
+		: capabilities[capability] === true;
+}
+
+/** `capabilities` with `capability` switched on or off. */
+export function withCapability(
+	capabilities: ChatCapabilities,
+	capability: ChatCapabilityId,
+	on: boolean,
+): ChatCapabilities {
+	const next = { ...capabilities };
+	if (capability === "reasoning") {
+		if (on) next.reasoning = next.reasoning ?? "medium";
+		else delete next.reasoning;
+	} else if (on) next[capability] = true;
+	else delete next[capability];
+	return next;
+}
 
 /** Tokens of the conversation so far, for the context ring. */
 export type ChatUsage = {
@@ -84,9 +126,11 @@ export type ChatComposerProps = {
 	models: ChatModelOption[];
 	model: string;
 	onModelChange: (model: string) => void;
-	modes: ChatModeOption[];
-	mode: ChatModeId;
-	onModeChange: (mode: ChatModeId) => void;
+	/** Capabilities the server offers (toggles). */
+	capabilityOptions: ChatCapabilityOption[];
+	/** The capabilities switched on (already limited to what the model can). */
+	capabilities: ChatCapabilities;
+	onCapabilitiesChange: (capabilities: ChatCapabilities) => void;
 	usage: ChatUsage | null;
 	attachmentTypes: readonly string[];
 	maxAttachmentBytes: number;
@@ -157,85 +201,145 @@ function DemoBadge({ label }: { label: string }) {
 	);
 }
 
-/** Mode picker: chat, reasoning, web search, image — demo modes marked. */
-function ModeMenu({
-	modes,
-	mode,
-	onModeChange,
+/**
+ * The capability toggles (reasoning with its effort, web search, image
+ * generation) — combinable, gated on the model, demo ones marked — and a
+ * chip per active one.
+ */
+function CapabilityMenu({
+	options,
+	capabilities,
+	onChange,
+	model,
 	disabled,
 }: {
-	modes: ChatModeOption[];
-	mode: ChatModeId;
-	onModeChange: (mode: ChatModeId) => void;
+	options: ChatCapabilityOption[];
+	capabilities: ChatCapabilities;
+	onChange: (capabilities: ChatCapabilities) => void;
+	model: ChatModelOption | undefined;
 	disabled?: boolean;
 }) {
-	const t = useTranslations("chat.composer.modes");
+	const t = useTranslations("chat.composer.capabilities");
 	const tc = useTranslations("chat.composer");
-	if (modes.length < 2) return null;
-	const current = modes.find((m) => m.id === mode);
-	const Icon = MODE_ICONS[mode];
+	if (options.length === 0) return null;
+	const active = options.filter((option) => isOn(capabilities, option.id));
 	return (
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<PromptInputButton
-						aria-label={tc("mode")}
+						aria-label={t("trigger")}
 						disabled={disabled}
-						tooltip={tc("mode")}
+						tooltip={t("trigger")}
 					>
 						<SlidersHorizontal className="size-4" />
 					</PromptInputButton>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="w-72" side="top">
-					<DropdownMenuLabel>{tc("mode")}</DropdownMenuLabel>
-					<DropdownMenuRadioGroup
-						onValueChange={(value) => onModeChange(value as ChatModeId)}
-						value={mode}
-					>
-						{modes.map((option) => {
-							const ItemIcon = MODE_ICONS[option.id];
-							return (
-								<DropdownMenuRadioItem
+				<DropdownMenuContent align="start" className="w-80" side="top">
+					<DropdownMenuLabel>{t("title")}</DropdownMenuLabel>
+					{options.map((option) => {
+						const Icon = CAPABILITY_ICONS[option.id];
+						const supported = modelSupports(model, option.id);
+						const on = isOn(capabilities, option.id);
+						return (
+							<div key={option.id}>
+								<DropdownMenuCheckboxItem
+									checked={on}
 									className="items-start gap-2.5 rounded-xl py-2 pr-3 pl-8"
-									key={option.id}
-									value={option.id}
+									disabled={!supported}
+									onCheckedChange={(checked) =>
+										onChange(
+											withCapability(capabilities, option.id, checked === true),
+										)
+									}
+									onSelect={(e) => e.preventDefault()}
+									title={
+										supported
+											? undefined
+											: t("unsupported", { model: model?.label ?? "" })
+									}
 								>
-									<ItemIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+									<Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 									<span className="flex min-w-0 flex-col">
 										<span className="flex items-center gap-1.5 font-medium">
 											{t(`${option.id}.label`)}
 											{option.demo ? <DemoBadge label={tc("demo")} /> : null}
 										</span>
 										<span className="text-muted-foreground text-xs">
-											{t(`${option.id}.description`)}
+											{supported
+												? t(`${option.id}.description`)
+												: t("unsupported", { model: model?.label ?? "" })}
 										</span>
-										{option.creditSurcharge ? (
+										{supported && option.creditSurcharge ? (
 											<span className="text-muted-foreground text-xs">
-												{tc("surcharge", { credits: option.creditSurcharge })}
+												{t(`${option.id}.surcharge`, {
+													credits: option.creditSurcharge,
+												})}
 											</span>
 										) : null}
 									</span>
-								</DropdownMenuRadioItem>
-							);
-						})}
-					</DropdownMenuRadioGroup>
+								</DropdownMenuCheckboxItem>
+								{option.id === "reasoning" && capabilities.reasoning ? (
+									<DropdownMenuRadioGroup
+										aria-label={t("effort")}
+										className="flex gap-1 pb-1.5 pl-14"
+										onValueChange={(value) =>
+											onChange({
+												...capabilities,
+												reasoning: value as ReasoningEffort,
+											})
+										}
+										value={capabilities.reasoning}
+									>
+										{EFFORTS.map((effort) => (
+											<DropdownMenuRadioItem
+												className="rounded-full border py-0.5 pr-2.5 pl-6 text-xs data-[state=checked]:border-primary data-[state=checked]:text-primary"
+												key={effort}
+												onSelect={(e) => e.preventDefault()}
+												value={effort}
+											>
+												{t(`efforts.${effort}`)}
+											</DropdownMenuRadioItem>
+										))}
+									</DropdownMenuRadioGroup>
+								) : null}
+							</div>
+						);
+					})}
+					<DropdownMenuSeparator />
+					<p className="px-2 pb-1 text-muted-foreground text-xs">{t("hint")}</p>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{mode !== "chat" && current ? (
-				<span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/10 pr-1 pl-2.5 font-medium text-primary text-xs">
-					<Icon className="size-3.5" />
-					{t(`${mode}.label`)}
-					{current.demo ? <DemoBadge label={tc("demo")} /> : null}
-					<button
-						aria-label={tc("clearMode", { mode: t(`${mode}.label`) })}
-						className="rounded-full p-1 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-						onClick={() => onModeChange("chat")}
-						type="button"
+			{active.map((option) => {
+				const Icon = CAPABILITY_ICONS[option.id];
+				const label =
+					option.id === "reasoning" && capabilities.reasoning
+						? t("chip.reasoning", {
+								effort: t(`efforts.${capabilities.reasoning}`),
+							})
+						: t(`${option.id}.label`);
+				return (
+					<span
+						className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary/10 pr-1 pl-2.5 font-medium text-primary text-xs"
+						key={option.id}
 					>
-						<X className="size-3" />
-					</button>
-				</span>
-			) : null}
+						<Icon className="size-3.5" />
+						{label}
+						{option.demo ? <DemoBadge label={tc("demo")} /> : null}
+						<button
+							aria-label={t("turnOff", { capability: label })}
+							className="rounded-full p-1 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+							disabled={disabled}
+							onClick={() =>
+								onChange(withCapability(capabilities, option.id, false))
+							}
+							type="button"
+						>
+							<X className="size-3" />
+						</button>
+					</span>
+				);
+			})}
 		</>
 	);
 }
@@ -303,7 +407,7 @@ function ModelPicker({
 	);
 }
 
-/** The centred composer: text, attachments, mode, model, voice and send / stop. */
+/** The centred composer: text, attachments, capabilities, model, voice and send / stop. */
 export function ChatComposer({
 	value,
 	onValueChange,
@@ -314,9 +418,9 @@ export function ChatComposer({
 	models,
 	model,
 	onModelChange,
-	modes,
-	mode,
-	onModeChange,
+	capabilityOptions,
+	capabilities,
+	onCapabilitiesChange,
 	usage,
 	attachmentTypes,
 	maxAttachmentBytes,
@@ -383,7 +487,11 @@ export function ChatComposer({
 					onChange={(e) => onValueChange(e.currentTarget.value)}
 					onKeyDown={handleKeyDown}
 					placeholder={
-						mode === "chat" ? t("placeholder") : t(`modes.${mode}.placeholder`)
+						capabilities.image
+							? t("placeholders.image")
+							: capabilities.search
+								? t("placeholders.search")
+								: t("placeholder")
 					}
 					ref={textareaRef}
 					value={value}
@@ -391,11 +499,12 @@ export function ChatComposer({
 				<PromptInputFooter className="gap-1 px-2 pb-2">
 					<PromptInputTools className="min-w-0 flex-wrap">
 						{allowsAttachments ? <AttachButton /> : null}
-						<ModeMenu
+						<CapabilityMenu
+							capabilities={capabilities}
 							disabled={disabled}
-							mode={mode}
-							modes={modes}
-							onModeChange={onModeChange}
+							model={current}
+							onChange={onCapabilitiesChange}
+							options={capabilityOptions}
 						/>
 						<ModelPicker
 							disabled={disabled}

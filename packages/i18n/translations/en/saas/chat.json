@@ -28,7 +28,7 @@
 		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting.",
 		"emptyState": {
 			"title": "How can I help?",
-			"description": "Ask anything — or pick a mode: reasoning, web search or images."
+			"description": "Ask anything — switch on reasoning, web search or image generation below."
 		},
 		"suggestions": {
 			"label": "Suggestions",
@@ -54,32 +54,7 @@
 				"max_file_size": "The file is too large (max {size}).",
 				"max_files": "Too many files — some were not added."
 			},
-			"mode": "Mode",
-			"clearMode": "Turn off {mode}",
 			"demo": "Demo",
-			"surcharge": "+{credits, number} credits per reply (provider fee)",
-			"modes": {
-				"chat": {
-					"label": "Chat",
-					"description": "Fast answers for everyday questions",
-					"placeholder": "Message the assistant…"
-				},
-				"reasoning": {
-					"label": "Reasoning",
-					"description": "Thinks step by step before it answers",
-					"placeholder": "Ask something that needs thinking…"
-				},
-				"search": {
-					"label": "Web search",
-					"description": "Answers from the web with sources",
-					"placeholder": "Search the web…"
-				},
-				"image": {
-					"label": "Create image",
-					"description": "Turns a description into an image",
-					"placeholder": "Describe the image…"
-				}
-			},
 			"voice": {
 				"start": "Dictate",
 				"stop": "Stop dictation",
@@ -90,6 +65,40 @@
 				"title": "Context window",
 				"input": "Input",
 				"output": "Output"
+			},
+			"capabilities": {
+				"trigger": "Tools",
+				"title": "Use for this chat",
+				"hint": "Combine them as you like. They stay on for this chat.",
+				"effort": "Reasoning effort",
+				"efforts": {
+					"low": "Low",
+					"medium": "Medium",
+					"high": "High"
+				},
+				"unsupported": "Not available with {model}",
+				"turnOff": "Turn off {capability}",
+				"chip": {
+					"reasoning": "Reasoning · {effort}"
+				},
+				"reasoning": {
+					"label": "Reasoning",
+					"description": "Thinks step by step before it answers"
+				},
+				"search": {
+					"label": "Web search",
+					"description": "Answers from the web with sources",
+					"surcharge": "+{credits, number} credits per search (provider fee)"
+				},
+				"image": {
+					"label": "Image generation",
+					"description": "Lets the AI create images",
+					"surcharge": "+{credits, number} credits per image"
+				}
+			},
+			"placeholders": {
+				"search": "Search the web…",
+				"image": "Describe the image…"
 			}
 		},
 		"message": {
@@ -110,7 +119,9 @@
 			"previousVersion": "Previous version",
 			"nextVersion": "Next version",
 			"versionPosition": "Version {index} of {total}",
-			"versionsDemo": "Demo: earlier versions are kept until you reload"
+			"versionsDemo": "Demo: earlier versions are kept until you reload",
+			"generatingImage": "Creating the image…",
+			"imageFailed": "The image could not be created."
 		},
 		"reasoning": {
 			"thinking": "Thinking…",
@@ -174,7 +185,6 @@
 			"viewFullscreen": "View fullscreen"
 		},
 		"menu": {
-			"label": "New chat or search chats",
 			"newChat": "New chat",
 			"newChatShortcut": "⇧⌘O",
 			"searchChats": "Search chats",
@@ -262,6 +272,11 @@
 			"runScripts": "Run scripts",
 			"scriptsRunning": "Scripts are running — code written by the AI; it can send data to other websites.",
 			"stopScripts": "Stop scripts"
+		},
+		"loadError": {
+			"title": "This chat could not be loaded",
+			"description": "Check your connection and try again.",
+			"retry": "Try again"
 		}
 	}
 }

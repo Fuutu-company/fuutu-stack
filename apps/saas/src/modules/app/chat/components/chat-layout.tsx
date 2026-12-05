@@ -2,19 +2,28 @@
 
 import { createLogger } from "@fuutu/logs";
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Button,
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuShortcut,
-	DropdownMenuTrigger,
 	Skeleton,
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
 } from "@fuutu/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, SquarePen } from "lucide-react";
+import { RotateCw, Search, SquarePen } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
@@ -39,8 +48,8 @@ type ChatLayoutProps = {
 
 /**
  * The AI chat: full height inside the app shell, just the conversation —
- * a "+" menu starts a new chat or opens the chat search (a command
- * palette). The open conversation is in the URL (`?c=<id>`) so a reload
+ * two header buttons open the chat search (a command palette) or start a
+ * new chat. The open conversation is in the URL (`?c=<id>`) so a reload
  * keeps it.
  */
 export function ChatLayout({ slug, settings }: ChatLayoutProps) {
@@ -92,23 +101,20 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		[pathname, searchParams],
 	);
 
-	const listInput = useMemo(
-		() => (organizationId ? { organizationId } : {}),
-		[organizationId],
-	);
-	const listKey = orpc.chat.conversations.list.key({ input: listInput });
-
-	const conversationsQuery = useQuery({
-		...orpc.chat.conversations.list.queryOptions({ input: listInput }),
-		enabled: scopeReady,
-	});
-	const conversations = conversationsQuery.data?.items ?? [];
+	// Every cached conversation list (the search dialog's) — refreshed when
+	// a chat is created or a reply may have changed a title or the order.
+	const listKey = orpc.chat.conversations.list.key();
 
 	const messagesQuery = useQuery({
 		...orpc.chat.messages.list.queryOptions({
 			input: { conversationId: activeId ?? "", limit: MESSAGE_PAGE },
 		}),
-		enabled: Boolean(activeId) && pending?.id !== activeId,
+		// Org route: wait for the URL's org like every chat request.
+		enabled: scopeReady && Boolean(activeId) && pending?.id !== activeId,
+		// One retry, then the chat's own error state with "Try again" — no
+		// long spinner and no global error toast on top of it.
+		retry: 1,
+		meta: { silent: true },
 		staleTime: Number.POSITIVE_INFINITY,
 		refetchOnWindowFocus: false,
 	});
@@ -174,10 +180,13 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [newChat]);
 
-	const activeTitle = conversations.find((c) => c.id === activeId)?.title;
 	const isPendingThread = pending !== null && pending.id === activeId;
 	const loadingThread =
 		Boolean(activeId) && !isPendingThread && messagesQuery.isPending;
+	// Loading a stored conversation failed (network, server): a calm error
+	// with "Try again" — never an empty thread that would look like a new chat.
+	const threadFailed =
+		Boolean(activeId) && !isPendingThread && messagesQuery.isError;
 	const initialMessages = useMemo(
 		() =>
 			isPendingThread ? [] : toUIMessages(messagesQuery.data?.items ?? []),
@@ -186,34 +195,24 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 
 	return (
 		<div className="-mx-4 -mt-4 -mb-10 flex h-[calc(100dvh-3.5rem)] min-h-[24rem] flex-col overflow-hidden border-t md:-mx-8 md:mt-0">
-			<header className="flex h-12 shrink-0 items-center gap-1 px-2 md:px-3">
-				<DropdownMenu>
-					<DropdownMenuTrigger asChild>
-						<Button aria-label={t("menu.label")} size="icon-sm" variant="ghost">
-							<Plus className="size-4" />
-						</Button>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="start" className="w-56">
-						<DropdownMenuItem onSelect={newChat}>
-							<SquarePen className="size-4" />
-							{t("menu.newChat")}
-							<DropdownMenuShortcut>
-								{t("menu.newChatShortcut")}
-							</DropdownMenuShortcut>
-						</DropdownMenuItem>
-						<DropdownMenuItem onSelect={() => setSearchOpen(true)}>
-							<Search className="size-4" />
-							{t("menu.searchChats")}
-							<DropdownMenuShortcut>
-								{t("menu.searchShortcut")}
-							</DropdownMenuShortcut>
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-				<h2 className="min-w-0 truncate px-1 font-medium text-sm">
-					{activeTitle ?? (activeId ? "" : t("newConversation"))}
-				</h2>
-			</header>
+			<TooltipProvider>
+				<header className="flex h-12 shrink-0 items-center gap-1 px-2 md:px-3">
+					<HeaderButton
+						label={t("menu.searchChats")}
+						onClick={() => setSearchOpen(true)}
+						shortcut={t("menu.searchShortcut")}
+					>
+						<Search className="size-4" />
+					</HeaderButton>
+					<HeaderButton
+						label={t("menu.newChat")}
+						onClick={newChat}
+						shortcut={t("menu.newChatShortcut")}
+					>
+						<SquarePen className="size-4" />
+					</HeaderButton>
+				</header>
+			</TooltipProvider>
 			<ChatSearchDialog
 				activeId={activeId}
 				enabled={scopeReady}
@@ -224,7 +223,25 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 				open={searchOpen}
 				organizationId={organizationId}
 			/>
-			{loadingThread ? (
+			{threadFailed ? (
+				<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6">
+					<Alert role="alert">
+						<AlertTitle>{t("loadError.title")}</AlertTitle>
+						<AlertDescription className="flex flex-col items-start gap-3">
+							{t("loadError.description")}
+							<Button
+								disabled={messagesQuery.isFetching}
+								onClick={() => void messagesQuery.refetch()}
+								size="sm"
+								variant="outline"
+							>
+								<RotateCw className="size-3.5" />
+								{t("loadError.retry")}
+							</Button>
+						</AlertDescription>
+					</Alert>
+				</div>
+			) : loadingThread ? (
 				<div
 					aria-busy
 					className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6"
@@ -247,5 +264,37 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 				/>
 			)}
 		</div>
+	);
+}
+
+/** An icon button in the chat header, with its name and shortcut as tooltip. */
+function HeaderButton({
+	label,
+	shortcut,
+	onClick,
+	children,
+}: {
+	label: string;
+	shortcut: string;
+	onClick: () => void;
+	children: ReactNode;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<Button
+					aria-label={label}
+					onClick={onClick}
+					size="icon-sm"
+					variant="ghost"
+				>
+					{children}
+				</Button>
+			</TooltipTrigger>
+			<TooltipContent className="flex items-center gap-2" side="bottom">
+				{label}
+				<kbd className="font-sans opacity-70">{shortcut}</kbd>
+			</TooltipContent>
+		</Tooltip>
 	);
 }

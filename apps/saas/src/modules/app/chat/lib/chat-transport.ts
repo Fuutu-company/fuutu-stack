@@ -2,10 +2,26 @@ import { eventIteratorToUnproxiedDataStream } from "@orpc/client";
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { isToolUIPart } from "ai";
 
-/** A chat mode (`aiConfig.chatModes`). */
-export type SendMode = "chat" | "reasoning" | "search" | "image";
+/** The capabilities switched on for a message (`aiConfig.chatCapabilities`). */
+export type SendCapabilities = {
+	reasoning?: "low" | "medium" | "high";
+	search?: boolean;
+	image?: boolean;
+};
 
-const MODES: readonly SendMode[] = ["chat", "reasoning", "search", "image"];
+const EFFORTS = ["low", "medium", "high"] as const;
+
+/** Only the known capability fields, typed — anything else is dropped. */
+export function toSendCapabilities(value: unknown): SendCapabilities {
+	if (!value || typeof value !== "object") return {};
+	const raw = value as Record<string, unknown>;
+	const reasoning = EFFORTS.find((effort) => effort === raw.reasoning);
+	return {
+		...(reasoning ? { reasoning } : {}),
+		...(raw.search === true ? { search: true } : {}),
+		...(raw.image === true ? { image: true } : {}),
+	};
+}
 
 /** The `chat.messages.send` input (see packages/api …/procedures/send.ts). */
 export type SendMessageRequest =
@@ -13,7 +29,7 @@ export type SendMessageRequest =
 			trigger: "submit";
 			conversationId: string;
 			model?: string;
-			mode?: SendMode;
+			capabilities?: SendCapabilities;
 			message: {
 				id: string;
 				role: "user";
@@ -27,14 +43,14 @@ export type SendMessageRequest =
 			trigger: "regenerate";
 			conversationId: string;
 			model?: string;
-			mode?: SendMode;
+			capabilities?: SendCapabilities;
 			messageId?: string;
 	  }
 	| {
 			trigger: "approve";
 			conversationId: string;
 			model?: string;
-			mode?: SendMode;
+			capabilities?: SendCapabilities;
 			approvals: Array<{
 				approvalId: string;
 				approved: boolean;
@@ -53,15 +69,15 @@ export function toSendRequest(options: {
 	messageId?: string;
 	messages: UIMessage[];
 	model?: string;
-	mode?: SendMode;
+	capabilities?: SendCapabilities;
 }): SendMessageRequest | null {
-	const { conversationId, model, mode } = options;
+	const { conversationId, model, capabilities } = options;
 	if (options.trigger === "regenerate-message") {
 		return {
 			trigger: "regenerate",
 			conversationId,
 			model,
-			mode,
+			capabilities,
 			messageId: options.messageId,
 		};
 	}
@@ -88,7 +104,7 @@ export function toSendRequest(options: {
 			trigger: "submit",
 			conversationId,
 			model,
-			mode,
+			capabilities,
 			message: { id: last.id, role: "user", parts },
 		};
 	}
@@ -104,7 +120,7 @@ export function toSendRequest(options: {
 			: [],
 	);
 	return approvals.length > 0
-		? { trigger: "approve", conversationId, model, mode, approvals }
+		? { trigger: "approve", conversationId, model, capabilities, approvals }
 		: null;
 }
 
@@ -116,8 +132,8 @@ type SendFn = (
 /**
  * `useChat` transport over the oRPC `chat.messages.send` procedure — same
  * cookie auth, rate limits and error format as every other API call. The
- * conversation id is the chat id; `body.model` and `body.mode` pick the
- * model and the mode.
+ * conversation id is the chat id; `body.model` and `body.capabilities`
+ * pick the model and what it may use.
  */
 export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	constructor(private readonly send: SendFn) {}
@@ -125,14 +141,17 @@ export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	async sendMessages(
 		options: Parameters<ChatTransport<UIMessage>["sendMessages"]>[0],
 	): Promise<ReadableStream<UIMessageChunk>> {
-		const body = (options.body ?? {}) as { model?: unknown; mode?: unknown };
+		const body = (options.body ?? {}) as {
+			model?: unknown;
+			capabilities?: unknown;
+		};
 		const request = toSendRequest({
 			conversationId: options.chatId,
 			trigger: options.trigger,
 			messageId: options.messageId,
 			messages: options.messages,
 			model: typeof body.model === "string" ? body.model : undefined,
-			mode: MODES.find((m) => m === body.mode),
+			capabilities: toSendCapabilities(body.capabilities),
 		});
 		if (!request) {
 			return new ReadableStream({ start: (c) => c.close() });

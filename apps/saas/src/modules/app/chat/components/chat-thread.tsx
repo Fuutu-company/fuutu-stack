@@ -65,19 +65,29 @@ import { OrpcChatTransport } from "../lib/chat-transport";
 import type { HtmlArtifact } from "../lib/html-artifact";
 import { textOf } from "../lib/to-ui-messages";
 import { useReadAloud } from "../lib/use-read-aloud";
-import { ChatComposer, type ChatModeId, type ChatUsage } from "./chat-composer";
+import {
+	ChatComposer,
+	type ChatUsage,
+	isOn,
+	modelSupports,
+} from "./chat-composer";
 import { ChatMessageParts } from "./chat-message-parts";
-import type { ChatSettings } from "./chat-types";
+import type { ChatCapabilities, ChatSettings } from "./chat-types";
 
 const ChatArtifactPanel = lazy(() => import("./chat-artifact-panel"));
 
 const MODEL_STORAGE_KEY = "fuutu.chat.model";
+/** The capabilities of the last message sent — a new chat starts with them. */
+const CAPABILITIES_STORAGE_KEY = "fuutu.chat.capabilities";
 
-/** Empty-state suggestions; a mode switches the composer for that message. */
-const SUGGESTIONS: ReadonlyArray<{ key: string; mode?: ChatModeId }> = [
+/** Empty-state suggestions; some switch a capability on for the message. */
+const SUGGESTIONS: ReadonlyArray<{
+	key: string;
+	capabilities?: ChatCapabilities;
+}> = [
 	{ key: "plan" },
-	{ key: "search", mode: "search" },
-	{ key: "image", mode: "image" },
+	{ key: "search", capabilities: { search: true } },
+	{ key: "image", capabilities: { image: true } },
 	{ key: "html" },
 	{ key: "time" },
 	{ key: "rename" },
@@ -112,6 +122,36 @@ function readStoredModel(models: ChatSettings["models"]): string {
 	}
 }
 
+/** Known capability fields only (stored data and metadata are untrusted). */
+function parseCapabilities(value: unknown): ChatCapabilities {
+	if (!value || typeof value !== "object") return {};
+	const raw = value as Record<string, unknown>;
+	const reasoning = (["low", "medium", "high"] as const).find(
+		(effort) => effort === raw.reasoning,
+	);
+	return {
+		...(reasoning ? { reasoning } : {}),
+		...(raw.search === true ? { search: true } : {}),
+		...(raw.image === true ? { image: true } : {}),
+	};
+}
+
+/**
+ * The capabilities a conversation continues with: those of its last reply;
+ * a new chat starts with the last choice (this browser), else none.
+ */
+function initialCapabilities(messages: UIMessage[]): ChatCapabilities {
+	const last = messages.findLast((m) => m.role === "assistant");
+	if (last) return parseCapabilities(metadataOf(last).capabilities);
+	if (messages.length > 0) return {};
+	try {
+		const stored = window.localStorage.getItem(CAPABILITIES_STORAGE_KEY);
+		return stored ? parseCapabilities(JSON.parse(stored)) : {};
+	} catch {
+		return {};
+	}
+}
+
 function metadataOf(message: UIMessage): ChatMessageMetadata {
 	return (message.metadata ?? {}) as ChatMessageMetadata;
 }
@@ -129,9 +169,9 @@ type ChatThreadProps = {
 	conversationId: string | null;
 	initialMessages: UIMessage[];
 	/** A first message to send right away (a new chat was just created). */
-	pending?: (PromptInputMessage & { mode?: ChatModeId }) | null;
+	pending?: (PromptInputMessage & { capabilities?: ChatCapabilities }) | null;
 	onStartConversation: (
-		message: PromptInputMessage & { mode?: ChatModeId },
+		message: PromptInputMessage & { capabilities?: ChatCapabilities },
 	) => void;
 	/** A reply finished — the title or order of conversations may change. */
 	onReplyFinished: () => void;
@@ -156,7 +196,9 @@ export function ChatThread({
 	const readAloud = useReadAloud();
 	const [input, setInput] = useState("");
 	const [model, setModel] = useState(() => settings.models[0]?.id ?? "");
-	const [mode, setMode] = useState<ChatModeId>(pending?.mode ?? "chat");
+	const [capabilities, setCapabilities] = useState<ChatCapabilities>(
+		() => pending?.capabilities ?? {},
+	);
 	const [editing, setEditing] = useState<{ id: string; text: string } | null>(
 		null,
 	);
@@ -172,6 +214,14 @@ export function ChatThread({
 	useEffect(() => {
 		setModel(readStoredModel(settings.models));
 	}, [settings.models]);
+
+	// After mount (storage is browser-only): the conversation's capabilities.
+	const restored = useRef(false);
+	useEffect(() => {
+		if (restored.current || pending) return;
+		restored.current = true;
+		setCapabilities(initialCapabilities(initialMessages));
+	}, [initialMessages, pending]);
 
 	/**
 	 * The last edit until its reply has finished. The server keeps the old
@@ -204,12 +254,36 @@ export function ChatThread({
 		},
 	});
 
-	const offeredMode = settings.modes.some((m) => m.id === mode) ? mode : "chat";
+	const currentModel =
+		settings.models.find((m) => m.id === model) ?? settings.models[0];
+	/** What is switched on, limited to what is offered and the model can do. */
+	const effective = useMemo<ChatCapabilities>(() => {
+		const next: ChatCapabilities = {};
+		for (const option of settings.capabilities) {
+			if (!isOn(capabilities, option.id)) continue;
+			if (!modelSupports(currentModel, option.id)) continue;
+			if (option.id === "reasoning") next.reasoning = capabilities.reasoning;
+			else next[option.id] = true;
+		}
+		return next;
+	}, [capabilities, currentModel, settings.capabilities]);
 	const body = useMemo(
-		() => ({ model, mode: offeredMode }),
-		[model, offeredMode],
+		() => ({ model, capabilities: effective }),
+		[model, effective],
 	);
 	const busy = status === "submitted" || status === "streaming";
+
+	const changeCapabilities = useCallback((next: ChatCapabilities) => {
+		setCapabilities(next);
+		try {
+			window.localStorage.setItem(
+				CAPABILITIES_STORAGE_KEY,
+				JSON.stringify(next),
+			);
+		} catch {
+			// Storage unavailable (private mode) — the choice lasts this visit.
+		}
+	}, []);
 
 	// Send the first message of a chat that was created for it — once.
 	// Deferred a task: StrictMode's simulated unmount stops the chat, which
@@ -221,33 +295,35 @@ export function ChatThread({
 			pendingSent.current = true;
 			void sendMessage(
 				{ text: pending.text, files: pending.files },
-				{ body: { model, mode: pending.mode ?? offeredMode } },
+				{ body: { model, capabilities: pending.capabilities ?? effective } },
 			);
 		}, 0);
 		return () => window.clearTimeout(timer);
-	}, [pending, conversationId, sendMessage, model, offeredMode]);
+	}, [pending, conversationId, sendMessage, model, effective]);
 
 	const submit = useCallback(
-		(message: PromptInputMessage, modeOverride?: ChatModeId) => {
+		(message: PromptInputMessage, extra?: ChatCapabilities) => {
 			if (busy || starting) return;
-			const sendMode = modeOverride ?? offeredMode;
-			if (modeOverride) setMode(modeOverride);
+			const send = extra ? { ...effective, ...extra } : effective;
+			if (extra) changeCapabilities({ ...capabilities, ...extra });
 			setInput("");
 			if (!conversationId) {
-				onStartConversation({ ...message, mode: sendMode });
+				onStartConversation({ ...message, capabilities: send });
 				return;
 			}
 			clearError();
 			lastEdit.current = null;
 			void sendMessage(
 				{ text: message.text, files: message.files },
-				{ body: { model, mode: sendMode } },
+				{ body: { model, capabilities: send } },
 			);
 		},
 		[
 			busy,
 			starting,
-			offeredMode,
+			effective,
+			capabilities,
+			changeCapabilities,
 			conversationId,
 			onStartConversation,
 			clearError,
@@ -381,12 +457,12 @@ export function ChatThread({
 			attachmentTypes={settings.attachmentTypes}
 			disabled={starting || conflict}
 			maxAttachmentBytes={settings.maxAttachmentBytes}
-			mode={offeredMode}
+			capabilities={effective}
+			capabilityOptions={settings.capabilities}
 			model={model}
 			models={settings.models}
-			modes={settings.modes}
 			onEditLast={lastUser && !busy ? () => startEdit(lastUser) : undefined}
-			onModeChange={setMode}
+			onCapabilitiesChange={changeCapabilities}
 			onModelChange={changeModel}
 			onStop={() => void stop()}
 			onSubmit={(message) => submit(message)}
@@ -417,12 +493,18 @@ export function ChatThread({
 						className="max-w-3xl"
 					>
 						{SUGGESTIONS.filter(
-							(s) => !s.mode || settings.modes.some((m) => m.id === s.mode),
-						).map(({ key, mode: suggestionMode }) => (
+							(s) =>
+								!s.capabilities ||
+								Object.keys(s.capabilities).every(
+									(id) =>
+										settings.capabilities.some((c) => c.id === id) &&
+										modelSupports(currentModel, id as "search" | "image"),
+								),
+						).map(({ key, capabilities: extra }) => (
 							<Suggestion
 								disabled={starting}
 								key={key}
-								onClick={(text) => submit({ text, files: [] }, suggestionMode)}
+								onClick={(text) => submit({ text, files: [] }, extra)}
 								suggestion={t(`suggestions.${key}`)}
 							/>
 						))}

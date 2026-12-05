@@ -10,8 +10,8 @@ test.skip(...featureOff("aiChat"));
  * SDK UI message chunks, are saved with their parts and billed to the
  * seeded Acme organization. The mock answers by keyword — "time" calls a
  * tool, "rename" asks for approval, "slow" streams slowly, "error" fails,
- * "plan" shows plan steps, "html" an artifact — and by mode (web search →
- * sources, image → a generated image).
+ * "plan" shows plan steps, "html" an artifact — and by capability (web
+ * search → sources, image generation → the image tool, reasoning → steps).
  */
 
 const ORG_CHAT = "/organizations/acme/chat";
@@ -32,8 +32,29 @@ async function startChat(page: Page, text: string) {
 const log = (page: Page) => page.getByRole("log");
 
 /** The conversation's title in the chat header. */
-const chatTitle = (page: Page, title: string) =>
-	page.getByRole("heading", { level: 2, name: title, exact: true });
+/**
+ * The open conversation's stored title — the header shows none. Read
+ * through the API with the page's session.
+ */
+async function storedTitle(page: Page): Promise<string | undefined> {
+	const id = new URL(page.url()).searchParams.get("c");
+	if (!id) return undefined;
+	return page.evaluate(async (conversationId) => {
+		const org = await (
+			await fetch(
+				"/api/auth/organization/get-full-organization?organizationSlug=acme",
+			)
+		).json();
+		const response = await fetch("/api/rpc/chat/conversations/list", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ json: { organizationId: org.id, limit: 100 } }),
+		});
+		const items: Array<{ id: string; title: string }> = (await response.json())
+			.json.items;
+		return items.find((c) => c.id === conversationId)?.title;
+	}, id);
+}
 
 /** Unique per call, also across parallel workers (Date.now() can collide). */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -45,8 +66,18 @@ async function replyDone(page: Page) {
 	).toBeVisible({ timeout: 15_000 });
 }
 
-async function openChatMenu(page: Page) {
-	await page.getByRole("button", { name: /new chat or search chats/i }).click();
+const searchButton = (page: Page) =>
+	page.getByRole("button", { name: /^search chats$/i });
+const newChatButton = (page: Page) =>
+	page.getByRole("button", { name: /^new chat$/i });
+
+/** Switches capabilities on in the composer's Tools menu. */
+async function enableTools(page: Page, ...names: RegExp[]) {
+	await page.getByRole("button", { name: /^tools$/i }).click();
+	for (const name of names) {
+		await page.getByRole("menuitemcheckbox", { name }).click();
+	}
+	await page.keyboard.press("Escape");
 }
 
 test.describe("AI chat", () => {
@@ -86,7 +117,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/thought for/i)).toBeVisible();
 
 		// The first message titles the conversation.
-		await expect(chatTitle(page, text)).toBeVisible();
+		await expect.poll(() => storedTitle(page)).toBe(text);
 
 		await page.reload();
 		await expect(log(page).getByText(text).first()).toBeVisible({
@@ -119,7 +150,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/allow it\?/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(chatTitle(page, title)).toHaveCount(0);
+		expect(await storedTitle(page)).not.toBe(title);
 
 		await page.getByRole("button", { name: /^approve$/i }).click();
 		await expect(
@@ -128,7 +159,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/the tool returned/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(chatTitle(page, title)).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => storedTitle(page)).toBe(title);
 
 		// The decision and the result are stored.
 		await page.reload();
@@ -149,7 +180,7 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText(/did not run that action/i)).toBeVisible({
 			timeout: 15_000,
 		});
-		await expect(chatTitle(page, title)).toHaveCount(0);
+		expect(await storedTitle(page)).not.toBe(title);
 	});
 
 	test("stop ends a reply early and keeps the partial text", async ({
@@ -375,8 +406,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			"collapsed",
 		);
 
-		await openChatMenu(page);
-		await page.getByRole("menuitem", { name: /^new chat/i }).click();
+		await newChatButton(page).click();
 		await expect(page).not.toHaveURL(/[?&]c=/);
 		await expect(
 			page.getByRole("heading", { name: /how can i help/i }),
@@ -409,8 +439,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await startChat(page, unique);
 		await replyDone(page);
 		const url = page.url();
-		await openChatMenu(page);
-		await page.getByRole("menuitem", { name: /^new chat/i }).click();
+		await newChatButton(page).click();
 		await expect(page).not.toHaveURL(/[?&]c=/);
 
 		// Open with ⌘/Ctrl + K, filter by title, pick with Enter.
@@ -427,7 +456,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await search.press("Enter");
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(url);
-		await expect(chatTitle(page, unique)).toBeVisible();
+		await expect(log(page).getByText(unique).first()).toBeVisible();
 		// Regression: coming back to a new chat must not send its first
 		// message again — the stored conversation is shown as it is.
 		await replyDone(page);
@@ -437,8 +466,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 
 		// Rename inline with F2.
 		const renamed = `${unique} renamed`;
-		await openChatMenu(page);
-		await page.getByRole("menuitem", { name: /search chats/i }).click();
+		await searchButton(page).click();
 		await search.fill(unique);
 		await expect(dialog.getByRole("option", { name: unique })).toBeVisible({
 			timeout: 15_000,
@@ -454,7 +482,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			timeout: 15_000,
 		});
 		await page.keyboard.press("Escape");
-		await expect(chatTitle(page, renamed)).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => storedTitle(page)).toBe(renamed);
 
 		// Delete the open chat with its button: back to a new chat.
 		await page.keyboard.press("ControlOrMeta+k");
@@ -488,7 +516,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await composer(page).fill("Think about this");
 		await composer(page).press("Enter");
 		const body = JSON.parse((await sent).postData() ?? "{}").json;
-		expect(body).toMatchObject({ model: "mock-reasoning", mode: "chat" });
+		expect(body).toMatchObject({ model: "mock-reasoning", capabilities: {} });
 		// The reasoning model thinks in steps: a chain of thought.
 		await expect(
 			log(page).getByRole("button", { name: /reasoned in 5 steps/i }),
@@ -558,25 +586,20 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		);
 	});
 
-	test("web search mode answers with sources and inline citations", async ({
+	test("web search answers with sources and inline citations", async ({
 		page,
 	}) => {
 		await page.goto(ORG_CHAT);
 		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
-		await page.getByRole("button", { name: /^mode$/i }).click();
-		await page.getByRole("menuitemradio", { name: /web search/i }).click();
+		await enableTools(page, /web search/i);
 		await expect(
 			page.getByRole("button", { name: /turn off web search/i }),
 		).toBeVisible();
 		const sent = page.waitForRequest("**/api/rpc/chat/messages/send");
-		await page
-			.getByRole("textbox", { name: /message the assistant/i })
-			.fill("What is new in chat UIs?");
-		await page
-			.getByRole("textbox", { name: /message the assistant/i })
-			.press("Enter");
+		await composer(page).fill("What is new in chat UIs?");
+		await composer(page).press("Enter");
 		expect(JSON.parse((await sent).postData() ?? "{}").json).toMatchObject({
-			mode: "search",
+			capabilities: { search: true },
 		});
 		await expect(
 			log(page).getByRole("button", { name: /used 3 sources/i }),
@@ -592,15 +615,136 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		).toHaveAttribute("target", "_blank");
 	});
 
-	test("image mode shows a generated image (inline data, no network)", async ({
+	test("capabilities combine, stay with the conversation and are gated by the model", async ({
 		page,
 	}) => {
 		await page.goto(ORG_CHAT);
 		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
-		await page.getByRole("button", { name: /a calm lake at sunset/i }).click();
+		await enableTools(page, /reasoning/i, /image generation/i);
+		await expect(
+			page.getByRole("button", { name: /turn off reasoning · medium/i }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: /turn off image generation/i }),
+		).toBeVisible();
+
+		const sent = page.waitForRequest("**/api/rpc/chat/messages/send");
+		await composer(page).fill(`A lake at sunset ${uid()}`);
+		await composer(page).press("Enter");
+		expect(JSON.parse((await sent).postData() ?? "{}").json).toMatchObject({
+			capabilities: { reasoning: "medium", image: true },
+		});
+		// The image tool painted it (inline data, no network); reasoning ran.
 		const image = log(page).getByRole("img", { name: /generated image/i });
 		await expect(image).toBeVisible({ timeout: 15_000 });
 		await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+		await expect(
+			log(page).getByRole("button", { name: /reasoned in 5 steps/i }),
+		).toBeVisible();
+
+		// The conversation keeps its capabilities after a reload.
+		await page.reload();
+		await expect(
+			page.getByRole("button", { name: /turn off image generation/i }),
+		).toBeVisible({ timeout: 15_000 });
+
+		// A text-only model cannot use them: the toggles are disabled.
+		await page.getByRole("button", { name: /^model: mock fast/i }).click();
+		await page
+			.getByRole("dialog", { name: /choose a model/i })
+			.getByRole("option", { name: /mock mini/i })
+			.click();
+		await expect(
+			page.getByRole("button", { name: /turn off image generation/i }),
+		).toHaveCount(0);
+		await page.getByRole("button", { name: /^tools$/i }).click();
+		await expect(
+			page.getByRole("menuitemcheckbox", { name: /image generation/i }),
+		).toHaveAttribute("data-disabled", "");
+		await page.keyboard.press("Escape");
+
+		// A new chat starts with the last choice.
+		await newChatButton(page).click();
+		await page.getByRole("button", { name: /^model: mock mini/i }).click();
+		await page
+			.getByRole("dialog", { name: /choose a model/i })
+			.getByRole("option", { name: /mock fast/i })
+			.click();
+		await expect(
+			page.getByRole("button", { name: /turn off image generation/i }),
+		).toBeVisible();
+	});
+
+	test("a chat that cannot be loaded shows a calm error and loads on Try again", async ({
+		page,
+	}) => {
+		await startChat(page, `Load me ${uid()}`);
+		await replyDone(page);
+		const errors: string[] = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.route("**/api/rpc/chat/messages/list", (route) =>
+			route.fulfill({ status: 500, body: "{}" }),
+		);
+		await page.reload();
+		await expect(
+			page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
+		).toBeVisible({ timeout: 15_000 });
+		// No global error toast on top of it.
+		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+		await page.unroute("**/api/rpc/chat/messages/list");
+		await page.getByRole("button", { name: /try again/i }).click();
+		await expect(
+			log(page)
+				.getByText(/load me/i)
+				.first(),
+		).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(
+			page.getByRole("alert").filter({ hasText: /could not/i }),
+		).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("opening an existing chat from the search shows its messages without errors", async ({
+		page,
+	}) => {
+		const first = `Existing ${uid()}`;
+		await startChat(page, first);
+		await replyDone(page);
+		await newChatButton(page).click();
+		await expect(page).not.toHaveURL(/[?&]c=/);
+		await expect(
+			page.getByRole("heading", { name: /how can i help/i }),
+		).toBeVisible();
+		await composer(page).fill(`Other ${uid()}`);
+		await composer(page).press("Enter");
+		await replyDone(page);
+		await page.reload();
+		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
+
+		const consoleErrors: string[] = [];
+		page.on("console", (m) => {
+			if (m.type() === "error") consoleErrors.push(m.text());
+		});
+		await searchButton(page).click();
+		const dialog = page.getByRole("dialog", { name: /search chats/i });
+		await dialog.getByRole("combobox").fill(first);
+		await expect(dialog.getByRole("option")).toHaveCount(2, {
+			timeout: 15_000,
+		});
+		await dialog.getByRole("option", { name: first }).click();
+		await expect(log(page).getByText(first).first()).toBeVisible({
+			timeout: 15_000,
+		});
+		await replyDone(page);
+		// Wait past the moment an error used to appear.
+		await page.waitForTimeout(2_000);
+		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+		await expect(
+			page.getByRole("alert").filter({ hasText: /went wrong|could not/i }),
+		).toHaveCount(0);
+		expect(consoleErrors).toEqual([]);
 	});
 
 	test("plan steps and an HTML artifact: code first, static preview, scripts only on Run", async ({
@@ -674,7 +818,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 test.describe("AI chat on a phone-width viewport", () => {
 	test.use({ viewport: { width: 375, height: 800 } });
 
-	test("the + menu and the chat search work and the composer gets the full width", async ({
+	test("the header buttons and the chat search work and the composer gets the full width", async ({
 		page,
 	}) => {
 		await page.goto(ORG_CHAT);
@@ -682,8 +826,7 @@ test.describe("AI chat on a phone-width viewport", () => {
 		const box = await composer(page).boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(250);
 
-		await openChatMenu(page);
-		await page.getByRole("menuitem", { name: /search chats/i }).click();
+		await searchButton(page).click();
 		const dialog = page.getByRole("dialog", { name: /search chats/i });
 		await expect(dialog).toBeVisible();
 		await expect(

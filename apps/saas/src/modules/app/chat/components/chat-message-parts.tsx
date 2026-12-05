@@ -46,6 +46,7 @@ import {
 	ReasoningContent,
 	ReasoningTrigger,
 } from "@/components/ai-elements/reasoning";
+import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
 	hostOf,
 	Source,
@@ -292,6 +293,38 @@ export function ChatMessageParts({
 		}
 		if (isToolUIPart(part)) {
 			const name = getToolName(part);
+			if (name === "generateImage") {
+				const output = part.state === "output-available" ? part.output : null;
+				const url =
+					output && typeof output === "object" && "url" in output
+						? String(output.url)
+						: "";
+				return (
+					<figure className="flex flex-col gap-1.5" key={key}>
+						{url ? (
+							<Image
+								alt={t("message.generatedImage")}
+								className="h-auto w-full max-w-xl border"
+								url={url}
+							/>
+						) : part.state === "output-error" ||
+							part.state === "output-denied" ? (
+							<p className="text-muted-foreground text-sm">
+								{t("message.imageFailed")}
+							</p>
+						) : (
+							<div
+								aria-busy
+								className="flex aspect-[3/2] w-full max-w-xl items-center justify-center rounded-xl border bg-muted/40"
+							>
+								<Shimmer as="span" className="text-sm">
+									{t("message.generatingImage")}
+								</Shimmer>
+							</div>
+						)}
+					</figure>
+				);
+			}
 			if (name === "createPlan" && part.input) {
 				return (
 					<PlanView

@@ -3,7 +3,7 @@ import type { ChatSettings } from "../components/chat-types";
 
 /**
  * The chat settings the client needs, read on the server: the offered
- * models and modes, attachment rules and where to top up credits — the
+ * models and capabilities, attachment rules and where to top up credits — the
  * org's credits page for an org chat, the personal one otherwise.
  */
 export function chatSettings(slug?: string): ChatSettings {
@@ -14,14 +14,18 @@ export function chatSettings(slug?: string): ChatSettings {
 			attachments: model.attachments === true,
 			provider: model.provider ?? aiConfig.provider,
 			reasoning: model.reasoning === true,
+			webSearch: model.webSearch !== false,
+			imageGeneration: model.imageGeneration !== false,
 			contextWindow: model.contextWindow ?? aiConfig.defaultContextWindow,
 		})),
-		modes: aiConfig.chatModes.map(({ id, demo, creditSurcharge }) => ({
-			id,
-			demo: demo === true,
-			// Demo output is not charged.
-			creditSurcharge: demo ? 0 : (creditSurcharge ?? 0),
-		})),
+		capabilities: aiConfig.chatCapabilities.map(
+			({ id, demo, creditSurcharge }) => ({
+				id,
+				demo: demo === true,
+				// Demo output is not charged.
+				creditSurcharge: demo ? 0 : (creditSurcharge ?? 0),
+			}),
+		),
 		attachmentTypes: aiConfig.chatAttachmentTypes,
 		maxAttachmentBytes: aiConfig.chatMaxAttachmentBytes,
 		creditsHref: slug
