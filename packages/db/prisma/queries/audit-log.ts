@@ -111,20 +111,35 @@ function eventIdFilter(action: string): Prisma.AuditLogWhereInput {
 		: { eventId: { in: variants } };
 }
 
+/** Without the `api.<procedure>` safety-net rows (`api.*` in the catalog). */
+const WITHOUT_API_NET = {
+	NOT: { eventId: { startsWith: "api." } },
+} as const satisfies Prisma.AuditLogWhereInput;
+
 export const listAuditLogs = async (opts: {
 	userId?: string;
 	/** With `userId`: only that user's rows inside this organization. */
 	organizationId?: string;
 	action?: string;
+	/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+	withoutApiNet?: boolean;
 	take?: number;
 	skip?: number;
 }) => {
-	const { userId, organizationId, action, take = 50, skip = 0 } = opts;
+	const {
+		userId,
+		organizationId,
+		action,
+		withoutApiNet,
+		take = 50,
+		skip = 0,
+	} = opts;
 	const rows = await db.auditLog.findMany({
 		where: {
 			...(userId ? { userId } : {}),
 			...(organizationId ? { organizationId } : {}),
 			...(action ? eventIdFilter(action) : {}),
+			...(withoutApiNet ? WITHOUT_API_NET : {}),
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 		take,
@@ -153,16 +168,19 @@ export const findAuditLogsByOrg = async (
 		action?: string;
 		/** Only rows at or after this time (the plan's visible window). */
 		since?: Date;
+		/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+		withoutApiNet?: boolean;
 		take?: number;
 		skip?: number;
 	} = {},
 ) => {
-	const { action, since, take = 50, skip = 0 } = opts;
+	const { action, since, withoutApiNet, take = 50, skip = 0 } = opts;
 	const rows = await db.auditLog.findMany({
 		where: {
 			organizationId,
 			...(action ? eventIdFilter(action) : {}),
 			...(since ? { createdAt: { gte: since } } : {}),
+			...(withoutApiNet ? WITHOUT_API_NET : {}),
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 		take,

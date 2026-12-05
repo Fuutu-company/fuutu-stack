@@ -54,6 +54,17 @@ describe("listAuditLogs", () => {
 			expect.objectContaining({ where: { userId: "u1" } }),
 		);
 	});
+
+	// Regression (QA B11): the dashboard feed showed `api.<procedure>` rows.
+	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
+		await listAuditLogs({ userId: "u1", withoutApiNet: true });
+
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { userId: "u1", NOT: { eventId: { startsWith: "api." } } },
+			}),
+		);
+	});
 });
 
 describe("listAuditLogDates", () => {

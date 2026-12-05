@@ -1,14 +1,10 @@
 "use client";
 
-import {
-	auditSentenceValues,
-	canonicalAuditEventId,
-	missingSentenceParams,
-} from "@fuutu/logs";
 import { Button } from "@fuutu/ui";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { useAuditSentence } from "../use-audit-sentence";
 import { AuditOutcome } from "./audit-event";
 
 type Change = { from: unknown; to: unknown };
@@ -31,20 +27,6 @@ export type AuditEntryRow = {
 	changes: Record<string, Change> | null;
 };
 
-/** `audit.<group>.<event id, dots as underscores>` (legacy ids as their catalog id). */
-const eventKey = (eventId: string) =>
-	canonicalAuditEventId(eventId).replaceAll(".", "_");
-
-/** The actor as a sentence names it: the user, else the kind of actor. */
-function useActorName(row: AuditEntryRow): string {
-	const t = useTranslations("audit");
-	if (row.user) return row.user.name ?? row.user.email;
-	const type = row.actorType ?? "system";
-	return t.has(`actorTypes.${type}`)
-		? t(`actorTypes.${type}`)
-		: t("view.unknownActor");
-}
-
 /**
  * One audit event as people read it: a sentence ("Anna invited
  * bob@example.com as Member") from `audit.sentences.<id>`, else the
@@ -54,31 +36,22 @@ function useActorName(row: AuditEntryRow): string {
  */
 export function AuditEntry({ row }: { row: AuditEntryRow }) {
 	const t = useTranslations("audit");
-	const actor = useActorName(row);
+	const audit = useAuditSentence();
 	const [open, setOpen] = useState(false);
 	const panelId = useId();
-	const key = eventKey(row.eventId);
-	const values = auditSentenceValues({
-		details: row.details,
-		changes: row.changes,
-		actor,
-		target:
-			row.target?.label ?? (row.target?.former ? t("view.formerMember") : null),
-	});
-	// The full sentence when the row has everything it names; else the
-	// neutral short one ("Anna sent an invitation") — never "unknown".
-	const sentenceKey = [`sentences.${key}`, `sentencesShort.${key}`]
-		.filter((id) => t.has(id))
-		.find(
-			(id) => missingSentenceParams(String(t.raw(id)), values).length === 0,
-		);
-	const label = t.has(`events.${key}`) ? t(`events.${key}`) : null;
 	const hasDetails =
 		!!row.target ||
 		Object.keys(row.details).length > 0 ||
 		Object.keys(row.changes ?? {}).length > 0;
-	const sentence = sentenceKey ? t(sentenceKey, values) : null;
-	const title = sentence ?? label;
+	const title =
+		audit.sentence({
+			eventId: row.eventId,
+			actorName: row.user ? (row.user.name ?? row.user.email) : null,
+			actorType: row.actorType,
+			target: row.target,
+			details: row.details,
+			changes: row.changes,
+		}) ?? audit.label(row.eventId);
 
 	return (
 		<span className="grid gap-1" data-testid="audit-entry">

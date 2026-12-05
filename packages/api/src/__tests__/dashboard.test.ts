@@ -67,6 +67,7 @@ vi.mock("@fuutu/db", () => ({
 	countWebhooks: vi.fn(),
 	findAuditLogsByOrg: vi.fn(),
 	listAuditLogs: vi.fn(),
+	listOrganizationMemberUserIds: vi.fn(async () => new Set<string>()),
 	listAuditLogDates: vi.fn(),
 	listInvoicesByOrg: vi.fn(),
 	listInvoicesByUser: vi.fn(),
@@ -134,7 +135,12 @@ const orgAuditRows = [
 		id: "log-org-1",
 		userId: "user-2",
 		organizationId: "org-1",
+		eventId: "org.invite",
 		action: "org.invite",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "203.0.113.9",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: { email: "invitee@example.com" },
@@ -145,7 +151,12 @@ const orgAuditRows = [
 		id: "log-org-2",
 		userId: "user-3",
 		organizationId: "org-1",
+		eventId: "auth.session_created",
 		action: "auth.session_created",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "203.0.113.10",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: null,
@@ -159,7 +170,12 @@ const ownAuditRows = [
 		id: "log-own-1",
 		userId: "user-1",
 		organizationId: null,
+		eventId: "auth.sign_up",
 		action: "auth.sign_up",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "198.51.100.7",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: null,
@@ -362,6 +378,7 @@ describe("dashboard.overview — access", () => {
 			userId: "user-1",
 			organizationId: "org-1",
 			take: 8,
+			withoutApiNet: true,
 		});
 		expect(db.listAuditLogDates).toHaveBeenCalledWith({
 			organizationId: "org-1",
@@ -395,6 +412,7 @@ describe("dashboard.overview — access", () => {
 			userId: "user-1",
 			organizationId: "org-1",
 			take: 8,
+			withoutApiNet: true,
 		});
 		expect(db.listAuditLogDates).toHaveBeenCalledWith({
 			organizationId: "org-1",
@@ -414,13 +432,87 @@ describe("dashboard.overview — access", () => {
 		expect(db.listApiKeys).not.toHaveBeenCalled();
 	});
 
+	// Regression (QA B11): catalogued events read "… performed an action",
+	// and the generic `api.<procedure>` rows were listed at all.
+	it("the org feed carries each event's sentence data, named like the audit log", async () => {
+		useOrgRole("owner");
+		const row = {
+			userId: "user-2",
+			organizationId: "org-1",
+			actorType: "user",
+			targetType: "user",
+			ip: "203.0.113.9",
+			userAgent: "Mozilla/5.0 SecretAgent",
+			createdAt: new Date("2026-11-13T09:00:00Z"),
+			user: { id: "user-2", email: "member@fuutu.local", name: "Member User" },
+		};
+		vi.mocked(db.findAuditLogsByOrg).mockResolvedValue([
+			{
+				...row,
+				id: "log-added",
+				eventId: "org.member.added",
+				action: "org.member.added",
+				targetId: "user-2",
+				targetUser: row.user,
+				metadata: { role: "member" },
+			},
+			{
+				...row,
+				id: "log-removed",
+				eventId: "org.member.removed",
+				action: "org.member.removed",
+				targetId: "user-gone",
+				targetUser: {
+					id: "user-gone",
+					email: "gone@example.com",
+					name: "Gone",
+				},
+				metadata: { role: "admin" },
+			},
+		] as never);
+		vi.mocked(db.listOrganizationMemberUserIds).mockResolvedValue(
+			new Set(["user-2"]),
+		);
+
+		const result = await overview({ organizationId: "org-1" });
+
+		expect(db.findAuditLogsByOrg).toHaveBeenCalledWith("org-1", {
+			take: 8,
+			withoutApiNet: true,
+		});
+		const audit = (id: string) =>
+			result.feed.find((item) => item.id === `audit:${id}`)?.audit;
+		expect(audit("log-added")).toEqual({
+			eventId: "org.member.added",
+			actorType: "user",
+			target: { label: "Member User" },
+			details: { role: "member" },
+			changes: null,
+		});
+		// A removed member is a "former member" — never named, never by id.
+		expect(audit("log-removed")).toEqual({
+			eventId: "org.member.removed",
+			actorType: "user",
+			target: { label: null, former: true },
+			details: { role: "admin" },
+			changes: null,
+		});
+		const wire = JSON.stringify(result.feed);
+		for (const leak of ["Gone", "user-gone", "gone@example.com", "@fuutu"]) {
+			expect(wire).not.toContain(leak);
+		}
+	});
+
 	it("org admin with AUDIT_LOG.VIEW gets the org's audit rows", async () => {
 		useOrgRole("admin");
 
 		const result = await overview({ organizationId: "org-1" });
 
 		expect(db.listAuditLogs).not.toHaveBeenCalled();
-		expect(db.findAuditLogsByOrg).toHaveBeenCalledWith("org-1", { take: 8 });
+		expect(db.findAuditLogsByOrg).toHaveBeenCalledWith("org-1", {
+			take: 8,
+			withoutApiNet: true,
+		});
 		expect(db.listAuditLogDates).toHaveBeenCalledWith({
 			organizationId: "org-1",
 			since: WINDOW_START,
@@ -491,6 +583,8 @@ describe("dashboard.overview — access", () => {
 			"amount",
 			"currency",
 			"label",
+			// Audit rows: the sentence data, filtered by the catalog (QA B11).
+			"audit",
 		];
 		expect(result.feed.length).toBeGreaterThan(0);
 		for (const item of result.feed) {
@@ -551,6 +645,14 @@ describe("dashboard.overview — shape", () => {
 				kind: "org.invite",
 				actor: "Member User",
 				at: "2026-11-13T09:00:00.000Z",
+				// The invitee's email is personal: not in the feed.
+				audit: {
+					eventId: "org.invite",
+					actorType: "user",
+					target: null,
+					details: {},
+					changes: null,
+				},
 			},
 			{
 				id: "credit:ce-1",
@@ -584,6 +686,13 @@ describe("dashboard.overview — shape", () => {
 				kind: "auth.session_created",
 				actor: "Admin User",
 				at: "2026-11-12T09:00:00.000Z",
+				audit: {
+					eventId: "auth.session_created",
+					actorType: "user",
+					target: null,
+					details: {},
+					changes: null,
+				},
 			},
 			{
 				id: "api_key:key-1",
@@ -648,6 +757,7 @@ describe("dashboard.overview — shape", () => {
 		expect(db.listAuditLogs).toHaveBeenCalledWith({
 			userId: "user-1",
 			take: 8,
+			withoutApiNet: true,
 		});
 		expect(db.findAuditLogsByOrg).not.toHaveBeenCalled();
 		expect(db.countWebhooks).not.toHaveBeenCalled();
@@ -739,6 +849,22 @@ describe("activity-series", () => {
 	});
 });
 
+/** An audit row as the log views map it (`toAuditLogView`). */
+const auditView = (
+	over: Partial<Parameters<typeof auditFeedItem>[0]>,
+): Parameters<typeof auditFeedItem>[0] => ({
+	id: "r",
+	eventId: "org.created",
+	createdAt: new Date("2026-11-13T09:00:00Z"),
+	actorType: "user",
+	user: { id: "user-1", email: "qa@example.com", name: "Qa Tester" },
+	target: null,
+	targetEmail: null,
+	details: {},
+	changes: null,
+	...over,
+});
+
 describe("feed", () => {
 	const item = (id: string, at: string): FeedItem => ({
 		id,
@@ -780,15 +906,93 @@ describe("feed", () => {
 	});
 
 	it("maps catalog ids and legacy ids to the same feed kind", () => {
-		const row = (action: string) =>
-			auditFeedItem({ id: "r", action, createdAt: new Date(), user: null })
-				.kind;
+		const row = (eventId: string) => auditFeedItem(auditView({ eventId })).kind;
 		expect(row("auth.session.created")).toBe("auth.session_created");
 		expect(row("auth.session_created")).toBe("auth.session_created");
 		expect(row("org.created")).toBe("org.create");
 		expect(row("org.invitation.created")).toBe("org.invite");
 		expect(row("org.invitation.accepted")).toBe("org.invite.accept");
 		expect(row("org.member.removed")).toBe("audit.other");
+	});
+
+	// Regression (QA B11): the feed knew five kinds and called every other
+	// event "performed an action" — it now carries what the audit log's
+	// sentence needs, as far as the catalog calls it non-personal.
+	describe("audit items carry the sentence data", () => {
+		it("the event, its declared details and a member target's name", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.member.added",
+					target: { type: "user", id: "user-9", label: "Bob Member" },
+					targetEmail: "bob@example.com",
+					details: { role: "member", undeclared: "dropped" },
+				}),
+			);
+			expect(item.audit).toEqual({
+				eventId: "org.member.added",
+				actorType: "user",
+				target: { label: "Bob Member" },
+				details: { role: "member" },
+				changes: null,
+			});
+		});
+
+		it("a former member as such, never by name or id", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.member.removed",
+					target: { type: "user", id: "user-9", label: null, former: true },
+					details: { role: "admin" },
+				}),
+			);
+			expect(item.audit?.target).toEqual({ label: null, former: true });
+			expect(JSON.stringify(item)).not.toContain("user-9");
+		});
+
+		it("never an email: no personal label or detail, no nameless account's email", () => {
+			const invitation = auditFeedItem(
+				auditView({
+					eventId: "org.invitation.created",
+					target: {
+						type: "invitation",
+						id: "inv-1",
+						label: "invitee@example.com",
+					},
+					details: { role: "admin", email: "invitee@example.com" },
+				}),
+			);
+			expect(invitation.audit).toMatchObject({
+				target: { label: null },
+				details: { role: "admin" },
+			});
+			const nameless = auditFeedItem(
+				auditView({
+					eventId: "org.member.added",
+					target: { type: "user", id: "user-9", label: "bob@example.com" },
+					targetEmail: "bob@example.com",
+				}),
+			);
+			expect(nameless.audit?.target).toEqual({ label: null });
+			expect(JSON.stringify([invitation, nameless])).not.toContain("@");
+		});
+
+		it("the before/after values and a non-personal target's label", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.updated",
+					target: { type: "organization", id: "org-1", label: "Acme" },
+					details: { changedFields: ["name"] },
+					changes: { name: { from: "Old", to: "Acme" } },
+				}),
+			);
+			expect(item.audit).toEqual({
+				eventId: "org.updated",
+				actorType: "user",
+				target: { label: "Acme" },
+				details: { changedFields: ["name"] },
+				changes: { name: { from: "Old", to: "Acme" } },
+			});
+		});
 	});
 
 	it("maps audit actions to areas", () => {

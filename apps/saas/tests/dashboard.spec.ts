@@ -1,6 +1,7 @@
 import { config } from "@fuutu/config";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { messagePattern } from "./kit-catalog";
 
 /**
  * With organizations on, `/dashboard` is the personal home (my orgs,
@@ -422,5 +423,44 @@ test.describe("organization home", () => {
 		await expect(
 			actions.getByRole("link", { name: /api keys/i }),
 		).toHaveAttribute("href", "/organizations/acme/settings/api-keys");
+	});
+
+	// Regression (QA B11): catalogued events read "… performed an action".
+	test("Happening now tells org events in the audit log's words", async ({
+		page,
+	}) => {
+		const email = `qa-feed-${Date.now()}@fuutu.local`;
+		await page.goto("/organizations/acme/settings/members");
+		await page.getByPlaceholder(/teammate@company\.com/i).fill(email);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: email });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /yes, cancel invite/i })
+			.click();
+		await expect(row).toHaveCount(0, { timeout: 10_000 });
+
+		// Audit rows are written in batches — reload until it is there.
+		const feed = page.getByTestId("happening-now");
+		await expect(async () => {
+			await page.goto("/organizations/acme/dashboard");
+			await expect(feed).toContainText(
+				messagePattern(
+					"saas/audit.json",
+					"audit.sentencesShort.org_invitation_canceled",
+				),
+				{ timeout: 2_000 },
+			);
+		}).toPass({ timeout: 20_000 });
+		await expect(feed).not.toContainText(
+			messagePattern("saas/dashboard.json", "dashboard.feed.kinds.auditOther"),
+		);
+		// The invitee's email is personal: the feed never shows it.
+		await expect(feed).not.toContainText(email);
 	});
 });
