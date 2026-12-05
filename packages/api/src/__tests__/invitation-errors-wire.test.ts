@@ -74,4 +74,31 @@ describe("invitation refusal over the RPC wire", () => {
 			data: { reason: "already_invited" },
 		});
 	});
+
+	// The members page maps this shape (BAD_REQUEST, data.issues on
+	// `email`) to "Enter a valid email address" — pin it.
+	it("an email without a dotted TLD arrives as 400 with an issue on `email`", async () => {
+		const context = makeSession<Context>(makeUser());
+		const { response } = await rpcHandler.handle(
+			new Request("http://localhost/api/rpc/organizations/members/invite", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					json: {
+						organizationId: "org-1",
+						email: "neu@test",
+						role: "member",
+					},
+				}),
+			}),
+			{ prefix: "/api/rpc", context },
+		);
+
+		expect(response?.status).toBe(400);
+		const body = (await response?.json()) as { json: unknown };
+		expect(body.json).toMatchObject({
+			code: "BAD_REQUEST",
+			data: { issues: [expect.objectContaining({ path: ["email"] })] },
+		});
+	});
 });

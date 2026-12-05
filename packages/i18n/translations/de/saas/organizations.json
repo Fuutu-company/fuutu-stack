@@ -47,6 +47,7 @@
 			"inviteNotAllowed": "Du darfst keine Mitglieder einladen.",
 			"inviteLimitReached": "Zu viele offene Einladungen. Ziehe eine zurück, bevor du weitere einlädst.",
 			"inviteInvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+			"inviteSent": "Einladung an {email} gesendet.",
 			"danger": "Gefahrenzone",
 			"deleteOrg": "Organisation löschen",
 			"deleteTitle": "Organisation wirklich löschen?",

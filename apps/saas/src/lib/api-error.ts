@@ -108,13 +108,36 @@ const INVITATION_REFUSAL_KEY = {
 } as const;
 
 /**
+ * True when oRPC's input validation rejected the `email` field — the
+ * browser's `type="email"` accepts addresses the API's Zod check refuses
+ * (e.g. `name@host` without a dotted TLD).
+ */
+function isInvalidEmailInput(err: ORPCError<string, unknown>): boolean {
+	if (err.code !== "BAD_REQUEST") return false;
+	const data: unknown = err.data;
+	if (typeof data !== "object" || data === null) return false;
+	const { issues } = data as Record<string, unknown>;
+	return (
+		Array.isArray(issues) &&
+		issues.some(
+			(issue: unknown) =>
+				typeof issue === "object" &&
+				issue !== null &&
+				Array.isArray((issue as Record<string, unknown>).path) &&
+				((issue as Record<string, unknown>).path as unknown[])[0] === "email",
+		)
+	);
+}
+
+/**
  * The message key for a refused invitation (already invited, already a
- * member, …), else null — the caller shows its own fallback.
+ * member, invalid email, …), else null — the caller shows its own fallback.
  */
 export function invitationRefusalKey(
 	err: unknown,
 ): (typeof INVITATION_REFUSAL_KEY)[keyof typeof INVITATION_REFUSAL_KEY] | null {
 	if (!(err instanceof ORPCError)) return null;
+	if (isInvalidEmailInput(err)) return INVITATION_REFUSAL_KEY.invalid_email;
 	const data: unknown = err.data;
 	if (typeof data !== "object" || data === null) return null;
 	const { reason } = data as Record<string, unknown>;

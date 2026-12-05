@@ -18,6 +18,7 @@ type ApiError = {
 	isImpersonationForbidden: (err: unknown) => boolean;
 	paymentsErrorKey: (err: unknown) => string | null;
 	planGateMessage: (err: unknown, t: Translate, fallbackKey: string) => string;
+	invitationRefusalKey: (err: unknown) => string | null;
 };
 type ErrorCtor = new (
 	code: string,
@@ -130,5 +131,52 @@ describe("planGateMessage", () => {
 		expect(
 			apiError.planGateMessage(new Error("boom"), t, "apiKeys.failed"),
 		).toBe("t:apiKeys.failed");
+	});
+});
+
+/** What oRPC sends when the invite input fails Zod (`neu@test`, no TLD). */
+const invalidEmailInput = (path: string[] = ["email"]) =>
+	new ORPCError("BAD_REQUEST", {
+		message: "Input validation failed",
+		data: {
+			issues: [
+				{
+					origin: "string",
+					code: "invalid_format",
+					format: "email",
+					path,
+					message: "Invalid email address",
+				},
+			],
+		},
+	});
+
+describe("invitationRefusalKey", () => {
+	it("maps the server's refusal reason", () => {
+		expect(
+			apiError.invitationRefusalKey(
+				new ORPCError("CONFLICT", {
+					message: "This email already has a pending invitation",
+					data: { reason: "already_invited" },
+				}),
+			),
+		).toBe("organizations.settings.inviteAlreadyInvited");
+	});
+
+	// Regression: an address the browser accepts but the API's Zod check
+	// rejects (no dotted TLD) showed the generic "Action failed".
+	it("says the email is invalid when the API rejects the email input", () => {
+		expect(apiError.invitationRefusalKey(invalidEmailInput())).toBe(
+			"organizations.settings.inviteInvalidEmail",
+		);
+	});
+
+	it("leaves input errors on other fields to the caller", () => {
+		expect(
+			apiError.invitationRefusalKey(invalidEmailInput(["organizationId"])),
+		).toBeNull();
+		expect(
+			apiError.invitationRefusalKey(new ORPCError("INTERNAL_SERVER_ERROR")),
+		).toBeNull();
 	});
 });

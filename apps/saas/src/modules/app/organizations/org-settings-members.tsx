@@ -145,6 +145,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				email: inviteEmail,
 				role: inviteRole,
 			});
+			toast.success(
+				t("organizations.settings.inviteSent", { email: inviteEmail }),
+			);
 			setInviteEmail("");
 			await load();
 		} catch (e) {

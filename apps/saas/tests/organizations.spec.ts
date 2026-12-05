@@ -114,8 +114,9 @@ test.describe("organization settings — invite & members", () => {
 		const inviteButton = page.getByRole("button", { name: /^invite$/i });
 		await inviteButton.click();
 
-		// The invited email appears in the pending invitations section
-		await expect(page.getByText(inviteEmail)).toBeVisible({
+		// The invited email appears in the pending invitations section —
+		// scoped to <main>: the "invitation sent" toast names it too.
+		await expect(page.getByRole("main").getByText(inviteEmail)).toBeVisible({
 			timeout: 10_000,
 		});
 
@@ -127,12 +128,67 @@ test.describe("organization settings — invite & members", () => {
 			.getByRole("button", { name: /cancel invite/i });
 		await expect(cancelButton).toBeVisible({ timeout: 10_000 });
 		await cancelButton.click();
-		await expect(page.getByText(inviteEmail)).not.toBeVisible({
-			timeout: 10_000,
-		});
+		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
+			{
+				timeout: 10_000,
+			},
+		);
 	});
 
 	// Regression: re-inviting a pending email made the API answer 500.
+	test("inviting a new email creates the invitation and confirms it", async ({
+		page,
+	}) => {
+		const inviteEmail = `qa-new-${Date.now()}@fuutu.local`;
+
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+
+		const response = page.waitForResponse((r) =>
+			r.url().includes("/organizations/members/invite"),
+		);
+		await emailInput.fill(inviteEmail);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		expect((await response).status()).toBe(200);
+
+		await expect(
+			page.getByText(orgSettingsCopy("inviteSent", { email: inviteEmail })),
+		).toBeVisible({ timeout: 10_000 });
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: inviteEmail });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await expect(emailInput).toHaveValue("");
+		await expect(page.getByText(orgSettingsCopy("failed"))).toHaveCount(0);
+
+		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await expect(row).not.toBeVisible({ timeout: 10_000 });
+	});
+
+	// Regression: the browser accepts `name@host` without a dotted TLD, the
+	// API's email check does not — the page showed "Action failed."
+	test("an email the API rejects shows 'enter a valid email', not a generic error", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+
+		const response = page.waitForResponse((r) =>
+			r.url().includes("/organizations/members/invite"),
+		);
+		await emailInput.fill(`qa-notld-${Date.now()}@test`);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		expect((await response).status()).toBe(400);
+
+		await expect(
+			page.getByText(orgSettingsCopy("inviteInvalidEmail")),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(orgSettingsCopy("failed"))).toHaveCount(0);
+	});
+
 	test("re-inviting a pending email shows 'already invited', not a generic error", async ({
 		page,
 	}) => {
@@ -145,7 +201,10 @@ test.describe("organization settings — invite & members", () => {
 
 		await emailInput.fill(inviteEmail);
 		await inviteButton.click();
-		const row = page.getByRole("listitem").filter({ hasText: inviteEmail });
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: inviteEmail });
 		await expect(row).toBeVisible({ timeout: 10_000 });
 
 		const response = page.waitForResponse((r) =>
@@ -159,9 +218,11 @@ test.describe("organization settings — invite & members", () => {
 		).toBeVisible({ timeout: 10_000 });
 
 		await row.getByRole("button", { name: /cancel invite/i }).click();
-		await expect(page.getByText(inviteEmail)).not.toBeVisible({
-			timeout: 10_000,
-		});
+		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
+			{
+				timeout: 10_000,
+			},
+		);
 	});
 
 	test("an owner can change a member's role and change it back", async ({

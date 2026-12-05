@@ -47,6 +47,7 @@
 			"inviteNotAllowed": "You don't have permission to invite members.",
 			"inviteLimitReached": "Too many pending invitations. Cancel one before inviting more.",
 			"inviteInvalidEmail": "Enter a valid email address.",
+			"inviteSent": "Invitation sent to {email}.",
 			"danger": "Danger zone",
 			"deleteOrg": "Delete organization",
 			"deleteTitle": "Delete this organization?",
