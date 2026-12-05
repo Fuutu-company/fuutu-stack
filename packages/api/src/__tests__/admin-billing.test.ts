@@ -55,13 +55,21 @@ vi.mock("@fuutu/db", () => ({
 	listManualCreditPackages: mocks.listManualCreditPackages,
 	getCreditBalance: mocks.getCreditBalance,
 }));
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => ({
-		record: mocks.auditRecord,
-		recordStrict: mocks.auditRecord,
-	}),
-}));
+// Audit calls as rows: `{ action, ...input }` (input.details = metadata).
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: (id: string, input?: object) =>
+				mocks.auditRecord(asRow(id, input)),
+			recordStrict: (id: string, input?: object) =>
+				mocks.auditRecord(asRow(id, input)),
+		},
+	};
+});
 
 const db = await import("@fuutu/db");
 const { ManualBillingError } = await import("@fuutu/payments");
@@ -288,7 +296,7 @@ describe("admin.billing.manualPlans", () => {
 				action: "admin.billing.plan_assign",
 				userId: ADMIN_ID,
 				organizationId: null,
-				metadata: expect.objectContaining({
+				details: expect.objectContaining({
 					targetOrganizationId: "org-1",
 					reason: REASON,
 					billing: expect.objectContaining({
@@ -346,7 +354,7 @@ describe("admin.billing.manualPlans", () => {
 		expect(mocks.auditRecord).toHaveBeenCalledWith(
 			expect.objectContaining({
 				action: "admin.billing.plan_change",
-				metadata: expect.objectContaining({
+				details: expect.objectContaining({
 					billing: expect.objectContaining({
 						term: "to_unlimited",
 						endsAt: { from: END.toISOString(), to: null },
@@ -382,7 +390,7 @@ describe("admin.billing.manualPlans", () => {
 		expect(mocks.auditRecord).toHaveBeenCalledWith(
 			expect.objectContaining({
 				action: "admin.billing.plan_remove",
-				metadata: expect.objectContaining({
+				details: expect.objectContaining({
 					billing: expect.objectContaining({
 						kind: "remove",
 						planId: { from: "pro", to: null },
@@ -439,7 +447,7 @@ describe("admin.billing.creditGrants", () => {
 			expect(mocks.auditRecord).toHaveBeenCalledWith(
 				expect.objectContaining({
 					action: "admin.billing.credits_grant",
-					metadata: expect.objectContaining({
+					details: expect.objectContaining({
 						targetOrganizationId: "org-1",
 						billing: expect.objectContaining({
 							kind: "credits_grant",
@@ -510,7 +518,7 @@ describe("admin.billing.creditGrants", () => {
 		expect(mocks.auditRecord).toHaveBeenCalledWith(
 			expect.objectContaining({
 				action: "admin.billing.credits_revoke",
-				metadata: expect.objectContaining({
+				details: expect.objectContaining({
 					billing: expect.objectContaining({
 						kind: "credits_revoke",
 						packageId: "pkg-1",
