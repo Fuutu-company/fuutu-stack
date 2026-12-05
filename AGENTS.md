@@ -88,6 +88,7 @@ Use the matching skill (`.claude/skills/`, mirrored at `.agents/skills/`, listed
 | Work accepted, merged or dropped | `close-work` |
 | Any UI change | `build-ui` + `check-in-browser` |
 | Rebrand | `setup-brand` |
+| Kit feature request, kit bug, question or contribution to Fuutu | `propose-to-fuutu` |
 | Entity · endpoint · provider · payments · review | `add-entity` · `add-api-endpoint` · `swap-provider` · `connect-payments` · `review-code` |
 
 The main session is the **lead**: it talks to the user, does small work itself and routes the rest to `.claude/agents/` (`delegate-tasks`; other tools: [tier mapping](https://docs.fuutustack.com/docs/coding-agents/other-tools)). One writer per task; only the lead spawns agents. Open work (progress files in `docs/plans/`, worktrees) is listed at session start.
