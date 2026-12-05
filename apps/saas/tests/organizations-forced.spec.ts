@@ -1,5 +1,5 @@
 import { config } from "@fuutu/config";
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
@@ -24,6 +24,24 @@ function organizationsRsc(page: Page): string[] {
 		}
 	});
 	return requests;
+}
+
+/**
+ * `path` answers an HTTP redirect to a URL matching `location` — a real
+ * 307 sent before the page streams, not a 200 whose HTML redirects with
+ * `<meta http-equiv="refresh">` after a second (axe `meta-refresh`). A
+ * redirect thrown behind a `loading.tsx` boundary does the latter.
+ */
+async function expectHttpRedirect(
+	request: APIRequestContext,
+	path: string,
+	location: RegExp,
+): Promise<void> {
+	const response = await request.get(path, { maxRedirects: 0 });
+	const metaRefresh = /http-equiv="refresh"/i.test(await response.text());
+	expect(metaRefresh, `${path} redirects with a meta refresh`).toBe(false);
+	expect(response.status(), `${path} status`).toBe(307);
+	expect(response.headers().location ?? "").toMatch(location);
 }
 
 const noOrgTest = test.extend<{
@@ -110,6 +128,21 @@ test.describe("forced organizations — a user without an organization", () => {
 			await page.locator('a[href="/dashboard"]').first().click();
 			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		},
+	);
+
+	// Regression: the (org-required) gate ran behind `(app)/loading.tsx`,
+	// so its redirect came as a meta refresh after the skeleton.
+	noOrgTest(
+		"the organization gate answers an HTTP redirect to /organizations",
+		async ({ noOrg }) => {
+			for (const path of ["/dashboard", "/choose-plan"]) {
+				await expectHttpRedirect(
+					noOrg.context.request,
+					path,
+					/^(https?:\/\/[^/]+)?\/organizations$/,
+				);
+			}
 		},
 	);
 
@@ -216,6 +249,49 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 		await page.goto("/chat");
 		await expect(page).toHaveURL(new RegExp(`/organizations/${slug}/chat$`));
 	});
+
+	// Regression: /dashboard and /chat redirected behind their loading.tsx
+	// boundaries — a 200 with a one-second meta refresh (axe meta-refresh).
+	withOrgTest(
+		"/dashboard and /chat answer an HTTP redirect into the org",
+		async ({ withOrg }) => {
+			const { context, slug } = withOrg;
+			const org = `^(https?://[^/]+)?/organizations/${slug}`;
+			await expectHttpRedirect(
+				context.request,
+				"/dashboard?error=forbidden",
+				new RegExp(`${org}/dashboard\\?error=forbidden$`),
+			);
+			if (config.features.aiChat) {
+				await expectHttpRedirect(
+					context.request,
+					"/chat",
+					new RegExp(`${org}/chat$`),
+				);
+			}
+		},
+	);
+
+	// Old /notifications links open the bell on the dashboard — in the org.
+	withOrgTest(
+		"the old /notifications URL opens the bell in the org",
+		async ({ withOrg, isMobile }) => {
+			const { context, page, slug } = withOrg;
+			await expectHttpRedirect(
+				context.request,
+				"/dashboard?notifications=open",
+				new RegExp(`/organizations/${slug}/dashboard\\?notifications=open$`),
+			);
+			await page.goto("/notifications");
+			await expect(page).toHaveURL(
+				new RegExp(`/organizations/${slug}/dashboard$`),
+			);
+			const panel = isMobile
+				? page.getByRole("dialog")
+				: page.getByRole("menu");
+			await expect(panel).toBeVisible({ timeout: 10_000 });
+		},
+	);
 
 	withOrgTest("signing in lands in the org", async ({ withOrg, baseURL }) => {
 		const { page, context, slug } = withOrg;
