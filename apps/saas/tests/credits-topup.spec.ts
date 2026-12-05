@@ -157,7 +157,40 @@ test.describe("credits top-up dialog", () => {
 		});
 	});
 
-	test("an org member without payment rights is told to ask an admin", async ({
+	test("a meter without a purchasable package shows no button and no setup hint", async ({
+		page,
+	}) => {
+		// The stub has no package for "documents". End users get no button
+		// and no developer hint — that is operator information (server log
+		// and /admin/system), in every environment.
+		await stubPackages(page);
+		await page.goto("/settings?tab=credits");
+		await expect(
+			meterCard(page, /^AI Tokens$/).getByRole("button", {
+				name: "Buy more credits",
+			}),
+		).toBeVisible();
+		const documents = page
+			.locator("[data-slot='card']")
+			.filter({ has: page.getByText(/^Documents$/) });
+		await expect(documents).toBeVisible();
+		await expect(
+			documents.getByRole("button", { name: "Buy more credits" }),
+		).toHaveCount(0);
+		await expect(page.getByText(/CREDIT_TOPUPS|price ID/)).toHaveCount(0);
+		await expect(page.getByTestId("topup-not-configured")).toHaveCount(0);
+	});
+
+	test("the system admin sees meters without a top-up on /admin/system", async ({
+		page,
+	}) => {
+		await page.goto("/admin/system");
+		await expect(
+			page.getByRole("heading", { name: "Credit top-ups" }),
+		).toBeVisible({ timeout: 15_000 });
+	});
+
+	test("an org member keeps the button; the dialog says who can buy", async ({
 		browser,
 		baseURL,
 	}) => {
@@ -178,11 +211,21 @@ test.describe("credits top-up dialog", () => {
 
 			await stubPackages(page);
 			await page.goto("/organizations/acme/settings/credits");
-			await expect(page.getByTestId("topup-no-permission").first()).toBeVisible(
-				{ timeout: 15_000 },
+			const button = meterCard(page, /^AI Tokens$/).getByRole("button", {
+				name: "Buy more credits",
+			});
+			await expect(button).toBeVisible({ timeout: 15_000 });
+			// No permanent permission text on the cards.
+			await expect(page.getByTestId("topup-no-permission")).toHaveCount(0);
+
+			await button.click();
+			const dialog = page.getByRole("dialog");
+			await expect(dialog.getByTestId("topup-no-permission")).toHaveText(
+				/don't have permission to buy credits/,
 			);
+			await expect(dialog.getByTestId("topup-packages")).toHaveCount(0);
 			await expect(
-				page.getByRole("button", { name: "Buy more credits" }),
+				dialog.getByRole("button", { name: "Buy", exact: true }),
 			).toHaveCount(0);
 		} finally {
 			await context.close();

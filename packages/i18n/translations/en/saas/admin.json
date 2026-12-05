@@ -457,6 +457,12 @@
 				"on": "On",
 				"off": "Off"
 			},
+			"topups": {
+				"title": "Credit top-ups",
+				"description": "Credit meters without a purchasable top-up package show no \"Buy more credits\" button.",
+				"allConfigured": "Every credit meter has a purchasable top-up package.",
+				"missing": "No top-up package for \"{meter}\" has a price ID. Add a package for this meter to CREDIT_TOPUPS (packages/payments/src/config.ts) and set its price ID env var (see .env.example)."
+			},
 			"versions": {
 				"title": "Versions",
 				"app": "App version",

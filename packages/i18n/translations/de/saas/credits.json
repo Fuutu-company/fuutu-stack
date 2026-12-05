@@ -34,8 +34,7 @@
 		"topup": {
 			"description": "Fülle dein Credit-Guthaben mit einmaligen Käufen auf",
 			"dialogTitle": "{meter} kaufen",
-			"askAdmin": "Du kannst für diese Organisation keine Credits kaufen. Bitte einen Admin der Organisation, dieses Guthaben aufzuladen.",
-			"devNotConfigured": "Entwicklungshinweis: Für „{meter}“ hat kein Top-Up-Paket eine Preis-ID. Lege in CREDIT_TOPUPS (packages/payments/src/config.ts) ein Paket für diesen Zähler an und setze seine Preis-ID-Env-Variable (siehe .env.example). In Produktion bleibt der Button ausgeblendet.",
+			"noPermission": "Du hast keine Berechtigung, Credits zu kaufen. Bitte einen Admin der Organisation (Owner oder Admin), mehr zu kaufen.",
 			"success": "Danke für deinen Kauf! Deine Credits werden gleich gutgeschrieben.",
 			"buy": "Kaufen",
 			"popular": "Beliebt",
