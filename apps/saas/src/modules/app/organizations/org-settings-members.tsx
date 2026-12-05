@@ -3,13 +3,9 @@
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
-	assignableOrgRoles,
-	canChangeMemberRole,
-	hasOrgPermission,
-	ORG_POLICY,
 	ORG_ROLE_HIERARCHY,
-	OrgAccessControl,
-	type OrgRole,
+	orgCan,
+	orgRoles,
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
@@ -39,14 +35,13 @@ import {
 } from "@/lib/api-error";
 import { MembersSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
+import { orgRoleLabel } from "./org-role-label";
 import {
 	useFullOrganization,
 	useInvalidateOrganization,
 } from "./use-full-organization";
 
 const log = createLogger({ scope: "org-members" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -80,7 +75,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const invalidateOrganization = useInvalidateOrganization();
 	const load = () => invalidateOrganization(slug);
 	const [inviteEmail, setInviteEmail] = useState("");
-	const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
+	const [inviteRole, setInviteRole] = useState("member");
 	const [inviting, setInviting] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
@@ -98,16 +93,11 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const canManageMembers = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.INVITE_MEMBER,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.INVITE_MEMBER)
 		: false;
-	const actorRole = toOrgRole(currentUserRole);
 	// Same permission the updateRole procedure checks server-side.
 	const canChangeRoles = currentUserRole
-		? hasOrgPermission(ac, actorRole, PERMISSIONS.ORGANIZATION.UPDATE)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.UPDATE)
 		: false;
 	// The API returns members in storage order, which is not stable — sort so
 	// the list never reshuffles between loads: highest role first, then email.
@@ -122,22 +112,41 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const ownerCount =
 		org?.members?.filter((m) => toOrgRole(m.role) === "owner").length ?? 0;
 
-	function roleOptionsFor(m: Member): OrgRole[] {
-		const current = toOrgRole(m.role);
-		if (!canChangeRoles || m.userId === currentUserId) return [];
+	// Same rules as the invite / updateRole procedures: kit ranks, and app
+	// roles (app-org-roles.ts) only when the actor holds all their grants.
+	function roleOptionsFor(m: Member): string[] {
+		if (!canChangeRoles || !currentUserRole || m.userId === currentUserId) {
+			return [];
+		}
 		// The last owner keeps the role — an org always needs one.
-		if (current === "owner" && ownerCount <= 1) return [];
-		const options = assignableOrgRoles(actorRole).filter((role) =>
-			canChangeMemberRole(actorRole, current, role),
-		);
-		return options.some((role) => role !== current) ? options : [];
+		if (toOrgRole(m.role) === "owner" && ownerCount <= 1) return [];
+		const options = orgRoles().assignable(currentUserRole, m.role);
+		if (!options.some((role) => role !== m.role)) return [];
+		// The select shows the current role even when the actor may not assign it.
+		return options.includes(m.role) ? options : [m.role, ...options];
 	}
+	// Invite: member-ranked roles the actor may hand out (owners are never
+	// invited from here; admins only by name).
+	const inviteRoles = currentUserRole
+		? orgRoles()
+				.assignable(currentUserRole)
+				.filter((role) => role !== "owner")
+		: [];
 
-	const roleLabel: Record<string, string> = {
-		owner: t("organizations.settings.roleOwner"),
-		admin: t("organizations.settings.roleAdmin"),
-		member: t("organizations.settings.roleMember"),
-	};
+	const roleLabel = (role: string) => orgRoleLabel(t, role);
+	// Mirrors the remove procedure: never an owner; below owner only lower
+	// ranks whose app-role grants the actor holds too.
+	function canRemove(m: Member): boolean {
+		if (!canManageMembers || !currentUserRole) return false;
+		const target = toOrgRole(m.role);
+		if (target === "owner") return false;
+		if (toOrgRole(currentUserRole) === "owner") return true;
+		return (
+			ORG_ROLE_HIERARCHY.indexOf(target) <
+				ORG_ROLE_HIERARCHY.indexOf(toOrgRole(currentUserRole)) &&
+			orgRoles().covers(currentUserRole, m.role)
+		);
+	}
 
 	async function invite(e: React.FormEvent) {
 		e.preventDefault();
@@ -193,8 +202,8 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function changeRole(m: Member, role: OrgRole) {
-		if (!org || toOrgRole(m.role) === role) return;
+	async function changeRole(m: Member, role: string) {
+		if (!org || m.role === role) return;
 		setBusy(m.id);
 		setActionError(null);
 		try {
@@ -282,10 +291,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 								required
 								className="flex-1"
 							/>
-							<Select
-								value={inviteRole}
-								onValueChange={(v) => setInviteRole(v as "member" | "admin")}
-							>
+							<Select value={inviteRole} onValueChange={setInviteRole}>
 								<SelectTrigger
 									aria-label={t("organizations.settings.roleSelectLabel")}
 									className="sm:w-32"
@@ -293,12 +299,11 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="member">
-										{t("organizations.settings.roleMember")}
-									</SelectItem>
-									<SelectItem value="admin">
-										{t("organizations.settings.roleAdmin")}
-									</SelectItem>
+									{inviteRoles.map((role) => (
+										<SelectItem key={role} value={role}>
+											{roleLabel(role)}
+										</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
 							<Button
@@ -342,15 +347,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													{memberName}
 												</p>
 												<p className="break-all text-muted-foreground text-xs">
-													{m.user?.email} ·{" "}
-													{roleLabel[toOrgRole(m.role)] ?? m.role}
+													{m.user?.email} · {roleLabel(m.role)}
 												</p>
 											</div>
 											<div className="flex shrink-0 items-center gap-2">
 												{roleOptions.length > 0 && (
 													<Select
-														value={toOrgRole(m.role)}
-														onValueChange={(v) => changeRole(m, toOrgRole(v))}
+														value={m.role}
+														onValueChange={(v) => changeRole(m, v)}
 														disabled={busy === m.id}
 													>
 														<SelectTrigger
@@ -365,13 +369,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 														<SelectContent>
 															{roleOptions.map((role) => (
 																<SelectItem key={role} value={role}>
-																	{roleLabel[role]}
+																	{roleLabel(role)}
 																</SelectItem>
 															))}
 														</SelectContent>
 													</Select>
 												)}
-												{canManageMembers && toOrgRole(m.role) !== "owner" && (
+												{canRemove(m) && (
 													<Button
 														variant="ghost"
 														size="sm"
@@ -410,7 +414,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													{i.email}
 												</p>
 												<p className="text-muted-foreground text-xs">
-													{roleLabel[toOrgRole(i.role)] ?? i.role}
+													{roleLabel(i.role)}
 												</p>
 											</div>
 											{canManageMembers && (

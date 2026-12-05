@@ -5,17 +5,9 @@
  * them; everyone else gets an empty list. Also covers server-side
  * `auth.api.getFullOrganization` calls (the oRPC `organizations.get`).
  */
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 
 const FULL_ORGANIZATION_PATH = "/organization/get-full-organization";
-
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 type Member = { userId?: unknown; role?: unknown };
 
@@ -35,10 +27,7 @@ export function hideInvitationsFromNonInviters(input: {
 		"members" in org && Array.isArray(org.members) ? org.members : [];
 	const member = (members as Member[]).find((m) => m.userId === input.userId);
 	const role = typeof member?.role === "string" ? member.role : null;
-	if (
-		member &&
-		hasOrgPermission(orgAC, toOrgRole(role), PERMISSIONS.INVITE_MEMBER)
-	) {
+	if (member && orgCan(role, PERMISSIONS.INVITE_MEMBER)) {
 		return null;
 	}
 	return { ...org, invitations: [] };

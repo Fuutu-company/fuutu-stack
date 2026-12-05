@@ -31,6 +31,7 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { orgRoleLabel } from "@/modules/app/organizations/org-role-label";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 
@@ -74,12 +75,6 @@ export interface PersonalHomeProps {
 	} | null;
 }
 
-const ROLE_KEYS: Record<string, string> = {
-	owner: "organizations.settings.roleOwner",
-	admin: "organizations.settings.roleAdmin",
-	member: "organizations.settings.roleMember",
-};
-
 /**
  * `/dashboard` with organizations on — "Personal = me": the user's
  * organizations (role, plan, members), pending invitations, account
@@ -115,8 +110,7 @@ export function PersonalHome({
 			? t("dashboard.freePlan")
 			: t(`payments.plans.${planId}.name`);
 	};
-	const roleLabel = (role: string) =>
-		ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role;
+	const roleLabel = (role: string) => orgRoleLabel(t, role);
 
 	return (
 		<div className="space-y-6" data-testid="personal-home">

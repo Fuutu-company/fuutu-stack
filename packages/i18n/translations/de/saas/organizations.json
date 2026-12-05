@@ -67,6 +67,7 @@
 			"billingCurrent": "Aktueller Plan",
 			"billingChoosePlan": "Plan wählen",
 			"billingChoosePlanHint": "Upgrade oder Downgrade jederzeit. Deine Organisation wird für den neuen Plan abgerechnet.",
+			"billingReadOnly": "Den Plan ändern nur Mitglieder, die die Abrechnung der Organisation verwalten.",
 			"credits": "Guthaben",
 			"auditLog": {
 				"title": "Audit-Log",

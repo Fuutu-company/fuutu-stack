@@ -59,6 +59,15 @@ const RULES: Rule[] = [
 		allow: { "packages/utils/src/cn.ts": "the one `cn`" },
 		fix: 'import `cn` from "@fuutu/utils/cn" instead of combining clsx / tailwind-merge yourself',
 	},
+	{
+		id: "org-permission-via-orgCan",
+		pattern: /\bnew\s+OrgAccessControl\s*\(|\bhasOrgPermission\s*\(/,
+		allow: {
+			"packages/rbac/":
+				"orgCan itself: kit policy + app org roles (app-org-roles.ts)",
+		},
+		fix: "check org permissions with `orgCan(member.role, PERMISSIONS.…)` from `@fuutu/rbac` — a policy check of your own misses app org roles and their grants",
+	},
 ];
 
 const SKIP_DIRS = new Set([

@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { ApiKeyList } from "@/modules/app/api-keys/components/api-key-list";
 import { MyOrgCreditsCard } from "@/modules/app/credits/my-org-credits-card";
 import { LeaveOrganizationCard } from "./leave-organization-card";
+import { orgRoleLabel } from "./org-role-label";
 import {
 	canSeeOrgSettingsSection,
 	orgSettingsSectionHref,
@@ -19,12 +20,6 @@ interface OrgMembershipProps {
 	userId: string;
 	isSystemAdmin: boolean;
 }
-
-const KIT_ROLE_KEYS = {
-	owner: "roleOwner",
-	admin: "roleAdmin",
-	member: "roleMember",
-} as const;
 
 /**
  * "My membership" — what concerns the viewer in this org (every member
@@ -41,11 +36,7 @@ export async function OrgMembership({
 	isSystemAdmin,
 }: OrgMembershipProps) {
 	const t = await getTranslations("organizations.settings");
-	const kitRole = role.split(",").map((part) => part.trim());
-	const known = (["owner", "admin", "member"] as const).find((r) =>
-		kitRole.includes(r),
-	);
-	const roleLabel = known ? t(KIT_ROLE_KEYS[known]) : role;
+	const roleLabel = orgRoleLabel(await getTranslations(), role);
 	const manages = toOrgRole(role) !== "member";
 	const can = (permission: Parameters<typeof orgCan>[1]) =>
 		orgCan(role, permission);

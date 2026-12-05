@@ -67,6 +67,7 @@
 			"billingCurrent": "Current plan",
 			"billingChoosePlan": "Choose a plan",
 			"billingChoosePlanHint": "Upgrade or downgrade anytime. Your organization will be billed for the new plan.",
+			"billingReadOnly": "Only members who manage the organization's billing can change the plan.",
 			"credits": "Credits",
 			"auditLog": {
 				"title": "Audit log",

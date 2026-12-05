@@ -26,6 +26,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { canCreateOrganization } from "@/modules/app/organizations/can-create-organization";
 import { CreateOrganizationDialog } from "@/modules/app/organizations/create-organization-dialog";
+import { orgRoleLabel } from "@/modules/app/organizations/org-role-label";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { orpc } from "@/utils/orpc";
 import { OrgMark } from "./org-mark";
@@ -36,12 +37,6 @@ import { useShellContext } from "./use-shell-context";
 type Org = ShellOrganization;
 
 /** Member roles the kit names; anything else is shown as stored. */
-const ROLE_KEYS: Record<string, string> = {
-	owner: "organizations.settings.roleOwner",
-	admin: "organizations.settings.roleAdmin",
-	member: "organizations.settings.roleMember",
-};
-
 /**
  * The sidebar's "where am I?" anchor. The trigger shows the context the
  * URL is in — an org (mark, name, your role, plan badge) or Personal —
@@ -118,8 +113,7 @@ export function OrgSwitcher() {
 
 	function roleLabel(value: string | undefined): string | null {
 		if (!value) return null;
-		const key = ROLE_KEYS[value];
-		return key ? t(key) : value;
+		return orgRoleLabel(t, value);
 	}
 
 	function openCreate() {

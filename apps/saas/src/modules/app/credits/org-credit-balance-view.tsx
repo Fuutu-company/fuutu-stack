@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AreaIcon,
 	Badge,
@@ -32,8 +26,6 @@ import { useTopupReturn } from "./use-topup-return";
 
 const log = createLogger({ scope: "org-credit-balance-view" });
 
-const ac = new OrgAccessControl(ORG_POLICY);
-
 type BalanceResult = Awaited<ReturnType<typeof orpc.credits.balance.call>>;
 type HistoryResult = Awaited<ReturnType<typeof orpc.credits.history.call>>;
 
@@ -53,11 +45,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 		(m) => m.userId === session?.user?.id,
 	)?.role;
 	const canPurchase = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.PAYMENT.CREATE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.PAYMENT.CREATE)
 		: false;
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);

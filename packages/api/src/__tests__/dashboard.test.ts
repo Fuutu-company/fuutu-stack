@@ -44,13 +44,22 @@ vi.mock("@fuutu/payments/config.server", () => ({
 // has them all).
 vi.mock("@fuutu/rbac", async (importOriginal) => {
 	const real = await importOriginal<typeof import("@fuutu/rbac")>();
+	const ORG_POLICY = {
+		member: [...real.ORG_POLICY.member],
+		admin: [...real.ORG_POLICY.admin],
+		owner: [...real.ORG_POLICY.owner],
+	};
 	return {
 		...real,
-		ORG_POLICY: {
-			member: [...real.ORG_POLICY.member],
-			admin: [...real.ORG_POLICY.admin],
-			owner: [...real.ORG_POLICY.owner],
-		},
+		ORG_POLICY,
+		// The single org check (`orgCan`) reads the mutable policy too.
+		orgCan: (role: string | null | undefined, permission: string) =>
+			!!role &&
+			real.hasOrgPermission(
+				new real.OrgAccessControl(ORG_POLICY),
+				real.toOrgRole(role),
+				permission,
+			),
 	};
 });
 

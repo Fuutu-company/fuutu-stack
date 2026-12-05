@@ -30,11 +30,9 @@ import {
 	paymentsConfig,
 } from "@fuutu/payments/config";
 import {
-	hasOrgPermission,
 	hasSystemPermission,
 	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
+	orgCan,
 	PERMISSIONS,
 	SYSTEM_POLICY,
 	SystemAccessControl,
@@ -61,7 +59,6 @@ import {
 } from "../feed";
 
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 /** Rows read per non-audit source for the 30-day series (newest first). */
 const SERIES_SOURCE_TAKE = 200;
@@ -108,12 +105,12 @@ export const dashboardOverviewProcedure = authProcedure({
 	})
 	.input(overviewSchema)
 	.handler(async ({ context }): Promise<DashboardOverview> => {
-		const { org, orgRole, systemRole, user } = context;
+		const { org, membership, systemRole, user } = context;
 		// Sub-permissions follow the same scope rule as the authorize
 		// middleware: org role inside an org, system role otherwise.
 		const can = (permission: KnownPermission) =>
 			org
-				? hasOrgPermission(orgAC, orgRole, permission)
+				? orgCan(membership?.role, permission)
 				: hasSystemPermission(systemAC, systemRole, permission);
 		const owner = org ? { organizationId: org.id } : { userId: user.id };
 		// Without AUDIT_LOG.VIEW a member sees only their own rows — inside

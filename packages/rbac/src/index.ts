@@ -16,6 +16,7 @@
  * separate policies, and separate AccessControl instances.
  */
 
+import { orgRoles } from "./org-can";
 import type { CrudAction } from "./permissions";
 
 // ─── System roles (Better-Auth admin plugin: "user" | "admin") ─────────────
@@ -47,17 +48,14 @@ export function toSystemRole(raw: string | null | undefined): SystemRole {
 
 /**
  * Maps a Better-Auth ORG role string onto the RBAC org role hierarchy.
- * Better-Auth stores org member roles as "owner" | "admin" | "member".
- * Returns `"member"` (lowest privilege) for unknown/empty values.
+ * Better-Auth stores org member roles as "owner" | "admin" | "member"
+ * (plus app roles from `app-org-roles.ts`, which rank as their `base`).
+ * Returns `"member"` (lowest privilege) for unknown/empty values. For
+ * permission checks use `orgCan` — it also honours app roles' grants.
  */
 export function toOrgRole(raw: string | null | undefined): OrgRole {
-	const parts = (raw ?? "")
-		.split(",")
-		.map((part) => part.trim())
-		.filter(Boolean);
-	if (parts.includes("owner")) return "owner";
-	if (parts.includes("admin")) return "admin";
-	return "member";
+	// App roles (`app-org-roles.ts`) rank as their `base` kit role.
+	return orgRoles().rank(raw);
 }
 
 /** Union of both role systems — used by polymorphic helpers (canCRUD, createPermissionChecker). */
@@ -255,7 +253,12 @@ export function createPermissionChecker<TPermission extends Permission>(
 	};
 }
 
-export { orgCan } from "./org-can";
+export {
+	type AppOrgRole,
+	type AppOrgRoles,
+	appOrgRoles,
+} from "./app-org-roles";
+export { createOrgRoleResolver, orgCan, orgRoles } from "./org-can";
 export { CRUD_ACTIONS, type CrudAction } from "./permissions";
 export {
 	type KnownPermission,

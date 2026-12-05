@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { orgRoleLabel } from "@/modules/app/organizations/org-role-label";
 import {
 	canSeeOrgSettingsSection,
 	type OrgSettingsSectionKey,
@@ -41,12 +42,6 @@ type Member = {
 	userId: string;
 	role: string;
 	user?: { name?: string | null; email?: string | null };
-};
-
-const ROLE_KEYS: Record<string, string> = {
-	owner: "organizations.settings.roleOwner",
-	admin: "organizations.settings.roleAdmin",
-	member: "organizations.settings.roleMember",
 };
 
 /** Members the team card lists before "Manage members". */
@@ -77,8 +72,7 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	const can = (permission: KnownPermission) => orgCan(myRole, permission);
 	const sees = (key: OrgSettingsSectionKey) =>
 		canSeeOrgSettingsSection(key, can);
-	const roleLabel = (role: string) =>
-		ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role;
+	const roleLabel = (role: string) => orgRoleLabel(t, role);
 	const base = `/organizations/${encodeURIComponent(slug)}`;
 
 	if (overview.isError || (orgQuery.isSuccess && !org)) {

@@ -101,16 +101,21 @@ vi.mock("@fuutu/db", () => ({
 vi.mock("@fuutu/rbac", async () => {
 	const actual =
 		await vi.importActual<typeof import("@fuutu/rbac")>("@fuutu/rbac");
+	const ORG_POLICY = {
+		...actual.ORG_POLICY,
+		member: actual.ORG_POLICY.member.filter(
+			(p) => p !== actual.PERMISSIONS.CHAT.CREATE,
+		),
+		// Roles inherit upwards — admins keep it explicitly.
+		admin: [...actual.ORG_POLICY.admin, actual.PERMISSIONS.CHAT.CREATE],
+	};
+	const ac = new actual.OrgAccessControl(ORG_POLICY);
 	return {
 		...actual,
-		ORG_POLICY: {
-			...actual.ORG_POLICY,
-			member: actual.ORG_POLICY.member.filter(
-				(p) => p !== actual.PERMISSIONS.CHAT.CREATE,
-			),
-			// Roles inherit upwards — admins keep it explicitly.
-			admin: [...actual.ORG_POLICY.admin, actual.PERMISSIONS.CHAT.CREATE],
-		},
+		ORG_POLICY,
+		// The single org check (`orgCan`) reads the custom policy too.
+		orgCan: (role: string | null | undefined, permission: string) =>
+			!!role && actual.hasOrgPermission(ac, actual.toOrgRole(role), permission),
 	};
 });
 vi.mock("@fuutu/auth", () => ({

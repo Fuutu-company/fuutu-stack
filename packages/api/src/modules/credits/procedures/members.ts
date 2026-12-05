@@ -1,17 +1,10 @@
 import { getOrganizationWithMembers, listCreditMemberUsage } from "@fuutu/db";
 import { paymentsConfig } from "@fuutu/payments/config";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
 import { loadOrgMeterAllocation } from "../member-allocation";
-
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 const membersSchema = z.object({
 	organizationId: z.string().min(1),
@@ -41,9 +34,8 @@ export const getMemberUsage = authProcedure({
 		if (visibility === "off") {
 			throw new ORPCError("NOT_FOUND", { message: "Not found" });
 		}
-		const canManage = hasOrgPermission(
-			orgAC,
-			context.orgRole,
+		const canManage = orgCan(
+			context.membership?.role,
 			PERMISSIONS.CREDIT.UPDATE,
 		);
 		const seeAll = visibility === "orgAdmins" && canManage;

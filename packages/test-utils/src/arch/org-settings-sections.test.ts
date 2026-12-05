@@ -2,7 +2,13 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authConfig } from "../../../auth/src/config";
-import { ORG_ROLE_HIERARCHY, orgCan } from "../../../rbac/src/index";
+import {
+	createOrgRoleResolver,
+	ORG_ROLE_HIERARCHY,
+	orgCan,
+	orgRoles,
+	PERMISSIONS,
+} from "../../../rbac/src/index";
 
 /**
  * Org settings: "visible ⇒ permitted". The settings nav and the route
@@ -46,8 +52,14 @@ const nav = await import(
 	"../../../../apps/saas/src/modules/app/components/nav-config"
 );
 
-/** Every role string Better Auth may store for a kit role. */
-const ROLES = [...ORG_ROLE_HIERARCHY, "admin,member", "owner,admin", "unknown"];
+/** Every role string Better Auth may store: kit roles and the app's roles. */
+const ROLES = [
+	...ORG_ROLE_HIERARCHY,
+	...orgRoles().roleNames(),
+	"admin,member",
+	"owner,admin",
+	"unknown",
+];
 
 const canFor = (role: string) => (permission: Parameters<typeof orgCan>[1]) =>
 	orgCan(role, permission);
@@ -168,5 +180,56 @@ describe("org settings — every kit settings route is in the registry", () => {
 				true,
 			);
 		}
+	});
+});
+
+describe("org settings — app org roles (fixture)", () => {
+	// The recipe's example role: billing staff.
+	const fixture = createOrgRoleResolver({
+		billing: {
+			base: "member",
+			grants: [
+				PERMISSIONS.ORG_SETTINGS.BILLING,
+				PERMISSIONS.PAYMENT.VIEW,
+				PERMISSIONS.ORG_SETTINGS.CREDITS,
+			],
+		},
+		// Broken on purpose: the section's view without what it reads.
+		broken: { base: "member", grants: [PERMISSIONS.ORG_SETTINGS.WEBHOOKS] },
+	});
+	const canAs = (role: string) => (permission: Parameters<typeof orgCan>[1]) =>
+		fixture.can(role, permission);
+
+	it("a grant opens its section in nav and guard alike", () => {
+		const can = canAs("billing");
+		expect(sections.isOrgSettingsSectionPermitted("billing", can)).toBe(true);
+		expect(sections.isOrgSettingsSectionPermitted("general", can)).toBe(false);
+		const navKeys = nav
+			.getOrgSettingsItems("acme", true, can)
+			.map((item) => item.titleKey);
+		expect(navKeys).toEqual(
+			sections.visibleOrgSettingsSections(can).map((s) => s.key),
+		);
+		expect(navKeys).toContain("billing");
+	});
+
+	it("the billing recipe holds everything its sections read", () => {
+		const can = canAs("billing");
+		for (const section of sections.ORG_SETTINGS_SECTIONS) {
+			if (!sections.isOrgSettingsSectionPermitted(section.key, can)) continue;
+			for (const permission of section.requires) {
+				expect(can(permission), `${section.key}: ${permission}`).toBe(true);
+			}
+		}
+	});
+
+	it("the check catches a role granted a view without what it reads", () => {
+		const can = canAs("broken");
+		const gaps = sections.ORG_SETTINGS_SECTIONS.filter(
+			(section) =>
+				sections.isOrgSettingsSectionPermitted(section.key, can) &&
+				section.requires.some((permission) => !can(permission)),
+		).map((section) => section.key);
+		expect(gaps).toEqual(["webhooks"]);
 	});
 });

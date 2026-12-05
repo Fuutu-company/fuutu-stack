@@ -1,10 +1,4 @@
-import {
-	hasOrgPermission,
-	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import {
 	assertApiKeyOrgScope,
@@ -15,9 +9,6 @@ import {
 } from "./middleware/authorize";
 
 export { type FullOrganization, getOrgOrNull, type OrgMember };
-
-// Org AC — checks the user's ORG role (Better-Auth organization plugin: "owner"/"admin"/"member")
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 /**
  * Org-access context — pass `context` (or `{ headers, apiKey }`) so the
@@ -34,7 +25,8 @@ export function memberHasOrgPermission(
 	member: { role: string | null | undefined },
 	permission: KnownPermission,
 ): boolean {
-	return hasOrgPermission(orgAC, toOrgRole(member.role), permission);
+	// Kit roles + app roles (app-org-roles.ts).
+	return orgCan(member.role, permission);
 }
 
 export function requireOrgPermission(

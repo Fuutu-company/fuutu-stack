@@ -55,13 +55,11 @@ import {
 import type { PlanId } from "@fuutu/payments/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import {
-	hasOrgPermission,
 	hasRoleAtLeast,
 	hasSystemPermission,
 	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
 	type OrgRole,
+	orgCan,
 	PERMISSIONS,
 	SYSTEM_POLICY,
 	SystemAccessControl,
@@ -73,7 +71,6 @@ import type { ApiKeyAuth, Context } from "../../context";
 
 // ─── Access Control instances (module-level singletons) ─────────────────────
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -368,7 +365,8 @@ export async function runAuthorize(
 		// Check org authorization: either permission-based OR role-based (minRole)
 		if (options.org) {
 			if (options.org.permission) {
-				if (!hasOrgPermission(orgAC, orgRole, options.org.permission)) {
+				// Raw role: app roles add grants on top of their base rank.
+				if (!orgCan(member.role, options.org.permission)) {
 					throw new ORPCError("FORBIDDEN", {
 						message: "Insufficient permissions",
 					});
