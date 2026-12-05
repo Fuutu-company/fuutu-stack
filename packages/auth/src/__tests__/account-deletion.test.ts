@@ -104,14 +104,32 @@ describe("beforeOrganizationDelete", () => {
 describe("assertUserDeletionRequest", () => {
 	const SOLE_OWNED = [{ id: "org-1", name: "Acme", slug: "acme" }];
 	const session = (id: string, role = "user") => ({ user: { id, role } });
+	/** The admin plugin's own permission answer, faked per test. */
+	const canRemoveUsers = vi.fn();
+
+	beforeEach(() => {
+		canRemoveUsers.mockResolvedValue(true);
+	});
+
+	const request = (
+		path: string,
+		body: unknown,
+		s: ReturnType<typeof session> | null,
+	) =>
+		assertUserDeletionRequest({
+			path,
+			body,
+			getSession: async () => s,
+			canRemoveUsers,
+		});
 
 	it("refuses a sole owner's /delete-user before Better Auth runs", async () => {
 		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
-		const error = await assertUserDeletionRequest({
-			path: "/delete-user",
-			body: { password: "secret" },
-			getSession: async () => session("user-1"),
-		}).catch((e: unknown) => e);
+		const error = await request(
+			"/delete-user",
+			{ password: "secret" },
+			session("user-1"),
+		).catch((e: unknown) => e);
 		expect(error).toMatchObject({
 			statusCode: 409,
 			body: { code: "SOLE_ORGANIZATION_OWNER" },
@@ -122,31 +140,27 @@ describe("assertUserDeletionRequest", () => {
 	it("refuses a sole owner's /delete-user/callback before Better Auth runs", async () => {
 		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
 		await expect(
-			assertUserDeletionRequest({
-				path: "/delete-user/callback",
-				body: undefined,
-				getSession: async () => session("user-1"),
-			}),
+			request("/delete-user/callback", undefined, session("user-1")),
 		).rejects.toMatchObject({ statusCode: 409 });
 	});
 
 	it("never cancels on a self-service request: the password is not checked yet", async () => {
-		await assertUserDeletionRequest({
-			path: "/delete-user",
-			body: { password: "maybe-wrong" },
-			getSession: async () => session("user-1"),
-		});
+		await request(
+			"/delete-user",
+			{ password: "maybe-wrong" },
+			session("user-1"),
+		);
 		expect(cancelUserOrThrow).not.toHaveBeenCalled();
 	});
 
 	it("refuses a sole owner on /admin/remove-user", async () => {
 		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
 		await expect(
-			assertUserDeletionRequest({
-				path: "/admin/remove-user",
-				body: { userId: "user-2" },
-				getSession: async () => session("admin-1", "admin"),
-			}),
+			request(
+				"/admin/remove-user",
+				{ userId: "user-2" },
+				session("admin-1", "admin"),
+			),
 		).rejects.toMatchObject({ statusCode: 409 });
 		expect(listSoleOwnedOrganizations).toHaveBeenCalledWith("user-2");
 		expect(cancelUserOrThrow).not.toHaveBeenCalled();
@@ -155,28 +169,66 @@ describe("assertUserDeletionRequest", () => {
 	it("cancels the target's subscriptions before /admin/remove-user deletes, and fails closed", async () => {
 		cancelUserOrThrow.mockRejectedValue(new SubscriptionCancellationError());
 		await expect(
-			assertUserDeletionRequest({
-				path: "/admin/remove-user",
-				body: { userId: "user-2" },
-				getSession: async () => session("admin-1", "user,admin"),
-			}),
+			request(
+				"/admin/remove-user",
+				{ userId: "user-2" },
+				session("admin-1", "admin"),
+			),
 		).rejects.toMatchObject({ statusCode: 502 });
 		expect(cancelUserOrThrow).toHaveBeenCalledWith("user-2");
 	});
 
+	// QA K1 follow-up: the admin plugin decides (custom roles, `ac`,
+	// `adminUserIds`), never a copy of its role check.
+	it("asks the admin plugin about the caller", async () => {
+		await request(
+			"/admin/remove-user",
+			{ userId: "user-2" },
+			session("root-1", "support"),
+		);
+		expect(canRemoveUsers).toHaveBeenCalledWith("root-1");
+		expect(cancelUserOrThrow).toHaveBeenCalledWith("user-2");
+	});
+
+	it("guards whenever the plugin allows, whatever the role string says", async () => {
+		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
+		await expect(
+			request("/admin/remove-user", { userId: "user-2" }, session("root-1")),
+		).rejects.toMatchObject({ statusCode: 409 });
+	});
+
+	it("runs nothing for a caller the plugin refuses, whatever the role string says", async () => {
+		canRemoveUsers.mockResolvedValue(false);
+		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
+		await request(
+			"/admin/remove-user",
+			{ userId: "user-2" },
+			session("user-1", "user, admin"),
+		);
+		expect(listSoleOwnedOrganizations).not.toHaveBeenCalled();
+		expect(cancelUserOrThrow).not.toHaveBeenCalled();
+	});
+
+	it("runs nothing when the permission check fails", async () => {
+		canRemoveUsers.mockRejectedValue(new Error("db down"));
+		await expect(
+			request(
+				"/admin/remove-user",
+				{ userId: "user-2" },
+				session("admin-1", "admin"),
+			),
+		).rejects.toThrow("db down");
+		expect(cancelUserOrThrow).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		["no session", null],
-		["a non-admin", session("user-1")],
 		["an admin removing themselves", session("user-2", "admin")],
 	])(
 		"leaves /admin/remove-user by %s to Better Auth — no guard, no cancel",
 		async (_, s) => {
 			listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
-			await assertUserDeletionRequest({
-				path: "/admin/remove-user",
-				body: { userId: "user-2" },
-				getSession: async () => s,
-			});
+			await request("/admin/remove-user", { userId: "user-2" }, s);
 			expect(listSoleOwnedOrganizations).not.toHaveBeenCalled();
 			expect(cancelUserOrThrow).not.toHaveBeenCalled();
 		},
@@ -184,12 +236,9 @@ describe("assertUserDeletionRequest", () => {
 
 	it("ignores other paths", async () => {
 		listSoleOwnedOrganizations.mockResolvedValue(SOLE_OWNED);
-		await assertUserDeletionRequest({
-			path: "/update-user",
-			body: {},
-			getSession: async () => session("user-1"),
-		});
+		await request("/update-user", {}, session("user-1"));
 		expect(listSoleOwnedOrganizations).not.toHaveBeenCalled();
+		expect(canRemoveUsers).not.toHaveBeenCalled();
 	});
 });
 
