@@ -5,6 +5,7 @@ import {
 	consumeCreditsTx,
 	grantTopUpCreditsTx,
 	revokeCreditPackageForPurchaseTx,
+	revokeManualCreditPackageTx,
 } from "../../prisma/queries/credit-balance";
 import { createPurchase } from "../../prisma/queries/purchase";
 
@@ -91,6 +92,62 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				await db.creditEvent.deleteMany({ where: { meterKey } });
 				await db.creditPackage.deleteMany({ where: { meterKey } });
 			}
+		});
+
+		// Regression: the manual revoke read the package before claiming it,
+		// so consumes committing in between were counted as revoked too.
+		it("manual revoke takes back exactly what was left under concurrent consumes", async () => {
+			for (let round = 0; round < 5; round++) {
+				const pkgId = await grantTopUpCreditsTx({
+					userId,
+					meterKey,
+					amount: 200,
+					reason: "manual_grant",
+					category: "support",
+				});
+				const revoke = revokeManualCreditPackageTx({
+					packageId: pkgId ?? "",
+					reason: "manual_revoke",
+				});
+				const [, result] = await Promise.all([
+					Promise.all(Array.from({ length: 8 }, spend)),
+					revoke,
+					Promise.all(Array.from({ length: 8 }, spend)),
+				]);
+
+				const pkg = await db.creditPackage.findUniqueOrThrow({
+					where: { id: pkgId ?? "" },
+				});
+				expect(result?.revoked).toBe(200 - pkg.consumed);
+				const revoked = await db.creditEvent.aggregate({
+					where: { packageId: pkgId ?? "", source: "reset" },
+					_sum: { amount: true },
+				});
+				expect(pkg.consumed + (revoked._sum.amount ?? 0)).toBe(200);
+				expect((await spend()).ok).toBe(false);
+				await db.creditEvent.deleteMany({ where: { meterKey } });
+				await db.creditPackage.deleteMany({ where: { meterKey } });
+			}
+		});
+
+		it("a revoked package is never spent, whatever its expiry says", async () => {
+			const pkgId = await grantTopUpCreditsTx({
+				userId,
+				meterKey,
+				amount: 200,
+				reason: "manual_grant",
+				category: "support",
+				expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+			});
+			await db.creditPackage.update({
+				where: { id: pkgId ?? "" },
+				data: { revokedAt: new Date() },
+			});
+			expect((await spend()).ok).toBe(false);
+			const pkg = await db.creditPackage.findUniqueOrThrow({
+				where: { id: pkgId ?? "" },
+			});
+			expect(pkg.consumed).toBe(0);
 		});
 	},
 );

@@ -361,6 +361,7 @@ export const consumeCreditsTx = async (params: {
 						AND: [
 							owner,
 							{ meterKey },
+							{ revokedAt: null },
 							{
 								OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 							},
@@ -515,6 +516,7 @@ export const consumeCreditsTx = async (params: {
 						where: {
 							id: pkg.id,
 							consumed: { lte: pkg.amount - fromPkg },
+							revokedAt: null,
 							OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 						},
 						data: {
@@ -531,9 +533,12 @@ export const consumeCreditsTx = async (params: {
 					// would still pass it — so check again with a fresh one.
 					const debited = await tx.creditPackage.findUniqueOrThrow({
 						where: { id: pkg.id },
-						select: { expiresAt: true },
+						select: { expiresAt: true, revokedAt: true },
 					});
-					if (debited.expiresAt !== null && debited.expiresAt <= new Date()) {
+					if (
+						debited.revokedAt !== null ||
+						(debited.expiresAt !== null && debited.expiresAt <= new Date())
+					) {
 						throw new Error(
 							"Insufficient credits (package expired during consume)",
 						);
@@ -1157,12 +1162,23 @@ export const revokeManualCreditPackageTx = (params: {
 		) {
 			return null;
 		}
+		// Claim it in one conditional write: it waits for a consume debiting
+		// the package right now, and no later debit passes its revokedAt /
+		// expiry check — so the row read after the claim holds what was
+		// really left.
 		const updated = await tx.creditPackage.updateMany({
-			where: { id: pkg.id, revokedAt: null },
+			where: {
+				id: pkg.id,
+				revokedAt: null,
+				OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+			},
 			data: { revokedAt: now, expiresAt: now },
 		});
 		if (updated.count === 0) return null;
-		const revoked = Math.max(0, pkg.amount - pkg.consumed);
+		const claimed = await tx.creditPackage.findUniqueOrThrow({
+			where: { id: pkg.id },
+		});
+		const revoked = Math.max(0, claimed.amount - claimed.consumed);
 		if (revoked > 0) {
 			await tx.creditEvent.create({
 				data: {
