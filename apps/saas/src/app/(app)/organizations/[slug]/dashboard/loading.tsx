@@ -1,4 +1,4 @@
-import { DashboardSkeleton } from "@app/dashboard";
+import { DashboardSkeleton } from "@app/dashboard/components/dashboard-skeleton";
 import {
 	HeaderSkeleton,
 	RouteSkeleton,

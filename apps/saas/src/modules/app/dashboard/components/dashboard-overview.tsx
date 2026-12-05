@@ -9,7 +9,7 @@ import {
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
-import { Button, Card, PageHeader, Skeleton } from "@fuutu/ui";
+import { Button, Card, PageHeader } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CloudAlert, RotateCw } from "lucide-react";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
+import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
 import { MakeItYours } from "./make-it-yours";
 import { PlanUsage } from "./plan-usage";
@@ -156,22 +157,5 @@ function DashboardLoadError({
 				{t("loadErrorRetry")}
 			</Button>
 		</Card>
-	);
-}
-
-/** The KPI tiles, chart and cards — also the route's loading.tsx. */
-export function DashboardSkeleton() {
-	return (
-		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">
-			<div className="grid gap-4 md:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
-				{Array.from({ length: 4 }).map((_, i) => (
-					<Skeleton key={i} className="h-40 rounded-2xl" />
-				))}
-			</div>
-			<Skeleton className="h-96 rounded-2xl lg:col-span-8" />
-			<Skeleton className="h-96 rounded-2xl lg:col-span-4" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
-		</div>
 	);
 }
