@@ -555,6 +555,16 @@
 					"digestTitle": "Wöchentliche Zusammenfassung",
 					"digestHint": "Eine Übersicht statt einzelner E-Mails.",
 					"compact": "Kompaktes Layout verwenden"
+				},
+				"date": {
+					"name": "Datum",
+					"label": "Läuft ab am",
+					"hint": "Klicke irgendwo ins Feld, um den Kalender zu öffnen, oder tippe das Datum."
+				},
+				"time": {
+					"name": "Uhrzeit",
+					"label": "Senden um",
+					"hint": "Klicke irgendwo ins Feld, um eine Uhrzeit zu wählen, oder tippe sie."
 				}
 			},
 			"overlays": {
