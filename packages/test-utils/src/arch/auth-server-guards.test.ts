@@ -533,6 +533,25 @@ describe("requireUnfinishedOnboarding (the /onboarding layout)", () => {
 const ACME = { id: "org-acme", name: "Acme", slug: "acme" };
 
 describe("requireOrgMembership", () => {
+	// "on" mode: a removed member lands on the personal /dashboard (forced
+	// mode goes into an org — the describe above). The kit suite also runs
+	// in apps that force organizations.
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "on";
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
 	beforeEach(() => {
 		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
 	});
