@@ -49,6 +49,8 @@ export interface BuildPricingTiersOptions {
 	hrefFor?: (id: PlanId) => string | undefined;
 	/** Per-plan loading state (disables CTA while a checkout is in flight). */
 	loadingId?: PlanId | null;
+	/** Read to screen readers on the loading plan's CTA ("Redirecting…"). */
+	pendingLabel?: string;
 	/** Per-plan disabled state (while another CTA is pending). */
 	allDisabled?: boolean;
 	/** Per-plan seat count for seat-based plans. */
@@ -78,6 +80,12 @@ export interface BuiltPricingTier {
 	ctaHref?: string;
 	onCtaClick?: (interval?: BillingInterval) => void;
 	disabled?: boolean;
+	/**
+	 * Set when the caller passes `loadingId`: true on the plan whose checkout
+	 * is in flight (its CTA shows a spinner at the same width).
+	 */
+	ctaPending?: boolean;
+	ctaPendingLabel?: string;
 	/** Seat count for seat-based plans (e.g. "5 seats"). */
 	seatCount?: number;
 }
@@ -95,6 +103,7 @@ export function buildPricingTiers(
 		onCtaClick,
 		hrefFor,
 		loadingId,
+		pendingLabel,
 		allDisabled,
 		seatCountFor,
 	} = options;
@@ -132,6 +141,8 @@ export function buildPricingTiers(
 					? (interval) => onCtaClick(planId, interval)
 					: undefined,
 			disabled: ctaDisabled || isLoading || (allDisabled ?? false),
+			ctaPending: loadingId === undefined ? undefined : isLoading,
+			ctaPendingLabel: pendingLabel,
 			seatCount: seatCountFor?.(planId),
 		};
 	});
