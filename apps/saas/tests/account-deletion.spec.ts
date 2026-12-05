@@ -1,7 +1,30 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createFreshUser, finishOnboardingWithoutOrg } from "./fresh-user";
+import { createFreshUser, finishOnboardingAsOrgMember } from "./fresh-user";
 
 const PASSWORD = "FreshPassword!2345";
+
+/**
+ * Onboards the fresh user as the owner of a new organization and returns
+ * its id. Created first, so onboarding works in every organizations mode:
+ * forced mode has no org-less onboarding.
+ */
+async function onboardAsOwner(
+	page: Page,
+	baseURL: string | undefined,
+): Promise<{ id: string; headers: { origin: string } }> {
+	const headers = { origin: new URL(baseURL ?? "").origin };
+	const created = await page.request.post("/api/organizations", {
+		data: {
+			name: "Account Deletion Org",
+			slug: `e2e-delete-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+		},
+		headers,
+	});
+	expect(created.ok(), await created.text()).toBe(true);
+	await finishOnboardingAsOrgMember(page);
+	return { id: ((await created.json()) as { id: string }).id, headers };
+}
 
 test.describe("deleting the account", () => {
 	test("a wrong password says so; the right one deletes and confirms it on sign-in", async ({
@@ -16,7 +39,13 @@ test.describe("deleting the account", () => {
 		});
 		try {
 			const { page } = user;
-			await finishOnboardingWithoutOrg(page);
+			// A sole owner cannot delete the account (QA K1): delete the org.
+			const org = await onboardAsOwner(page, baseURL);
+			const deleted = await page.request.delete(
+				`/api/organizations/${org.id}`,
+				{ headers: org.headers },
+			);
+			expect(deleted.ok(), await deleted.text()).toBe(true);
 			await page.goto("/settings?tab=danger");
 			const password = page.getByLabel("Confirm password");
 			const confirm = async () => {
@@ -59,14 +88,7 @@ test.describe("deleting the account", () => {
 		});
 		try {
 			const { page, email } = user;
-			const headers = { origin: new URL(baseURL ?? "").origin };
-			await finishOnboardingWithoutOrg(page);
-			const slug = `e2e-k1-${Date.now()}`;
-			const created = await page.request.post("/api/organizations", {
-				data: { name: "K1 Sole Owner", slug },
-				headers,
-			});
-			expect(created.ok(), await created.text()).toBe(true);
+			const { headers } = await onboardAsOwner(page, baseURL);
 
 			await page.goto("/settings?tab=danger");
 			await page.getByLabel("Confirm password").fill(PASSWORD);
