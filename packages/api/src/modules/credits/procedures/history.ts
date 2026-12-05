@@ -21,7 +21,8 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		path: "/credits/history",
 		tags: ["Credits"],
 		summary: "Get credit event history",
-		description: "Returns the audit trail of credit consumption events.",
+		description:
+			"Returns the audit trail of credit consumption events. `actorUserId` is set only on the caller's own events; event metadata is never returned.",
 	})
 	.input(historySchema)
 	.handler(async ({ input, context }) => {
@@ -46,5 +47,19 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 						input.limit,
 					)
 				: await getCreditEventsForUser(context.user.id, input.limit);
-		return { events };
+		return {
+			events: events.map((event) => ({
+				id: event.id,
+				meterKey: event.meterKey,
+				amount: event.amount,
+				source: event.source,
+				reason: event.reason,
+				packageId: event.packageId,
+				createdAt: event.createdAt,
+				// Who spent it: only the caller's own events name them — other
+				// members' usage is not every viewer's to see.
+				actorUserId:
+					event.actorUserId === context.user.id ? event.actorUserId : null,
+			})),
+		};
 	});
