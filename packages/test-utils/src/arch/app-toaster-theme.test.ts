@@ -27,7 +27,7 @@ vi.mock(h.dep("@fuutu/ui"), () => ({ Toaster: MockToaster }));
 // Non-literal path: the component is `.tsx` this package's tsc must not follow.
 const { AppToaster } = (await import(
 	/* @vite-ignore */ join(SAAS, "src/modules/shared/components/app-toaster.tsx")
-)) as { AppToaster: () => Element };
+)) as { AppToaster: (props?: Record<string, unknown>) => Element };
 
 describe("AppToaster", () => {
 	it.each([
@@ -39,6 +39,22 @@ describe("AppToaster", () => {
 		const element = AppToaster();
 		expect(element.type).toBe(MockToaster);
 		expect(element.props.theme).toBe(expected);
+	});
+
+	// An app places its toasts (position, offset) without forking the
+	// wrapper; the theme stays the app's.
+	it("forwards Toaster props, keeping the app's theme", () => {
+		h.theme.resolvedTheme = "dark";
+		const element = AppToaster({
+			position: "top-right",
+			offset: { top: 64 },
+			theme: "light",
+		});
+		expect(element.props).toMatchObject({
+			position: "top-right",
+			offset: { top: 64 },
+			theme: "dark",
+		});
 	});
 });
 
@@ -55,7 +71,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 describe("Toaster wiring", () => {
 	it("the SaaS root layout mounts the themed AppToaster", () => {
 		const layout = readFileSync(join(SAAS, "src/app/layout.tsx"), "utf8");
-		expect(layout).toContain("<AppToaster />");
+		expect(layout).toMatch(/<AppToaster\b[^>]*\/>/);
 		expect(layout).not.toMatch(/<Toaster\b/);
 	});
 
