@@ -4,6 +4,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { paymentsRouter } from "../modules/payments/router";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 vi.mock("@fuutu/payments/plans", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/plans")>()),
@@ -213,6 +214,9 @@ function mockOrgMembership() {
 		orgFixture as never,
 	);
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("payments.plans.list", () => {
 	beforeEach(() => {

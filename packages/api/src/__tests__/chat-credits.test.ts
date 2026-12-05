@@ -2,6 +2,7 @@ import { getMeter } from "@fuutu/credits";
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 /**
  * AI chat metering on the `ai_tokens` meter, through the real RPC handler
@@ -215,6 +216,9 @@ afterEach(() => {
 	if (aiMeter) aiMeter.organization = kitOrganization;
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
 });
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("chat.messages.stream — credits", () => {
 	it("checks the user's balance, streams, then consumes prompt + reply tokens once", async () => {

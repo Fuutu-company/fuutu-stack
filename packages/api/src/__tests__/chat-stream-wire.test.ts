@@ -1,6 +1,7 @@
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 /**
  * The chat procedures through the real RPC handler — what the browser
@@ -171,6 +172,9 @@ function useProviderStream(stream: ReadableStream<Uint8Array>) {
 		stream: vi.fn(async () => stream),
 	});
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("chat.messages.stream over RPC", () => {
 	it("streams the provider text as an event stream, not an empty JSON body", async () => {

@@ -1,6 +1,7 @@
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 /**
  * `chat.messages.send` through the real RPC handler with the real AI SDK
@@ -257,6 +258,9 @@ const savedAssistant = () =>
 	mocks.saveChatMessage.mock.calls
 		.map((call) => call[2])
 		.findLast((m) => m.role === "assistant");
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("chat.messages.send", () => {
 	it("streams UI message chunks, saves both messages with parts and titles a new chat", async () => {

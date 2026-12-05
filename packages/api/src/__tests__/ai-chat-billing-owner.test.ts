@@ -2,6 +2,7 @@ import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call, ORPCError } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(() => ({
@@ -71,6 +72,9 @@ async function drain(iter: AsyncIterable<string>) {
 		// consume
 	}
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("ai.chat — who pays", () => {
 	const original = paymentsConfig.billingAttachedTo;
