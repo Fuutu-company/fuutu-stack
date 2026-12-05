@@ -65,7 +65,6 @@ export function LanguageSelect({ className }: LanguageSelectProps) {
 			onSelect={handleChange}
 			labels={{ trigger: t("switchLanguage") }}
 			pending={isPending}
-			align="start"
 			className={className}
 		/>
 	);
