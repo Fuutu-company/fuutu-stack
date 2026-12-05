@@ -35,7 +35,7 @@
 		"@radix-ui/react-label": "catalog:",
 		"@radix-ui/react-separator": "catalog:",
 		"@radix-ui/react-slot": "catalog:",
-		"@streamdown/code": "^2.0.1",
+		"@streamdown/code": "catalog:",
 		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-query": "catalog:",
 		"ai": "catalog:",
@@ -52,11 +52,11 @@
 		"qrcode.react": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
-		"shiki": "^4.6.0",
+		"shiki": "catalog:",
 		"sonner": "catalog:",
 		"streamdown": "catalog:",
 		"tailwind-merge": "catalog:",
-		"use-stick-to-bottom": "^1.1.6",
+		"use-stick-to-bottom": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
