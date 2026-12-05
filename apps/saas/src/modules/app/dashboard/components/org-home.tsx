@@ -80,6 +80,12 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	const roleLabel = (role: string) =>
 		ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role;
 	const base = `/organizations/${encodeURIComponent(slug)}`;
+	// Same rule as the members section: other members' names only for those
+	// who may open it (or every member with `memberDirectory` on).
+	const seesTeam = sees("members");
+	const teamPreview = seesTeam
+		? members.slice(0, TEAM_PREVIEW)
+		: members.filter((m) => m.userId === userId);
 
 	if (overview.isError || (orgQuery.isSuccess && !org)) {
 		return (
@@ -181,7 +187,7 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 					</CardHeader>
 					<CardContent>
 						<ul className="grid gap-2">
-							{members.slice(0, TEAM_PREVIEW).map((member) => {
+							{teamPreview.map((member) => {
 								const name =
 									member.user?.name || member.user?.email || member.userId;
 								return (
@@ -196,11 +202,19 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 								);
 							})}
 						</ul>
-						{members.length > TEAM_PREVIEW && (
+						{seesTeam && members.length > TEAM_PREVIEW && (
 							<p className="mt-3 text-muted-foreground text-xs">
 								{t("dashboard.orgHome.moreMembers", {
 									count: members.length - TEAM_PREVIEW,
 								})}
+							</p>
+						)}
+						{!seesTeam && (
+							<p
+								className="mt-3 text-muted-foreground text-xs"
+								data-testid="org-home-team-count"
+							>
+								{t("dashboard.orgHome.teamCount", { count: members.length })}
 							</p>
 						)}
 					</CardContent>
