@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { appOnboardingSteps } from "@/app-onboarding";
+import { isOrganizationLimitError } from "@/lib/api-error";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 import { completeOnboardingAction } from "./actions";
@@ -46,6 +47,11 @@ interface OnboardingWizardProps {
 	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	canCreateOrg: boolean;
+	/**
+	 * The user owns as many orgs as their plan allows — create is off and
+	 * the step explains why (`canCreateOrg` is false then).
+	 */
+	orgLimitReached?: boolean;
 	/** Support impersonation: Better Auth refuses `/update-user` (403). */
 	impersonating: boolean;
 	/**
@@ -91,6 +97,7 @@ export function OnboardingWizard({
 	pendingInvitations: invitations,
 	emailVerified,
 	canCreateOrg,
+	orgLimitReached = false,
 	impersonating,
 	hasOrganization,
 }: OnboardingWizardProps) {
@@ -178,8 +185,10 @@ export function OnboardingWizard({
 			await orpc.organizations.create.call({ name: orgName, slug });
 			setOrgCreated(true);
 			goNext("organization");
-		} catch {
-			setError(t("failed"));
+		} catch (err) {
+			setError(
+				t(isOrganizationLimitError(err) ? "org.limitReached" : "failed"),
+			);
 		} finally {
 			setIsLoading(false);
 		}
@@ -309,7 +318,11 @@ export function OnboardingWizard({
 													? "org.forcedDescription"
 													: "org.description",
 											)
-										: t("org.createDisabled")}
+										: t(
+												orgLimitReached
+													? "org.limitReached"
+													: "org.createDisabled",
+											)}
 								</p>
 							</div>
 							{canCreateOrg && (

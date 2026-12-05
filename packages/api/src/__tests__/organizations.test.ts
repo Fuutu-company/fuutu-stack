@@ -25,6 +25,7 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationBySlug: vi.fn(),
 	getInvitationOrganizationId: vi.fn(),
 	countOrganizationsForUser: vi.fn().mockResolvedValue(0),
+	countOwnedOrganizationsForUser: vi.fn().mockResolvedValue(0),
 	countOrganizationMembers: vi.fn().mockResolvedValue(0),
 	getActiveSubscriptionForUser: vi.fn().mockResolvedValue(null),
 	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
@@ -41,6 +42,9 @@ const {
 	getOrganizationBySlug,
 	getInvitationOrganizationId,
 	findOrganizationMember,
+	countOrganizationsForUser,
+	countOwnedOrganizationsForUser,
+	getActiveSubscriptionForOrganization,
 } = await import("@fuutu/db");
 
 const authenticatedContext = makeSession<Context>(makeUser());
@@ -312,6 +316,87 @@ describe("organizations.create", () => {
 				},
 			),
 		).rejects.toBeDefined();
+	});
+});
+
+// Regression: a member of a Pro org who owns one free org got "Limit
+// exceeded (1/1)" — the cap counted joined orgs against the personal
+// free plan's 1. Now it counts owned orgs only, against LIMITS.free = 5.
+describe("organizations.create — per-user organization cap", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.mocked(auth.api.createOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+	});
+
+	/** Owns `owned` orgs, belongs to `joined` more (one of them on Pro). */
+	function given({ owned, joined }: { owned: number; joined: number }) {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(owned);
+		vi.mocked(countOrganizationsForUser).mockResolvedValue(owned + joined);
+		vi.mocked(getActiveSubscriptionForOrganization).mockResolvedValue({
+			planId: "pro",
+		} as never);
+	}
+
+	const create = () =>
+		call(
+			organizationsRouter.create,
+			{ name: "Next", slug: "next" },
+			{ context: authenticatedContext },
+		);
+
+	it("lets a Pro-org member who owns one free org create another", async () => {
+		given({ owned: 1, joined: 1 });
+
+		await expect(create()).resolves.toEqual(orgFixture);
+		expect(countOwnedOrganizationsForUser).toHaveBeenCalledWith("user-1");
+		expect(auth.api.createOrganization).toHaveBeenCalledOnce();
+	});
+
+	it("does not count joined orgs against the cap", async () => {
+		given({ owned: 4, joined: 20 });
+
+		await expect(create()).resolves.toEqual(orgFixture);
+		expect(countOrganizationsForUser).not.toHaveBeenCalled();
+	});
+
+	it("rejects the sixth owned org with a clear FORBIDDEN", async () => {
+		given({ owned: 5, joined: 1 });
+
+		await expect(create()).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Limit exceeded (5/5)",
+		});
+		expect(auth.api.createOrganization).not.toHaveBeenCalled();
+	});
+});
+
+describe("organizations.quota", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("reports owned orgs against the personal plan cap", async () => {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(2);
+
+		await expect(
+			call(organizationsRouter.quota, {}, { context: authenticatedContext }),
+		).resolves.toEqual({ owned: 2, limit: 5, canCreate: true });
+	});
+
+	it("reports canCreate false at the cap — the UI disables create", async () => {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(5);
+
+		await expect(
+			call(organizationsRouter.quota, {}, { context: authenticatedContext }),
+		).resolves.toEqual({ owned: 5, limit: 5, canCreate: false });
+	});
+
+	it("throws UNAUTHORIZED when unauthenticated", async () => {
+		await expect(
+			call(organizationsRouter.quota, {}, { context: unauthenticatedContext }),
+		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 	});
 });
 

@@ -212,6 +212,20 @@ describe("LIMITS object structure", () => {
 			}
 		}
 	});
+
+	// Owned orgs per user — an abuse cap, not a billing gate (each org has
+	// its own plan). Free must allow several; paid plans never go lower.
+	it("free lets a user own 5 organizations, paid plans at least as many", () => {
+		expect(LIMITS.free.organizations).toBe(5);
+		const rank = (v: PlanLimits["organizations"]) =>
+			v === "unlimited" ? Number.POSITIVE_INFINITY : v === false ? -1 : v;
+		for (const id of PLAN_IDS) {
+			expect(
+				rank(LIMITS[id].organizations),
+				`${id}.organizations`,
+			).toBeGreaterThanOrEqual(rank(LIMITS.free.organizations));
+		}
+	});
 });
 
 describe("FEATURE_CATALOG structure", () => {

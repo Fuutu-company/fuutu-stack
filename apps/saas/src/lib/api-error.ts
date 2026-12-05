@@ -93,6 +93,19 @@ export function planGateMessage(
 	return t(fallbackKey);
 }
 
+/**
+ * True when `organizations.create` refused because the user owns as many
+ * orgs as their plan allows (authorize middleware "Limit exceeded", or
+ * Better Auth's `organizationLimit` as "Organization limit reached").
+ */
+export function isOrganizationLimitError(err: unknown): boolean {
+	const message = err instanceof Error ? err.message : "";
+	return (
+		message.includes("Limit exceeded") ||
+		message.includes("Organization limit reached")
+	);
+}
+
 /** `payments.*` message of each provider failure the API reports. */
 const PROVIDER_FAILURE_KEY = {
 	not_found: "errors.providerNotFound",

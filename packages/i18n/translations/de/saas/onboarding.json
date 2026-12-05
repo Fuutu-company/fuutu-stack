@@ -20,6 +20,7 @@
 			"pendingInvitations": "Offene Einladungen",
 			"acceptInvitation": "Einladung annehmen",
 			"createDisabled": "Das Erstellen von Organisationen ist deaktiviert. Nimm eine offene Einladung an, um fortzufahren.",
+			"limitReached": "Dir gehören bereits so viele Organisationen, wie dein Konto erstellen kann. Fahre ohne neue Organisation fort oder nimm eine offene Einladung an.",
 			"required": "Eine Organisation ist erforderlich. Erstelle eine oder nimm eine offene Einladung an.",
 			"forcedDescription": "Mit Organisationen kannst du im Team zusammenarbeiten. Dieser Workspace setzt eine Organisation voraus."
 		},

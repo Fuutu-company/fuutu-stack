@@ -90,6 +90,10 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	getOrganizationQuota,
+	type OrganizationQuota,
+} from "./organization-quota";
+export {
 	checkLimit,
 	getPlanLimit,
 	type LimitCheckResult,
