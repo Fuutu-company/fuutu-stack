@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { config } from "@fuutu/config";
+import { getAllLocales } from "@fuutu/i18n/locale-utils";
+import type { Locale } from "@fuutu/i18n/types";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { featureOff, routeOff } from "./features";
 import { expect, test } from "./fixtures";
@@ -106,7 +108,7 @@ test.describe("page titles", () => {
 });
 
 /** The 404 page's title in `locale`, as the root title template renders it. */
-function notFoundTitle(locale: "en" | "de"): string {
+function notFoundTitle(locale: Locale): string {
 	const messages = JSON.parse(
 		readFileSync(
 			resolve(
@@ -126,7 +128,9 @@ test.describe("404 page title", () => {
 		"/organizations/no-such-org/dashboard",
 		"/this-page-does-not-exist",
 	];
-	for (const locale of ["en", "de"] as const) {
+	// Every locale the app enables (`i18nConfig.locales`) — a locale it
+	// does not route falls back to the default language.
+	for (const locale of getAllLocales()) {
 		for (const route of ROUTES) {
 			test(`${route} is titled as not found (${locale})`, async ({
 				page,
