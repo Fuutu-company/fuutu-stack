@@ -273,6 +273,9 @@ describe("organizations.create", () => {
 			code: "FORBIDDEN",
 			status: 403,
 			message: "Organization limit reached",
+			// Review P2: Better Auth counts every membership, LIMITS only owned
+			// orgs — the form tells the two apart by this reason.
+			data: { reason: "membership_limit" },
 		});
 	});
 

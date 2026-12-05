@@ -20,7 +20,8 @@ const createOrgSchema = z.object({
 /**
  * Better Auth's per-user cap (`authConfig.organizations.organizationLimit`,
  * off by default; counts joined orgs too) as a typed FORBIDDEN — a raw
- * APIError would flatten to a 500.
+ * APIError would flatten to a 500. `data.reason: "membership_limit"` tells
+ * it apart from the plan's owned-org limit (`LIMITS[plan].organizations`).
  */
 function toOrganizationLimitError(
 	err: unknown,
@@ -39,6 +40,7 @@ function toOrganizationLimitError(
 	return new ORPCError("FORBIDDEN", {
 		status: 403,
 		message: "Organization limit reached",
+		data: { reason: "membership_limit" },
 	});
 }
 

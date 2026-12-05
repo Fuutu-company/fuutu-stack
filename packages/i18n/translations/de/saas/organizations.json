@@ -17,7 +17,8 @@
 			"acceptInvitation": "Einladung annehmen",
 			"createDisabled": "Das Erstellen von Organisationen ist deaktiviert. Nimm eine offene Einladung an oder bitte eine Administratorin oder einen Administrator um eine Einladung.",
 			"limitReachedTitle": "Organisationslimit erreicht",
-			"limitReached": "Dir gehören {owned, plural, one {# Organisation} other {# Organisationen}} – mehr kann dein Konto nicht erstellen. Lösche eine eigene Organisation oder übertrage sie an ein Teammitglied, um eine neue zu erstellen. Organisationen, denen du nur beigetreten bist, zählen nicht."
+			"limitReached": "Dir gehören {owned, plural, one {# Organisation} other {# Organisationen}} – mehr kann dein Konto nicht erstellen. Lösche eine eigene Organisation oder übertrage sie an ein Teammitglied, um eine neue zu erstellen. Organisationen, denen du nur beigetreten bist, zählen nicht.",
+			"membershipLimitReached": "Du bist bereits in der maximal erlaubten Zahl an Organisationen — dieses Limit zählt auch Organisationen, denen du nur beigetreten bist. Verlasse eine, um eine neue zu erstellen."
 		},
 		"settings": {
 			"general": "Allgemein",
