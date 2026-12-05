@@ -6,6 +6,7 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
+import { toInvitationError } from "../../invitation-errors";
 import { toSeatLimitError } from "../../seat-limit-error";
 
 const log = createLogger({ scope: "api:organizations" });
@@ -53,7 +54,7 @@ export const inviteMember = authProcedure({
 				headers: context.headers,
 			});
 		} catch (e) {
-			throw toSeatLimitError(e) ?? e;
+			throw toSeatLimitError(e) ?? toInvitationError(e) ?? e;
 		}
 		try {
 			await dispatchEvent({

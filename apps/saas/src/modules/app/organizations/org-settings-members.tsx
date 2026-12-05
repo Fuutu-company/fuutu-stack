@@ -31,6 +31,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+	invitationRefusalKey,
 	planGateMessage,
 	type SeatLimit,
 	seatLimitFromError,
@@ -144,6 +145,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				email: inviteEmail,
 				role: inviteRole,
 			});
+			toast.success(
+				t("organizations.settings.inviteSent", { email: inviteEmail }),
+			);
 			setInviteEmail("");
 			await load();
 		} catch (e) {
@@ -152,7 +156,12 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			if (limit) {
 				setSeatLimit(limit);
 			} else {
-				setInviteError(planGateMessage(e, t, "organizations.settings.failed"));
+				const refusalKey = invitationRefusalKey(e);
+				setInviteError(
+					refusalKey
+						? t(refusalKey)
+						: planGateMessage(e, t, "organizations.settings.failed"),
+				);
 			}
 		} finally {
 			setInviting(false);

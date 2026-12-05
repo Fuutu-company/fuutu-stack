@@ -106,6 +106,60 @@ export function isOrganizationLimitError(err: unknown): boolean {
 	);
 }
 
+/**
+ * `organizations.settings.*` message of each invitation refusal the API
+ * reports as `data.reason` (`toInvitationError` in `@fuutu/api`).
+ */
+const INVITATION_REFUSAL_KEY = {
+	already_invited: "organizations.settings.inviteAlreadyInvited",
+	already_member: "organizations.settings.inviteAlreadyMember",
+	invalid_role: "organizations.settings.inviteInvalidRole",
+	role_not_allowed: "organizations.settings.inviteRoleNotAllowed",
+	not_allowed: "organizations.settings.inviteNotAllowed",
+	invitation_limit: "organizations.settings.inviteLimitReached",
+	invalid_email: "organizations.settings.inviteInvalidEmail",
+} as const;
+
+/**
+ * True when oRPC's input validation rejected the `email` field — the
+ * browser's `type="email"` accepts addresses the API's Zod check refuses
+ * (e.g. `name@host` without a dotted TLD).
+ */
+function isInvalidEmailInput(err: ORPCError<string, unknown>): boolean {
+	if (err.code !== "BAD_REQUEST") return false;
+	const data: unknown = err.data;
+	if (typeof data !== "object" || data === null) return false;
+	const { issues } = data as Record<string, unknown>;
+	return (
+		Array.isArray(issues) &&
+		issues.some(
+			(issue: unknown) =>
+				typeof issue === "object" &&
+				issue !== null &&
+				Array.isArray((issue as Record<string, unknown>).path) &&
+				((issue as Record<string, unknown>).path as unknown[])[0] === "email",
+		)
+	);
+}
+
+/**
+ * The message key for a refused invitation (already invited, already a
+ * member, invalid email, …), else null — the caller shows its own fallback.
+ */
+export function invitationRefusalKey(
+	err: unknown,
+): (typeof INVITATION_REFUSAL_KEY)[keyof typeof INVITATION_REFUSAL_KEY] | null {
+	if (!(err instanceof ORPCError)) return null;
+	if (isInvalidEmailInput(err)) return INVITATION_REFUSAL_KEY.invalid_email;
+	const data: unknown = err.data;
+	if (typeof data !== "object" || data === null) return null;
+	const { reason } = data as Record<string, unknown>;
+	return typeof reason === "string" &&
+		Object.hasOwn(INVITATION_REFUSAL_KEY, reason)
+		? INVITATION_REFUSAL_KEY[reason as keyof typeof INVITATION_REFUSAL_KEY]
+		: null;
+}
+
 /** `payments.*` message of each provider failure the API reports. */
 const PROVIDER_FAILURE_KEY = {
 	not_found: "errors.providerNotFound",
