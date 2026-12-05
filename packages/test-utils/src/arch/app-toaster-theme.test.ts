@@ -56,6 +56,29 @@ describe("AppToaster", () => {
 			theme: "dark",
 		});
 	});
+
+	// Every corner covered page controls on some page (QA batch 5): toasts
+	// sit below the header and let the pointer through to the page.
+	it("opens toasts top right below the header, with a close button", () => {
+		const element = AppToaster();
+		expect(element.props).toMatchObject({
+			position: "top-right",
+			offset: { top: 64 },
+			mobileOffset: { top: 64 },
+			closeButton: true,
+		});
+	});
+
+	it("lets the pointer through a toast but not through its buttons, keeping the app's toast class", () => {
+		const element = AppToaster({ toastOptions: { className: "app-toast" } });
+		const toastOptions = element.props.toastOptions as { className: string };
+		const classes = toastOptions.className.split(" ");
+		expect(classes).toContain("pointer-events-none");
+		expect(classes).toContain(
+			"[&[data-visible=true]:is([data-front=true],[data-expanded=true])_button]:pointer-events-auto",
+		);
+		expect(classes).toContain("app-toast");
+	});
 });
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
