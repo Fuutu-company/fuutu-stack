@@ -130,6 +130,8 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canCredits =
 			paymentsConfig.creditsEnabled && can(PERMISSIONS.CREDIT.VIEW);
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
+		const seeAllApiKeys =
+			can(PERMISSIONS.API_KEY.DELETE) || can(PERMISSIONS.ORG_SETTINGS.API_KEYS);
 		const canWebhooks =
 			config.features.webhooks && Boolean(org) && can(PERMISSIONS.WEBHOOK.VIEW);
 
@@ -184,7 +186,12 @@ export const dashboardOverviewProcedure = authProcedure({
 				: [],
 			canApi
 				? org
-					? listOrgApiKeys(org.id, { take: SERIES_SOURCE_TAKE })
+					? listOrgApiKeys(org.id, {
+							take: SERIES_SOURCE_TAKE,
+							// Key names of other members only for those who manage
+							// the org's keys (same rule as apiKeys.list).
+							...(seeAllApiKeys ? {} : { userId: user.id }),
+						})
 					: listApiKeys(user.id, {
 							take: SERIES_SOURCE_TAKE,
 							personalOnly: true,

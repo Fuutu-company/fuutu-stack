@@ -351,6 +351,29 @@ describe("dashboard.overview — access", () => {
 		}
 	});
 
+	it("an org member's feed lists only the API keys they created", async () => {
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		// Other members' key names must not reach a member's dashboard.
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.objectContaining({ userId: "user-1" }),
+		);
+	});
+
+	it("an org owner's feed lists every org API key", async () => {
+		useOrgRole("owner");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.not.objectContaining({ userId: expect.anything() }),
+		);
+	});
+
 	it("org member without AUDIT_LOG.VIEW gets their own audit rows, not the org's", async () => {
 		useOrgRole("member");
 
