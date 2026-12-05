@@ -1,5 +1,5 @@
 import { updateCreditMemberAllowance } from "@fuutu/db";
-import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { audited } from "../../../orpc/middleware/audit";
@@ -7,6 +7,7 @@ import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { findOrgMember } from "../../organizations/members/find-member";
 import { loadOrgMeterAllocation } from "../member-allocation";
+import { canChangeMemberAllowance } from "../member-rank";
 
 const MAX_CREDITS = 2_147_483_647;
 
@@ -45,14 +46,17 @@ export const updateMemberAllowance = authProcedure({
 	})
 	.input(updateMemberSchema)
 	.use(
-		audited("org.credits.member_allowance_set", {
-			target: ({ input }) => input.userId,
-			details: ({ input }) => ({
-				meter: input.meterKey,
-				...(input.cap !== undefined && { cap: input.cap }),
-				...(input.included !== undefined && { included: input.included }),
-			}),
-		}),
+		audited<z.infer<typeof updateMemberSchema>>(
+			"org.credits.member_allowance_set",
+			{
+				target: ({ input }) => input.userId,
+				details: ({ input }) => ({
+					meter: input.meterKey,
+					...(input.cap !== undefined && { cap: input.cap }),
+					...(input.included !== undefined && { included: input.included }),
+				}),
+			},
+		),
 	)
 	.handler(async ({ input, context }) => {
 		const target = await findOrgMember(
@@ -63,17 +67,11 @@ export const updateMemberAllowance = authProcedure({
 		if (target.userId !== input.userId) {
 			throw new ORPCError("NOT_FOUND", { message: "Member not found" });
 		}
-		if (target.userId === context.user.id) {
-			throw new ORPCError("FORBIDDEN", {
-				message: "Cannot change your own credit allowance",
-			});
-		}
-		// Same rank rule as members.updateRole: only owners act on members at
-		// or above their own level.
-		const actorRole = toOrgRole(context.orgRole ?? "member");
 		if (
-			actorRole !== "owner" &&
-			hasRoleAtLeast(toOrgRole(target.role), actorRole)
+			!canChangeMemberAllowance(
+				{ userId: context.user.id, role: context.orgRole },
+				target,
+			)
 		) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot change this member's credit allowance",

@@ -142,6 +142,10 @@ describe("credits.members", () => {
 			expect.objectContaining({ userId: "user-1", consumed: 0, cap: null }),
 			expect.objectContaining({ userId: "user-2", consumed: 40, cap: 100 }),
 		]);
+		// The UI offers edits only where credits.updateMember allows them.
+		expect(
+			Object.fromEntries(result.members.map((m) => [m.userId, m.editable])),
+		).toEqual({ "user-1": false, "user-2": true });
 	});
 
 	it("a plain member sees only themselves", async () => {
