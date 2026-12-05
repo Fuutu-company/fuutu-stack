@@ -49,7 +49,8 @@ vi.mock("@fuutu/db", () => ({
 vi.mock("@fuutu/db/internal/client", () => ({ db: {} }));
 vi.mock("@fuutu/payments", () => ({ createCustomerForUser: vi.fn() }));
 vi.mock("../lib/email", () => ({ sendEmail: vi.fn() }));
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 }));
