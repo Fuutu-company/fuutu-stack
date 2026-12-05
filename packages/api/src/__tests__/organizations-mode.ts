@@ -10,12 +10,14 @@ type OrganizationsMode = typeof config.features.organizationsMode;
  * personal paths pin the mode they exercise.
  */
 export function pinOrganizationsMode(mode: OrganizationsMode): void {
+	// The config is read-only for app code; a test pins it deliberately.
+	const features = config.features as { organizationsMode: OrganizationsMode };
 	let previous: OrganizationsMode;
 	beforeEach(() => {
-		previous = config.features.organizationsMode;
-		config.features.organizationsMode = mode;
+		previous = features.organizationsMode;
+		features.organizationsMode = mode;
 	});
 	afterEach(() => {
-		config.features.organizationsMode = previous;
+		features.organizationsMode = previous;
 	});
 }
