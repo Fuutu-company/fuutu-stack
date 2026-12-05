@@ -15,6 +15,8 @@ export type ResolvedChatModel = {
 	languageModel: () => LanguageModel;
 	/** The mode is scripted demo output (`ChatModeOption.demo`). */
 	demo: boolean;
+	/** Flat credits charged on top of the tokens (`ChatModeOption.creditSurcharge`; 0 for demo output). */
+	creditSurcharge: number;
 };
 
 const MODE_INSTRUCTIONS: Record<ChatModeId, string> = {
@@ -61,6 +63,7 @@ export function resolveChatModel(
 			languageModel: () =>
 				getAIProvider("mock").languageModel(`demo-${mode.id}`),
 			demo: true,
+			creditSurcharge: 0,
 		};
 	}
 	const providerModelId =
@@ -73,5 +76,6 @@ export function resolveChatModel(
 		languageModel: () =>
 			getAIProvider(providerId).languageModel(providerModelId),
 		demo: false,
+		creditSurcharge: Math.max(0, mode.creditSurcharge ?? 0),
 	};
 }

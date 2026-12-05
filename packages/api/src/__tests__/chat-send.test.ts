@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
 	getActiveSubscriptionsForOwner: vi.fn(),
+	/** Overrides the resolved mode's credit surcharge when set. */
+	creditSurcharge: undefined as number | undefined,
 }));
 
 // The real model/mode validation; the provider model comes from the mock.
@@ -40,6 +42,7 @@ vi.mock("@fuutu/ai", async () => {
 			return (
 				resolved && {
 					...resolved,
+					creditSurcharge: mocks.creditSurcharge ?? resolved.creditSurcharge,
 					languageModel: () =>
 						mocks.resolveAIProvider().languageModel(resolved.option.id),
 				}
@@ -214,6 +217,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	paymentsConfig.creditsEnabled = kitCreditsEnabled;
+	mocks.creditSurcharge = undefined;
 });
 
 /** The last saved assistant message (an approval is claimed, then continued). */
@@ -280,6 +284,38 @@ describe("chat.messages.send", () => {
 		});
 		expect(call.idempotencyKey).toMatch(/^chat-turn:/);
 		expect(call.amount).toBeGreaterThan(1);
+	});
+
+	it("bills a mode's flat credit surcharge on top of the tokens (web search fee)", async () => {
+		const bill = async (surcharge: number | undefined) => {
+			mocks.consumeCreditsTx.mockClear();
+			mocks.creditSurcharge = surcharge;
+			const response = await send({
+				conversationId: "c-1",
+				trigger: "submit",
+				message: userMessage("Hi"),
+			});
+			await response.text();
+			expect(mocks.consumeCreditsTx).toHaveBeenCalledTimes(1);
+			return mocks.consumeCreditsTx.mock.calls[0]?.[0].amount as number;
+		};
+		const plain = await bill(0);
+		expect(await bill(200)).toBe(plain + 200);
+	});
+
+	it("answers 402 when the balance does not cover the surcharge", async () => {
+		mocks.creditSurcharge = 200;
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 150,
+			recurringConsumed: 0,
+		});
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			message: userMessage("Hi"),
+		});
+		expect(response.status).toBe(402);
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
 	});
 
 	it("bills an organization conversation to the organization", async () => {

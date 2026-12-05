@@ -16,9 +16,11 @@ export function chatSettings(slug?: string): ChatSettings {
 			reasoning: model.reasoning === true,
 			contextWindow: model.contextWindow ?? aiConfig.defaultContextWindow,
 		})),
-		modes: aiConfig.chatModes.map(({ id, demo }) => ({
+		modes: aiConfig.chatModes.map(({ id, demo, creditSurcharge }) => ({
 			id,
 			demo: demo === true,
+			// Demo output is not charged.
+			creditSurcharge: demo ? 0 : (creditSurcharge ?? 0),
 		})),
 		attachmentTypes: aiConfig.chatAttachmentTypes,
 		maxAttachmentBytes: aiConfig.chatMaxAttachmentBytes,

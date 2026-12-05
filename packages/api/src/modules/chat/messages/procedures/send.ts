@@ -193,7 +193,7 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["Chat"],
 		summary: "Send a chat message",
 		description:
-			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `mode` (`chat`, `reasoning`, `search`, `image`) must be offered by the server config. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage; 402 when the meter blocks.",
+			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `mode` (`chat`, `reasoning`, `search`, `image`) must be offered by the server config. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage plus the mode's flat credit surcharge (web search); 402 when the meter blocks.",
 	})
 	.input(sendMessageSchema)
 	.output(eventIterator(uiMessageChunkSchema))
@@ -318,7 +318,10 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	const promptTokens = estimateTokens(
 		prompt.map((m) => JSON.stringify(m.parts)).join(""),
 	);
-	const spend = await assertAiCredits(owner, promptTokens);
+	const spend = await assertAiCredits(
+		owner,
+		promptTokens + resolved.creditSurcharge,
+	);
 	const languageModel = resolved.languageModel();
 	try {
 		await validateChatHistory(prompt, tools);
@@ -408,6 +411,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 					reportedTokens: usage
 						? usage.inputTokens + usage.outputTokens
 						: undefined,
+					surcharge: resolved.creditSurcharge,
 				});
 			} finally {
 				await releaseChatReply(conversation.id, lease);

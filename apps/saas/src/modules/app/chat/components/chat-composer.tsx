@@ -209,6 +209,11 @@ function ModeMenu({
 										<span className="text-muted-foreground text-xs">
 											{t(`${option.id}.description`)}
 										</span>
+										{option.creditSurcharge ? (
+											<span className="text-muted-foreground text-xs">
+												{tc("surcharge", { credits: option.creditSurcharge })}
+											</span>
+										) : null}
 									</span>
 								</DropdownMenuRadioItem>
 							);

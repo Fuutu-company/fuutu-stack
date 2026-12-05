@@ -15,6 +15,8 @@ export type ChatModeOption = {
 	id: "chat" | "reasoning" | "search" | "image";
 	/** Scripted demo output — marked "Demo" in the UI. */
 	demo?: boolean;
+	/** Flat credits per reply on top of the tokens (shown in the mode menu). */
+	creditSurcharge?: number;
 };
 
 /** Server-side chat settings the page hands to the client. */

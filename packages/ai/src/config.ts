@@ -51,7 +51,21 @@ export interface ChatModeOption {
 	 * the mock provider's scripted demo output and the UI marks it "Demo".
 	 */
 	demo?: boolean;
+	/**
+	 * Flat credits charged on the `ai_tokens` meter per reply in this mode,
+	 * on top of the tokens — for provider fees that are not tokens (web
+	 * search on OpenRouter bills per request). Not charged for demo output.
+	 */
+	creditSurcharge?: number;
 }
+
+/**
+ * Credits per web-search reply: about $0.02, the OpenRouter web plugin fee
+ * for its default 5 results (checked 2026-12), at the kit's top-up price
+ * of $10 per 100 000 `ai_tokens` credits. Match it to your provider and
+ * your credit price.
+ */
+export const SEARCH_CREDIT_SURCHARGE = 200;
 
 /**
  * Cheap OpenRouter models with tool calling (prices on openrouter.ai/models,
@@ -179,7 +193,11 @@ export const aiConfig = {
 		const modes: ChatModeOption[] = [
 			{ id: "chat" },
 			{ id: "reasoning" },
-			{ id: "search", demo: !(real || provider === "openrouter") },
+			{
+				id: "search",
+				demo: !(real || provider === "openrouter"),
+				creditSurcharge: SEARCH_CREDIT_SURCHARGE,
+			},
 			{ id: "image", demo: !real },
 		];
 		// Demo output comes from the mock provider, which never runs in a

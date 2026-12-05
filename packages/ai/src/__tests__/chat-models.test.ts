@@ -22,7 +22,7 @@ vi.mock("@fuutu/logs", () => ({
 	}),
 }));
 
-const { aiConfig } = await import("../config");
+const { aiConfig, SEARCH_CREDIT_SURCHARGE } = await import("../config");
 const { chatInstructionsFor, resolveChatModel } = await import(
 	"../chat-models"
 );
@@ -68,6 +68,20 @@ describe("chat models and modes", () => {
 		const image = resolveChatModel(undefined, "image");
 		expect(image?.demo).toBe(true);
 		expect(modelId(image)).toBe("demo-image");
+	});
+
+	it("charges web search's credit surcharge only when the search really runs", () => {
+		mocks.env.AI_PROVIDER = "openrouter";
+		expect(resolveChatModel(undefined, "search")?.creditSurcharge).toBe(
+			SEARCH_CREDIT_SURCHARGE,
+		);
+		expect(resolveChatModel(undefined, "chat")?.creditSurcharge).toBe(0);
+		// Demo output costs no provider fee.
+		mocks.env.AI_PROVIDER = "openai";
+		const demo = resolveChatModel(undefined, "search");
+		expect(demo?.demo).toBe(true);
+		expect(demo?.creditSurcharge).toBe(0);
+		expect(SEARCH_CREDIT_SURCHARGE).toBeGreaterThan(0);
 	});
 
 	it("puts AI_MODEL first and adds the mock models in development", () => {

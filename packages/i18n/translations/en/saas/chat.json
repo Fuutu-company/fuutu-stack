@@ -57,6 +57,7 @@
 			"mode": "Mode",
 			"clearMode": "Turn off {mode}",
 			"demo": "Demo",
+			"surcharge": "+{credits, number} credits per reply (provider fee)",
 			"modes": {
 				"chat": {
 					"label": "Chat",
