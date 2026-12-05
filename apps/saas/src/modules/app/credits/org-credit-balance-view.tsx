@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
+import { MemberUsageSection } from "./member-usage-section";
 import { TopUpSection } from "./topup-section";
 
 const log = createLogger({ scope: "org-credit-balance-view" });
@@ -183,6 +184,11 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 			)}
 
 			<TopUpSection organizationId={org?.id} />
+
+			<MemberUsageSection
+				organizationId={org?.id}
+				meterKeys={balances.filter((b) => !b.unlimited).map((b) => b.meterKey)}
+			/>
 
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">

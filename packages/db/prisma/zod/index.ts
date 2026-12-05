@@ -120,6 +120,12 @@ export const ContactScalarFieldEnumSchema = z.enum(['id', 'organizationId', 'nam
 
 export type ContactScalarFieldEnum = z.infer<typeof ContactScalarFieldEnumSchema>;
 
+// File: CreditMemberUsageScalarFieldEnum.schema.ts
+
+export const CreditMemberUsageScalarFieldEnumSchema = z.enum(['id', 'organizationId', 'userId', 'meterKey', 'periodEnd', 'included', 'consumed', 'cap', 'createdAt', 'updatedAt'])
+
+export type CreditMemberUsageScalarFieldEnum = z.infer<typeof CreditMemberUsageScalarFieldEnumSchema>;
+
 // File: CreditBalanceScalarFieldEnum.schema.ts
 
 export const CreditBalanceScalarFieldEnumSchema = z.enum(['id', 'userId', 'organizationId', 'meterKey', 'recurringGranted', 'recurringConsumed', 'recurringPeriodEnd', 'createdAt', 'updatedAt'])
@@ -1284,6 +1290,100 @@ export const ContactScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma
 export const ContactScalarWhereWithAggregatesInputObjectZodSchema = contactscalarwherewithaggregatesinputSchema;
 
 
+// File: CreditMemberUsageWhereInput.schema.ts
+
+const creditmemberusagewhereinputSchema = z.object({
+  AND: z.union([z.lazy(() => CreditMemberUsageWhereInputObjectSchema), z.lazy(() => CreditMemberUsageWhereInputObjectSchema).array()]).optional(),
+  OR: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).array().optional(),
+  NOT: z.union([z.lazy(() => CreditMemberUsageWhereInputObjectSchema), z.lazy(() => CreditMemberUsageWhereInputObjectSchema).array()]).optional(),
+  id: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  organizationId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  userId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  meterKey: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  periodEnd: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  included: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  consumed: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  cap: z.union([z.lazy(() => IntNullableFilterObjectSchema), z.number().int()]).optional().nullable(),
+  createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  updatedAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  organization: z.union([z.lazy(() => OrganizationScalarRelationFilterObjectSchema), z.lazy(() => OrganizationWhereInputObjectSchema)]).optional(),
+  user: z.union([z.lazy(() => UserScalarRelationFilterObjectSchema), z.lazy(() => UserWhereInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageWhereInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageWhereInput> = creditmemberusagewhereinputSchema as unknown as z.ZodType<Prisma.CreditMemberUsageWhereInput>;
+export const CreditMemberUsageWhereInputObjectZodSchema = creditmemberusagewhereinputSchema;
+
+
+// File: CreditMemberUsageOrderByWithRelationInput.schema.ts
+const __makeSchema_CreditMemberUsageOrderByWithRelationInput_schema = () => z.object({
+  id: SortOrderSchema.optional(),
+  organizationId: SortOrderSchema.optional(),
+  userId: SortOrderSchema.optional(),
+  meterKey: SortOrderSchema.optional(),
+  periodEnd: SortOrderSchema.optional(),
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  createdAt: SortOrderSchema.optional(),
+  updatedAt: SortOrderSchema.optional(),
+  organization: z.lazy(() => OrganizationOrderByWithRelationInputObjectSchema).optional(),
+  user: z.lazy(() => UserOrderByWithRelationInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageOrderByWithRelationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageOrderByWithRelationInput> = __makeSchema_CreditMemberUsageOrderByWithRelationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageOrderByWithRelationInput>;
+export const CreditMemberUsageOrderByWithRelationInputObjectZodSchema = __makeSchema_CreditMemberUsageOrderByWithRelationInput_schema();
+
+
+// File: CreditMemberUsageWhereUniqueInput.schema.ts
+const __makeSchema_CreditMemberUsageWhereUniqueInput_schema = () => z.object({
+  id: z.string().optional(),
+  organizationId_userId_meterKey: z.lazy(() => CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageWhereUniqueInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageWhereUniqueInput> = __makeSchema_CreditMemberUsageWhereUniqueInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageWhereUniqueInput>;
+export const CreditMemberUsageWhereUniqueInputObjectZodSchema = __makeSchema_CreditMemberUsageWhereUniqueInput_schema();
+
+
+// File: CreditMemberUsageOrderByWithAggregationInput.schema.ts
+const __makeSchema_CreditMemberUsageOrderByWithAggregationInput_schema = () => z.object({
+  id: SortOrderSchema.optional(),
+  organizationId: SortOrderSchema.optional(),
+  userId: SortOrderSchema.optional(),
+  meterKey: SortOrderSchema.optional(),
+  periodEnd: SortOrderSchema.optional(),
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: z.union([SortOrderSchema, z.lazy(() => SortOrderInputObjectSchema)]).optional(),
+  createdAt: SortOrderSchema.optional(),
+  updatedAt: SortOrderSchema.optional(),
+  _count: z.lazy(() => CreditMemberUsageCountOrderByAggregateInputObjectSchema).optional(),
+  _avg: z.lazy(() => CreditMemberUsageAvgOrderByAggregateInputObjectSchema).optional(),
+  _max: z.lazy(() => CreditMemberUsageMaxOrderByAggregateInputObjectSchema).optional(),
+  _min: z.lazy(() => CreditMemberUsageMinOrderByAggregateInputObjectSchema).optional(),
+  _sum: z.lazy(() => CreditMemberUsageSumOrderByAggregateInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageOrderByWithAggregationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageOrderByWithAggregationInput> = __makeSchema_CreditMemberUsageOrderByWithAggregationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageOrderByWithAggregationInput>;
+export const CreditMemberUsageOrderByWithAggregationInputObjectZodSchema = __makeSchema_CreditMemberUsageOrderByWithAggregationInput_schema();
+
+
+// File: CreditMemberUsageScalarWhereWithAggregatesInput.schema.ts
+
+const creditmemberusagescalarwherewithaggregatesinputSchema = z.object({
+  AND: z.union([z.lazy(() => CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema).array()]).optional(),
+  OR: z.lazy(() => CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema).array().optional(),
+  NOT: z.union([z.lazy(() => CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema).array()]).optional(),
+  id: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  organizationId: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  userId: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  meterKey: z.union([z.lazy(() => StringWithAggregatesFilterObjectSchema), z.string()]).optional(),
+  periodEnd: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional(),
+  included: z.union([z.lazy(() => IntWithAggregatesFilterObjectSchema), z.number().int()]).optional(),
+  consumed: z.union([z.lazy(() => IntWithAggregatesFilterObjectSchema), z.number().int()]).optional(),
+  cap: z.union([z.lazy(() => IntNullableWithAggregatesFilterObjectSchema), z.number().int()]).optional().nullable(),
+  createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional(),
+  updatedAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterObjectSchema), z.coerce.date()]).optional()
+}).strict();
+export const CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageScalarWhereWithAggregatesInput> = creditmemberusagescalarwherewithaggregatesinputSchema as unknown as z.ZodType<Prisma.CreditMemberUsageScalarWhereWithAggregatesInput>;
+export const CreditMemberUsageScalarWhereWithAggregatesInputObjectZodSchema = creditmemberusagescalarwherewithaggregatesinputSchema;
+
+
 // File: CreditBalanceWhereInput.schema.ts
 
 const creditbalancewhereinputSchema = z.object({
@@ -1619,6 +1719,7 @@ const userwhereinputSchema = z.object({
   notifications: z.lazy(() => NotificationListRelationFilterObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationListRelationFilterObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceListRelationFilterObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageListRelationFilterObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageListRelationFilterObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventListRelationFilterObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventListRelationFilterObjectSchema).optional(),
@@ -1665,6 +1766,7 @@ const __makeSchema_UserOrderByWithRelationInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationOrderByRelationAggregateInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationOrderByRelationAggregateInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceOrderByRelationAggregateInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageOrderByRelationAggregateInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageOrderByRelationAggregateInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventOrderByRelationAggregateInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventOrderByRelationAggregateInputObjectSchema).optional(),
@@ -2034,6 +2136,7 @@ const organizationwhereinputSchema = z.object({
   chatConversations: z.lazy(() => ChatConversationListRelationFilterObjectSchema).optional(),
   contacts: z.lazy(() => ContactListRelationFilterObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceListRelationFilterObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageListRelationFilterObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageListRelationFilterObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventListRelationFilterObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogListRelationFilterObjectSchema).optional()
@@ -2060,6 +2163,7 @@ const __makeSchema_OrganizationOrderByWithRelationInput_schema = () => z.object(
   chatConversations: z.lazy(() => ChatConversationOrderByRelationAggregateInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactOrderByRelationAggregateInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceOrderByRelationAggregateInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageOrderByRelationAggregateInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageOrderByRelationAggregateInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventOrderByRelationAggregateInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogOrderByRelationAggregateInputObjectSchema).optional()
@@ -4656,6 +4760,121 @@ export const ContactUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.Conta
 export const ContactUncheckedUpdateManyInputObjectZodSchema = __makeSchema_ContactUncheckedUpdateManyInput_schema();
 
 
+// File: CreditMemberUsageCreateInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateInput_schema = () => z.object({
+  id: z.string().optional(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditMemberUsageInputObjectSchema),
+  user: z.lazy(() => UserCreateNestedOneWithoutCreditMemberUsageInputObjectSchema)
+}).strict();
+export const CreditMemberUsageCreateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateInput> = __makeSchema_CreditMemberUsageCreateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateInput>;
+export const CreditMemberUsageCreateInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateInput_schema();
+
+
+// File: CreditMemberUsageUncheckedCreateInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedCreateInput_schema = () => z.object({
+  id: z.string().optional(),
+  organizationId: z.string(),
+  userId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageUncheckedCreateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedCreateInput> = __makeSchema_CreditMemberUsageUncheckedCreateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedCreateInput>;
+export const CreditMemberUsageUncheckedCreateInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedCreateInput_schema();
+
+
+// File: CreditMemberUsageUpdateInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organization: z.lazy(() => OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema).optional(),
+  user: z.lazy(() => UserUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageUpdateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateInput> = __makeSchema_CreditMemberUsageUpdateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateInput>;
+export const CreditMemberUsageUpdateInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organizationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateInput> = __makeSchema_CreditMemberUsageUncheckedUpdateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateInput>;
+export const CreditMemberUsageUncheckedUpdateInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateInput_schema();
+
+
+// File: CreditMemberUsageCreateManyInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateManyInput_schema = () => z.object({
+  id: z.string().optional(),
+  organizationId: z.string(),
+  userId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageCreateManyInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyInput> = __makeSchema_CreditMemberUsageCreateManyInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyInput>;
+export const CreditMemberUsageCreateManyInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateManyInput_schema();
+
+
+// File: CreditMemberUsageUpdateManyMutationInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateManyMutationInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUpdateManyMutationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyMutationInput> = __makeSchema_CreditMemberUsageUpdateManyMutationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyMutationInput>;
+export const CreditMemberUsageUpdateManyMutationInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateManyMutationInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateManyInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateManyInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organizationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateManyInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyInput> = __makeSchema_CreditMemberUsageUncheckedUpdateManyInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyInput>;
+export const CreditMemberUsageUncheckedUpdateManyInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateManyInput_schema();
+
+
 // File: CreditBalanceCreateInput.schema.ts
 const __makeSchema_CreditBalanceCreateInput_schema = () => z.object({
   id: z.string().optional(),
@@ -5046,6 +5265,7 @@ const __makeSchema_UserCreateInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -5091,6 +5311,7 @@ const __makeSchema_UserUncheckedCreateInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -5137,6 +5358,7 @@ const __makeSchema_UserUpdateInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -5183,6 +5405,7 @@ const __makeSchema_UserUncheckedUpdateInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -5641,6 +5864,7 @@ const __makeSchema_OrganizationCreateInput_schema = () => z.object({
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -5667,6 +5891,7 @@ const __makeSchema_OrganizationUncheckedCreateInput_schema = () => z.object({
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -5693,6 +5918,7 @@ const __makeSchema_OrganizationUpdateInput_schema = () => z.object({
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -5719,6 +5945,7 @@ const __makeSchema_OrganizationUncheckedUpdateInput_schema = () => z.object({
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -8672,6 +8899,87 @@ export const ContactMinOrderByAggregateInputObjectSchema: z.ZodType<Prisma.Conta
 export const ContactMinOrderByAggregateInputObjectZodSchema = __makeSchema_ContactMinOrderByAggregateInput_schema();
 
 
+// File: CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput.schema.ts
+const __makeSchema_CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput_schema = () => z.object({
+  organizationId: z.string(),
+  userId: z.string(),
+  meterKey: z.string()
+}).strict();
+export const CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput> = __makeSchema_CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput>;
+export const CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInputObjectZodSchema = __makeSchema_CreditMemberUsageOrganizationIdUserIdMeterKeyCompoundUniqueInput_schema();
+
+
+// File: CreditMemberUsageCountOrderByAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageCountOrderByAggregateInput_schema = () => z.object({
+  id: SortOrderSchema.optional(),
+  organizationId: SortOrderSchema.optional(),
+  userId: SortOrderSchema.optional(),
+  meterKey: SortOrderSchema.optional(),
+  periodEnd: SortOrderSchema.optional(),
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: SortOrderSchema.optional(),
+  createdAt: SortOrderSchema.optional(),
+  updatedAt: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageCountOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCountOrderByAggregateInput> = __makeSchema_CreditMemberUsageCountOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCountOrderByAggregateInput>;
+export const CreditMemberUsageCountOrderByAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageCountOrderByAggregateInput_schema();
+
+
+// File: CreditMemberUsageAvgOrderByAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageAvgOrderByAggregateInput_schema = () => z.object({
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageAvgOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageAvgOrderByAggregateInput> = __makeSchema_CreditMemberUsageAvgOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageAvgOrderByAggregateInput>;
+export const CreditMemberUsageAvgOrderByAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageAvgOrderByAggregateInput_schema();
+
+
+// File: CreditMemberUsageMaxOrderByAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageMaxOrderByAggregateInput_schema = () => z.object({
+  id: SortOrderSchema.optional(),
+  organizationId: SortOrderSchema.optional(),
+  userId: SortOrderSchema.optional(),
+  meterKey: SortOrderSchema.optional(),
+  periodEnd: SortOrderSchema.optional(),
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: SortOrderSchema.optional(),
+  createdAt: SortOrderSchema.optional(),
+  updatedAt: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageMaxOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageMaxOrderByAggregateInput> = __makeSchema_CreditMemberUsageMaxOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageMaxOrderByAggregateInput>;
+export const CreditMemberUsageMaxOrderByAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageMaxOrderByAggregateInput_schema();
+
+
+// File: CreditMemberUsageMinOrderByAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageMinOrderByAggregateInput_schema = () => z.object({
+  id: SortOrderSchema.optional(),
+  organizationId: SortOrderSchema.optional(),
+  userId: SortOrderSchema.optional(),
+  meterKey: SortOrderSchema.optional(),
+  periodEnd: SortOrderSchema.optional(),
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: SortOrderSchema.optional(),
+  createdAt: SortOrderSchema.optional(),
+  updatedAt: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageMinOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageMinOrderByAggregateInput> = __makeSchema_CreditMemberUsageMinOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageMinOrderByAggregateInput>;
+export const CreditMemberUsageMinOrderByAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageMinOrderByAggregateInput_schema();
+
+
+// File: CreditMemberUsageSumOrderByAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageSumOrderByAggregateInput_schema = () => z.object({
+  included: SortOrderSchema.optional(),
+  consumed: SortOrderSchema.optional(),
+  cap: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageSumOrderByAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageSumOrderByAggregateInput> = __makeSchema_CreditMemberUsageSumOrderByAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageSumOrderByAggregateInput>;
+export const CreditMemberUsageSumOrderByAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageSumOrderByAggregateInput_schema();
+
+
 // File: CreditBalanceUserIdOrganizationIdMeterKeyCompoundUniqueInput.schema.ts
 const __makeSchema_CreditBalanceUserIdOrganizationIdMeterKeyCompoundUniqueInput_schema = () => z.object({
   userId: z.string(),
@@ -9103,6 +9411,16 @@ export const CreditBalanceListRelationFilterObjectSchema: z.ZodType<Prisma.Credi
 export const CreditBalanceListRelationFilterObjectZodSchema = __makeSchema_CreditBalanceListRelationFilter_schema();
 
 
+// File: CreditMemberUsageListRelationFilter.schema.ts
+const __makeSchema_CreditMemberUsageListRelationFilter_schema = () => z.object({
+  every: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).optional(),
+  some: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).optional(),
+  none: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageListRelationFilterObjectSchema: z.ZodType<Prisma.CreditMemberUsageListRelationFilter> = __makeSchema_CreditMemberUsageListRelationFilter_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageListRelationFilter>;
+export const CreditMemberUsageListRelationFilterObjectZodSchema = __makeSchema_CreditMemberUsageListRelationFilter_schema();
+
+
 // File: OauthClientListRelationFilter.schema.ts
 const __makeSchema_OauthClientListRelationFilter_schema = () => z.object({
   every: z.lazy(() => OauthClientWhereInputObjectSchema).optional(),
@@ -9245,6 +9563,14 @@ const __makeSchema_CreditBalanceOrderByRelationAggregateInput_schema = () => z.o
 }).strict();
 export const CreditBalanceOrderByRelationAggregateInputObjectSchema: z.ZodType<Prisma.CreditBalanceOrderByRelationAggregateInput> = __makeSchema_CreditBalanceOrderByRelationAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceOrderByRelationAggregateInput>;
 export const CreditBalanceOrderByRelationAggregateInputObjectZodSchema = __makeSchema_CreditBalanceOrderByRelationAggregateInput_schema();
+
+
+// File: CreditMemberUsageOrderByRelationAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageOrderByRelationAggregateInput_schema = () => z.object({
+  _count: SortOrderSchema.optional()
+}).strict();
+export const CreditMemberUsageOrderByRelationAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageOrderByRelationAggregateInput> = __makeSchema_CreditMemberUsageOrderByRelationAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageOrderByRelationAggregateInput>;
+export const CreditMemberUsageOrderByRelationAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageOrderByRelationAggregateInput_schema();
 
 
 // File: OauthClientOrderByRelationAggregateInput.schema.ts
@@ -11115,6 +11441,50 @@ export const OrganizationUpdateOneRequiredWithoutContactsNestedInputObjectSchema
 export const OrganizationUpdateOneRequiredWithoutContactsNestedInputObjectZodSchema = __makeSchema_OrganizationUpdateOneRequiredWithoutContactsNestedInput_schema();
 
 
+// File: OrganizationCreateNestedOneWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationCreateNestedOneWithoutCreditMemberUsageInput_schema = () => z.object({
+  create: z.union([z.lazy(() => OrganizationCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]).optional(),
+  connectOrCreate: z.lazy(() => OrganizationCreateOrConnectWithoutCreditMemberUsageInputObjectSchema).optional(),
+  connect: z.lazy(() => OrganizationWhereUniqueInputObjectSchema).optional()
+}).strict();
+export const OrganizationCreateNestedOneWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationCreateNestedOneWithoutCreditMemberUsageInput> = __makeSchema_OrganizationCreateNestedOneWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateNestedOneWithoutCreditMemberUsageInput>;
+export const OrganizationCreateNestedOneWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationCreateNestedOneWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserCreateNestedOneWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserCreateNestedOneWithoutCreditMemberUsageInput_schema = () => z.object({
+  create: z.union([z.lazy(() => UserCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCreditMemberUsageInputObjectSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputObjectSchema).optional()
+}).strict();
+export const UserCreateNestedOneWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutCreditMemberUsageInput> = __makeSchema_UserCreateNestedOneWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserCreateNestedOneWithoutCreditMemberUsageInput>;
+export const UserCreateNestedOneWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserCreateNestedOneWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput.schema.ts
+const __makeSchema_OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => OrganizationCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]).optional(),
+  connectOrCreate: z.lazy(() => OrganizationCreateOrConnectWithoutCreditMemberUsageInputObjectSchema).optional(),
+  upsert: z.lazy(() => OrganizationUpsertWithoutCreditMemberUsageInputObjectSchema).optional(),
+  connect: z.lazy(() => OrganizationWhereUniqueInputObjectSchema).optional(),
+  update: z.union([z.lazy(() => OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)]).optional()
+}).strict();
+export const OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput> = __makeSchema_OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput>;
+export const OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectZodSchema = __makeSchema_OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema();
+
+
+// File: UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput.schema.ts
+const __makeSchema_UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => UserCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]).optional(),
+  connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCreditMemberUsageInputObjectSchema).optional(),
+  upsert: z.lazy(() => UserUpsertWithoutCreditMemberUsageInputObjectSchema).optional(),
+  connect: z.lazy(() => UserWhereUniqueInputObjectSchema).optional(),
+  update: z.union([z.lazy(() => UserUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)]).optional()
+}).strict();
+export const UserUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema: z.ZodType<Prisma.UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput> = __makeSchema_UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema() as unknown as z.ZodType<Prisma.UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput>;
+export const UserUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectZodSchema = __makeSchema_UserUpdateOneRequiredWithoutCreditMemberUsageNestedInput_schema();
+
+
 // File: UserCreateNestedOneWithoutCreditBalancesInput.schema.ts
 const __makeSchema_UserCreateNestedOneWithoutCreditBalancesInput_schema = () => z.object({
   create: z.union([z.lazy(() => UserCreateWithoutCreditBalancesInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutCreditBalancesInputObjectSchema)]).optional(),
@@ -11532,6 +11902,17 @@ export const CreditBalanceCreateNestedManyWithoutUserInputObjectSchema: z.ZodTyp
 export const CreditBalanceCreateNestedManyWithoutUserInputObjectZodSchema = __makeSchema_CreditBalanceCreateNestedManyWithoutUserInput_schema();
 
 
+// File: CreditMemberUsageCreateNestedManyWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateNestedManyWithoutUserInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyUserInputEnvelopeObjectSchema).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateNestedManyWithoutUserInput> = __makeSchema_CreditMemberUsageCreateNestedManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateNestedManyWithoutUserInput>;
+export const CreditMemberUsageCreateNestedManyWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateNestedManyWithoutUserInput_schema();
+
+
 // File: CreditPackageCreateNestedManyWithoutUserInput.schema.ts
 const __makeSchema_CreditPackageCreateNestedManyWithoutUserInput_schema = () => z.object({
   create: z.union([z.lazy(() => CreditPackageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditPackageCreateWithoutUserInputObjectSchema).array(), z.lazy(() => CreditPackageUncheckedCreateWithoutUserInputObjectSchema), z.lazy(() => CreditPackageUncheckedCreateWithoutUserInputObjectSchema).array()]).optional(),
@@ -11750,6 +12131,17 @@ const __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutUserInput_schema
 }).strict();
 export const CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedCreateNestedManyWithoutUserInput> = __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedCreateNestedManyWithoutUserInput>;
 export const CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyUserInputEnvelopeObjectSchema).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput> = __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput>;
+export const CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutUserInput_schema();
 
 
 // File: CreditPackageUncheckedCreateNestedManyWithoutUserInput.schema.ts
@@ -12069,6 +12461,24 @@ const __makeSchema_CreditBalanceUpdateManyWithoutUserNestedInput_schema = () => 
 }).strict();
 export const CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema: z.ZodType<Prisma.CreditBalanceUpdateManyWithoutUserNestedInput> = __makeSchema_CreditBalanceUpdateManyWithoutUserNestedInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUpdateManyWithoutUserNestedInput>;
 export const CreditBalanceUpdateManyWithoutUserNestedInputObjectZodSchema = __makeSchema_CreditBalanceUpdateManyWithoutUserNestedInput_schema();
+
+
+// File: CreditMemberUsageUpdateManyWithoutUserNestedInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateManyWithoutUserNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema).array()]).optional(),
+  upsert: z.union([z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyUserInputEnvelopeObjectSchema).optional(),
+  set: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  disconnect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  delete: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectSchema).array()]).optional(),
+  updateMany: z.union([z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectSchema).array()]).optional(),
+  deleteMany: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyWithoutUserNestedInput> = __makeSchema_CreditMemberUsageUpdateManyWithoutUserNestedInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyWithoutUserNestedInput>;
+export const CreditMemberUsageUpdateManyWithoutUserNestedInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateManyWithoutUserNestedInput_schema();
 
 
 // File: CreditPackageUpdateManyWithoutUserNestedInput.schema.ts
@@ -12429,6 +12839,24 @@ const __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserNestedInput_schema
 }).strict();
 export const CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutUserNestedInput> = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserNestedInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutUserNestedInput>;
 export const CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserNestedInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema).array()]).optional(),
+  upsert: z.union([z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyUserInputEnvelopeObjectSchema).optional(),
+  set: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  disconnect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  delete: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectSchema).array()]).optional(),
+  updateMany: z.union([z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectSchema).array()]).optional(),
+  deleteMany: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput> = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput>;
+export const CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInput_schema();
 
 
 // File: CreditPackageUncheckedUpdateManyWithoutUserNestedInput.schema.ts
@@ -12816,6 +13244,17 @@ export const CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema: 
 export const CreditBalanceCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditBalanceCreateNestedManyWithoutOrganizationInput_schema();
 
 
+// File: CreditMemberUsageCreateNestedManyWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateNestedManyWithoutOrganizationInput> = __makeSchema_CreditMemberUsageCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateNestedManyWithoutOrganizationInput>;
+export const CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateNestedManyWithoutOrganizationInput_schema();
+
+
 // File: CreditPackageCreateNestedManyWithoutOrganizationInput.schema.ts
 const __makeSchema_CreditPackageCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
   create: z.union([z.lazy(() => CreditPackageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditPackageCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => CreditPackageUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditPackageUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
@@ -12946,6 +13385,17 @@ const __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInpu
 }).strict();
 export const CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInput> = __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInput>;
 export const CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput>;
+export const CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInput_schema();
 
 
 // File: CreditPackageUncheckedCreateNestedManyWithoutOrganizationInput.schema.ts
@@ -13141,6 +13591,24 @@ const __makeSchema_CreditBalanceUpdateManyWithoutOrganizationNestedInput_schema 
 }).strict();
 export const CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.CreditBalanceUpdateManyWithoutOrganizationNestedInput> = __makeSchema_CreditBalanceUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUpdateManyWithoutOrganizationNestedInput>;
 export const CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditBalanceUpdateManyWithoutOrganizationNestedInput_schema();
+
+
+// File: CreditMemberUsageUpdateManyWithoutOrganizationNestedInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateManyWithoutOrganizationNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
+  upsert: z.union([z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
+  set: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  disconnect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  delete: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
+  updateMany: z.union([z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectSchema).array()]).optional(),
+  deleteMany: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyWithoutOrganizationNestedInput> = __makeSchema_CreditMemberUsageUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyWithoutOrganizationNestedInput>;
+export const CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateManyWithoutOrganizationNestedInput_schema();
 
 
 // File: CreditPackageUpdateManyWithoutOrganizationNestedInput.schema.ts
@@ -13357,6 +13825,24 @@ const __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInpu
 }).strict();
 export const CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInput> = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInput>;
 export const CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput_schema = () => z.object({
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema).array(), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema).array()]).optional(),
+  connectOrCreate: z.union([z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema).array()]).optional(),
+  upsert: z.union([z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
+  createMany: z.lazy(() => CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectSchema).optional(),
+  set: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  disconnect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  delete: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  connect: z.union([z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema), z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema).array()]).optional(),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema).array()]).optional(),
+  updateMany: z.union([z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectSchema).array()]).optional(),
+  deleteMany: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput> = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput>;
+export const CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInput_schema();
 
 
 // File: CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInput.schema.ts
@@ -15119,6 +15605,7 @@ const __makeSchema_UserCreateWithoutPurchasesInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15164,6 +15651,7 @@ const __makeSchema_UserUncheckedCreateWithoutPurchasesInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15202,6 +15690,7 @@ const __makeSchema_OrganizationCreateWithoutPurchasesInput_schema = () => z.obje
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -15227,6 +15716,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutPurchasesInput_schema = () 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -15348,6 +15838,7 @@ const __makeSchema_UserUpdateWithoutPurchasesInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -15393,6 +15884,7 @@ const __makeSchema_UserUncheckedUpdateWithoutPurchasesInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -15441,6 +15933,7 @@ const __makeSchema_OrganizationUpdateWithoutPurchasesInput_schema = () => z.obje
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -15466,6 +15959,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutPurchasesInput_schema = () 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -15556,6 +16050,7 @@ const __makeSchema_UserCreateWithoutAuditLogsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15601,6 +16096,7 @@ const __makeSchema_UserUncheckedCreateWithoutAuditLogsInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15640,6 +16136,7 @@ const __makeSchema_OrganizationCreateWithoutAuditLogsInput_schema = () => z.obje
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -15665,6 +16162,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutAuditLogsInput_schema = () 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -15733,6 +16231,7 @@ const __makeSchema_UserUpdateWithoutAuditLogsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -15778,6 +16277,7 @@ const __makeSchema_UserUncheckedUpdateWithoutAuditLogsInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -15827,6 +16327,7 @@ const __makeSchema_OrganizationUpdateWithoutAuditLogsInput_schema = () => z.obje
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -15852,6 +16353,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutAuditLogsInput_schema = () 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -15892,6 +16394,7 @@ const __makeSchema_UserCreateWithoutApiKeysInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15937,6 +16440,7 @@ const __makeSchema_UserUncheckedCreateWithoutApiKeysInput_schema = () => z.objec
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -15975,6 +16479,7 @@ const __makeSchema_OrganizationCreateWithoutApiKeysInput_schema = () => z.object
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16000,6 +16505,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutApiKeysInput_schema = () =>
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16069,6 +16575,7 @@ const __makeSchema_UserUpdateWithoutApiKeysInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -16114,6 +16621,7 @@ const __makeSchema_UserUncheckedUpdateWithoutApiKeysInput_schema = () => z.objec
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -16162,6 +16670,7 @@ const __makeSchema_OrganizationUpdateWithoutApiKeysInput_schema = () => z.object
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16187,6 +16696,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutApiKeysInput_schema = () =>
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16212,6 +16722,7 @@ const __makeSchema_OrganizationCreateWithoutInvoicesInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16237,6 +16748,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutInvoicesInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16287,6 +16799,7 @@ const __makeSchema_UserCreateWithoutInvoicesInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -16332,6 +16845,7 @@ const __makeSchema_UserUncheckedCreateWithoutInvoicesInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -16389,6 +16903,7 @@ const __makeSchema_OrganizationUpdateWithoutInvoicesInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16414,6 +16929,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutInvoicesInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16474,6 +16990,7 @@ const __makeSchema_UserUpdateWithoutInvoicesInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -16519,6 +17036,7 @@ const __makeSchema_UserUncheckedUpdateWithoutInvoicesInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -16548,6 +17066,7 @@ const __makeSchema_OrganizationCreateWithoutWebhooksInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16573,6 +17092,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutWebhooksInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -16678,6 +17198,7 @@ const __makeSchema_OrganizationUpdateWithoutWebhooksInput_schema = () => z.objec
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16703,6 +17224,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutWebhooksInput_schema = () =
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -16882,6 +17404,7 @@ const __makeSchema_UserCreateWithoutNotificationsInput_schema = () => z.object({
   invoices: z.lazy(() => InvoiceCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -16927,6 +17450,7 @@ const __makeSchema_UserUncheckedCreateWithoutNotificationsInput_schema = () => z
   invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -17000,6 +17524,7 @@ const __makeSchema_UserUpdateWithoutNotificationsInput_schema = () => z.object({
   invoices: z.lazy(() => InvoiceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17045,6 +17570,7 @@ const __makeSchema_UserUncheckedUpdateWithoutNotificationsInput_schema = () => z
   invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17090,6 +17616,7 @@ const __makeSchema_UserCreateWithoutChatConversationsInput_schema = () => z.obje
   invoices: z.lazy(() => InvoiceCreateNestedManyWithoutUserInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -17135,6 +17662,7 @@ const __makeSchema_UserUncheckedCreateWithoutChatConversationsInput_schema = () 
   invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -17173,6 +17701,7 @@ const __makeSchema_OrganizationCreateWithoutChatConversationsInput_schema = () =
   webhooks: z.lazy(() => WebhookCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17198,6 +17727,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutChatConversationsInput_sche
   webhooks: z.lazy(() => WebhookUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17307,6 +17837,7 @@ const __makeSchema_UserUpdateWithoutChatConversationsInput_schema = () => z.obje
   invoices: z.lazy(() => InvoiceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17352,6 +17883,7 @@ const __makeSchema_UserUncheckedUpdateWithoutChatConversationsInput_schema = () 
   invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17400,6 +17932,7 @@ const __makeSchema_OrganizationUpdateWithoutChatConversationsInput_schema = () =
   webhooks: z.lazy(() => WebhookUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -17425,6 +17958,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutChatConversationsInput_sche
   webhooks: z.lazy(() => WebhookUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -17574,6 +18108,7 @@ const __makeSchema_OrganizationCreateWithoutContactsInput_schema = () => z.objec
   webhooks: z.lazy(() => WebhookCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17599,6 +18134,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutContactsInput_schema = () =
   webhooks: z.lazy(() => WebhookUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17652,6 +18188,7 @@ const __makeSchema_OrganizationUpdateWithoutContactsInput_schema = () => z.objec
   webhooks: z.lazy(() => WebhookUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -17677,12 +18214,357 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema = () =
   webhooks: z.lazy(() => WebhookUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
 export const OrganizationUncheckedUpdateWithoutContactsInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutContactsInput> = __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutContactsInput>;
 export const OrganizationUncheckedUpdateWithoutContactsInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutContactsInput_schema();
+
+
+// File: OrganizationCreateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationCreateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  logo: z.string().optional().nullable(),
+  createdAt: z.coerce.date(),
+  metadata: z.string().optional().nullable(),
+  paymentsCustomerId: z.string().optional().nullable(),
+  members: z.lazy(() => MemberCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  webhooks: z.lazy(() => WebhookCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+}).strict();
+export const OrganizationCreateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationCreateWithoutCreditMemberUsageInput> = __makeSchema_OrganizationCreateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateWithoutCreditMemberUsageInput>;
+export const OrganizationCreateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationCreateWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUncheckedCreateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationUncheckedCreateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  logo: z.string().optional().nullable(),
+  createdAt: z.coerce.date(),
+  metadata: z.string().optional().nullable(),
+  paymentsCustomerId: z.string().optional().nullable(),
+  members: z.lazy(() => MemberUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  webhooks: z.lazy(() => WebhookUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
+}).strict();
+export const OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditMemberUsageInput> = __makeSchema_OrganizationUncheckedCreateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedCreateWithoutCreditMemberUsageInput>;
+export const OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationUncheckedCreateWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationCreateOrConnectWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationCreateOrConnectWithoutCreditMemberUsageInput_schema = () => z.object({
+  where: z.lazy(() => OrganizationWhereUniqueInputObjectSchema),
+  create: z.union([z.lazy(() => OrganizationCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)])
+}).strict();
+export const OrganizationCreateOrConnectWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationCreateOrConnectWithoutCreditMemberUsageInput> = __makeSchema_OrganizationCreateOrConnectWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationCreateOrConnectWithoutCreditMemberUsageInput>;
+export const OrganizationCreateOrConnectWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationCreateOrConnectWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserCreateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserCreateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.string().optional().nullable(),
+  banned: z.boolean().optional().nullable(),
+  banReason: z.string().optional().nullable(),
+  banExpires: z.coerce.date().optional().nullable(),
+  locale: z.string().optional().nullable(),
+  twoFactorEnabled: z.boolean().optional().nullable(),
+  onboardingComplete: z.boolean().optional(),
+  username: z.string().optional().nullable(),
+  displayUsername: z.string().optional().nullable(),
+  paymentsCustomerId: z.string().optional().nullable(),
+  lastActiveOrganizationId: z.string().optional().nullable(),
+  userCreatedEventSent: z.boolean().optional(),
+  sessions: z.lazy(() => SessionCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  accounts: z.lazy(() => AccountCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  members: z.lazy(() => MemberCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  passkeys: z.lazy(() => PasskeyCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  twoFactors: z.lazy(() => TwoFactorCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
+  oauthClients: z.lazy(() => OauthClientCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthRefreshTokens: z.lazy(() => OauthRefreshTokenCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthAccessTokens: z.lazy(() => OauthAccessTokenCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthConsents: z.lazy(() => OauthConsentCreateNestedManyWithoutUserInputObjectSchema).optional()
+}).strict();
+export const UserCreateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserCreateWithoutCreditMemberUsageInput> = __makeSchema_UserCreateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserCreateWithoutCreditMemberUsageInput>;
+export const UserCreateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserCreateWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserUncheckedCreateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserUncheckedCreateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean().optional(),
+  image: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  role: z.string().optional().nullable(),
+  banned: z.boolean().optional().nullable(),
+  banReason: z.string().optional().nullable(),
+  banExpires: z.coerce.date().optional().nullable(),
+  locale: z.string().optional().nullable(),
+  twoFactorEnabled: z.boolean().optional().nullable(),
+  onboardingComplete: z.boolean().optional(),
+  username: z.string().optional().nullable(),
+  displayUsername: z.string().optional().nullable(),
+  paymentsCustomerId: z.string().optional().nullable(),
+  lastActiveOrganizationId: z.string().optional().nullable(),
+  userCreatedEventSent: z.boolean().optional(),
+  sessions: z.lazy(() => SessionUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  members: z.lazy(() => MemberUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  passkeys: z.lazy(() => PasskeyUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  twoFactors: z.lazy(() => TwoFactorUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
+  oauthClients: z.lazy(() => OauthClientUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthRefreshTokens: z.lazy(() => OauthRefreshTokenUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthAccessTokens: z.lazy(() => OauthAccessTokenUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  oauthConsents: z.lazy(() => OauthConsentUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional()
+}).strict();
+export const UserUncheckedCreateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCreditMemberUsageInput> = __makeSchema_UserUncheckedCreateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserUncheckedCreateWithoutCreditMemberUsageInput>;
+export const UserUncheckedCreateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserUncheckedCreateWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserCreateOrConnectWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserCreateOrConnectWithoutCreditMemberUsageInput_schema = () => z.object({
+  where: z.lazy(() => UserWhereUniqueInputObjectSchema),
+  create: z.union([z.lazy(() => UserCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)])
+}).strict();
+export const UserCreateOrConnectWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCreditMemberUsageInput> = __makeSchema_UserCreateOrConnectWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserCreateOrConnectWithoutCreditMemberUsageInput>;
+export const UserCreateOrConnectWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserCreateOrConnectWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUpsertWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationUpsertWithoutCreditMemberUsageInput_schema = () => z.object({
+  update: z.union([z.lazy(() => OrganizationUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)]),
+  create: z.union([z.lazy(() => OrganizationCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]),
+  where: z.lazy(() => OrganizationWhereInputObjectSchema).optional()
+}).strict();
+export const OrganizationUpsertWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationUpsertWithoutCreditMemberUsageInput> = __makeSchema_OrganizationUpsertWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpsertWithoutCreditMemberUsageInput>;
+export const OrganizationUpsertWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationUpsertWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema = () => z.object({
+  where: z.lazy(() => OrganizationWhereInputObjectSchema).optional(),
+  data: z.union([z.lazy(() => OrganizationUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => OrganizationUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)])
+}).strict();
+export const OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput> = __makeSchema_OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput>;
+export const OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUpdateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationUpdateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  slug: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  logo: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  metadata: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  members: z.lazy(() => MemberUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  webhooks: z.lazy(() => WebhookUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+}).strict();
+export const OrganizationUpdateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationUpdateWithoutCreditMemberUsageInput> = __makeSchema_OrganizationUpdateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationUpdateWithoutCreditMemberUsageInput>;
+export const OrganizationUpdateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationUpdateWithoutCreditMemberUsageInput_schema();
+
+
+// File: OrganizationUncheckedUpdateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_OrganizationUncheckedUpdateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  slug: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  logo: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  metadata: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  members: z.lazy(() => MemberUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  webhooks: z.lazy(() => WebhookUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
+}).strict();
+export const OrganizationUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditMemberUsageInput> = __makeSchema_OrganizationUncheckedUpdateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.OrganizationUncheckedUpdateWithoutCreditMemberUsageInput>;
+export const OrganizationUncheckedUpdateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_OrganizationUncheckedUpdateWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserUpsertWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserUpsertWithoutCreditMemberUsageInput_schema = () => z.object({
+  update: z.union([z.lazy(() => UserUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)]),
+  create: z.union([z.lazy(() => UserCreateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedCreateWithoutCreditMemberUsageInputObjectSchema)]),
+  where: z.lazy(() => UserWhereInputObjectSchema).optional()
+}).strict();
+export const UserUpsertWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserUpsertWithoutCreditMemberUsageInput> = __makeSchema_UserUpsertWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserUpsertWithoutCreditMemberUsageInput>;
+export const UserUpsertWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserUpsertWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserUpdateToOneWithWhereWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema = () => z.object({
+  where: z.lazy(() => UserWhereInputObjectSchema).optional(),
+  data: z.union([z.lazy(() => UserUpdateWithoutCreditMemberUsageInputObjectSchema), z.lazy(() => UserUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema)])
+}).strict();
+export const UserUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserUpdateToOneWithWhereWithoutCreditMemberUsageInput> = __makeSchema_UserUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserUpdateToOneWithWhereWithoutCreditMemberUsageInput>;
+export const UserUpdateToOneWithWhereWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserUpdateToOneWithWhereWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserUpdateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserUpdateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  email: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  emailVerified: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  image: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  role: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banned: z.union([z.boolean(), z.lazy(() => NullableBoolFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banReason: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banExpires: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  locale: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  twoFactorEnabled: z.union([z.boolean(), z.lazy(() => NullableBoolFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  onboardingComplete: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  username: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  displayUsername: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  lastActiveOrganizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  userCreatedEventSent: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  sessions: z.lazy(() => SessionUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  accounts: z.lazy(() => AccountUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  members: z.lazy(() => MemberUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  passkeys: z.lazy(() => PasskeyUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  twoFactors: z.lazy(() => TwoFactorUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
+  oauthClients: z.lazy(() => OauthClientUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthRefreshTokens: z.lazy(() => OauthRefreshTokenUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthAccessTokens: z.lazy(() => OauthAccessTokenUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthConsents: z.lazy(() => OauthConsentUpdateManyWithoutUserNestedInputObjectSchema).optional()
+}).strict();
+export const UserUpdateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserUpdateWithoutCreditMemberUsageInput> = __makeSchema_UserUpdateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserUpdateWithoutCreditMemberUsageInput>;
+export const UserUpdateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserUpdateWithoutCreditMemberUsageInput_schema();
+
+
+// File: UserUncheckedUpdateWithoutCreditMemberUsageInput.schema.ts
+const __makeSchema_UserUncheckedUpdateWithoutCreditMemberUsageInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  name: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  email: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  emailVerified: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  image: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  role: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banned: z.union([z.boolean(), z.lazy(() => NullableBoolFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banReason: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  banExpires: z.union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  locale: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  twoFactorEnabled: z.union([z.boolean(), z.lazy(() => NullableBoolFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  onboardingComplete: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  username: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  displayUsername: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  paymentsCustomerId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  lastActiveOrganizationId: z.union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  userCreatedEventSent: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputObjectSchema)]).optional(),
+  sessions: z.lazy(() => SessionUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  accounts: z.lazy(() => AccountUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  members: z.lazy(() => MemberUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  invitations: z.lazy(() => InvitationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  passkeys: z.lazy(() => PasskeyUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  twoFactors: z.lazy(() => TwoFactorUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  purchases: z.lazy(() => PurchaseUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  apiKeys: z.lazy(() => ApiKeyUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
+  oauthClients: z.lazy(() => OauthClientUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthRefreshTokens: z.lazy(() => OauthRefreshTokenUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthAccessTokens: z.lazy(() => OauthAccessTokenUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  oauthConsents: z.lazy(() => OauthConsentUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional()
+}).strict();
+export const UserUncheckedUpdateWithoutCreditMemberUsageInputObjectSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCreditMemberUsageInput> = __makeSchema_UserUncheckedUpdateWithoutCreditMemberUsageInput_schema() as unknown as z.ZodType<Prisma.UserUncheckedUpdateWithoutCreditMemberUsageInput>;
+export const UserUncheckedUpdateWithoutCreditMemberUsageInputObjectZodSchema = __makeSchema_UserUncheckedUpdateWithoutCreditMemberUsageInput_schema();
 
 
 // File: UserCreateWithoutCreditBalancesInput.schema.ts
@@ -17718,6 +18600,7 @@ const __makeSchema_UserCreateWithoutCreditBalancesInput_schema = () => z.object(
   invoices: z.lazy(() => InvoiceCreateNestedManyWithoutUserInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -17763,6 +18646,7 @@ const __makeSchema_UserUncheckedCreateWithoutCreditBalancesInput_schema = () => 
   invoices: z.lazy(() => InvoiceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -17801,6 +18685,7 @@ const __makeSchema_OrganizationCreateWithoutCreditBalancesInput_schema = () => z
   webhooks: z.lazy(() => WebhookCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17826,6 +18711,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditBalancesInput_schema 
   webhooks: z.lazy(() => WebhookUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -17895,6 +18781,7 @@ const __makeSchema_UserUpdateWithoutCreditBalancesInput_schema = () => z.object(
   invoices: z.lazy(() => InvoiceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17940,6 +18827,7 @@ const __makeSchema_UserUncheckedUpdateWithoutCreditBalancesInput_schema = () => 
   invoices: z.lazy(() => InvoiceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -17988,6 +18876,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditBalancesInput_schema = () => z
   webhooks: z.lazy(() => WebhookUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -18013,6 +18902,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditBalancesInput_schema 
   webhooks: z.lazy(() => WebhookUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -18055,6 +18945,7 @@ const __makeSchema_UserCreateWithoutCreditPackagesInput_schema = () => z.object(
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18100,6 +18991,7 @@ const __makeSchema_UserUncheckedCreateWithoutCreditPackagesInput_schema = () => 
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18138,6 +19030,7 @@ const __makeSchema_OrganizationCreateWithoutCreditPackagesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -18163,6 +19056,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditPackagesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -18341,6 +19235,7 @@ const __makeSchema_UserUpdateWithoutCreditPackagesInput_schema = () => z.object(
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -18386,6 +19281,7 @@ const __makeSchema_UserUncheckedUpdateWithoutCreditPackagesInput_schema = () => 
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -18434,6 +19330,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditPackagesInput_schema = () => z
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -18459,6 +19356,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditPackagesInput_schema 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -18616,6 +19514,7 @@ const __makeSchema_UserCreateWithoutCreditEventsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18661,6 +19560,7 @@ const __makeSchema_UserUncheckedCreateWithoutCreditEventsInput_schema = () => z.
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18699,6 +19599,7 @@ const __makeSchema_OrganizationCreateWithoutCreditEventsInput_schema = () => z.o
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -18724,6 +19625,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutCreditEventsInput_schema = 
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
 }).strict();
@@ -18774,6 +19676,7 @@ const __makeSchema_UserCreateWithoutCreditEventsActedInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18819,6 +19722,7 @@ const __makeSchema_UserUncheckedCreateWithoutCreditEventsActedInput_schema = () 
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
@@ -18935,6 +19839,7 @@ const __makeSchema_UserUpdateWithoutCreditEventsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -18980,6 +19885,7 @@ const __makeSchema_UserUncheckedUpdateWithoutCreditEventsInput_schema = () => z.
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -19028,6 +19934,7 @@ const __makeSchema_OrganizationUpdateWithoutCreditEventsInput_schema = () => z.o
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -19053,6 +19960,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutCreditEventsInput_schema = 
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
 }).strict();
@@ -19113,6 +20021,7 @@ const __makeSchema_UserUpdateWithoutCreditEventsActedInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -19158,6 +20067,7 @@ const __makeSchema_UserUncheckedUpdateWithoutCreditEventsActedInput_schema = () 
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   oauthClients: z.lazy(() => OauthClientUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
@@ -19884,6 +20794,56 @@ const __makeSchema_CreditBalanceCreateManyUserInputEnvelope_schema = () => z.obj
 }).strict();
 export const CreditBalanceCreateManyUserInputEnvelopeObjectSchema: z.ZodType<Prisma.CreditBalanceCreateManyUserInputEnvelope> = __makeSchema_CreditBalanceCreateManyUserInputEnvelope_schema() as unknown as z.ZodType<Prisma.CreditBalanceCreateManyUserInputEnvelope>;
 export const CreditBalanceCreateManyUserInputEnvelopeObjectZodSchema = __makeSchema_CreditBalanceCreateManyUserInputEnvelope_schema();
+
+
+// File: CreditMemberUsageCreateWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateWithoutUserInput_schema = () => z.object({
+  id: z.string().optional(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  organization: z.lazy(() => OrganizationCreateNestedOneWithoutCreditMemberUsageInputObjectSchema)
+}).strict();
+export const CreditMemberUsageCreateWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateWithoutUserInput> = __makeSchema_CreditMemberUsageCreateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateWithoutUserInput>;
+export const CreditMemberUsageCreateWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUncheckedCreateWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedCreateWithoutUserInput_schema = () => z.object({
+  id: z.string().optional(),
+  organizationId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedCreateWithoutUserInput> = __makeSchema_CreditMemberUsageUncheckedCreateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedCreateWithoutUserInput>;
+export const CreditMemberUsageUncheckedCreateWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedCreateWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageCreateOrConnectWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateOrConnectWithoutUserInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageCreateOrConnectWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateOrConnectWithoutUserInput> = __makeSchema_CreditMemberUsageCreateOrConnectWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateOrConnectWithoutUserInput>;
+export const CreditMemberUsageCreateOrConnectWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateOrConnectWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageCreateManyUserInputEnvelope.schema.ts
+const __makeSchema_CreditMemberUsageCreateManyUserInputEnvelope_schema = () => z.object({
+  data: z.union([z.lazy(() => CreditMemberUsageCreateManyUserInputObjectSchema), z.lazy(() => CreditMemberUsageCreateManyUserInputObjectSchema).array()]),
+  skipDuplicates: z.boolean().optional()
+}).strict();
+export const CreditMemberUsageCreateManyUserInputEnvelopeObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyUserInputEnvelope> = __makeSchema_CreditMemberUsageCreateManyUserInputEnvelope_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyUserInputEnvelope>;
+export const CreditMemberUsageCreateManyUserInputEnvelopeObjectZodSchema = __makeSchema_CreditMemberUsageCreateManyUserInputEnvelope_schema();
 
 
 // File: CreditPackageCreateWithoutUserInput.schema.ts
@@ -20972,6 +21932,55 @@ export const CreditBalanceScalarWhereInputObjectSchema: z.ZodType<Prisma.CreditB
 export const CreditBalanceScalarWhereInputObjectZodSchema = creditbalancescalarwhereinputSchema;
 
 
+// File: CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateWithoutUserInputObjectSchema)]),
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutUserInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput> = __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput>;
+export const CreditMemberUsageUpsertWithWhereUniqueWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  data: z.union([z.lazy(() => CreditMemberUsageUpdateWithoutUserInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateWithoutUserInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput> = __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput>;
+export const CreditMemberUsageUpdateWithWhereUniqueWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUpdateManyWithWhereWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutUserInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema),
+  data: z.union([z.lazy(() => CreditMemberUsageUpdateManyMutationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyWithWhereWithoutUserInput> = __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyWithWhereWithoutUserInput>;
+export const CreditMemberUsageUpdateManyWithWhereWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageScalarWhereInput.schema.ts
+
+const creditmemberusagescalarwhereinputSchema = z.object({
+  AND: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional(),
+  OR: z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array().optional(),
+  NOT: z.union([z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema), z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema).array()]).optional(),
+  id: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  organizationId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  userId: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  meterKey: z.union([z.lazy(() => StringFilterObjectSchema), z.string()]).optional(),
+  periodEnd: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  included: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  consumed: z.union([z.lazy(() => IntFilterObjectSchema), z.number().int()]).optional(),
+  cap: z.union([z.lazy(() => IntNullableFilterObjectSchema), z.number().int()]).optional().nullable(),
+  createdAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional(),
+  updatedAt: z.union([z.lazy(() => DateTimeFilterObjectSchema), z.coerce.date()]).optional()
+}).strict();
+export const CreditMemberUsageScalarWhereInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageScalarWhereInput> = creditmemberusagescalarwhereinputSchema as unknown as z.ZodType<Prisma.CreditMemberUsageScalarWhereInput>;
+export const CreditMemberUsageScalarWhereInputObjectZodSchema = creditmemberusagescalarwhereinputSchema;
+
+
 // File: CreditPackageUpsertWithWhereUniqueWithoutUserInput.schema.ts
 const __makeSchema_CreditPackageUpsertWithWhereUniqueWithoutUserInput_schema = () => z.object({
   where: z.lazy(() => CreditPackageWhereUniqueInputObjectSchema),
@@ -21323,6 +22332,7 @@ const __makeSchema_UserCreateWithoutSessionsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -21368,6 +22378,7 @@ const __makeSchema_UserUncheckedCreateWithoutSessionsInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -21569,6 +22580,7 @@ const __makeSchema_UserUpdateWithoutSessionsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -21614,6 +22626,7 @@ const __makeSchema_UserUncheckedUpdateWithoutSessionsInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -21715,6 +22728,7 @@ const __makeSchema_UserCreateWithoutAccountsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -21760,6 +22774,7 @@ const __makeSchema_UserUncheckedCreateWithoutAccountsInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -21833,6 +22848,7 @@ const __makeSchema_UserUpdateWithoutAccountsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -21878,6 +22894,7 @@ const __makeSchema_UserUncheckedUpdateWithoutAccountsInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -22354,6 +23371,56 @@ export const CreditBalanceCreateManyOrganizationInputEnvelopeObjectSchema: z.Zod
 export const CreditBalanceCreateManyOrganizationInputEnvelopeObjectZodSchema = __makeSchema_CreditBalanceCreateManyOrganizationInputEnvelope_schema();
 
 
+// File: CreditMemberUsageCreateWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateWithoutOrganizationInput_schema = () => z.object({
+  id: z.string().optional(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+  user: z.lazy(() => UserCreateNestedOneWithoutCreditMemberUsageInputObjectSchema)
+}).strict();
+export const CreditMemberUsageCreateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateWithoutOrganizationInput> = __makeSchema_CreditMemberUsageCreateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateWithoutOrganizationInput>;
+export const CreditMemberUsageCreateWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUncheckedCreateWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedCreateWithoutOrganizationInput_schema = () => z.object({
+  id: z.string().optional(),
+  userId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedCreateWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUncheckedCreateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedCreateWithoutOrganizationInput>;
+export const CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedCreateWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageCreateOrConnectWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateOrConnectWithoutOrganizationInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateOrConnectWithoutOrganizationInput> = __makeSchema_CreditMemberUsageCreateOrConnectWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateOrConnectWithoutOrganizationInput>;
+export const CreditMemberUsageCreateOrConnectWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateOrConnectWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageCreateManyOrganizationInputEnvelope.schema.ts
+const __makeSchema_CreditMemberUsageCreateManyOrganizationInputEnvelope_schema = () => z.object({
+  data: z.union([z.lazy(() => CreditMemberUsageCreateManyOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageCreateManyOrganizationInputObjectSchema).array()]),
+  skipDuplicates: z.boolean().optional()
+}).strict();
+export const CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyOrganizationInputEnvelope> = __makeSchema_CreditMemberUsageCreateManyOrganizationInputEnvelope_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyOrganizationInputEnvelope>;
+export const CreditMemberUsageCreateManyOrganizationInputEnvelopeObjectZodSchema = __makeSchema_CreditMemberUsageCreateManyOrganizationInputEnvelope_schema();
+
+
 // File: CreditPackageCreateWithoutOrganizationInput.schema.ts
 const __makeSchema_CreditPackageCreateWithoutOrganizationInput_schema = () => z.object({
   id: z.string().optional(),
@@ -22798,6 +23865,34 @@ export const CreditBalanceUpdateManyWithWhereWithoutOrganizationInputObjectSchem
 export const CreditBalanceUpdateManyWithWhereWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditBalanceUpdateManyWithWhereWithoutOrganizationInput_schema();
 
 
+// File: CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  update: z.union([z.lazy(() => CreditMemberUsageUpdateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateWithoutOrganizationInputObjectSchema)]),
+  create: z.union([z.lazy(() => CreditMemberUsageCreateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedCreateWithoutOrganizationInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput>;
+export const CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUpsertWithWhereUniqueWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereUniqueInputObjectSchema),
+  data: z.union([z.lazy(() => CreditMemberUsageUpdateWithoutOrganizationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateWithoutOrganizationInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput>;
+export const CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateWithWhereUniqueWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageScalarWhereInputObjectSchema),
+  data: z.union([z.lazy(() => CreditMemberUsageUpdateManyMutationInputObjectSchema), z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInputObjectSchema)])
+}).strict();
+export const CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput>;
+export const CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateManyWithWhereWithoutOrganizationInput_schema();
+
+
 // File: CreditPackageUpsertWithWhereUniqueWithoutOrganizationInput.schema.ts
 const __makeSchema_CreditPackageUpsertWithWhereUniqueWithoutOrganizationInput_schema = () => z.object({
   where: z.lazy(() => CreditPackageWhereUniqueInputObjectSchema),
@@ -22899,6 +23994,7 @@ const __makeSchema_OrganizationCreateWithoutMembersInput_schema = () => z.object
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -22924,6 +24020,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutMembersInput_schema = () =>
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -22974,6 +24071,7 @@ const __makeSchema_UserCreateWithoutMembersInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23019,6 +24117,7 @@ const __makeSchema_UserUncheckedCreateWithoutMembersInput_schema = () => z.objec
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23076,6 +24175,7 @@ const __makeSchema_OrganizationUpdateWithoutMembersInput_schema = () => z.object
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -23101,6 +24201,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutMembersInput_schema = () =>
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -23161,6 +24262,7 @@ const __makeSchema_UserUpdateWithoutMembersInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23206,6 +24308,7 @@ const __makeSchema_UserUncheckedUpdateWithoutMembersInput_schema = () => z.objec
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23235,6 +24338,7 @@ const __makeSchema_OrganizationCreateWithoutInvitationsInput_schema = () => z.ob
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -23260,6 +24364,7 @@ const __makeSchema_OrganizationUncheckedCreateWithoutInvitationsInput_schema = (
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedCreateNestedManyWithoutOrganizationInputObjectSchema).optional()
@@ -23310,6 +24415,7 @@ const __makeSchema_UserCreateWithoutInvitationsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23355,6 +24461,7 @@ const __makeSchema_UserUncheckedCreateWithoutInvitationsInput_schema = () => z.o
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23412,6 +24519,7 @@ const __makeSchema_OrganizationUpdateWithoutInvitationsInput_schema = () => z.ob
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -23437,6 +24545,7 @@ const __makeSchema_OrganizationUncheckedUpdateWithoutInvitationsInput_schema = (
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   contacts: z.lazy(() => ContactUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional(),
   auditLogs: z.lazy(() => AuditLogUncheckedUpdateManyWithoutOrganizationNestedInputObjectSchema).optional()
@@ -23497,6 +24606,7 @@ const __makeSchema_UserUpdateWithoutInvitationsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23542,6 +24652,7 @@ const __makeSchema_UserUncheckedUpdateWithoutInvitationsInput_schema = () => z.o
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23587,6 +24698,7 @@ const __makeSchema_UserCreateWithoutPasskeysInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23632,6 +24744,7 @@ const __makeSchema_UserUncheckedCreateWithoutPasskeysInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23705,6 +24818,7 @@ const __makeSchema_UserUpdateWithoutPasskeysInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23750,6 +24864,7 @@ const __makeSchema_UserUncheckedUpdateWithoutPasskeysInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23795,6 +24910,7 @@ const __makeSchema_UserCreateWithoutTwoFactorsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23840,6 +24956,7 @@ const __makeSchema_UserUncheckedCreateWithoutTwoFactorsInput_schema = () => z.ob
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -23913,6 +25030,7 @@ const __makeSchema_UserUpdateWithoutTwoFactorsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -23958,6 +25076,7 @@ const __makeSchema_UserUncheckedUpdateWithoutTwoFactorsInput_schema = () => z.ob
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -24004,6 +25123,7 @@ const __makeSchema_UserCreateWithoutOauthClientsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -24049,6 +25169,7 @@ const __makeSchema_UserUncheckedCreateWithoutOauthClientsInput_schema = () => z.
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -24338,6 +25459,7 @@ const __makeSchema_UserUpdateWithoutOauthClientsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -24383,6 +25505,7 @@ const __makeSchema_UserUncheckedUpdateWithoutOauthClientsInput_schema = () => z.
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -25098,6 +26221,7 @@ const __makeSchema_UserCreateWithoutOauthRefreshTokensInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -25143,6 +26267,7 @@ const __makeSchema_UserUncheckedCreateWithoutOauthRefreshTokensInput_schema = ()
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -25442,6 +26567,7 @@ const __makeSchema_UserUpdateWithoutOauthRefreshTokensInput_schema = () => z.obj
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -25487,6 +26613,7 @@ const __makeSchema_UserUncheckedUpdateWithoutOauthRefreshTokensInput_schema = ()
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -25706,6 +26833,7 @@ const __makeSchema_UserCreateWithoutOauthAccessTokensInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -25751,6 +26879,7 @@ const __makeSchema_UserUncheckedCreateWithoutOauthAccessTokensInput_schema = () 
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -26049,6 +27178,7 @@ const __makeSchema_UserUpdateWithoutOauthAccessTokensInput_schema = () => z.obje
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -26094,6 +27224,7 @@ const __makeSchema_UserUncheckedUpdateWithoutOauthAccessTokensInput_schema = () 
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -26309,6 +27440,7 @@ const __makeSchema_UserCreateWithoutOauthConsentsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -26354,6 +27486,7 @@ const __makeSchema_UserUncheckedCreateWithoutOauthConsentsInput_schema = () => z
   notifications: z.lazy(() => NotificationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutUserInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedCreateNestedManyWithoutActorUserInputObjectSchema).optional(),
@@ -26538,6 +27671,7 @@ const __makeSchema_UserUpdateWithoutOauthConsentsInput_schema = () => z.object({
   notifications: z.lazy(() => NotificationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -26583,6 +27717,7 @@ const __makeSchema_UserUncheckedUpdateWithoutOauthConsentsInput_schema = () => z
   notifications: z.lazy(() => NotificationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   chatConversations: z.lazy(() => ChatConversationUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditBalances: z.lazy(() => CreditBalanceUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
+  creditMemberUsage: z.lazy(() => CreditMemberUsageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditPackages: z.lazy(() => CreditPackageUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEvents: z.lazy(() => CreditEventUncheckedUpdateManyWithoutUserNestedInputObjectSchema).optional(),
   creditEventsActed: z.lazy(() => CreditEventUncheckedUpdateManyWithoutActorUserNestedInputObjectSchema).optional(),
@@ -27053,6 +28188,22 @@ const __makeSchema_CreditBalanceCreateManyUserInput_schema = () => z.object({
 }).strict();
 export const CreditBalanceCreateManyUserInputObjectSchema: z.ZodType<Prisma.CreditBalanceCreateManyUserInput> = __makeSchema_CreditBalanceCreateManyUserInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceCreateManyUserInput>;
 export const CreditBalanceCreateManyUserInputObjectZodSchema = __makeSchema_CreditBalanceCreateManyUserInput_schema();
+
+
+// File: CreditMemberUsageCreateManyUserInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateManyUserInput_schema = () => z.object({
+  id: z.string().optional(),
+  organizationId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageCreateManyUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyUserInput> = __makeSchema_CreditMemberUsageCreateManyUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyUserInput>;
+export const CreditMemberUsageCreateManyUserInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateManyUserInput_schema();
 
 
 // File: CreditPackageCreateManyUserInput.schema.ts
@@ -27848,6 +28999,54 @@ const __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserInput_schema = () 
 }).strict();
 export const CreditBalanceUncheckedUpdateManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutUserInput> = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutUserInput>;
 export const CreditBalanceUncheckedUpdateManyWithoutUserInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUpdateWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateWithoutUserInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organization: z.lazy(() => OrganizationUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageUpdateWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateWithoutUserInput> = __makeSchema_CreditMemberUsageUpdateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateWithoutUserInput>;
+export const CreditMemberUsageUpdateWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateWithoutUserInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organizationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateWithoutUserInput> = __makeSchema_CreditMemberUsageUncheckedUpdateWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateWithoutUserInput>;
+export const CreditMemberUsageUncheckedUpdateWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateWithoutUserInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateManyWithoutUserInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  organizationId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateManyWithoutUserInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutUserInput> = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutUserInput>;
+export const CreditMemberUsageUncheckedUpdateManyWithoutUserInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutUserInput_schema();
 
 
 // File: CreditPackageUpdateWithoutUserInput.schema.ts
@@ -28654,6 +29853,22 @@ export const CreditBalanceCreateManyOrganizationInputObjectSchema: z.ZodType<Pri
 export const CreditBalanceCreateManyOrganizationInputObjectZodSchema = __makeSchema_CreditBalanceCreateManyOrganizationInput_schema();
 
 
+// File: CreditMemberUsageCreateManyOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageCreateManyOrganizationInput_schema = () => z.object({
+  id: z.string().optional(),
+  userId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.coerce.date(),
+  included: z.number().int().optional(),
+  consumed: z.number().int().optional(),
+  cap: z.number().int().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional()
+}).strict();
+export const CreditMemberUsageCreateManyOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyOrganizationInput> = __makeSchema_CreditMemberUsageCreateManyOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyOrganizationInput>;
+export const CreditMemberUsageCreateManyOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageCreateManyOrganizationInput_schema();
+
+
 // File: CreditPackageCreateManyOrganizationInput.schema.ts
 const __makeSchema_CreditPackageCreateManyOrganizationInput_schema = () => z.object({
   id: z.string().optional(),
@@ -29150,6 +30365,54 @@ const __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationInput_sche
 }).strict();
 export const CreditBalanceUncheckedUpdateManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutOrganizationInput> = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditBalanceUncheckedUpdateManyWithoutOrganizationInput>;
 export const CreditBalanceUncheckedUpdateManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditBalanceUncheckedUpdateManyWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUpdateWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUpdateWithoutOrganizationInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  user: z.lazy(() => UserUpdateOneRequiredWithoutCreditMemberUsageNestedInputObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageUpdateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUpdateWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUpdateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateWithoutOrganizationInput>;
+export const CreditMemberUsageUpdateWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUpdateWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateWithoutOrganizationInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUncheckedUpdateWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateWithoutOrganizationInput>;
+export const CreditMemberUsageUncheckedUpdateWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateWithoutOrganizationInput_schema();
+
+
+// File: CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput.schema.ts
+const __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput_schema = () => z.object({
+  id: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  meterKey: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputObjectSchema)]).optional(),
+  periodEnd: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  included: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  consumed: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputObjectSchema)]).optional(),
+  cap: z.union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputObjectSchema)]).optional().nullable(),
+  createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional(),
+  updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput> = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput>;
+export const CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInputObjectZodSchema = __makeSchema_CreditMemberUsageUncheckedUpdateManyWithoutOrganizationInput_schema();
 
 
 // File: CreditPackageUpdateWithoutOrganizationInput.schema.ts
@@ -30296,6 +31559,78 @@ const __makeSchema_ContactMaxAggregateInput_schema = () => z.object({
 }).strict();
 export const ContactMaxAggregateInputObjectSchema: z.ZodType<Prisma.ContactMaxAggregateInputType> = __makeSchema_ContactMaxAggregateInput_schema() as unknown as z.ZodType<Prisma.ContactMaxAggregateInputType>;
 export const ContactMaxAggregateInputObjectZodSchema = __makeSchema_ContactMaxAggregateInput_schema();
+
+
+// File: CreditMemberUsageCountAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageCountAggregateInput_schema = () => z.object({
+  id: z.literal(true).optional(),
+  organizationId: z.literal(true).optional(),
+  userId: z.literal(true).optional(),
+  meterKey: z.literal(true).optional(),
+  periodEnd: z.literal(true).optional(),
+  included: z.literal(true).optional(),
+  consumed: z.literal(true).optional(),
+  cap: z.literal(true).optional(),
+  createdAt: z.literal(true).optional(),
+  updatedAt: z.literal(true).optional(),
+  _all: z.literal(true).optional()
+}).strict();
+export const CreditMemberUsageCountAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageCountAggregateInputType> = __makeSchema_CreditMemberUsageCountAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageCountAggregateInputType>;
+export const CreditMemberUsageCountAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageCountAggregateInput_schema();
+
+
+// File: CreditMemberUsageAvgAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageAvgAggregateInput_schema = () => z.object({
+  included: z.literal(true).optional(),
+  consumed: z.literal(true).optional(),
+  cap: z.literal(true).optional()
+}).strict();
+export const CreditMemberUsageAvgAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageAvgAggregateInputType> = __makeSchema_CreditMemberUsageAvgAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageAvgAggregateInputType>;
+export const CreditMemberUsageAvgAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageAvgAggregateInput_schema();
+
+
+// File: CreditMemberUsageSumAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageSumAggregateInput_schema = () => z.object({
+  included: z.literal(true).optional(),
+  consumed: z.literal(true).optional(),
+  cap: z.literal(true).optional()
+}).strict();
+export const CreditMemberUsageSumAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageSumAggregateInputType> = __makeSchema_CreditMemberUsageSumAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageSumAggregateInputType>;
+export const CreditMemberUsageSumAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageSumAggregateInput_schema();
+
+
+// File: CreditMemberUsageMinAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageMinAggregateInput_schema = () => z.object({
+  id: z.literal(true).optional(),
+  organizationId: z.literal(true).optional(),
+  userId: z.literal(true).optional(),
+  meterKey: z.literal(true).optional(),
+  periodEnd: z.literal(true).optional(),
+  included: z.literal(true).optional(),
+  consumed: z.literal(true).optional(),
+  cap: z.literal(true).optional(),
+  createdAt: z.literal(true).optional(),
+  updatedAt: z.literal(true).optional()
+}).strict();
+export const CreditMemberUsageMinAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageMinAggregateInputType> = __makeSchema_CreditMemberUsageMinAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageMinAggregateInputType>;
+export const CreditMemberUsageMinAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageMinAggregateInput_schema();
+
+
+// File: CreditMemberUsageMaxAggregateInput.schema.ts
+const __makeSchema_CreditMemberUsageMaxAggregateInput_schema = () => z.object({
+  id: z.literal(true).optional(),
+  organizationId: z.literal(true).optional(),
+  userId: z.literal(true).optional(),
+  meterKey: z.literal(true).optional(),
+  periodEnd: z.literal(true).optional(),
+  included: z.literal(true).optional(),
+  consumed: z.literal(true).optional(),
+  cap: z.literal(true).optional(),
+  createdAt: z.literal(true).optional(),
+  updatedAt: z.literal(true).optional()
+}).strict();
+export const CreditMemberUsageMaxAggregateInputObjectSchema: z.ZodType<Prisma.CreditMemberUsageMaxAggregateInputType> = __makeSchema_CreditMemberUsageMaxAggregateInput_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageMaxAggregateInputType>;
+export const CreditMemberUsageMaxAggregateInputObjectZodSchema = __makeSchema_CreditMemberUsageMaxAggregateInput_schema();
 
 
 // File: CreditBalanceCountAggregateInput.schema.ts
@@ -31579,6 +32914,7 @@ const __makeSchema_UserCountOutputTypeSelect_schema = () => z.object({
   notifications: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountNotificationsArgsObjectSchema)]).optional(),
   chatConversations: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountChatConversationsArgsObjectSchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountCreditBalancesArgsObjectSchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountCreditMemberUsageArgsObjectSchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountCreditPackagesArgsObjectSchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountCreditEventsArgsObjectSchema)]).optional(),
   creditEventsActed: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeCountCreditEventsActedArgsObjectSchema)]).optional(),
@@ -31611,6 +32947,7 @@ const __makeSchema_OrganizationCountOutputTypeSelect_schema = () => z.object({
   chatConversations: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountChatConversationsArgsObjectSchema)]).optional(),
   contacts: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountContactsArgsObjectSchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditBalancesArgsObjectSchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditMemberUsageArgsObjectSchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditPackagesArgsObjectSchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountCreditEventsArgsObjectSchema)]).optional(),
   auditLogs: z.union([z.boolean(), z.lazy(() => OrganizationCountOutputTypeCountAuditLogsArgsObjectSchema)]).optional()
@@ -31822,6 +33159,14 @@ export const UserCountOutputTypeCountCreditBalancesArgsObjectSchema = __makeSche
 export const UserCountOutputTypeCountCreditBalancesArgsObjectZodSchema = __makeSchema_UserCountOutputTypeCountCreditBalancesArgs_schema();
 
 
+// File: UserCountOutputTypeCountCreditMemberUsageArgs.schema.ts
+const __makeSchema_UserCountOutputTypeCountCreditMemberUsageArgs_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).optional()
+}).strict();
+export const UserCountOutputTypeCountCreditMemberUsageArgsObjectSchema = __makeSchema_UserCountOutputTypeCountCreditMemberUsageArgs_schema();
+export const UserCountOutputTypeCountCreditMemberUsageArgsObjectZodSchema = __makeSchema_UserCountOutputTypeCountCreditMemberUsageArgs_schema();
+
+
 // File: UserCountOutputTypeCountCreditPackagesArgs.schema.ts
 const __makeSchema_UserCountOutputTypeCountCreditPackagesArgs_schema = () => z.object({
   where: z.lazy(() => CreditPackageWhereInputObjectSchema).optional()
@@ -31980,6 +33325,14 @@ const __makeSchema_OrganizationCountOutputTypeCountCreditBalancesArgs_schema = (
 }).strict();
 export const OrganizationCountOutputTypeCountCreditBalancesArgsObjectSchema = __makeSchema_OrganizationCountOutputTypeCountCreditBalancesArgs_schema();
 export const OrganizationCountOutputTypeCountCreditBalancesArgsObjectZodSchema = __makeSchema_OrganizationCountOutputTypeCountCreditBalancesArgs_schema();
+
+
+// File: OrganizationCountOutputTypeCountCreditMemberUsageArgs.schema.ts
+const __makeSchema_OrganizationCountOutputTypeCountCreditMemberUsageArgs_schema = () => z.object({
+  where: z.lazy(() => CreditMemberUsageWhereInputObjectSchema).optional()
+}).strict();
+export const OrganizationCountOutputTypeCountCreditMemberUsageArgsObjectSchema = __makeSchema_OrganizationCountOutputTypeCountCreditMemberUsageArgs_schema();
+export const OrganizationCountOutputTypeCountCreditMemberUsageArgsObjectZodSchema = __makeSchema_OrganizationCountOutputTypeCountCreditMemberUsageArgs_schema();
 
 
 // File: OrganizationCountOutputTypeCountCreditPackagesArgs.schema.ts
@@ -32278,6 +33631,25 @@ export const ContactSelectObjectSchema: z.ZodType<Prisma.ContactSelect> = __make
 export const ContactSelectObjectZodSchema = __makeSchema_ContactSelect_schema();
 
 
+// File: CreditMemberUsageSelect.schema.ts
+const __makeSchema_CreditMemberUsageSelect_schema = () => z.object({
+  id: z.boolean().optional(),
+  organizationId: z.boolean().optional(),
+  organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+  userId: z.boolean().optional(),
+  user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+  meterKey: z.boolean().optional(),
+  periodEnd: z.boolean().optional(),
+  included: z.boolean().optional(),
+  consumed: z.boolean().optional(),
+  cap: z.boolean().optional(),
+  createdAt: z.boolean().optional(),
+  updatedAt: z.boolean().optional()
+}).strict();
+export const CreditMemberUsageSelectObjectSchema: z.ZodType<Prisma.CreditMemberUsageSelect> = __makeSchema_CreditMemberUsageSelect_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageSelect>;
+export const CreditMemberUsageSelectObjectZodSchema = __makeSchema_CreditMemberUsageSelect_schema();
+
+
 // File: CreditBalanceSelect.schema.ts
 const __makeSchema_CreditBalanceSelect_schema = () => z.object({
   id: z.boolean().optional(),
@@ -32375,6 +33747,7 @@ const __makeSchema_UserSelect_schema = () => z.object({
   notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
   chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
   creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -32461,6 +33834,7 @@ const __makeSchema_OrganizationSelect_schema = () => z.object({
   chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
   contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
   auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -32828,6 +34202,15 @@ export const ContactArgsObjectSchema = __makeSchema_ContactArgs_schema();
 export const ContactArgsObjectZodSchema = __makeSchema_ContactArgs_schema();
 
 
+// File: CreditMemberUsageArgs.schema.ts
+const __makeSchema_CreditMemberUsageArgs_schema = () => z.object({
+  select: z.lazy(() => CreditMemberUsageSelectObjectSchema).optional(),
+  include: z.lazy(() => CreditMemberUsageIncludeObjectSchema).optional()
+}).strict();
+export const CreditMemberUsageArgsObjectSchema = __makeSchema_CreditMemberUsageArgs_schema();
+export const CreditMemberUsageArgsObjectZodSchema = __makeSchema_CreditMemberUsageArgs_schema();
+
+
 // File: CreditBalanceArgs.schema.ts
 const __makeSchema_CreditBalanceArgs_schema = () => z.object({
   select: z.lazy(() => CreditBalanceSelectObjectSchema).optional(),
@@ -33104,6 +34487,15 @@ export const ContactIncludeObjectSchema: z.ZodType<Prisma.ContactInclude> = __ma
 export const ContactIncludeObjectZodSchema = __makeSchema_ContactInclude_schema();
 
 
+// File: CreditMemberUsageInclude.schema.ts
+const __makeSchema_CreditMemberUsageInclude_schema = () => z.object({
+  organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+  user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional()
+}).strict();
+export const CreditMemberUsageIncludeObjectSchema: z.ZodType<Prisma.CreditMemberUsageInclude> = __makeSchema_CreditMemberUsageInclude_schema() as unknown as z.ZodType<Prisma.CreditMemberUsageInclude>;
+export const CreditMemberUsageIncludeObjectZodSchema = __makeSchema_CreditMemberUsageInclude_schema();
+
+
 // File: CreditBalanceInclude.schema.ts
 const __makeSchema_CreditBalanceInclude_schema = () => z.object({
   user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
@@ -33151,6 +34543,7 @@ const __makeSchema_UserInclude_schema = () => z.object({
   notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
   chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
   creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -33194,6 +34587,7 @@ const __makeSchema_OrganizationInclude_schema = () => z.object({
   chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
   contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
   creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+  creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
   creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
   creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
   auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -35457,6 +36851,207 @@ export const ContactGroupBySchema: z.ZodType<Prisma.ContactGroupByArgs> = z.obje
 
 export const ContactGroupByZodSchema = z.object({ where: ContactWhereInputObjectSchema.optional(), orderBy: z.union([ContactOrderByWithAggregationInputObjectSchema, ContactOrderByWithAggregationInputObjectSchema.array()]).optional(), having: ContactScalarWhereWithAggregatesInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), by: z.array(ContactScalarFieldEnumSchema), _count: z.union([ z.literal(true), ContactCountAggregateInputObjectSchema ]).optional(), _min: ContactMinAggregateInputObjectSchema.optional(), _max: ContactMaxAggregateInputObjectSchema.optional() }).strict();
 
+// File: findUniqueCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageFindUniqueSchema: z.ZodType<Prisma.CreditMemberUsageFindUniqueArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageFindUniqueArgs>;
+
+export const CreditMemberUsageFindUniqueZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict();
+
+// File: findUniqueOrThrowCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageFindUniqueOrThrowSchema: z.ZodType<Prisma.CreditMemberUsageFindUniqueOrThrowArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageFindUniqueOrThrowArgs>;
+
+export const CreditMemberUsageFindUniqueOrThrowZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict();
+
+// File: findFirstCreditMemberUsage.schema.ts
+
+// Select schema needs to be in file to prevent circular imports
+//------------------------------------------------------
+
+export const CreditMemberUsageFindFirstSelectSchema__findFirstCreditMemberUsage_schema: z.ZodType<Prisma.CreditMemberUsageSelect> = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageSelect>;
+
+export const CreditMemberUsageFindFirstSelectZodSchema__findFirstCreditMemberUsage_schema = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict();
+
+export const CreditMemberUsageFindFirstSchema: z.ZodType<Prisma.CreditMemberUsageFindFirstArgs> = z.object({ select: CreditMemberUsageFindFirstSelectSchema__findFirstCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageFindFirstArgs>;
+
+export const CreditMemberUsageFindFirstZodSchema = z.object({ select: CreditMemberUsageFindFirstSelectSchema__findFirstCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict();
+
+// File: findFirstOrThrowCreditMemberUsage.schema.ts
+
+// Select schema needs to be in file to prevent circular imports
+//------------------------------------------------------
+
+export const CreditMemberUsageFindFirstOrThrowSelectSchema__findFirstOrThrowCreditMemberUsage_schema: z.ZodType<Prisma.CreditMemberUsageSelect> = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageSelect>;
+
+export const CreditMemberUsageFindFirstOrThrowSelectZodSchema__findFirstOrThrowCreditMemberUsage_schema = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict();
+
+export const CreditMemberUsageFindFirstOrThrowSchema: z.ZodType<Prisma.CreditMemberUsageFindFirstOrThrowArgs> = z.object({ select: CreditMemberUsageFindFirstOrThrowSelectSchema__findFirstOrThrowCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageFindFirstOrThrowArgs>;
+
+export const CreditMemberUsageFindFirstOrThrowZodSchema = z.object({ select: CreditMemberUsageFindFirstOrThrowSelectSchema__findFirstOrThrowCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict();
+
+// File: findManyCreditMemberUsage.schema.ts
+
+// Select schema needs to be in file to prevent circular imports
+//------------------------------------------------------
+
+export const CreditMemberUsageFindManySelectSchema__findManyCreditMemberUsage_schema: z.ZodType<Prisma.CreditMemberUsageSelect> = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageSelect>;
+
+export const CreditMemberUsageFindManySelectZodSchema__findManyCreditMemberUsage_schema = z.object({
+    id: z.boolean().optional(),
+    organizationId: z.boolean().optional(),
+    organization: z.union([z.boolean(), z.lazy(() => OrganizationArgsObjectSchema)]).optional(),
+    userId: z.boolean().optional(),
+    user: z.union([z.boolean(), z.lazy(() => UserArgsObjectSchema)]).optional(),
+    meterKey: z.boolean().optional(),
+    periodEnd: z.boolean().optional(),
+    included: z.boolean().optional(),
+    consumed: z.boolean().optional(),
+    cap: z.boolean().optional(),
+    createdAt: z.boolean().optional(),
+    updatedAt: z.boolean().optional()
+  }).strict();
+
+export const CreditMemberUsageFindManySchema: z.ZodType<Prisma.CreditMemberUsageFindManyArgs> = z.object({ select: CreditMemberUsageFindManySelectSchema__findManyCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageFindManyArgs>;
+
+export const CreditMemberUsageFindManyZodSchema = z.object({ select: CreditMemberUsageFindManySelectSchema__findManyCreditMemberUsage_schema.optional(), include: z.lazy(() => CreditMemberUsageIncludeObjectSchema.optional()), orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), distinct: z.union([CreditMemberUsageScalarFieldEnumSchema, CreditMemberUsageScalarFieldEnumSchema.array()]).optional() }).strict();
+
+// File: countCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageCountSchema: z.ZodType<Prisma.CreditMemberUsageCountArgs> = z.object({ orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), select: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageCountArgs>;
+
+export const CreditMemberUsageCountZodSchema = z.object({ orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), select: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional() }).strict();
+
+// File: createOneCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageCreateOneSchema: z.ZodType<Prisma.CreditMemberUsageCreateArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), data: z.union([CreditMemberUsageCreateInputObjectSchema, CreditMemberUsageUncheckedCreateInputObjectSchema]) }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateArgs>;
+
+export const CreditMemberUsageCreateOneZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), data: z.union([CreditMemberUsageCreateInputObjectSchema, CreditMemberUsageUncheckedCreateInputObjectSchema]) }).strict();
+
+// File: createManyCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageCreateManySchema: z.ZodType<Prisma.CreditMemberUsageCreateManyArgs> = z.object({ data: z.union([ CreditMemberUsageCreateManyInputObjectSchema, z.array(CreditMemberUsageCreateManyInputObjectSchema) ]), skipDuplicates: z.boolean().optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyArgs>;
+
+export const CreditMemberUsageCreateManyZodSchema = z.object({ data: z.union([ CreditMemberUsageCreateManyInputObjectSchema, z.array(CreditMemberUsageCreateManyInputObjectSchema) ]), skipDuplicates: z.boolean().optional() }).strict();
+
+// File: createManyAndReturnCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageCreateManyAndReturnSchema: z.ZodType<Prisma.CreditMemberUsageCreateManyAndReturnArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), data: z.union([ CreditMemberUsageCreateManyInputObjectSchema, z.array(CreditMemberUsageCreateManyInputObjectSchema) ]), skipDuplicates: z.boolean().optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageCreateManyAndReturnArgs>;
+
+export const CreditMemberUsageCreateManyAndReturnZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), data: z.union([ CreditMemberUsageCreateManyInputObjectSchema, z.array(CreditMemberUsageCreateManyInputObjectSchema) ]), skipDuplicates: z.boolean().optional() }).strict();
+
+// File: deleteOneCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageDeleteOneSchema: z.ZodType<Prisma.CreditMemberUsageDeleteArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageDeleteArgs>;
+
+export const CreditMemberUsageDeleteOneZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict();
+
+// File: deleteManyCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageDeleteManySchema: z.ZodType<Prisma.CreditMemberUsageDeleteManyArgs> = z.object({ where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageDeleteManyArgs>;
+
+export const CreditMemberUsageDeleteManyZodSchema = z.object({ where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict();
+
+// File: updateOneCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageUpdateOneSchema: z.ZodType<Prisma.CreditMemberUsageUpdateArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), data: z.union([CreditMemberUsageUpdateInputObjectSchema, CreditMemberUsageUncheckedUpdateInputObjectSchema]), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateArgs>;
+
+export const CreditMemberUsageUpdateOneZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), data: z.union([CreditMemberUsageUpdateInputObjectSchema, CreditMemberUsageUncheckedUpdateInputObjectSchema]), where: CreditMemberUsageWhereUniqueInputObjectSchema }).strict();
+
+// File: updateManyCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageUpdateManySchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyArgs> = z.object({ data: CreditMemberUsageUpdateManyMutationInputObjectSchema, where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyArgs>;
+
+export const CreditMemberUsageUpdateManyZodSchema = z.object({ data: CreditMemberUsageUpdateManyMutationInputObjectSchema, where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict();
+
+// File: updateManyAndReturnCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageUpdateManyAndReturnSchema: z.ZodType<Prisma.CreditMemberUsageUpdateManyAndReturnArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), data: CreditMemberUsageUpdateManyMutationInputObjectSchema, where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageUpdateManyAndReturnArgs>;
+
+export const CreditMemberUsageUpdateManyAndReturnZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), data: CreditMemberUsageUpdateManyMutationInputObjectSchema, where: CreditMemberUsageWhereInputObjectSchema.optional() }).strict();
+
+// File: upsertOneCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageUpsertOneSchema: z.ZodType<Prisma.CreditMemberUsageUpsertArgs> = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema, create: z.union([ CreditMemberUsageCreateInputObjectSchema, CreditMemberUsageUncheckedCreateInputObjectSchema ]), update: z.union([ CreditMemberUsageUpdateInputObjectSchema, CreditMemberUsageUncheckedUpdateInputObjectSchema ]) }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageUpsertArgs>;
+
+export const CreditMemberUsageUpsertOneZodSchema = z.object({ select: CreditMemberUsageSelectObjectSchema.optional(), include: CreditMemberUsageIncludeObjectSchema.optional(), where: CreditMemberUsageWhereUniqueInputObjectSchema, create: z.union([ CreditMemberUsageCreateInputObjectSchema, CreditMemberUsageUncheckedCreateInputObjectSchema ]), update: z.union([ CreditMemberUsageUpdateInputObjectSchema, CreditMemberUsageUncheckedUpdateInputObjectSchema ]) }).strict();
+
+// File: aggregateCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageAggregateSchema: z.ZodType<Prisma.CreditMemberUsageAggregateArgs> = z.object({ orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), _count: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional(), _min: CreditMemberUsageMinAggregateInputObjectSchema.optional(), _max: CreditMemberUsageMaxAggregateInputObjectSchema.optional(), _avg: CreditMemberUsageAvgAggregateInputObjectSchema.optional(), _sum: CreditMemberUsageSumAggregateInputObjectSchema.optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageAggregateArgs>;
+
+export const CreditMemberUsageAggregateZodSchema = z.object({ orderBy: z.union([CreditMemberUsageOrderByWithRelationInputObjectSchema, CreditMemberUsageOrderByWithRelationInputObjectSchema.array()]).optional(), where: CreditMemberUsageWhereInputObjectSchema.optional(), cursor: CreditMemberUsageWhereUniqueInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), _count: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional(), _min: CreditMemberUsageMinAggregateInputObjectSchema.optional(), _max: CreditMemberUsageMaxAggregateInputObjectSchema.optional(), _avg: CreditMemberUsageAvgAggregateInputObjectSchema.optional(), _sum: CreditMemberUsageSumAggregateInputObjectSchema.optional() }).strict();
+
+// File: groupByCreditMemberUsage.schema.ts
+
+export const CreditMemberUsageGroupBySchema: z.ZodType<Prisma.CreditMemberUsageGroupByArgs> = z.object({ where: CreditMemberUsageWhereInputObjectSchema.optional(), orderBy: z.union([CreditMemberUsageOrderByWithAggregationInputObjectSchema, CreditMemberUsageOrderByWithAggregationInputObjectSchema.array()]).optional(), having: CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), by: z.array(CreditMemberUsageScalarFieldEnumSchema), _count: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional(), _min: CreditMemberUsageMinAggregateInputObjectSchema.optional(), _max: CreditMemberUsageMaxAggregateInputObjectSchema.optional(), _avg: CreditMemberUsageAvgAggregateInputObjectSchema.optional(), _sum: CreditMemberUsageSumAggregateInputObjectSchema.optional() }).strict() as unknown as z.ZodType<Prisma.CreditMemberUsageGroupByArgs>;
+
+export const CreditMemberUsageGroupByZodSchema = z.object({ where: CreditMemberUsageWhereInputObjectSchema.optional(), orderBy: z.union([CreditMemberUsageOrderByWithAggregationInputObjectSchema, CreditMemberUsageOrderByWithAggregationInputObjectSchema.array()]).optional(), having: CreditMemberUsageScalarWhereWithAggregatesInputObjectSchema.optional(), take: z.number().optional(), skip: z.number().optional(), by: z.array(CreditMemberUsageScalarFieldEnumSchema), _count: z.union([ z.literal(true), CreditMemberUsageCountAggregateInputObjectSchema ]).optional(), _min: CreditMemberUsageMinAggregateInputObjectSchema.optional(), _max: CreditMemberUsageMaxAggregateInputObjectSchema.optional(), _avg: CreditMemberUsageAvgAggregateInputObjectSchema.optional(), _sum: CreditMemberUsageSumAggregateInputObjectSchema.optional() }).strict();
+
 // File: findUniqueCreditBalance.schema.ts
 
 export const CreditBalanceFindUniqueSchema: z.ZodType<Prisma.CreditBalanceFindUniqueArgs> = z.object({ select: CreditBalanceSelectObjectSchema.optional(), include: CreditBalanceIncludeObjectSchema.optional(), where: CreditBalanceWhereUniqueInputObjectSchema }).strict() as unknown as z.ZodType<Prisma.CreditBalanceFindUniqueArgs>;
@@ -36146,6 +37741,7 @@ export const UserFindFirstSelectSchema__findFirstUser_schema: z.ZodType<Prisma.U
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -36189,6 +37785,7 @@ export const UserFindFirstSelectZodSchema__findFirstUser_schema = z.object({
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -36241,6 +37838,7 @@ export const UserFindFirstOrThrowSelectSchema__findFirstOrThrowUser_schema: z.Zo
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -36284,6 +37882,7 @@ export const UserFindFirstOrThrowSelectZodSchema__findFirstOrThrowUser_schema = 
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -36336,6 +37935,7 @@ export const UserFindManySelectSchema__findManyUser_schema: z.ZodType<Prisma.Use
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -36379,6 +37979,7 @@ export const UserFindManySelectZodSchema__findManyUser_schema = z.object({
     notifications: z.union([z.boolean(), z.lazy(() => NotificationFindManySchema)]).optional(),
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     creditEventsActed: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
@@ -37090,6 +38691,7 @@ export const OrganizationFindFirstSelectSchema__findFirstOrganization_schema: z.
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -37113,6 +38715,7 @@ export const OrganizationFindFirstSelectZodSchema__findFirstOrganization_schema 
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -37145,6 +38748,7 @@ export const OrganizationFindFirstOrThrowSelectSchema__findFirstOrThrowOrganizat
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -37168,6 +38772,7 @@ export const OrganizationFindFirstOrThrowSelectZodSchema__findFirstOrThrowOrgani
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -37200,6 +38805,7 @@ export const OrganizationFindManySelectSchema__findManyOrganization_schema: z.Zo
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -37223,6 +38829,7 @@ export const OrganizationFindManySelectZodSchema__findManyOrganization_schema = 
     chatConversations: z.union([z.boolean(), z.lazy(() => ChatConversationFindManySchema)]).optional(),
     contacts: z.union([z.boolean(), z.lazy(() => ContactFindManySchema)]).optional(),
     creditBalances: z.union([z.boolean(), z.lazy(() => CreditBalanceFindManySchema)]).optional(),
+    creditMemberUsage: z.union([z.boolean(), z.lazy(() => CreditMemberUsageFindManySchema)]).optional(),
     creditPackages: z.union([z.boolean(), z.lazy(() => CreditPackageFindManySchema)]).optional(),
     creditEvents: z.union([z.boolean(), z.lazy(() => CreditEventFindManySchema)]).optional(),
     auditLogs: z.union([z.boolean(), z.lazy(() => AuditLogFindManySchema)]).optional(),
@@ -40188,6 +41795,24 @@ export const ContactSchema = z.object({
 });
 
 export type ContactType = z.infer<typeof ContactSchema>;
+
+
+// File: CreditMemberUsage.schema.ts
+
+export const CreditMemberUsageSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  userId: z.string(),
+  meterKey: z.string(),
+  periodEnd: z.date(),
+  included: z.number().int(),
+  consumed: z.number().int(),
+  cap: z.number().int().nullish(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+
+export type CreditMemberUsageType = z.infer<typeof CreditMemberUsageSchema>;
 
 
 // File: CreditBalance.schema.ts

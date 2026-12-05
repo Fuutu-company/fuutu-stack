@@ -98,7 +98,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		const promptTokens = estimateTokens(
 			messages.map((m) => m.content).join(""),
 		);
-		const spend = await assertAiCredits(owner, promptTokens);
+		const spend = await assertAiCredits(owner, promptTokens, context.user.id);
 
 		const userMessage = await addMessage(
 			input.conversationId,

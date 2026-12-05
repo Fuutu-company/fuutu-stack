@@ -99,6 +99,7 @@ describe("ai.chat — who pays", () => {
 		expect(assertAiCredits).toHaveBeenCalledWith(
 			{ organizationId: "org_1" },
 			expect.any(Number),
+			"user_1",
 		);
 		expect(recordAiUsage).toHaveBeenCalledWith(
 			{ organizationId: "org_1" },
@@ -118,6 +119,7 @@ describe("ai.chat — who pays", () => {
 		expect(assertAiCredits).toHaveBeenCalledWith(
 			{ organizationId: "org_2" },
 			expect.any(Number),
+			"user_1",
 		);
 	});
 
@@ -134,6 +136,7 @@ describe("ai.chat — who pays", () => {
 		expect(assertAiCredits).toHaveBeenCalledWith(
 			{ organizationId: "org_key" },
 			expect.any(Number),
+			"user_1",
 		);
 	});
 
@@ -158,6 +161,7 @@ describe("ai.chat — who pays", () => {
 		expect(assertAiCredits).toHaveBeenCalledWith(
 			{ userId: "user_1" },
 			expect.any(Number),
+			"user_1",
 		);
 	});
 
@@ -174,6 +178,7 @@ describe("ai.chat — who pays", () => {
 		expect(assertAiCredits).toHaveBeenCalledWith(
 			{ userId: "user_1" },
 			expect.any(Number),
+			"user_1",
 		);
 	});
 

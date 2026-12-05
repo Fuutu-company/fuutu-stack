@@ -16,6 +16,7 @@
 
 import {
 	CREDITS,
+	type CreditGrant,
 	LIMITS,
 	type LimitValue,
 	PLANS,
@@ -99,11 +100,10 @@ export type CreditSourceInput = {
 	seats?: number;
 };
 
-/** A plan's grant for one meter — a fixed amount, unlimited or per seat. */
-export type CreditGrant = LimitValue | { perSeat: number };
+export type { CreditGrant };
 
 /** Numeric/unlimited value of a grant for `seats` seats. */
-export function grantValue(
+export function creditGrantValue(
 	grant: CreditGrant | undefined,
 	seats = 1,
 ): LimitValue {
@@ -145,7 +145,7 @@ export function mergeCredits(
 		let leader = -1;
 		let best: LimitValue = false;
 		sources.forEach((source, index) => {
-			const value = grantValue(
+			const value = creditGrantValue(
 				(CREDITS[source.planId] as Record<string, CreditGrant> | undefined)?.[
 					key
 				],

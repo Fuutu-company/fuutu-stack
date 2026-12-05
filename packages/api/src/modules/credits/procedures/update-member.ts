@@ -1,0 +1,104 @@
+import { isOrganizationMember, updateCreditMemberAllowance } from "@fuutu/db";
+import { createAuditLogger } from "@fuutu/logs";
+import { PERMISSIONS } from "@fuutu/rbac";
+import { ORPCError } from "@orpc/server";
+import { z } from "zod";
+import { getClientIp } from "../../../client-ip";
+import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
+import { authProcedure } from "../../../orpc/procedures";
+import { loadOrgMeterAllocation } from "../member-allocation";
+
+const audit = createAuditLogger({ scope: "credits" });
+
+const MAX_CREDITS = 2_147_483_647;
+
+const updateMemberSchema = z
+	.object({
+		organizationId: z.string().min(1),
+		userId: z.string().min(1),
+		meterKey: z.string().min(1).max(100),
+		/** A member cap on the meter per period; null removes it. */
+		cap: z.number().int().nonnegative().max(MAX_CREDITS).nullable().optional(),
+		/** "Give more": the member's share this period (perMember; raises only). */
+		included: z.number().int().nonnegative().max(MAX_CREDITS).optional(),
+	})
+	.refine((v) => v.cap !== undefined || v.included !== undefined, {
+		message: "Set cap or included",
+	});
+
+/**
+ * Org admins: cap a member on a meter (kept across periods) or give a
+ * member more of a "perMember" meter for the current period. The org's
+ * credits still bound the total spend.
+ */
+export const updateMemberAllowance = authProcedure({
+	org: { permission: PERMISSIONS.CREDIT.UPDATE },
+	denyImpersonation: true,
+	sessionOnly: true,
+})
+	.use(createRateLimitMiddleware({ endpoint: "organizationMember" }))
+	.route({
+		method: "PUT",
+		path: "/credits/members/{userId}",
+		tags: ["Credits"],
+		summary: "Set a member's credit cap or share",
+		description:
+			"Sets a member's cap on an organization meter (null removes it) or raises the member's share of a per-member meter for the current period. Org admin role required.",
+	})
+	.input(updateMemberSchema)
+	.handler(async ({ input, context }) => {
+		if (!(await isOrganizationMember(input.userId, input.organizationId))) {
+			throw new ORPCError("NOT_FOUND", { message: "Member not found" });
+		}
+		const allocation = await loadOrgMeterAllocation(
+			input.organizationId,
+			input.meterKey,
+		);
+		if (input.cap !== undefined && !allocation.config.memberCaps) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "Member caps are off for this meter",
+			});
+		}
+		if (
+			input.included !== undefined &&
+			allocation.config.allocation !== "perMember"
+		) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "The meter is a shared pool",
+			});
+		}
+		if (!allocation.periodEnd || allocation.unlimited) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "The meter has no credit period",
+			});
+		}
+		const row = await updateCreditMemberAllowance({
+			organizationId: input.organizationId,
+			userId: input.userId,
+			meterKey: input.meterKey,
+			periodEnd: allocation.periodEnd,
+			defaultIncluded: allocation.defaultIncluded,
+			...(input.cap !== undefined && { cap: input.cap }),
+			...(input.included !== undefined && { included: input.included }),
+		});
+		await audit.record({
+			action: "org.credits.member_allowance_set",
+			userId: context.user.id,
+			organizationId: input.organizationId,
+			ip: getClientIp(context.headers),
+			userAgent: context.headers.get("user-agent"),
+			metadata: {
+				targetUserId: input.userId,
+				meterKey: input.meterKey,
+				...(input.cap !== undefined && { cap: input.cap }),
+				...(input.included !== undefined && { included: input.included }),
+			},
+		});
+		return {
+			userId: row.userId,
+			meterKey: row.meterKey,
+			consumed: row.consumed,
+			included: row.included,
+			cap: row.cap,
+		};
+	});

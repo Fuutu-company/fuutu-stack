@@ -245,6 +245,32 @@ model Contact {
 
 // ─── Credits ──────────────────────────────────────────────────────────────────
 
+/// Per-member credit usage of an organization meter for one recurring period
+/// (`periodEnd` = the org balance's `recurringPeriodEnd`). Created lazily on
+/// a member's first consume; a new period resets `consumed` and `included`,
+/// `cap` stays. `included`: the member's share under "perMember" allocation
+/// (0 under "pool"); `cap`: an org admin's limit (null = none).
+model CreditMemberUsage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meterKey       String
+  periodEnd      DateTime
+  included       Int          @default(0)
+  consumed       Int          @default(0)
+  cap            Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId, meterKey])
+  @@index([organizationId, meterKey])
+  @@index([userId])
+  @@map("credit_member_usage")
+  @@schema("app")
+}
+
 model CreditBalance {
   id             String        @id @default(cuid())
   // Polymorphic owner: exactly one of userId / organizationId must be set —

@@ -53,6 +53,7 @@ import {
 } from "./config.server";
 import { loadCreditSources, metersLedBySubscription } from "./credit-sources";
 import { notifyPurchaseChanged } from "./extensions";
+import { creditGrantValue } from "./merge";
 import { resolvePaymentProviderById } from "./resolve";
 import {
 	type PaymentProvider,
@@ -1327,12 +1328,16 @@ export async function getActivePlanId(
  * Numeric credit grants for a plan — "unlimited" meters have no numeric
  * balance and are skipped (they are gated by plan, not by a counter).
  */
-function numericGrantsForPlan(planId: PlanId): Record<string, number> {
-	const planCredits = CREDITS[planId];
+function numericGrantsForPlan(
+	planId: PlanId,
+	seats = 1,
+): Record<string, number> {
+	const planCredits = CREDITS[planId] ?? {};
 	const grants: Record<string, number> = {};
 	for (const [meterKey, grant] of Object.entries(planCredits)) {
-		if (typeof grant === "number" && grant > 0) {
-			grants[meterKey] = grant;
+		const value = creditGrantValue(grant, seats);
+		if (typeof value === "number" && value > 0) {
+			grants[meterKey] = value;
 		}
 	}
 	return grants;
@@ -1353,7 +1358,7 @@ async function metersLedByEvent(
 	event: ProviderEvent,
 	userId: string | null,
 	organizationId: string | null,
-): Promise<Set<string> | null> {
+): Promise<{ led: Set<string>; amounts: Record<string, number> } | null> {
 	if (!event.subscriptionId) return null;
 	const owner: PurchaseOwner | null = organizationId
 		? { organizationId }
@@ -1362,7 +1367,15 @@ async function metersLedByEvent(
 			: null;
 	if (!owner) return null;
 	const state = await loadCreditSources(owner);
-	return metersLedBySubscription(state, event.subscriptionId);
+	const led = metersLedBySubscription(state, event.subscriptionId);
+	if (!led) return null;
+	// The merged amounts carry `{ perSeat }` grants resolved to seats.
+	const amounts: Record<string, number> = {};
+	for (const key of led) {
+		const amount = state.merged[key]?.amount;
+		if (typeof amount === "number" && amount > 0) amounts[key] = amount;
+	}
+	return { led, amounts };
 }
 
 async function grantCreditsForSubscription(
@@ -1383,13 +1396,14 @@ async function grantCreditsForSubscription(
 
 	const periodEnd =
 		event.currentPeriodEnd ?? new Date(Date.now() + DEFAULT_PERIOD_MS);
-	const led = await metersLedByEvent(event, userId, organizationId);
+	const leading = await metersLedByEvent(event, userId, organizationId);
 
-	for (const [meterKey, grant] of Object.entries(
-		numericGrantsForPlan(planId),
+	for (const [meterKey, planGrant] of Object.entries(
+		numericGrantsForPlan(planId, event.units ?? 1),
 	)) {
 		// Another held plan grants more of this meter — it leads, not us.
-		if (led && !led.has(meterKey)) continue;
+		if (leading && !leading.led.has(meterKey)) continue;
+		const grant = leading?.amounts[meterKey] ?? planGrant;
 		// Idempotency: activation events are redelivered on retry. Skip
 		// meters whose balance already reflects this exact grant — the
 		// set-absolute write would be harmless, but the ledger must not
@@ -1437,14 +1451,20 @@ async function resetCreditsOnRenewal(
 	const planId = event.productId
 		? getPlanIdForProductId(event.productId)
 		: undefined;
-	const led = await metersLedByEvent(event, userId, organizationId);
-	const planGrants = planId ? numericGrantsForPlan(planId) : undefined;
+	const leading = await metersLedByEvent(event, userId, organizationId);
+	const led = leading?.led;
+	const planGrants = planId
+		? numericGrantsForPlan(planId, event.units ?? 1)
+		: undefined;
 	// Only the meters this subscription leads renew with it; a meter another
-	// held plan leads keeps that plan's period.
+	// held plan leads keeps that plan's period. Per-seat grants renew at the
+	// current seat count.
 	const newGranted =
-		planGrants && led
+		planGrants && leading
 			? Object.fromEntries(
-					Object.entries(planGrants).filter(([key]) => led.has(key)),
+					Object.entries(planGrants)
+						.filter(([key]) => leading.led.has(key))
+						.map(([key, value]) => [key, leading.amounts[key] ?? value]),
 				)
 			: planGrants;
 

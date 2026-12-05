@@ -39,6 +39,39 @@ export interface CreditMeter {
 	 * active paid plan). Useful for AI tokens with pay-as-you-go billing.
 	 */
 	allowOverage?: boolean;
+	/**
+	 * How an organization's members share this meter (org-owned credits
+	 * only; personal accounts always have one pot). Default: one pool,
+	 * org admins may cap members.
+	 */
+	organization?: MeterOrganizationConfig;
+}
+
+export interface MeterOrganizationConfig {
+	/**
+	 * "pool" (default): every member spends the org's credits.
+	 * "perMember": each member gets a share of the recurring credits —
+	 * the plan's `{ perSeat }` amount, or the grant split across the seats.
+	 */
+	allocation?: "pool" | "perMember";
+	/**
+	 * "perMember" only — beyond the share a member is blocked ("block",
+	 * default) or spends the org's top-ups and overage ("shared").
+	 */
+	beyondIncluded?: "block" | "shared";
+	/** Org admins may set a cap per member. Default true. */
+	memberCaps?: boolean;
+}
+
+/** A meter's organization config with its defaults applied. */
+export function meterOrganizationConfig(
+	meter: Pick<CreditMeter, "organization">,
+): Required<MeterOrganizationConfig> {
+	return {
+		allocation: meter.organization?.allocation ?? "pool",
+		beyondIncluded: meter.organization?.beyondIncluded ?? "block",
+		memberCaps: meter.organization?.memberCaps ?? true,
+	};
 }
 
 /**

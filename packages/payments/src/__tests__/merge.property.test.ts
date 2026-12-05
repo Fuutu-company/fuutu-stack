@@ -24,7 +24,7 @@ import type { LimitValue, PlanId } from "../config";
 import { getFeaturesForTier, planIdToTier } from "../features";
 import {
 	type CreditSourceInput,
-	grantValue,
+	creditGrantValue,
 	highestTier,
 	mergeCredits,
 	mergeFeatureIds,
@@ -212,7 +212,10 @@ describe("mergeCredits", () => {
 			const merged = mergeCredits(sources);
 			for (const meter of METERS) {
 				const values = sources.map((s) =>
-					grantValue(catalog.CREDITS[s.planId]?.[meter] as never, s.seats),
+					creditGrantValue(
+						catalog.CREDITS[s.planId]?.[meter] as never,
+						s.seats,
+					),
 				);
 				const granting = values.filter((v) => v !== false && v !== 0);
 				if (granting.length === 0) {
@@ -259,8 +262,10 @@ describe("mergeCredits", () => {
 				const tiedManaged = sources.some(
 					(s) =>
 						s.managed &&
-						grantValue(catalog.CREDITS[s.planId]?.[meter] as never, s.seats) ===
-							entry.amount,
+						creditGrantValue(
+							catalog.CREDITS[s.planId]?.[meter] as never,
+							s.seats,
+						) === entry.amount,
 				);
 				if (tiedManaged) expect(sources[entry.leader]?.managed).toBe(true);
 			}

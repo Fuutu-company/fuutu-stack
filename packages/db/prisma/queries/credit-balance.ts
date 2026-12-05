@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { db } from "../client";
 import type { CreditBalance, CreditEvent, Prisma } from "../generated/client";
+import {
+	type MemberAllocation,
+	memberLimits,
+	readMemberUsage,
+	recordMemberConsumeTx,
+} from "./credit-member-usage";
 import { assertSingleOwner } from "./owner";
 import { isUniqueViolation, withSerializationRetry } from "./transaction";
 
@@ -82,7 +88,12 @@ export type ConsumeCreditsTxResult = {
 	consumed: number;
 	remaining: number;
 	source: "recurring" | "topup" | "overage" | "unlimited";
-	error?: "credits_exceeded";
+	/**
+	 * `credits_exceeded`: the owner's credits do not cover the amount;
+	 * `member_limit_exceeded`: the acting member's cap or included share
+	 * ("perMember" + "block") does not.
+	 */
+	error?: "credits_exceeded" | "member_limit_exceeded";
 	deduplicated?: boolean;
 };
 
@@ -255,6 +266,12 @@ export const consumeCreditsTx = async (params: {
 	 * one `source: "unlimited"` event and never touch or check a balance.
 	 */
 	unlimited?: boolean;
+	/**
+	 * Org-owned consume by a member: apply the meter's member allocation
+	 * (cap, included share) and count the spend on the member's
+	 * `CreditMemberUsage` row in the same transaction.
+	 */
+	member?: MemberAllocation;
 }): Promise<ConsumeCreditsTxResult> => {
 	assertSingleOwner(params);
 	const {
@@ -269,6 +286,7 @@ export const consumeCreditsTx = async (params: {
 		unlimited,
 		actorUserId,
 	} = params;
+	const memberAllocation = organizationId ? params.member : undefined;
 
 	try {
 		return await withUniqueViolationRetry(() =>
@@ -369,6 +387,39 @@ export const consumeCreditsTx = async (params: {
 					0,
 				);
 
+				// Org member allocation: the member's share of the recurring
+				// pool and a hard limit (cap / "block" beyond the share).
+				const member =
+					memberAllocation && organizationId
+						? await (async () => {
+								const read = await readMemberUsage(tx, {
+									organizationId,
+									userId: memberAllocation.userId,
+									meterKey,
+									periodEnd: balance.recurringPeriodEnd,
+								});
+								return {
+									row: read.row,
+									limits: memberLimits(memberAllocation, read.snapshot),
+								};
+							})()
+						: null;
+				const recurringSpendable = member
+					? Math.min(recurringRemaining, member.limits.recurringLimit)
+					: recurringRemaining;
+				if (member && amount > member.limits.hardLimit) {
+					return {
+						ok: false,
+						consumed: 0,
+						remaining: Math.min(
+							member.limits.hardLimit,
+							recurringSpendable + topupRemaining,
+						),
+						source: "recurring" as const,
+						error: "member_limit_exceeded" as const,
+					};
+				}
+
 				// Exactly one event per consume carries the idempotency key —
 				// the first event insert. Keying every event would make a
 				// multi-source consume violate its own unique index. The keyed
@@ -403,11 +454,11 @@ export const consumeCreditsTx = async (params: {
 
 				// Sufficiency check BEFORE any writes — returning ok:false must
 				// not leave a partial debit behind.
-				if (!allowOverage && amount > recurringRemaining + topupRemaining) {
+				if (!allowOverage && amount > recurringSpendable + topupRemaining) {
 					return {
 						ok: false,
 						consumed: 0,
-						remaining: recurringRemaining + topupRemaining,
+						remaining: recurringSpendable + topupRemaining,
 						source: "recurring" as const,
 						error: "credits_exceeded" as const,
 					};
@@ -419,9 +470,9 @@ export const consumeCreditsTx = async (params: {
 				let overageDebit = 0;
 
 				// 1. Consume from recurring first
-				if (recurringRemaining > 0 && remainingToConsume > 0) {
+				if (recurringSpendable > 0 && remainingToConsume > 0) {
 					const fromRecurring = Math.min(
-						recurringRemaining,
+						recurringSpendable,
 						remainingToConsume,
 					);
 					// Use conditional updateMany to prevent double-spend race condition
@@ -518,13 +569,31 @@ export const consumeCreditsTx = async (params: {
 				// committed after our snapshot can make them stale. They
 				// describe the state this transaction observed, not a
 				// guaranteed current balance.
-				const remaining =
-					Math.max(0, recurringRemaining - recurringDebit - overageDebit) +
+				if (member && organizationId && memberAllocation) {
+					await recordMemberConsumeTx(tx, {
+						organizationId,
+						userId: memberAllocation.userId,
+						meterKey,
+						periodEnd: balance.recurringPeriodEnd,
+						amount,
+						limits: member.limits,
+						row: member.row,
+					});
+				}
+
+				const poolRemaining =
+					Math.max(0, recurringSpendable - recurringDebit - overageDebit) +
 					(topupRemaining - topupDebit);
+				const remaining = member
+					? Math.min(
+							poolRemaining,
+							Math.max(0, member.limits.hardLimit - amount),
+						)
+					: poolRemaining;
 				const source =
-					amount <= recurringRemaining
+					amount <= recurringSpendable
 						? ("recurring" as const)
-						: amount <= recurringRemaining + topupRemaining
+						: amount <= recurringSpendable + topupRemaining
 							? ("topup" as const)
 							: ("overage" as const);
 
@@ -665,6 +734,56 @@ export const grantRecurringCreditsTx = async (params: {
 	);
 };
 
+/**
+ * Raise a running subscription period's recurring grant to `amount`
+ * (per-seat credits after seats grew) — never lowers it, never touches
+ * consumption or the period. A no-op unless the balance's period ends at
+ * `periodEnd` and holds less. Returns whether it raised.
+ */
+export const raiseRecurringGrantTx = async (params: {
+	userId?: string;
+	organizationId?: string;
+	meterKey: string;
+	amount: number;
+	periodEnd: Date;
+}): Promise<boolean> => {
+	assertSingleOwner(params);
+	const { userId, organizationId, meterKey, amount, periodEnd } = params;
+	return db.$transaction(async (tx) => {
+		const balance = await tx.creditBalance.findFirst({
+			where: { ...ownerWhere(userId, organizationId), meterKey },
+		});
+		if (
+			!balance ||
+			balance.recurringPeriodEnd.getTime() !== periodEnd.getTime() ||
+			balance.recurringGranted >= amount
+		) {
+			return false;
+		}
+		const raised = await tx.creditBalance.updateMany({
+			where: {
+				id: balance.id,
+				recurringPeriodEnd: periodEnd,
+				recurringGranted: balance.recurringGranted,
+			},
+			data: { recurringGranted: amount },
+		});
+		if (raised.count === 0) return false;
+		await tx.creditEvent.create({
+			data: {
+				userId: userId ?? null,
+				organizationId: organizationId ?? null,
+				meterKey,
+				amount: amount - balance.recurringGranted,
+				source: "admin_grant",
+				reason: SUBSCRIPTION_GRANT_REASON,
+				metadata: { seatGrowth: true },
+			},
+		});
+		return true;
+	});
+};
+
 export type EnsurePlanGrantResult = "granted" | "current" | "capped";
 
 /**
@@ -696,6 +815,13 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 	now?: Date;
 	orgGrantCap?: { creatorUserId: string; cap: number; since: Date };
 	metadata?: Record<string, unknown>;
+	/**
+	 * Per-seat grants: inside a running plan period a larger `amount`
+	 * (seats grew) only raises the grant by the difference — consumption
+	 * and period stay; a smaller one waits for the next period. Adding and
+	 * removing members never restarts a period.
+	 */
+	growOnly?: boolean;
 }): Promise<EnsurePlanGrantResult> => {
 	assertSingleOwner(params);
 	const { userId, organizationId, meterKey, amount, periodEnd, orgGrantCap } =
@@ -717,8 +843,11 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 		});
 		const current =
 			origin === "manual" ||
-			(origin === "plan" && balance.recurringGranted === amount);
-		return { balance, current };
+			(origin === "plan" &&
+				(params.growOnly
+					? balance.recurringGranted >= amount
+					: balance.recurringGranted === amount));
+		return { balance, current, origin };
 	};
 
 	// Fast path without a transaction: the common call finds its period.
@@ -728,8 +857,36 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 		return await withSerializationRetry(() =>
 			db.$transaction(
 				async (tx): Promise<EnsurePlanGrantResult> => {
-					const { balance, current } = await isCurrent(tx);
+					const { balance, current, origin } = await isCurrent(tx);
 					if (current) return "current";
+
+					// Seats grew inside a running per-seat period: raise only.
+					if (params.growOnly && balance && origin === "plan") {
+						const raised = await tx.creditBalance.updateMany({
+							where: {
+								id: balance.id,
+								recurringPeriodEnd: balance.recurringPeriodEnd,
+								recurringGranted: balance.recurringGranted,
+							},
+							data: { recurringGranted: amount },
+						});
+						if (raised.count === 0) return "current";
+						await tx.creditEvent.create({
+							data: {
+								userId: userId ?? null,
+								organizationId: organizationId ?? null,
+								meterKey,
+								amount: amount - balance.recurringGranted,
+								source: PLAN_GRANT_SOURCE,
+								reason: PLAN_GRANT_SOURCE,
+								metadata: {
+									...(params.metadata ?? {}),
+									seatGrowth: true,
+								} as Prisma.InputJsonValue,
+							},
+						});
+						return "granted";
+					}
 
 					if (orgGrantCap && organizationId) {
 						const events = await tx.creditEvent.findMany({

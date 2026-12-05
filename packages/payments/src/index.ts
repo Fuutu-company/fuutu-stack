@@ -34,6 +34,7 @@ export {
 	isPaymentsEnabled,
 	LIMITS,
 	type LimitValue,
+	type MemberUsageVisibility,
 	type PaymentProviderId,
 	type PaymentsConfig,
 	PLAN_IDS,
@@ -52,8 +53,11 @@ export { getPlanIdForProductId } from "./config.server";
 export {
 	buildCreditSources,
 	type CreditSources,
+	isPerSeatLed,
 	loadCreditSources,
+	memberShareOf,
 	metersLedBy,
+	seatsOfSource,
 } from "./credit-sources";
 export { createCustomerForUser } from "./customers";
 export {
@@ -100,7 +104,7 @@ export {
 export {
 	type CreditGrant,
 	type CreditSourceInput,
-	grantValue,
+	creditGrantValue,
 	highestTier,
 	type MergedCredit,
 	mergeCredits,

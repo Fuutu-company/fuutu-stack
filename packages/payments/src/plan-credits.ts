@@ -39,6 +39,7 @@ import {
 	getCreditBalance,
 	getOrganizationOwnerUserId,
 	type PurchaseOwner,
+	raiseRecurringGrantTx,
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { LIMITS, PLANS, type PlanId, paymentsConfig } from "./config";
@@ -46,8 +47,10 @@ import {
 	type CreditPurchase,
 	isAccessGating,
 	isManagedSource,
+	isPerSeatLed,
 	leaderOf,
 	loadCreditSources,
+	memberShareOf,
 } from "./credit-sources";
 import { getUserEntitlement } from "./entitlements";
 
@@ -73,6 +76,12 @@ export type PlanCreditsState = {
 	granted: string[];
 	/** Meters whose free organization grant the per-creator cap refused. */
 	capped: string[];
+	/**
+	 * Organization owners: each requested meter's per-member share (the
+	 * leading plan's `{ perSeat }` amount, or its grant split across the
+	 * seats) — what a "perMember" meter gives one member per period.
+	 */
+	memberShares: Record<string, number>;
 };
 
 /** End of a rolling plan period that starts at `now`. */
@@ -125,13 +134,26 @@ async function selfHealMeter(
 	amount: number,
 	subscription: CreditPurchase,
 	now: Date,
+	perSeat: boolean,
 ): Promise<boolean> {
 	const periodEnd = subscription.currentPeriodEnd;
 	if (!periodEnd || periodEnd <= now || !isAccessGating(subscription, now)) {
 		return false;
 	}
 	const balance = await getCreditBalance({ ...ownerParams(owner), meterKey });
-	if (balance && balance.recurringPeriodEnd > now) return false;
+	if (balance && balance.recurringPeriodEnd > now) {
+		// Per-seat pool: seats grew inside the running period — raise the
+		// grant to match (never lowers it; the renewal applies a decrease).
+		if (perSeat && balance.recurringGranted < amount) {
+			return raiseRecurringGrantTx({
+				...ownerParams(owner),
+				meterKey,
+				amount,
+				periodEnd: balance.recurringPeriodEnd,
+			});
+		}
+		return false;
+	}
 	await grantRecurringCredits({
 		...ownerParams(owner),
 		meterKey,
@@ -181,10 +203,22 @@ export async function ensurePlanCredits(
 			),
 		granted: [],
 		capped: [],
+		memberShares: {},
 	};
+	if ("organizationId" in owner) {
+		for (const key of keys) {
+			const share = memberShareOf(credits, key);
+			if (share !== undefined) state.memberShares[key] = share;
+		}
+	}
 	if (!paymentsConfig.creditsEnabled) return state;
 
-	const lazy: { key: string; amount: number; planId: PlanId }[] = [];
+	const lazy: {
+		key: string;
+		amount: number;
+		planId: PlanId;
+		perSeat: boolean;
+	}[] = [];
 	for (const key of keys) {
 		const entry = merged[key];
 		const leader = leaderOf(credits, key);
@@ -196,13 +230,25 @@ export async function ensurePlanCredits(
 			);
 			if (
 				subscription &&
-				(await selfHealMeter(owner, key, entry.amount, subscription, now))
+				(await selfHealMeter(
+					owner,
+					key,
+					entry.amount,
+					subscription,
+					now,
+					isPerSeatLed(credits, key),
+				))
 			) {
 				state.granted.push(key);
 			}
 			continue;
 		}
-		lazy.push({ key, amount: entry.amount, planId: leader.planId });
+		lazy.push({
+			key,
+			amount: entry.amount,
+			planId: leader.planId,
+			perSeat: isPerSeatLed(credits, key),
+		});
 	}
 	if (state.granted.length > 0) {
 		log.warn("self-healed subscription credits (renewal not synced)", {
@@ -235,7 +281,7 @@ export async function ensurePlanCredits(
 	}
 
 	const lazyGranted: string[] = [];
-	for (const { key, amount, planId } of lazy) {
+	for (const { key, amount, planId, perSeat } of lazy) {
 		const isFree = PLANS[planId]?.billingType === "free";
 		if (isFree && "organizationId" in owner && !creator) continue;
 		const result = await ensurePlanRecurringCreditsTx({
@@ -245,6 +291,7 @@ export async function ensurePlanCredits(
 			periodEnd: planPeriodEnd(key, now),
 			now,
 			metadata: { planId },
+			...(perSeat && { growOnly: true }),
 			...(isFree &&
 				creator && {
 					orgGrantCap: {
@@ -287,12 +334,20 @@ export async function ensurePlanCredits(
 export async function ensureCreditsBeforeConsume(
 	owner: PlanCreditsOwner,
 	meterKey: string,
-): Promise<{ unlimited: boolean; planId: PlanId; overageEligible: boolean }> {
+): Promise<{
+	unlimited: boolean;
+	planId: PlanId;
+	overageEligible: boolean;
+	/** Organization owners: the member share of the meter (pass it on as `memberIncluded`). */
+	memberIncluded?: number;
+}> {
 	const state = await ensurePlanCredits(owner, { meterKeys: [meterKey] });
+	const memberIncluded = state.memberShares[meterKey];
 	return {
 		unlimited: state.unlimitedMeters.includes(meterKey),
 		planId: state.planId,
 		overageEligible: state.overageEligible,
+		...(memberIncluded !== undefined && { memberIncluded }),
 	};
 }
 

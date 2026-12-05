@@ -72,7 +72,7 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 		const promptTokens = estimateTokens(
 			input.messages.map((m) => m.content).join(""),
 		);
-		const spend = await assertAiCredits(owner, promptTokens);
+		const spend = await assertAiCredits(owner, promptTokens, context.user.id);
 
 		const provider = resolveAIProvider();
 		const stream = await provider.stream(input.messages);

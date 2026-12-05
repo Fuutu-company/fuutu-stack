@@ -10,12 +10,14 @@
  * or resets it. Server-only.
  */
 
+import { getMeter, meterOrganizationConfig } from "@fuutu/credits/meters";
 import {
+	countOrganizationMembers,
 	getCreditManagingSubscriptionsForOwner,
 	type PurchaseOwner,
 } from "@fuutu/db";
 import { isAddonPlan, planIdOfPurchase } from "./billing-policy";
-import type { PlanId } from "./config";
+import { CREDITS, type CreditGrant, PLANS, type PlanId } from "./config";
 import { getOrgEntitlement, getUserEntitlement } from "./entitlements";
 import { planIdToTier } from "./features";
 import { type MergedCredit, mergeCredits } from "./merge";
@@ -44,6 +46,8 @@ export type CreditSources = {
 	managing: CreditPurchase[];
 	/** Per meter: most generous recurring grant + the index of its leading source. */
 	merged: Record<string, MergedCredit>;
+	/** Seats each source counts for `{ perSeat }` grants (aligned with `sources`). */
+	seats: number[];
 	/**
 	 * Live provider subscriptions whose product maps to no catalog plan
 	 * (a retired or misconfigured product). They keep the pre-merge rule:
@@ -84,6 +88,8 @@ export function buildCreditSources(
 	managingRows: readonly CreditPurchase[],
 	now: Date,
 	meterKeys?: readonly string[],
+	/** The org's member count (null: a personal owner, or not needed). */
+	memberCount: number | null = null,
 ): CreditSources {
 	const managing = managingRows.filter(
 		(sub) => !isAddonPlan(planIdOfPurchase(sub)),
@@ -129,11 +135,12 @@ export function buildCreditSources(
 		)
 		.filter((s): s is EntitlementSource => s !== null);
 	const sources = [...access, ...dunning];
+	const seats = sources.map((s) => seatsOfSource(s, memberCount));
 	const merged = mergeCredits(
-		sources.map((s) => ({
+		sources.map((s, i) => ({
 			planId: s.planId,
 			managed: isManagedSource(s),
-			seats: s.quantity,
+			seats: seats[i],
 		})),
 		meterKeys,
 	);
@@ -144,7 +151,88 @@ export function buildCreditSources(
 		managing,
 		merged,
 		unmapped,
+		seats,
 	};
+}
+
+/**
+ * Seats a source counts: the billed quantity of a seat-based plan, else
+ * the organization's member count; 1 for a personal owner.
+ */
+export function seatsOfSource(
+	source: Pick<EntitlementSource, "planId" | "quantity">,
+	memberCount: number | null,
+): number {
+	if (PLANS[source.planId]?.seatBased && source.quantity) {
+		return Math.max(1, source.quantity);
+	}
+	return Math.max(1, memberCount ?? 1);
+}
+
+const isPerSeat = (grant: CreditGrant | undefined) =>
+	typeof grant === "object" && grant !== null;
+
+/**
+ * Whether the org's member count matters for these sources and meters: a
+ * `{ perSeat }` grant not billed by quantity, or a "perMember" meter
+ * (its share is the grant split across the seats).
+ */
+function needsMemberCount(
+	sources: readonly EntitlementSource[],
+	meterKeys?: readonly string[],
+): boolean {
+	for (const source of sources) {
+		const grants = (CREDITS[source.planId] ?? {}) as Record<
+			string,
+			CreditGrant
+		>;
+		const keys = meterKeys ?? Object.keys(grants);
+		for (const key of keys) {
+			if (!grants[key]) continue;
+			const meter = getMeter(key);
+			if (meter && meterOrganizationConfig(meter).allocation === "perMember") {
+				return true;
+			}
+			if (
+				isPerSeat(grants[key]) &&
+				!(PLANS[source.planId]?.seatBased && source.quantity)
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * The acting member's share of a "perMember" meter: the leading plan's
+ * `{ perSeat }` amount, or its grant split across its seats. Undefined
+ * for unlimited and ungranted meters.
+ */
+export function memberShareOf(
+	state: CreditSources,
+	meterKey: string,
+): number | undefined {
+	const entry = state.merged[meterKey];
+	const leader = leaderOf(state, meterKey);
+	if (!entry || !leader || entry.amount === "unlimited") return undefined;
+	const grant = (CREDITS[leader.planId] as Record<string, CreditGrant>)?.[
+		meterKey
+	];
+	if (typeof grant === "object" && grant !== null) {
+		return Math.max(0, Math.floor(grant.perSeat));
+	}
+	const seats = state.seats[entry.leader] ?? 1;
+	return Math.floor(entry.amount / Math.max(1, seats));
+}
+
+/** Whether a meter's leading grant is `{ perSeat }` (grows with seats). */
+export function isPerSeatLed(state: CreditSources, meterKey: string): boolean {
+	const leader = leaderOf(state, meterKey);
+	if (!leader) return false;
+	return isPerSeat(
+		(CREDITS[leader.planId] as Record<string, CreditGrant>)?.[meterKey],
+	);
 }
 
 /** Load the credit sources of an owner (entitlement + live subscriptions). */
@@ -159,7 +247,28 @@ export async function loadCreditSources(
 			: getUserEntitlement(owner.userId),
 		getCreditManagingSubscriptionsForOwner(owner, now),
 	]);
-	return buildCreditSources(entitlement, managing, now, options.meterKeys);
+	const draft = buildCreditSources(
+		entitlement,
+		managing,
+		now,
+		options.meterKeys,
+	);
+	// Per-seat grants and per-member meters of an org need its member
+	// count — one extra query, only then.
+	if (
+		!("organizationId" in owner) ||
+		!needsMemberCount(draft.sources, options.meterKeys)
+	) {
+		return draft;
+	}
+	const memberCount = await countOrganizationMembers(owner.organizationId);
+	return buildCreditSources(
+		entitlement,
+		managing,
+		now,
+		options.meterKeys,
+		memberCount,
+	);
 }
 
 /** The leading source of a meter, if any plan grants it. */

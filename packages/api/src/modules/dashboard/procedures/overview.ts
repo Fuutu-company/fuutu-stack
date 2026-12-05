@@ -16,10 +16,12 @@ import {
 	listOrgApiKeys,
 } from "@fuutu/db";
 import {
+	creditGrantValue,
 	getOrgEntitlement,
 	getPlanCreditBalanceSummary,
 	getPlanSubscription,
 	getUserEntitlement,
+	seatsOfSource,
 } from "@fuutu/payments";
 import {
 	CREDITS,
@@ -238,7 +240,14 @@ export const dashboardOverviewProcedure = authProcedure({
 						granted:
 							(aiBalance?.recurring.granted ?? 0) +
 							(aiBalance?.topups.total ?? 0),
-						included: CREDITS[planId]?.[AI_METER] ?? 0,
+						// `{ perSeat }` grants resolve to the org's seats.
+						included: creditGrantValue(
+							CREDITS[planId]?.[AI_METER] ?? 0,
+							seatsOfSource(
+								{ planId, quantity: subscription?.quantity },
+								org ? userCount : null,
+							),
+						),
 					}
 				: null,
 			api:

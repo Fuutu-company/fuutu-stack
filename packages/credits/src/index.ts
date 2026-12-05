@@ -24,6 +24,8 @@ export {
 	CREDIT_METERS,
 	type CreditMeter,
 	getMeter,
+	type MeterOrganizationConfig,
+	meterOrganizationConfig,
 } from "./meters";
 export {
 	ResetRecurringCreditsSchema,

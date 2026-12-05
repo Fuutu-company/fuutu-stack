@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 	ensurePlanRecurringCreditsTx: vi.fn(),
 	getOrganizationOwnerUserId: vi.fn(),
 	grantRecurringCreditsTx: vi.fn(),
+	getMemberLimits: vi.fn(),
 }));
 
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
@@ -51,6 +52,7 @@ vi.mock("@fuutu/db", () => ({
 	},
 	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
 	grantRecurringCreditsTx: mocks.grantRecurringCreditsTx,
+	getMemberLimits: mocks.getMemberLimits,
 	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),
 	verifyApiKeyWithOwner: vi.fn(),
 }));
@@ -175,6 +177,13 @@ beforeEach(() => {
 	mocks.getActiveSubscriptionForUser.mockResolvedValue(null);
 	mocks.getActiveSubscriptionForOrganization.mockResolvedValue(null);
 	mocks.getActiveSubscriptionsForOwner.mockResolvedValue([]);
+	// An org member without a cap: no member limit.
+	mocks.getMemberLimits.mockResolvedValue({
+		consumed: 0,
+		included: 0,
+		recurringLimit: Number.POSITIVE_INFINITY,
+		hardLimit: Number.POSITIVE_INFINITY,
+	});
 	mocks.consumeCreditsTx.mockResolvedValue({
 		ok: true,
 		consumed: PROMPT_TOKENS + REPLY_TOKENS,
@@ -231,6 +240,79 @@ describe("chat.messages.stream — credits", () => {
 		});
 		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
 			expect.objectContaining({ organizationId: "org-1", userId: undefined }),
+		);
+	});
+
+	it("applies the member allocation to an org consume: the acting member is checked and counted", async () => {
+		mocks.getConversation.mockResolvedValue({
+			id: "c-1",
+			organizationId: "org-1",
+			messages: [],
+		});
+		mocks.getFullOrganization.mockResolvedValue({
+			id: "org-1",
+			members: [{ id: "member-1", userId: "user-1", role: "member" }],
+		});
+		mocks.getCreditBalance.mockResolvedValue({
+			...largeBalance,
+			recurringPeriodEnd: new Date(Date.now() + 86_400_000),
+		});
+		const response = await sendChat();
+		await response.text();
+		expect(mocks.getMemberLimits).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				allocation: expect.objectContaining({
+					userId: "user-1",
+					allocation: "pool",
+					caps: true,
+				}),
+			}),
+		);
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				actorUserId: "user-1",
+				member: expect.objectContaining({ userId: "user-1", caps: true }),
+			}),
+		);
+	});
+
+	it("answers 402 with memberLimit when the member's cap is used up while the org still has credits", async () => {
+		mocks.getConversation.mockResolvedValue({
+			id: "c-1",
+			organizationId: "org-1",
+			messages: [],
+		});
+		mocks.getFullOrganization.mockResolvedValue({
+			id: "org-1",
+			members: [{ id: "member-1", userId: "user-1", role: "member" }],
+		});
+		mocks.getCreditBalance.mockResolvedValue({
+			...largeBalance,
+			recurringPeriodEnd: new Date(Date.now() + 86_400_000),
+		});
+		mocks.getMemberLimits.mockResolvedValue({
+			consumed: 500,
+			included: 0,
+			recurringLimit: Number.POSITIVE_INFINITY,
+			hardLimit: 0,
+		});
+		const response = await sendChat();
+		expect(response.status).toBe(402);
+		const body = await response.text();
+		expect(body).toContain('"memberLimit":true');
+		expect(mocks.resolveAIProvider).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
+	});
+
+	it("a personal consume carries no member allocation", async () => {
+		const response = await sendChat();
+		await response.text();
+		expect(mocks.getMemberLimits).not.toHaveBeenCalled();
+		expect(mocks.consumeCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ userId: "user-1", member: undefined }),
 		);
 	});
 

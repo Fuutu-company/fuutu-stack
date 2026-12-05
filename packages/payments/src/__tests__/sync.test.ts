@@ -2117,6 +2117,52 @@ describe("credits with several held plans — a subscription grants only the met
 		);
 	});
 
+	it("a per-seat grant follows the billed seats on activation and renewal", async () => {
+		// 3,000 × 5 seats = 15,000 — above the free baseline (10,000), so pro leads.
+		const kitPro = credits.pro ?? {};
+		credits.pro = { ...kitPro, ai_tokens: { perSeat: 3_000 } };
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
+			id: "purchase_1",
+			subscriptionId: "sub_123",
+			provider: PROVIDER_ID,
+			status: "ACTIVE",
+			productId: "test-pro-price",
+			priceId: "test-pro-price",
+			currentPeriodEnd: null,
+			quantity: 5,
+		} as never);
+		try {
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
+			mockGetPurchasesByOrganizationId.mockResolvedValue([]);
+			mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({ productId: "test-pro-price", units: 5 }),
+			]);
+			expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ meterKey: "ai_tokens", amount: 15_000 }),
+			);
+
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+				id: "purchase_1",
+				status: "ACTIVE",
+				organizationId: "org_123",
+			});
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({
+					type: "subscription.renewed",
+					productId: "test-pro-price",
+					units: 5,
+					currentPeriodEnd: new Date("2027-01-01"),
+				}),
+			]);
+			expect(mockResetRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ newGranted: { ai_tokens: 15_000 } }),
+			);
+		} finally {
+			credits.pro = kitPro;
+		}
+	});
+
 	it("renewal resets only the led meters (a lazily granted meter keeps its period)", async () => {
 		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
 			id: "purchase_1",

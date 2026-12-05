@@ -56,6 +56,32 @@
 					"description": "Lade dein API-Aufruf-Guthaben auf"
 				}
 			}
+		},
+		"members": {
+			"title": "Nutzung pro Mitglied",
+			"description": "Credits, die jedes Mitglied in diesem Zeitraum verbraucht hat. Limits und Anteile begrenzen ein Mitglied; die Credits der Organisation begrenzen alle zusammen.",
+			"mode": {
+				"pool": "Gemeinsamer Pool",
+				"perMember": {
+					"block": "Pro Mitglied",
+					"shared": "Pro Mitglied, danach gemeinsam"
+				}
+			},
+			"resets": "Erneuert am {date}",
+			"used": "{used} verbraucht",
+			"capBadge": "Limit {cap}",
+			"setCap": "Limit festlegen",
+			"giveMore": "Mehr geben",
+			"capHelp": "Höchstens so viele Credits darf {email} pro Zeitraum verbrauchen. Leer lassen, um das Limit zu entfernen.",
+			"giveMoreHelp": "Anteil von {email} in diesem Zeitraum. Er kann nur steigen und wird mit dem nächsten Zeitraum zurückgesetzt.",
+			"capLabel": "Limit pro Zeitraum",
+			"shareLabel": "Anteil in diesem Zeitraum",
+			"invalidAmount": "Gib eine ganze Zahl ab 0 ein.",
+			"shareTooLow": "Der Anteil kann nur steigen.",
+			"cancel": "Abbrechen",
+			"save": "Speichern",
+			"saved": "Kontingent gespeichert",
+			"saveError": "Das Kontingent konnte nicht gespeichert werden."
 		}
 	}
 }

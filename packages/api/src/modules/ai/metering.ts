@@ -36,6 +36,8 @@ const ownerParams = (owner: AiCreditOwner) =>
 export type AiSpend = {
 	allowOverage: boolean;
 	unlimited?: boolean;
+	/** Org owners: the acting member's share of a "perMember" meter. */
+	memberIncluded?: number;
 };
 
 /**
@@ -50,32 +52,41 @@ export type AiSpend = {
 export async function assertAiCredits(
 	owner: AiCreditOwner,
 	promptTokens: number,
+	/** The acting user — an org member's cap and share apply to them. */
+	actorUserId?: string,
 ): Promise<AiSpend> {
 	if (!paymentsConfig.creditsEnabled) return { allowOverage: false };
-	const { unlimited, overageEligible } = await ensureCreditsBeforeConsume(
-		owner,
-		AI_TOKENS_METER,
-	);
+	const { unlimited, overageEligible, memberIncluded } =
+		await ensureCreditsBeforeConsume(owner, AI_TOKENS_METER);
 	if (unlimited) return { allowOverage: false, unlimited: true };
 	// Overage needs an access-granting, non-trial paid provider plan of the
 	// paying owner (any of its plans): free plans and trials stop at their
 	// balance.
 	const allowOverage =
 		overageEligible && getMeter(AI_TOKENS_METER)?.allowOverage === true;
-	const { allowed } = await checkCredits({
+	const { allowed, error } = await checkCredits({
 		...ownerParams(owner),
 		meterKey: AI_TOKENS_METER,
 		amount: Math.max(1, promptTokens),
 		allowOverage,
+		...(actorUserId && { actorUserId }),
+		...(memberIncluded !== undefined && { memberIncluded }),
 	});
 	if (!allowed) {
 		throw new ORPCError("PAYMENT_REQUIRED", {
 			status: 402,
 			message: "AI credits exhausted",
-			data: { meterKey: AI_TOKENS_METER },
+			data: {
+				meterKey: AI_TOKENS_METER,
+				// The member's cap or share — not the org's credits — is used up.
+				...(error === "member_limit_exceeded" && { memberLimit: true }),
+			},
 		});
 	}
-	return { allowOverage };
+	return {
+		allowOverage,
+		...(memberIncluded !== undefined && { memberIncluded }),
+	};
 }
 
 /**
@@ -109,6 +120,9 @@ export async function recordAiUsage(
 			allowOverage: usage.spend.allowOverage,
 			unlimited: usage.spend.unlimited === true,
 			actorUserId: usage.actorUserId,
+			...(usage.spend.memberIncluded !== undefined && {
+				memberIncluded: usage.spend.memberIncluded,
+			}),
 		});
 	try {
 		const result = await consume(amount);

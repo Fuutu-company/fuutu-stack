@@ -140,6 +140,14 @@ describe("SYSTEM_POLICY", () => {
 describe("ORG_POLICY", () => {
 	const ac = new OrgAccessControl(ORG_POLICY);
 
+	it("only admins and owners manage member credit allocation (CREDIT.UPDATE)", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.UPDATE)).toBe(
+			false,
+		);
+		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
+		expect(hasOrgPermission(ac, "owner", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(true);
+	});
 	it("member can view organization", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.ORGANIZATION.VIEW)).toBe(
 			true,

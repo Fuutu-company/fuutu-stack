@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 	getPlanSubscription: vi.fn(),
 	getUserEntitlement: vi.fn(),
 	getOrgEntitlement: vi.fn(),
+	countOrganizationMembers: vi.fn(),
+	raiseRecurringGrantTx: vi.fn(),
 }));
 
 vi.mock("@fuutu/db", () => ({
@@ -18,6 +20,8 @@ vi.mock("@fuutu/db", () => ({
 		mocks.getCreditManagingSubscriptionsForOwner,
 	getOrganizationOwnerUserId: mocks.getOrganizationOwnerUserId,
 	getCreditBalance: mocks.getCreditBalance,
+	countOrganizationMembers: mocks.countOrganizationMembers,
+	raiseRecurringGrantTx: mocks.raiseRecurringGrantTx,
 }));
 vi.mock("@fuutu/credits", () => ({
 	getCreditBalanceSummary: mocks.getCreditBalanceSummary,
@@ -47,10 +51,11 @@ vi.mock("@fuutu/logs", () => ({
 	}),
 }));
 
+import { getMeter } from "@fuutu/credits/meters";
 import {
 	CREDITS,
+	type CreditGrant,
 	LIMITS,
-	type LimitValue,
 	PLANS,
 	paymentsConfig,
 } from "../config";
@@ -67,7 +72,7 @@ const kitCredits = structuredClone(CREDITS);
 const kitCreditsEnabled = paymentsConfig.creditsEnabled;
 
 /** A test grant table on the `free` plan, independent of the app's CREDITS. */
-function setFreeCredits(grants: Record<string, LimitValue>) {
+function setFreeCredits(grants: Record<string, CreditGrant>) {
 	CREDITS.free = grants;
 }
 
@@ -115,6 +120,7 @@ describe("ensurePlanCredits — free owners", () => {
 		});
 		expect(state).toEqual({
 			planId: "free",
+			memberShares: {},
 			unlimitedMeters: [],
 			managedBySubscription: false,
 			overageEligible: false,
@@ -466,5 +472,109 @@ describe("ensurePlanCredits — several plans: max per meter, granted once by it
 		});
 		const state = await ensurePlanCredits({ userId: "u-1" }, { now: NOW });
 		expect(state.overageEligible).toBe(false);
+	});
+});
+
+describe("ensurePlanCredits — per-seat grants and member shares", () => {
+	const kitPro = structuredClone(CREDITS.pro);
+	const aiMeter = getMeter("ai_tokens");
+	const kitOrgConfig = aiMeter?.organization;
+	afterEach(() => {
+		CREDITS.pro = kitPro;
+		if (aiMeter) aiMeter.organization = kitOrgConfig;
+	});
+
+	it("a free organization's per-seat pool = perSeat × members, granted grow-only", async () => {
+		setFreeCredits({ ai_tokens: { perSeat: 1_000 } });
+		mocks.countOrganizationMembers.mockResolvedValue(4);
+		const state = await ensurePlanCredits(
+			{ organizationId: "org-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.countOrganizationMembers).toHaveBeenCalledWith("org-1");
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				amount: 4_000,
+				growOnly: true,
+			}),
+		);
+		expect(state.memberShares).toEqual({ ai_tokens: 1_000 });
+	});
+
+	it("a personal owner counts one seat and never queries members", async () => {
+		setFreeCredits({ ai_tokens: { perSeat: 1_000 } });
+		await ensurePlanCredits(
+			{ userId: "u-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.countOrganizationMembers).not.toHaveBeenCalled();
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ amount: 1_000, growOnly: true }),
+		);
+	});
+
+	it("flat grants on a pool meter cost no member-count query and are not grow-only", async () => {
+		setFreeCredits({ ai_tokens: 10_000 });
+		await ensurePlanCredits(
+			{ organizationId: "org-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.countOrganizationMembers).not.toHaveBeenCalled();
+		expect(mocks.ensurePlanRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.not.objectContaining({ growOnly: true }),
+		);
+	});
+
+	it("a perMember meter splits a flat grant across the members", async () => {
+		if (aiMeter) aiMeter.organization = { allocation: "perMember" };
+		setFreeCredits({ ai_tokens: 10_000 });
+		mocks.countOrganizationMembers.mockResolvedValue(4);
+		const result = await ensureCreditsBeforeConsume(
+			{ organizationId: "org-1" },
+			"ai_tokens",
+		);
+		expect(result.memberIncluded).toBe(2_500);
+	});
+
+	it("a seat-based provider plan counts its billed seats and raises a running period when seats grew", async () => {
+		CREDITS.pro = { ai_tokens: { perSeat: 300 } };
+		const periodEnd = new Date(NOW.getTime() + 20 * DAY);
+		const live = sub("ACTIVE", { id: "p-pro", currentPeriodEnd: periodEnd });
+		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([live]);
+		mocks.getOrgEntitlement.mockResolvedValue({
+			planId: "pro",
+			sources: [
+				{
+					kind: "provider",
+					planId: "pro",
+					tier: "pro",
+					purchaseId: "p-pro",
+					status: "ACTIVE",
+					quantity: 5,
+				},
+				{ kind: "free", planId: "free", tier: "free" },
+			],
+		});
+		setFreeCredits({});
+		mocks.getCreditBalance.mockResolvedValue({
+			recurringGranted: 900,
+			recurringPeriodEnd: periodEnd,
+		});
+		mocks.raiseRecurringGrantTx.mockResolvedValue(true);
+		const state = await ensurePlanCredits(
+			{ organizationId: "org-1" },
+			{ meterKeys: ["ai_tokens"], now: NOW },
+		);
+		expect(mocks.countOrganizationMembers).not.toHaveBeenCalled();
+		expect(mocks.raiseRecurringGrantTx).toHaveBeenCalledWith({
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 1_500,
+			periodEnd,
+		});
+		expect(state.granted).toEqual(["ai_tokens"]);
+		expect(mocks.ensurePlanRecurringCreditsTx).not.toHaveBeenCalled();
 	});
 });

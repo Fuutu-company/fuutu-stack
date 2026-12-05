@@ -87,7 +87,15 @@ export interface PaymentsConfig {
 	seatUpgradeUrl?: (orgSlug: string) => string;
 	/** Creem only: how a seat change is billed. Default "proration-charge-immediately". */
 	creemUpdateBehavior: CreemUpdateBehavior;
+	/**
+	 * Who sees an organization's credit usage per member:
+	 * "orgAdmins" (default) — admins see every member, members themselves;
+	 * "self" — everyone only themselves; "off" — no member usage view.
+	 */
+	memberUsageVisibility: MemberUsageVisibility;
 }
+
+export type MemberUsageVisibility = "orgAdmins" | "self" | "off";
 
 export const paymentsConfig: PaymentsConfig = {
 	// Active payment provider — edit this to switch between "polar", "stripe",
@@ -114,6 +122,7 @@ export const paymentsConfig: PaymentsConfig = {
 	creditsEnabled: config.features.credits ?? true,
 	seatSync: "members",
 	creemUpdateBehavior: "proration-charge-immediately",
+	memberUsageVisibility: "orgAdmins",
 };
 
 /** Seat-limit upgrade target for an org — one source for API and UI. */
@@ -405,12 +414,20 @@ export const LIMITS = {
 // ─── 4. Credits ────────────────────────────────────────────────────────────────
 
 /**
+ * A plan's recurring grant for one meter: an amount, "unlimited", or
+ * `{ perSeat }` — perSeat × seats (the billed quantity of a seat-based
+ * plan, else the organization's member count; 1 for a personal account).
+ */
+export type CreditGrant = LimitValue | { perSeat: number };
+
+/**
  * Per-plan credit grants (recurring, reset each period).
  * - number = exact amount per period
+ * - `{ perSeat: n }` = n per seat (org pool grows with the seats)
  * - "unlimited" = no limit
  * - 0 or missing = no credits for this meter on this plan
  */
-export const CREDITS: Record<PlanId, Record<string, LimitValue>> = {
+export const CREDITS: Record<PlanId, Record<string, CreditGrant>> = {
 	free: {
 		ai_tokens: 10_000,
 		api_calls: 1_000,
