@@ -104,6 +104,24 @@ describe("chat tool approval policy", () => {
 	});
 });
 
+describe("createPlan", () => {
+	it("runs on its own, touches no data and returns the plan it was given", async () => {
+		const { tools, toolApproval } = buildChatTools({
+			userId: "user-1",
+			conversationId: "c-1",
+			organizationId: null,
+			can: async () => false,
+		});
+		expect(toolApproval).not.toHaveProperty("createPlan");
+		const plan = {
+			title: "Launch",
+			steps: [{ title: "Spec", description: "Write it" }, { title: "Ship" }],
+		};
+		await expect(run(tools, "createPlan", plan)).resolves.toEqual(plan);
+		expect(mocks.updateConversationTitle).not.toHaveBeenCalled();
+	});
+});
+
 describe("chat tool permissions", () => {
 	it("refuses an org tool for a member without the permission and changes nothing", async () => {
 		const { tools } = orgContext("member");

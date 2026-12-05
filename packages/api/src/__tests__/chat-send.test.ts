@@ -29,7 +29,24 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionsForOwner: vi.fn(),
 }));
 
-vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
+// The real model/mode validation; the provider model comes from the mock.
+vi.mock("@fuutu/ai", async () => {
+	const actual = await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
+	return {
+		resolveAIProvider: mocks.resolveAIProvider,
+		chatInstructionsFor: actual.chatInstructionsFor,
+		resolveChatModel: (...args: Parameters<typeof actual.resolveChatModel>) => {
+			const resolved = actual.resolveChatModel(...args);
+			return (
+				resolved && {
+					...resolved,
+					languageModel: () =>
+						mocks.resolveAIProvider().languageModel(resolved.option.id),
+				}
+			);
+		},
+	};
+});
 vi.mock("@fuutu/db", () => ({
 	getConversation: mocks.getConversation,
 	saveChatMessage: mocks.saveChatMessage,
@@ -476,6 +493,26 @@ describe("chat.messages.send", () => {
 			message: userMessage("Hi"),
 		});
 		expect(response.status).toBe(400);
+	});
+
+	it("rejects a mode that does not exist and answers a valid mode with its demo output", async () => {
+		const unknown = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			mode: "video",
+			message: userMessage("Hi"),
+		});
+		expect(unknown.status).toBe(400);
+
+		const response = await send({
+			conversationId: "c-1",
+			trigger: "submit",
+			mode: "search",
+			message: userMessage("What is new?"),
+		});
+		expect(response.status).toBe(200);
+		const types = chunks(await response.text()).map((c) => c.type);
+		expect(types).toContain("source-url");
 	});
 
 	it("drops stored tool parts of tools that no longer exist", async () => {

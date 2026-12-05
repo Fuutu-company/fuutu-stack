@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { resolveAIProvider } from "@fuutu/ai";
+import { chatInstructionsFor, resolveChatModel } from "@fuutu/ai";
 import {
 	applyToolApprovals,
 	type ChatUIMessage,
@@ -83,6 +83,8 @@ const baseSchema = z.object({
 	conversationId: z.string().min(1),
 	/** A model id from `aiConfig.chatModels`; default: the first one. */
 	model: z.string().max(200).optional(),
+	/** A mode from `aiConfig.chatModes`; default: `chat`. */
+	mode: z.enum(["chat", "reasoning", "search", "image"]).optional(),
 });
 
 const sendMessageSchema = z.discriminatedUnion("trigger", [
@@ -191,7 +193,7 @@ export const sendMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		tags: ["Chat"],
 		summary: "Send a chat message",
 		description:
-			"Answers in a conversation with tools, reasoning and attachments. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage; 402 when the meter blocks.",
+			"Answers in a conversation with tools, reasoning, sources and attachments. `model` and `mode` (`chat`, `reasoning`, `search`, `image`) must be offered by the server config. `trigger`: `submit` a user message (an existing message id edits it and replaces the later messages once the new reply exists), `regenerate` the last reply, or `approve` pending tool calls. History is loaded from the database. One reply per conversation at a time: 409 while another one is still being written. Event stream: one `message` event per AI SDK UI message chunk, then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user) with the provider's reported usage; 402 when the meter blocks.",
 	})
 	.input(sendMessageSchema)
 	.output(eventIterator(uiMessageChunkSchema))
@@ -240,10 +242,9 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		context,
 	);
 
-	const model = input.model
-		? aiConfig.chatModels.find((m) => m.id === input.model)
-		: aiConfig.chatModels[0];
-	if (!model) badRequest("Unknown model");
+	const resolved = resolveChatModel(input.model, input.mode ?? "chat");
+	if (!resolved) badRequest("Unknown model or mode");
+	const model = resolved.option;
 
 	const { tools, toolApproval } = buildChatTools({
 		userId,
@@ -318,7 +319,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		prompt.map((m) => JSON.stringify(m.parts)).join(""),
 	);
 	const spend = await assertAiCredits(owner, promptTokens);
-	const languageModel = resolveAIProvider().languageModel(model.id);
+	const languageModel = resolved.languageModel();
 	try {
 		await validateChatHistory(prompt, tools);
 	} catch (error) {
@@ -376,8 +377,9 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	const idempotencyKey = `chat-turn:${randomUUID()}`;
 	return createChatStream({
 		model: languageModel,
+		demo: resolved.demo,
 		messages: prompt,
-		instructions: aiConfig.chatInstructions,
+		instructions: chatInstructionsFor(resolved.mode.id),
 		tools,
 		toolApproval,
 		approvalSecret: approvalSecret(),

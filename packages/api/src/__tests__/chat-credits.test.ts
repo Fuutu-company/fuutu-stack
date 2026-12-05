@@ -23,7 +23,24 @@ const mocks = vi.hoisted(() => ({
 	getActiveSubscriptionsForOwner: vi.fn(),
 }));
 
-vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
+// The real model/mode validation; the provider model comes from the mock.
+vi.mock("@fuutu/ai", async () => {
+	const actual = await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
+	return {
+		resolveAIProvider: mocks.resolveAIProvider,
+		chatInstructionsFor: actual.chatInstructionsFor,
+		resolveChatModel: (...args: Parameters<typeof actual.resolveChatModel>) => {
+			const resolved = actual.resolveChatModel(...args);
+			return (
+				resolved && {
+					...resolved,
+					languageModel: () =>
+						mocks.resolveAIProvider().languageModel(resolved.option.id),
+				}
+			);
+		},
+	};
+});
 vi.mock("@fuutu/db", () => ({
 	getConversation: mocks.getConversation,
 	addMessage: mocks.addMessage,

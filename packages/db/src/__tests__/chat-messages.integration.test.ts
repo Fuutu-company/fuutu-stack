@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
 import {
 	claimChatReply,
+	countConversations,
 	createConversation,
 	deleteChatMessagesFrom,
 	getChatMessageConversationId,
+	listConversations,
 	releaseChatReply,
 	replaceChatTail,
 	saveChatMessage,
@@ -44,6 +46,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			role,
 			content: body,
 			parts: [{ type: "text", text: body }],
+		});
+
+		it("finds the user's conversations by title, case-insensitive", async () => {
+			await createConversation(userId, null, "Trip to Lisbon");
+			await createConversation(userId, null, "Budget 2027");
+			await createConversation(otherUserId, null, "My trip notes");
+			const found = await listConversations(userId, null, { query: "TRIP" });
+			expect(found.map((c) => c.title)).toEqual(["Trip to Lisbon"]);
+			expect(await countConversations(userId, null, { query: "trip" })).toBe(1);
+			expect(await countConversations(userId, null)).toBe(2);
 		});
 
 		it("saves parts, updates a message by id and refuses another user's conversation", async () => {

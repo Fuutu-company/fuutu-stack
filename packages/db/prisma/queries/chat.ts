@@ -18,22 +18,22 @@ export const createConversation = (
 		},
 	});
 
+/** Title filter for the conversation search (case-insensitive contains). */
+const titleFilter = (query?: string) =>
+	query ? { title: { contains: query, mode: "insensitive" as const } } : {};
+
 export const listConversations = (
 	userId: string,
 	organizationId?: string | null,
-	opts: { take?: number; skip?: number } = {},
+	opts: { take?: number; skip?: number; query?: string } = {},
 ) => {
 	const { take = 50, skip = 0 } = opts;
-	if (organizationId) {
-		return db.chatConversation.findMany({
-			where: { userId, organizationId },
-			orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-			take,
-			skip,
-		});
-	}
 	return db.chatConversation.findMany({
-		where: { userId, organizationId: null },
+		where: {
+			userId,
+			organizationId: organizationId || null,
+			...titleFilter(opts.query),
+		},
 		orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
 		take,
 		skip,
@@ -43,16 +43,15 @@ export const listConversations = (
 export const countConversations = (
 	userId: string,
 	organizationId?: string | null,
-) => {
-	if (organizationId) {
-		return db.chatConversation.count({
-			where: { userId, organizationId },
-		});
-	}
-	return db.chatConversation.count({
-		where: { userId, organizationId: null },
+	opts: { query?: string } = {},
+) =>
+	db.chatConversation.count({
+		where: {
+			userId,
+			organizationId: organizationId || null,
+			...titleFilter(opts.query),
+		},
 	});
-};
 
 export const getConversation = async (
 	id: string,
