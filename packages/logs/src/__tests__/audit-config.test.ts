@@ -84,15 +84,7 @@ describe("orgAuditVisibleDays", () => {
 // Review D4: privacy by default — org admins see no IP or user agent
 // unless the app opts in, and personal data leaves rows after 90 days.
 describe("audit privacy defaults", () => {
-	it("hides IP and user agent from org admins by default", () => {
-		expect(auditConfig.privacy.org.showIp).toBe(false);
-		expect(auditConfig.privacy.org.showUserAgent).toBe(false);
-	});
-
-	it("scrubs personal data after 90 days by default", () => {
-		expect(auditConfig.retention.piiDays).toBe(90);
-	});
-
+	// The kit's default values: kit-source/privacy-defaults.test.ts.
 	it("scrubs emails and identifier hashes, keeps account references", () => {
 		const { metadataKeys, labelTargetTypes } = auditPiiScrubFields();
 		expect(metadataKeys).toContain("identifierHash");

@@ -102,7 +102,18 @@ function showClientData() {
 
 describe("organizations.auditLogs.list", () => {
 	// Review D4: IP and user agent are opt-in for org admins.
-	it("hides IP and user agent from org admins by default", async () => {
+	it("hides IP and user agent from org admins unless the app opts in", async () => {
+		setAuditConfigForTesting({
+			...auditConfig,
+			privacy: {
+				...auditConfig.privacy,
+				org: {
+					...auditConfig.privacy.org,
+					showIp: false,
+					showUserAgent: false,
+				},
+			},
+		});
 		const result = await call(
 			listOrgAuditLogsProcedure,
 			{ organizationId: "org-1" },

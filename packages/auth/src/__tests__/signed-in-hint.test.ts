@@ -1,5 +1,4 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { authConfig } from "../config";
 import {
 	resolveSignedInHintDomain,
 	sessionCookieChange,
@@ -329,11 +328,11 @@ describe("resolveSignedInHintDomain", () => {
 // Review D3: sharing the hint across subdomains is opt-in, and a cookie
 // prefix the marketing site does not know is said at boot.
 describe("signed-in hint defaults", () => {
-	it("is host-only unless the app opts into sharing", () => {
-		expect(authConfig.signedInHint.cookieDomain).toBe("host-only");
+	// The kit's default value: kit-source/privacy-defaults.test.ts.
+	it("host-only never shares the hint with a parent domain", () => {
 		expect(
 			resolveSignedInHintDomain(
-				authConfig.signedInHint.cookieDomain,
+				"host-only",
 				"https://app.example.com",
 				"https://example.com",
 			),
