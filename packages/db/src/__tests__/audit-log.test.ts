@@ -12,6 +12,9 @@ vi.mock("../../prisma/client", () => ({
 		member: {
 			findMany: vi.fn(),
 		},
+		user: {
+			findMany: vi.fn(),
+		},
 	},
 }));
 
@@ -44,6 +47,34 @@ describe("createAuditLog", () => {
 
 		expect(db.auditLog.create).toHaveBeenCalledWith({
 			data: expect.objectContaining({ organizationId: "org1" }),
+		});
+	});
+
+	// QA B4-2: only a foreign-key failure means "acting user deleted".
+	it("does not retry or hide other write errors", async () => {
+		const timeout = Object.assign(new Error("timeout"), { code: "P1008" });
+		vi.mocked(db.auditLog.create).mockRejectedValueOnce(timeout);
+
+		await expect(
+			createAuditLog({ userId: "u1", eventId: "org.updated" }),
+		).rejects.toBe(timeout);
+		expect(db.auditLog.create).toHaveBeenCalledTimes(1);
+		expect(db.user.findMany).not.toHaveBeenCalled();
+	});
+
+	it("writes the row without the user reference when the acting user is gone", async () => {
+		const fk = Object.assign(new Error("fk"), { code: "P2003" });
+		vi.mocked(db.auditLog.create).mockRejectedValueOnce(fk);
+		vi.mocked(db.user.findMany).mockResolvedValueOnce([] as never);
+
+		await createAuditLog({
+			userId: "u1",
+			actorId: "u1",
+			eventId: "user.deleted",
+		});
+
+		expect(db.auditLog.create).toHaveBeenLastCalledWith({
+			data: expect.objectContaining({ userId: null, actorId: "u1" }),
 		});
 	});
 });
