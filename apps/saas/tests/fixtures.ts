@@ -7,9 +7,25 @@ import { test as base, expect } from "@playwright/test";
  *
  * Also hides the TanStack React Query DevTools floating button so it
  * doesn't intercept pointer events during E2E interactions.
+ *
+ * Records the page's browser console (every message type) and uncaught
+ * errors, and attaches them to the report when a test fails or runs as a
+ * retry — evidence for flakes that only happen in CI. Nothing is filtered
+ * and nothing waits.
  */
 export const test = base.extend({
-	page: async ({ page }, use) => {
+	page: async ({ page }, use, testInfo) => {
+		const started = Date.now();
+		const lines: string[] = [];
+		const stamp = () => `+${Date.now() - started}ms`;
+		page.on("console", (message) => {
+			lines.push(
+				`${stamp()} console.${message.type()} ${message.location().url} ${message.text()}`,
+			);
+		});
+		page.on("pageerror", (error) => {
+			lines.push(`${stamp()} pageerror ${error.stack ?? error.message}`);
+		});
 		await page.addInitScript(() => {
 			// biome-ignore lint/suspicious/noDocumentCookie: addInitScript runs before DOMContentLoaded, Cookie Store API unavailable
 			document.cookie = "fuutu.consent.v1=granted; path=/; SameSite=Lax";
@@ -26,6 +42,12 @@ export const test = base.extend({
 			(document.head || document.documentElement)?.appendChild(style);
 		});
 		await use(page);
+		if (testInfo.status !== testInfo.expectedStatus || testInfo.retry > 0) {
+			await testInfo.attach("browser-console", {
+				body: lines.length > 0 ? lines.join("\n") : "(no console output)",
+				contentType: "text/plain",
+			});
+		}
 	},
 });
 
