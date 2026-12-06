@@ -45,6 +45,7 @@ import { useOrgRole } from "@/modules/app/organizations/use-org-role";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { ACCOUNT_SETTINGS_PATH, orgBillingHref } from "./nav-config";
 import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 function getInitials(name: string, email: string): string {
 	const nameLetter = name?.trim()?.[0] ?? "";
@@ -85,7 +86,10 @@ export function NavUser() {
 			: "/choose-plan";
 	// Inside an org, billing links only for roles that open its billing
 	// section — a member manages nothing there.
-	const liveOrgRole = useOrgRole(preview ? null : orgSlug);
+	// Only the user's own organizations — a soft navigation to another
+	// slug must not ask the API about it (owner review K13).
+	const { active } = useShellContext();
+	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
 	const orgRole = preview ? preview.orgRole : liveOrgRole;
 	const showOrgBilling =
 		!orgSlug ||
