@@ -586,6 +586,40 @@ test.describe("org membership guard", () => {
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	});
 
+	test("a soft navigation to an unknown org slug asks the API about no organization the user is not in", async ({
+		page,
+	}) => {
+		// Owner review K13: the kept shell (header, sidebar, switcher) asked
+		// Better Auth for the full organization behind the new URL's slug —
+		// a 400 "Organization not found" (403 for another org) on every soft
+		// navigation to an org the user is not in. The shell only loads
+		// organizations from the user's own list.
+		await page.goto("/organizations/acme/dashboard");
+		await expect(page.locator("[data-sidebar='sidebar']")).toBeVisible();
+		await page.waitForLoadState("networkidle");
+		const failed: string[] = [];
+		page.on("response", (response) => {
+			if (response.status() >= 400 && response.url().includes("/api/")) {
+				failed.push(`${response.status()} ${response.url()}`);
+			}
+		});
+		await page.evaluate(() => {
+			const { next } = window as unknown as {
+				next: { router: { push: (href: string) => void } };
+			};
+			next.router.push("/organizations/no-such-org/dashboard");
+		});
+		await page.waitForURL("**/organizations/no-such-org/dashboard");
+		// The not-found view, inside the kept shell.
+		await expect(
+			page.getByRole("heading", { level: 1 }),
+		).not.toHaveAccessibleName("Acme");
+		// Proves an absence: give the kept shell's queries time to fire.
+		await page.waitForLoadState("networkidle");
+		await page.waitForTimeout(2_000);
+		expect(failed).toEqual([]);
+	});
+
 	test("another org's pages answer 404 to a non-member and never name it", async ({
 		page,
 		browser,

@@ -15,30 +15,20 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { NotificationBell } from "@/modules/app/notifications/components/notification-bell";
-import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { type BreadcrumbSegment, buildBreadcrumbs } from "./breadcrumbs";
 import { isFocusedRoute } from "./focus-routes";
-import {
-	orgSlugOf,
-	useShellPathname,
-	useShellPreview,
-	useShellTab,
-} from "./shell-preview";
+import { useShellPathname, useShellTab } from "./shell-preview";
 import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
+import { useShellContext } from "./use-shell-context";
 
 function useBreadcrumbs(): BreadcrumbSegment[] {
-	const preview = useShellPreview();
 	const pathname = useShellPathname();
 	const tab = useShellTab();
-	const slug = orgSlugOf(pathname);
-	// Same cache entry the sidebar reads — no extra request. A shell
-	// preview never loads a real organization.
-	const org = useFullOrganization(preview ? null : slug).data;
-	const orgName = preview
-		? preview.organizations.find((o) => o.slug === slug)?.name
-		: org?.name;
-	return buildBreadcrumbs(pathname, tab, orgName);
+	// The name from the user's own organizations (or the shell preview's) —
+	// never a request for a slug the user is not in (owner review K13).
+	const { active } = useShellContext();
+	return buildBreadcrumbs(pathname, tab, active?.name);
 }
 
 function BreadcrumbLabel({

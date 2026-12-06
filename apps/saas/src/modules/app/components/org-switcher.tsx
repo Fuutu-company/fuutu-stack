@@ -59,7 +59,8 @@ export function OrgSwitcher() {
 	const { organizations: orgs, loading, routeSlug, active } = useShellContext();
 	const { data: liveSession } = authClient.useSession();
 	const sessionUser = preview ? preview.user : liveSession?.user;
-	const liveRole = useOrgRole(preview ? null : routeSlug);
+	// Only the user's own organizations — never a request for another slug.
+	const liveRole = useOrgRole(preview || !active ? null : routeSlug);
 	const role = preview ? preview.orgRole : liveRole;
 	const inOrgRoute = routeSlug !== null;
 
