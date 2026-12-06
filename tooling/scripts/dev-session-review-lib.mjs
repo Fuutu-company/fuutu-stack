@@ -325,25 +325,61 @@ export function targetParams({ url, newWindow = false, foreground = false }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Browser target (Orca built-in browser or Playwright's Chromium)     */
+/* Browser adapters                                                    */
 /* ------------------------------------------------------------------ */
 
-export const BROWSER_TARGETS = ["orca", "chromium"];
+/** True when the command runs inside Orca (its terminals and chats set these). */
+export const isOrca = (env = process.env) =>
+	Boolean(env.ORCA_CLI_BIN_DIR || env.ORCA_APP_VERSION);
+
+const ADAPTER_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+
+/** Throws when an adapter does not follow the BrowserAdapter contract. */
+export function checkAdapters(adapters) {
+	const issues = [];
+	const seen = new Set();
+	adapters.forEach((a, i) => {
+		const at = `browser adapter ${a?.name ?? i}`;
+		if (!a || typeof a !== "object") {
+			issues.push(`${at}: an object`);
+			return;
+		}
+		if (typeof a.name !== "string" || !ADAPTER_NAME.test(a.name)) {
+			issues.push(`${at}: name — lowercase letters, digits and -`);
+		} else if (seen.has(a.name)) {
+			issues.push(`${at}: duplicate name`);
+		} else seen.add(a.name);
+		for (const fn of [
+			"describe",
+			"detect",
+			"ensureSession",
+			"openReview",
+			"closeReview",
+		]) {
+			if (typeof a[fn] !== "function") issues.push(`${at}: ${fn}() missing`);
+		}
+	});
+	if (issues.length) throw new Error(issues.join("\n"));
+	return adapters;
+}
 
 /**
- * Which browser the session and its reviews use. `FUUTU_BROWSER` = orca |
- * chromium | auto (default): auto picks Orca's built-in browser when the
- * command runs inside Orca, Playwright's Chromium everywhere else.
+ * The browser the session and its reviews use. `FUUTU_BROWSER=<name>` picks
+ * one adapter; `auto` (default) takes the first whose `detect(env)` is true —
+ * app adapters first, then Orca (inside Orca), then Chromium (always).
  */
-export function browserTarget(env = process.env) {
-	const wanted = (env.FUUTU_BROWSER ?? "auto").toLowerCase();
-	if (BROWSER_TARGETS.includes(wanted)) return wanted;
+export function pickBrowser(adapters, env = process.env) {
+	const wanted = (env.FUUTU_BROWSER ?? "auto").trim().toLowerCase();
 	if (wanted !== "auto") {
+		const found = adapters.find((a) => a.name === wanted);
+		if (found) return found;
 		throw new Error(
-			`FUUTU_BROWSER="${env.FUUTU_BROWSER}" — use orca, chromium or auto`,
+			`FUUTU_BROWSER="${env.FUUTU_BROWSER}" — use auto or one of: ${adapters.map((a) => a.name).join(", ")}`,
 		);
 	}
-	return env.ORCA_CLI_BIN_DIR || env.ORCA_APP_VERSION ? "orca" : "chromium";
+	const found = adapters.find((a) => a.detect(env));
+	if (!found) throw new Error("no browser adapter matched this environment");
+	return found;
 }
 
 /** Orca browser profile (own cookie jar) of a persona — shared by all slots. */

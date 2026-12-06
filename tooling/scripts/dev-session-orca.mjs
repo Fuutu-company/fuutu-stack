@@ -1,6 +1,6 @@
 /**
  * Orca adapter for `pnpm dev:session` — used when the session runs inside
- * Orca (or `FUUTU_BROWSER=orca`, see browserTarget in
+ * Orca (or `FUUTU_BROWSER=orca`, see pickBrowser in
  * dev-session-review-lib.mjs). Instead of separate Chromium apps, everything
  * opens as tabs of Orca's built-in browser in this worktree:
  *
@@ -23,11 +23,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
-	checkTable,
-	parseManifest,
+	isOrca,
 	profileLabel,
-	readChecklist,
-	reviewChecklist,
 	windowNameFor,
 } from "./dev-session-review-lib.mjs";
 
@@ -240,15 +237,13 @@ export function ensureOrcaSession({ root, apps, login, seed, log }) {
 /* Review                                                              */
 /* ------------------------------------------------------------------ */
 
-const stateFile = (root) => join(root, ".fuutu/session/review-state.json");
-const checklistFile = (root) => join(root, ".fuutu/session/review.md");
+const stateFile = (root) => join(root, ".fuutu/session/review-orca.json");
 
 /** Closes the Orca tabs of the last review in this worktree. */
 export function closeOrcaReview({ root, log }) {
 	const file = stateFile(root);
 	if (!existsSync(file)) return false;
 	const state = JSON.parse(readFileSync(file, "utf8"));
-	if (state.target !== "orca") return false;
 	for (const page of state.pages ?? []) {
 		try {
 			orca(["tab", "close", "--page", page]);
@@ -264,36 +259,23 @@ export function closeOrcaReview({ root, log }) {
 	return true;
 }
 
-/** What the reviewer ticked and noted in `.fuutu/session/review.md`. */
-export function readReview(root) {
-	const file = checklistFile(root);
-	return existsSync(file) ? readChecklist(readFileSync(file, "utf8")) : [];
-}
-
 /**
- * @param {string} manifestPath
- * @param {{ root: string, project: any, login: {email:string,password:string}, ensureSession: () => Promise<void>, seed: () => void, log: (m: string) => void }} ctx
+ * One tab per review item in the persona's Orca profile, the checklist as a
+ * file tab in front, and the worktree under "In review" on the Orca board.
+ * @param {import("./dev-session-review-lib.d.mts").Review} review
+ * @param {import("./dev-session-review-lib.d.mts").BrowserContext} ctx
  */
-export async function runOrcaReview(manifestPath, ctx) {
-	const { root, project, login, log } = ctx;
-	const review = parseManifest(readFileSync(manifestPath, "utf8"), {
-		origins: {
-			saas: project.urls.saas,
-			marketing: project.urls.marketing,
-			docs: project.urls.docs,
-			mailPreview: project.urls.mailPreview,
-		},
-		admin: login,
-		member: {
-			email: process.env.FUUTU_REVIEW_MEMBER_EMAIL ?? "member@fuutu.local",
-			password: login.password,
-		},
-	});
-	await ctx.ensureSession();
-	closeOrcaReview(ctx);
-
+export function openOrcaReview(review, ctx) {
+	const { root, project, log } = ctx;
 	const pages = [];
 	const signedIn = new Set();
+	const save = () => {
+		mkdirSync(join(root, ".fuutu/session"), { recursive: true });
+		writeFileSync(
+			stateFile(root),
+			JSON.stringify({ title: review.title, pages }, null, "\t"),
+		);
+	};
 	for (const { persona, tabs } of review.windows) {
 		const profile = ensureProfile(persona);
 		for (const tab of tabs) {
@@ -318,6 +300,7 @@ export async function runOrcaReview(manifestPath, ctx) {
 				ready(page, tab.url);
 			}
 			pages.push(page);
+			save(); // `--close` finds every tab even if a later one fails
 			if (tab.viewport === "mobile") {
 				try {
 					orca(["set", "device", "--page", page, "--name", DEVICE_MOBILE]);
@@ -334,19 +317,12 @@ export async function runOrcaReview(manifestPath, ctx) {
 			log(`  ok ${tab.tag} · ${profileLabel(persona)}`);
 		}
 	}
-
-	mkdirSync(join(root, ".fuutu/session"), { recursive: true });
-	writeFileSync(
-		stateFile(root),
-		JSON.stringify({ target: "orca", title: review.title, pages }, null, "\t"),
-	);
-	writeFileSync(checklistFile(root), reviewChecklist(review));
 	// The checklist is the review's front page: open it in front, in this worktree.
 	try {
 		orca([
 			"file",
 			"open",
-			checklistFile(root),
+			ctx.checklistPath,
 			"--worktree",
 			worktreeOf(root),
 			"--focus",
@@ -370,9 +346,14 @@ export async function runOrcaReview(manifestPath, ctx) {
 	} catch (err) {
 		log(`board status: ${err.message}`);
 	}
-	process.stdout.write(`\n${checkTable(review)}\n`);
-	log(
-		"review open in Orca — checklist: .fuutu/session/review.md; `pnpm dev:session review --read` reads it back, `--close` closes the tabs",
-	);
-	return review;
 }
+
+/** @type {import("./dev-session-review-lib.d.mts").BrowserAdapter} */
+export const orcaBrowser = {
+	name: "orca",
+	describe: () => "Orca built-in browser (tabs of this worktree)",
+	detect: isOrca,
+	ensureSession: ensureOrcaSession,
+	openReview: openOrcaReview,
+	closeReview: closeOrcaReview,
+};

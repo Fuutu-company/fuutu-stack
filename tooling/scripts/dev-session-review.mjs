@@ -30,9 +30,7 @@ import {
 import { basename, join } from "node:path";
 import {
 	browserName,
-	checkTable,
 	launchCommand,
-	parseManifest,
 	targetParams,
 	wantsForeground,
 	windowNameFor,
@@ -510,27 +508,12 @@ export async function closeReview({ root, chromium, log }) {
 }
 
 /**
- * @param {string} manifestPath
- * @param {{ root: string, project: any, login: {email:string,password:string}, chromium: any, executable: string, ensureSession: () => Promise<void>, seed: () => void, log: (m: string) => void }} ctx
+ * Chromium review: one named browser per persona.
+ * @param {import("./dev-session-review-lib.d.mts").Review} review
+ * @param {{ root: string, project: any, chromium: any, executable: string, seed: () => void, log: (m: string) => void }} ctx
  */
-export async function runReview(manifestPath, ctx) {
-	const { root, project, login, chromium, executable, log } = ctx;
-	const review = parseManifest(readFileSync(manifestPath, "utf8"), {
-		origins: {
-			saas: project.urls.saas,
-			marketing: project.urls.marketing,
-			docs: project.urls.docs,
-			mailPreview: project.urls.mailPreview,
-		},
-		admin: login,
-		member: {
-			email: process.env.FUUTU_REVIEW_MEMBER_EMAIL ?? "member@fuutu.local",
-			password: login.password,
-		},
-	});
-	await ctx.ensureSession();
-	await closeReview(ctx);
-
+export async function runReview(review, ctx) {
+	const { root, project, chromium, executable, log } = ctx;
 	// One browser per persona; a persona listed twice gets a second window.
 	const groups = new Map();
 	for (const w of review.windows) {
@@ -581,21 +564,6 @@ export async function runReview(manifestPath, ctx) {
 	writeFileSync(
 		stateFile(root),
 		JSON.stringify({ title: review.title, browsers: entries }, null, "\t"),
-	);
-	const table = checkTable(review);
-	writeFileSync(
-		join(root, ".fuutu/session/review.md"),
-		`# ${review.title}\n\n${table}`,
-	);
-	process.stdout.write(`\n${table}\n`);
-	log(
-		"review open — the table is also in .fuutu/session/review.md; `pnpm dev:session review --close` closes it",
-	);
-	// Everything opened in the background — tell the human it is ready.
-	const tabs = review.windows.reduce((n, w) => n + w.tabs.length, 0);
-	notify(
-		review.lang === "de" ? "Review bereit" : "Review ready",
-		`${review.title} · ${tabs} ${review.lang === "de" ? "Tabs" : "tabs"} · ${entries.map((e) => e.name).join(", ")}`,
 	);
 	return review;
 }

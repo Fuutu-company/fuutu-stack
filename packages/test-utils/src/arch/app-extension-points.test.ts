@@ -290,6 +290,16 @@ const EXTENSION_POINTS: {
 		],
 	})),
 	{
+		file: "tooling/scripts/app-browsers.mjs",
+		exports: ["appBrowsers"],
+		wiredInto: [
+			{
+				file: "tooling/scripts/dev-session.mjs",
+				import: /\{ appBrowsers \} from "\.\/app-browsers\.mjs"/,
+			},
+		],
+	},
+	{
 		file: "apps/docs/app-redirects.ts",
 		exports: ["appRedirects"],
 		wiredInto: [
@@ -333,7 +343,9 @@ describe("app-owned extension points", () => {
 		for (const point of EXTENSION_POINTS) {
 			const base = point.file.split("/").at(-1) ?? "";
 			if (base !== "server-init.ts") {
-				expect(base, point.file).toMatch(/^app-[a-z-]+(\.server)?\.tsx?$/);
+				expect(base, point.file).toMatch(
+					/^app-[a-z-]+(\.server)?\.(tsx?|mjs)$/,
+				);
 			}
 			for (const name of point.exports) {
 				if (name === "registerApp") continue;
