@@ -459,6 +459,26 @@ describe("admin.users.list", () => {
 });
 
 describe("admin.users.get", () => {
+	// Owner review: user ids longer than 64 characters (Better Auth sets no
+	// length; the integration tests create 81) answered 400, so the admin
+	// detail loaded forever.
+	it("accepts any user id the database can hold", async () => {
+		const userId =
+			"it_user_1bce4119-827a-4505-a146-0ed9f1e6b326_9551ce61-c491-4802-83c3-e8e3179b7e17";
+		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
+			id: userId,
+			purchases: [],
+			memberships: [],
+			creditBalances: [],
+		} as never);
+		const detail = await call(
+			users.get,
+			{ userId },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(userId);
+	});
+
 	it("maps personal and organization purchases to their plan", async () => {
 		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
 			id: "user-2",

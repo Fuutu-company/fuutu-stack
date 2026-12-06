@@ -501,6 +501,24 @@ describe("admin.organizations.list", () => {
 });
 
 describe("admin.organizations.get", () => {
+	// Owner review: organization ids longer than 64 characters answered 400,
+	// so the admin detail loaded forever.
+	it("accepts any organization id the database can hold", async () => {
+		const organizationId =
+			"it_org_e12081f8-ef26-480f-a564-5943da7da7f7_074d8a83-aeb4-4edc-9341-d3f18a3b6505";
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: organizationId,
+			purchases: [],
+			creditBalances: [],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(organizationId);
+	});
+
 	it("returns the detail with each purchase mapped to its plan", async () => {
 		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 			id: ORG_ID,

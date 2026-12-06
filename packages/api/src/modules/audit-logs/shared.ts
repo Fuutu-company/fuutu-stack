@@ -1,6 +1,7 @@
 import { type AuditLogFilters, listAuditLogsPage } from "@fuutu/db";
 import { AUDIT_CATEGORIES } from "@fuutu/logs";
 import { z } from "zod";
+import { recordIdSchema } from "../../record-id";
 
 /** Filters and cursor every audit-log view accepts. */
 export const auditLogQueryInput = z.object({
@@ -9,7 +10,7 @@ export const auditLogQueryInput = z.object({
 		.max(AUDIT_CATEGORIES.length)
 		.optional(),
 	outcome: z.enum(["success", "failure", "denied"]).optional(),
-	actorUserId: z.string().min(1).max(64).optional(),
+	actorUserId: recordIdSchema.optional(),
 	/** Exact id or a bare domain (`org` → every `org.*` event). */
 	action: z.string().min(1).max(100).optional(),
 	from: z.coerce.date().optional(),

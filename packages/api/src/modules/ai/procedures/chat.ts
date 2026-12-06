@@ -13,6 +13,7 @@ import {
 	denyImpersonation,
 	permissionProcedure,
 } from "../../../orpc/procedures";
+import { recordIdSchema } from "../../../record-id";
 import {
 	type AiCreditOwner,
 	assertAiCredits,
@@ -45,7 +46,7 @@ const chatInputSchema = z.object({
 	 * org an org-scoped API key belongs to, else the session's active
 	 * organization, else the caller personally.
 	 */
-	organizationId: z.string().min(1).max(64).optional(),
+	organizationId: recordIdSchema.optional(),
 });
 
 function activeOrganizationOf(session: unknown): string | undefined {
