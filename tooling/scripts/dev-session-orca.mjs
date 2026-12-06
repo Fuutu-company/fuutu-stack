@@ -11,6 +11,13 @@
  * - the review checklist (`.fuutu/session/review.md`) as a file tab, and the
  *   worktree moves to "In review" on the Orca board.
  *
+ * Review layout (see planOrcaReview): the checklist opens next to the agent
+ * chat on the left; every review tab, of every persona, goes into one split
+ * pane on the right (`tab create --split right`). Orca creates that pane for
+ * the first tab and puts later `--split right` tabs into the existing pane
+ * beside the caller's group, and it drops the pane once its last tab closes —
+ * so `--close` and a re-run leave no empty pane behind.
+ *
  * All calls go through the `orca` CLI; nothing here is needed without Orca.
  * Not using Orca? Delete this file and its import in dev-session.mjs —
  * Chromium and the adapters in app-browsers.mjs keep working.
@@ -46,6 +53,7 @@ let runOrca = spawnOrca;
 /** Tests swap the CLI for a stub: `(args) => ({ stdout, stderr?, error? })`. */
 export function useOrcaRunner(runner) {
 	runOrca = runner ?? spawnOrca;
+	splitSupported = true;
 }
 
 /** Runs `orca … --json` and returns `result`; throws with Orca's message. */
@@ -173,8 +181,11 @@ function ensureLoaded(root, page) {
 	for (let i = 0; i < 40 && !loaded(); i++) pause(250);
 }
 
-function createTab(root, url, profile) {
-	const page = orca([
+/** Hosts without `tab create --split` (older Orca) get the tab without the split. */
+let splitSupported = true;
+
+function createTab(root, url, profile, { split } = {}) {
+	const args = [
 		"tab",
 		"create",
 		"--url",
@@ -183,7 +194,17 @@ function createTab(root, url, profile) {
 		worktreeOf(root),
 		"--profile",
 		profile,
-	]).browserPageId;
+	];
+	let page;
+	if (split && splitSupported) {
+		try {
+			page = orca([...args, "--split", split]).browserPageId;
+		} catch (err) {
+			if (!/split/i.test(err.message)) throw err;
+			splitSupported = false;
+		}
+	}
+	page ??= orca(args).browserPageId;
 	ensureLoaded(root, page);
 	return page;
 }
@@ -304,6 +325,33 @@ export function ensureOrcaSession({ root, apps, login, seed, log }) {
 
 const stateFile = (root) => join(root, ".fuutu/session/review-orca.json");
 
+/** Side of the review pane: browsers right, chat + checklist stay left. */
+export const REVIEW_SPLIT = "right";
+
+/**
+ * Pure layout plan of a review: the checklist opens first, while the agent
+ * chat's group is still the only one, so it lands next to the chat; then one
+ * step per item, in manifest order, all into the same right pane. The first
+ * item of a persona signs that persona in (its profile keeps the cookie).
+ * @param {import("./dev-session-review-lib.d.mts").Review} review
+ */
+export function planOrcaReview(review) {
+	const signedIn = new Set();
+	const tabs = [];
+	for (const { persona, tabs: items } of review.windows) {
+		for (const tab of items) {
+			tabs.push({
+				persona,
+				tab,
+				signIn: !signedIn.has(persona.key),
+				split: REVIEW_SPLIT,
+			});
+			signedIn.add(persona.key);
+		}
+	}
+	return { checklist: "left", tabs };
+}
+
 /** Closes the Orca tabs of the last review in this worktree. */
 export function closeOrcaReview({ root, log }) {
 	const file = stateFile(root);
@@ -344,15 +392,17 @@ export function closeOrcaReview({ root, log }) {
 }
 
 /**
- * One tab per review item in the persona's Orca profile, the checklist as a
- * file tab in front, and the worktree under "In review" on the Orca board.
+ * The checklist as a file tab next to the agent chat (left), one tab per
+ * review item in the persona's Orca profile — all in one split pane on the
+ * right — and the worktree under "In review" on the Orca board.
  * @param {import("./dev-session-review-lib.d.mts").Review} review
  * @param {import("./dev-session-review-lib.d.mts").BrowserContext} ctx
  */
 export function openOrcaReview(review, ctx) {
 	const { root, project, log } = ctx;
+	const plan = planOrcaReview(review);
 	const pages = [];
-	const signedIn = new Set();
+	const profiles = new Map();
 	const save = () => {
 		mkdirSync(join(root, ".fuutu/session"), { recursive: true });
 		writeFileSync(
@@ -360,48 +410,8 @@ export function openOrcaReview(review, ctx) {
 			JSON.stringify({ title: review.title, pages }, null, "\t"),
 		);
 	};
-	for (const { persona, tabs } of review.windows) {
-		const profile = ensureProfile(persona);
-		for (const tab of tabs) {
-			let page;
-			if (!signedIn.has(persona.key)) {
-				// Sign in once per persona — the profile keeps the cookie.
-				page = createTab(
-					root,
-					`${project.urls.saas}/api/auth/get-session`,
-					profile,
-				);
-				ready(page, project.urls.saas);
-				if (authenticate(page, persona, ctx.seed) === false) {
-					log(
-						`  ${persona.label}: sign-in as ${persona.email} failed — sign in manually`,
-					);
-				}
-				signedIn.add(persona.key);
-				goto(page, tab.url);
-			} else {
-				page = createTab(root, tab.url, profile);
-				ready(page, tab.url);
-			}
-			pages.push(page);
-			save(); // `--close` finds every tab even if a later one fails
-			if (tab.viewport === "mobile") {
-				try {
-					orca(["set", "device", "--page", page, "--name", DEVICE_MOBILE]);
-				} catch (err) {
-					log(`  ${tab.tag} mobile view: ${err.message}`);
-				}
-			}
-			label(page, tab.tag);
-			if (tab.click && !clickByRole(page, tab.click)) {
-				log(
-					`  ${tab.tag} could not click ${tab.click.role} "${tab.click.name}"`,
-				);
-			}
-			log(`  ok ${tab.tag} · ${profileLabel(persona)}`);
-		}
-	}
-	// The checklist is the review's front page: open it in front, in this worktree.
+	// The checklist is the review's front page: open it first, so it joins the
+	// agent chat's group before the browser pane exists.
 	try {
 		orca([
 			"file",
@@ -413,6 +423,44 @@ export function openOrcaReview(review, ctx) {
 		]);
 	} catch (err) {
 		log(`checklist tab: ${err.message}`);
+	}
+	for (const { persona, tab, signIn, split } of plan.tabs) {
+		if (!profiles.has(persona.key))
+			profiles.set(persona.key, ensureProfile(persona));
+		const profile = profiles.get(persona.key);
+		let page;
+		if (signIn) {
+			page = createTab(
+				root,
+				`${project.urls.saas}/api/auth/get-session`,
+				profile,
+				{ split },
+			);
+			ready(page, project.urls.saas);
+			if (authenticate(page, persona, ctx.seed) === false) {
+				log(
+					`  ${persona.label}: sign-in as ${persona.email} failed — sign in manually`,
+				);
+			}
+			goto(page, tab.url);
+		} else {
+			page = createTab(root, tab.url, profile, { split });
+			ready(page, tab.url);
+		}
+		pages.push(page);
+		save(); // `--close` finds every tab even if a later one fails
+		if (tab.viewport === "mobile") {
+			try {
+				orca(["set", "device", "--page", page, "--name", DEVICE_MOBILE]);
+			} catch (err) {
+				log(`  ${tab.tag} mobile view: ${err.message}`);
+			}
+		}
+		label(page, tab.tag);
+		if (tab.click && !clickByRole(page, tab.click)) {
+			log(`  ${tab.tag} could not click ${tab.click.role} "${tab.click.name}"`);
+		}
+		log(`  ok ${tab.tag} · ${profileLabel(persona)}`);
 	}
 	// Best effort: the Orca board shows the worktree under "In review", unread.
 	try {

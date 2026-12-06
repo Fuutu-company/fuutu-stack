@@ -210,6 +210,66 @@ describe("Orca adapter", () => {
 		expect(orcaLib.closeOrcaReview(ctx)).toBe(false);
 	});
 
+	it("plans the review layout: checklist left, every tab of every persona in one right pane", () => {
+		const plan = orcaLib.planOrcaReview(review);
+		expect(plan.checklist).toBe("left");
+		expect(plan.tabs.map((s) => s.tab.id)).toEqual(["1", "2", "3", "4"]);
+		expect(new Set(plan.tabs.map((s) => s.split))).toEqual(new Set(["right"]));
+		// Sign in once per persona — on its first tab only.
+		expect(plan.tabs.map((s) => s.signIn)).toEqual([true, true, false, true]);
+	});
+
+	it("opens the checklist before the browser pane and splits every review tab right", () => {
+		const fake = fakeOrca();
+		orcaLib.useOrcaRunner(fake.runner);
+		const root = mkdtempSync(join(tmpdir(), "orca-review-"));
+		orcaLib.openOrcaReview(review, {
+			root,
+			project: { name: "x", slot: 1, urls: ORIGINS, ports: {} },
+			apps: [],
+			login: LOGIN,
+			checklistPath: join(root, "review.md"),
+			seed: () => {},
+			log: () => {},
+		});
+		const isCreate = (c: Call) => c[0] === "tab" && c[1] === "create";
+		const creates = fake.calls.filter(isCreate);
+		for (const c of creates) {
+			expect(c[c.indexOf("--split") + 1]).toBe("right");
+			expect(c).not.toContain("--focus");
+		}
+		const fileOpen = fake.calls.findIndex(
+			(c) => c[0] === "file" && c[1] === "open",
+		);
+		expect(fileOpen).toBeGreaterThanOrEqual(0);
+		expect(fileOpen).toBeLessThan(fake.calls.findIndex(isCreate));
+	});
+
+	it("falls back to plain tabs on an Orca without tab create --split", () => {
+		const fake = fakeOrca();
+		const runner = (args: Call) =>
+			args.includes("--split")
+				? {
+						stdout: JSON.stringify({
+							ok: false,
+							error: { message: "Unknown flag: --split" },
+						}),
+					}
+				: fake.runner(args);
+		orcaLib.useOrcaRunner(runner);
+		const root = mkdtempSync(join(tmpdir(), "orca-review-"));
+		orcaLib.openOrcaReview(review, {
+			root,
+			project: { name: "x", slot: 1, urls: ORIGINS, ports: {} },
+			apps: [],
+			login: LOGIN,
+			checklistPath: join(root, "review.md"),
+			seed: () => {},
+			log: () => {},
+		});
+		expect(fake.pages.size).toBe(4);
+	});
+
 	it("activates a worktree Orca never showed, so its tabs load (once per run)", () => {
 		const fake = fakeOrca({ opened: false });
 		orcaLib.useOrcaRunner(fake.runner);

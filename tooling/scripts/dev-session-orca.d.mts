@@ -13,6 +13,17 @@ export function useOrcaRunner(runner: OrcaRunner | null): void;
 export function orca(args: string[]): unknown;
 export function ensureProfile(persona: { key: string; label: string }): string;
 export function ensureOrcaSession(ctx: BrowserContext): void;
+export const REVIEW_SPLIT: "right";
+export type OrcaReviewStep = {
+	persona: Review["windows"][number]["persona"];
+	tab: Review["windows"][number]["tabs"][number];
+	signIn: boolean;
+	split: typeof REVIEW_SPLIT;
+};
+export function planOrcaReview(review: Review): {
+	checklist: "left";
+	tabs: OrcaReviewStep[];
+};
 export function openOrcaReview(review: Review, ctx: BrowserContext): void;
 export function closeOrcaReview(
 	ctx: Pick<BrowserContext, "root" | "log">,
