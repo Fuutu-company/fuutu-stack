@@ -54,7 +54,7 @@ Every task — feature, fix, prototype, fix round — ends with the apps running
    Personas: `admin`, `member`, `guest` (signed out) or `{ "email": "…" }` — cover every role the change behaves differently for. Per tab: `app` (`marketing`, `docs`, `mailPreview`; default SaaS), `viewport: "mobile"`, `click: { role, name }`. `lang: "de"` writes German.
 2. `pnpm dev:session review .fuutu/review.json` — every tab signed in as its persona and titled `[1 Admin audit log] …`, plus the checklist `.fuutu/session/review.md` (one tickable item per tab with a note line) and the check table on stdout. Re-running replaces the set; stale apps are reset first.
    - **Orca** (default inside Orca): left = the agent chat, the checklist and the three session tabs; right = one split pane with all review tabs, each persona in its own isolated browser profile ("Review · Member"); the worktree moves to "In review" on the board. `--close` removes the review tabs and the pane, the session tabs stay.
-   - **Chromium** (fallback outside Orca): one browser window per persona.
+   - **Chromium** (fallback outside Orca): one browser window per persona — on macOS its own Dock app ("Review · Audit log · Member"); `FUUTU_BROWSER_APP=0` for plain windows.
 3. Tell the user it is ready and put the table in your final report. `pnpm dev:session review --read` returns what they ticked and noted (`[{ id, done, note }]`) — work through every unticked item with a note. Apps and the review stay open until the developer accepts — `close-work` closes them (`pnpm dev:session review --close`).
 
 ## No browser tool available?
