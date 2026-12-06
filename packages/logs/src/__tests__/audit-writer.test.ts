@@ -338,14 +338,18 @@ describe("performance", () => {
 				},
 			}),
 		);
-		const started = performance.now();
+		// CPU time (user + system), not wall-clock: what record() itself costs,
+		// independent of a loaded CI runner (pnpm test runs every package in
+		// parallel; wall-clock took 1.3–2 s there against ~28 ms locally).
+		const started = process.cpuUsage();
 		for (let i = 0; i < 10_000; i++) {
 			void audit.record("org.updated", {
 				organizationId: "o1",
 				metadata: { changedFields: ["name"] },
 			});
 		}
-		const elapsed = performance.now() - started;
+		const used = process.cpuUsage(started);
+		const elapsed = (used.user + used.system) / 1000;
 		await flushAuditLogs();
 		expect(written).toHaveLength(10_000);
 		expect(elapsed).toBeLessThan(1000);
