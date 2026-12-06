@@ -14,7 +14,7 @@ Open work lives on disk, not in the chat: a plan's progress file (`docs/plans/<p
 
 1. **Confirm** — the branch is merged (`git branch --merged <base>` lists it), or the user said to drop it. Unmerged work is deleted only on an explicit yes.
 2. **Agents** — stop every background agent or task you started for it; none outlives its work.
-3. **Review browsers** — `pnpm dev:session review --close` (also in the main checkout, whose session keeps running).
+3. **Review set** (review tabs or browsers) — `pnpm dev:session review --close` (also in the main checkout, whose session keeps running).
 4. **Worktree** (skip when the work had none; never the main checkout — its slot is permanent): in the worktree run `pnpm dev:session stop && pnpm ports release --drop-data`, then from the main checkout `git worktree remove <path>`.
 5. **Branch** (skip when the work ran on the current branch) — `git branch -d <branch>` (refuses unmerged work); the remote branch only if the user agrees.
 6. **Leftovers** — `pnpm ports prune`; `--yes` once the list is right.

@@ -10,12 +10,22 @@
  *   pnpm dev:session reset      restart the apps with an empty Turbopack dev
  *                               cache (endless reloads or stale builds that
  *                               survive a restart); the browser stays open
+ *
+ * `start` / `ensure` restart running apps when the machine slept since they
+ * started; `review` resets them when they are stale for any reason (slept,
+ * checkout moved on, start not recorded) — see dev-session-clock.mjs.
  *   pnpm dev:session review <manifest.json>
  *                               review handover at the end of a task: one
  *                               named browser per persona, one `[id label]`
  *                               tab per item, a check table (re-run replaces
  *                               it; see dev-session-review.mjs)
  *   pnpm dev:session review --close   close the review browsers
+ *   pnpm dev:session review --read    what the reviewer ticked and noted
+ *
+ * Inside Orca (or with FUUTU_BROWSER=orca) the session and review open as
+ * tabs of Orca's built-in browser instead — one isolated browser profile per
+ * persona, the checklist as a file tab (dev-session-orca.mjs).
+ * FUUTU_BROWSER=chromium keeps the Chromium session browser below.
  *
  * Ports, database and storage buckets come from this project's port slot
  * (tooling/ports, `pnpm ports`) — every project and every git worktree gets
@@ -49,13 +59,25 @@ import {
 	readProject,
 	slotEnv,
 } from "../ports/index.mjs";
+import { appBrowsers } from "./app-browsers.mjs";
+import { parseSysctlTime, staleReasons } from "./dev-session-clock.mjs";
+import { orcaBrowser } from "./dev-session-orca.mjs";
 import {
-	closeReview,
+	closeReview as closeChromiumReview,
 	namedBrowser,
+	notify,
 	openPage,
 	runReview,
 	spawnBrowser,
 } from "./dev-session-review.mjs";
+import {
+	checkAdapters,
+	checkTable,
+	parseManifest,
+	pickBrowser,
+	readChecklist,
+	reviewChecklist,
+} from "./dev-session-review-lib.mjs";
 import { collectOpenWork } from "./open-work.mjs";
 import { detachedEnv, devGroupIsOurs } from "./process-identity.mjs";
 
@@ -64,6 +86,8 @@ const STATE_DIR = join(ROOT, ".fuutu/session");
 const PROFILE_DIR = join(ROOT, ".fuutu/browser/session");
 const DEV_LOG = join(STATE_DIR, "dev.log");
 const PID_FILE = join(STATE_DIR, "dev.pid");
+/** When and on which commit dev:session started the apps (dev-session-clock.mjs). */
+const STAMP_FILE = join(STATE_DIR, "dev-servers.json");
 
 const command = process.argv[2] ?? "start";
 const PROJECT =
@@ -111,6 +135,8 @@ const LOGIN = {
 };
 
 const log = (msg) => process.stdout.write(`[dev-session] ${msg}\n`);
+const seedDev = () =>
+	run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } });
 
 const portOpen = (port) =>
 	new Promise((resolve) => {
@@ -204,11 +230,62 @@ async function ensureBuckets() {
 	}
 }
 
+function gitHead() {
+	const result = spawnSync("git", ["rev-parse", "HEAD"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	});
+	return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/** macOS: last sleep / wake (`sysctl kern.sleeptime`), else null. */
+function sysctlTime(key) {
+	if (process.platform !== "darwin") return null;
+	const result = spawnSync("sysctl", ["-n", key], { encoding: "utf8" });
+	return result.status === 0 ? parseSysctlTime(result.stdout) : null;
+}
+
+/** Why the running apps need a restart — `[]` when they do not. */
+function staleness() {
+	let stamp = null;
+	try {
+		stamp = JSON.parse(readFileSync(STAMP_FILE, "utf8"));
+	} catch {}
+	return staleReasons(stamp, {
+		head: gitHead(),
+		lastSleep: sysctlTime("kern.sleeptime"),
+		lastWake: sysctlTime("kern.waketime"),
+	});
+}
+
+async function appsUp() {
+	return (await Promise.all(APPS.map((a) => portOpen(a.port)))).every(Boolean);
+}
+
+async function waitAppsDown() {
+	for (let i = 0; i < 30; i++) {
+		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
+		if (!open.some(Boolean)) return;
+		await new Promise((r) => setTimeout(r, 1000));
+	}
+}
+
 async function ensureApps() {
-	const up = await Promise.all(APPS.map((a) => portOpen(a.port)));
-	if (up.every(Boolean)) {
-		log("apps already running — reusing them");
-		return;
+	if (await appsUp()) {
+		// A server that ran across a sleep breaks React's dev timings
+		// (vercel/next.js#86060): restart it instead of reusing it.
+		if (!staleness().includes("slept")) {
+			log("apps already running — reusing them");
+			return;
+		}
+		log("the machine slept since the apps started — restarting them");
+		if (!stopApps()) {
+			log(
+				"could not restart apps dev:session did not start — reusing them; restart them yourself",
+			);
+			return;
+		}
+		await waitAppsDown();
 	}
 	mkdirSync(STATE_DIR, { recursive: true });
 	log(`starting apps (pnpm dev) — log: ${DEV_LOG}`);
@@ -225,6 +302,10 @@ async function ensureApps() {
 	});
 	child.unref();
 	writeFileSync(PID_FILE, String(child.pid));
+	writeFileSync(
+		STAMP_FILE,
+		JSON.stringify({ startedAt: Date.now(), head: gitHead() }),
+	);
 	for (const app of APPS) {
 		await waitFor(() => portOpen(app.port), `${app.name} on :${app.port}`);
 	}
@@ -331,9 +412,7 @@ async function status() {
 			`${app.name.padEnd(9)} ${app.url}  ${(await portOpen(app.port)) ? "up" : "down"}`,
 		);
 	}
-	log(
-		`Browser   CDP :${CDP_PORT}  ${(await portOpen(CDP_PORT)) ? "up" : "down"}`,
-	);
+	log(`Browser   ${await BROWSER.describe(browserContext())}`);
 }
 
 /**
@@ -346,6 +425,7 @@ function stopApps() {
 	const pid = Number(readFileSync(PID_FILE, "utf8"));
 	const identity = devGroupIsOurs({ pid, root: ROOT });
 	rmSync(PID_FILE, { force: true });
+	rmSync(STAMP_FILE, { force: true });
 	if (!identity.ok) {
 		log(
 			`not stopping anything: ${identity.reason} — removed the stale dev.pid`,
@@ -361,18 +441,19 @@ function stopApps() {
 }
 
 async function stop() {
-	await closeReview({ root: ROOT, chromium: playwright().chromium, log });
+	await closeReview();
 	if (stopApps()) log("stopped the apps");
 	else log("apps were not started by dev:session (or already stopped)");
-	if (await portOpen(CDP_PORT)) {
-		const { chromium } = playwright();
-		const browser = await chromium.connectOverCDP(
-			`http://127.0.0.1:${CDP_PORT}`,
-		);
-		const cdp = await browser.newBrowserCDPSession();
-		await cdp.send("Browser.close").catch(() => {});
-		log("closed the session browser");
-	}
+	await BROWSER.stopSession?.(browserContext());
+}
+
+async function closeSessionBrowser() {
+	if (!(await portOpen(CDP_PORT))) return;
+	const { chromium } = playwright();
+	const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`);
+	const cdp = await browser.newBrowserCDPSession();
+	await cdp.send("Browser.close").catch(() => {});
+	log("closed the session browser");
 }
 
 /**
@@ -382,11 +463,7 @@ async function stop() {
  */
 async function reset() {
 	stopApps();
-	for (let i = 0; i < 30; i++) {
-		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
-		if (!open.some(Boolean)) break;
-		await new Promise((r) => setTimeout(r, 1000));
-	}
+	await waitAppsDown();
 	for (const app of readdirSync(join(ROOT, "apps"))) {
 		const cache = join(ROOT, "apps", app, ".next", "dev");
 		if (existsSync(cache)) {
@@ -401,7 +478,7 @@ async function start() {
 	await ensureDatabase();
 	await ensureBuckets();
 	await ensureApps();
-	await ensureBrowser();
+	await BROWSER.ensureSession(browserContext());
 	await status();
 }
 
@@ -423,35 +500,134 @@ if (command === "ensure") {
 	log("starting in the background — log: .fuutu/session/ensure.log");
 	process.exit(0);
 }
+/* ------------------------------------------------------------------ */
+/* Browsers: Orca, Chromium, app adapters (tooling/scripts/app-browsers.mjs) */
+/* ------------------------------------------------------------------ */
+
+const browserContext = () => ({
+	root: ROOT,
+	project: PROJECT,
+	apps: APPS,
+	login: LOGIN,
+	checklistPath: CHECKLIST_FILE,
+	seed: seedDev,
+	log,
+});
+
+/** @type {import("./dev-session-review-lib.d.mts").BrowserAdapter} */
+const chromiumBrowser = {
+	name: "chromium",
+	describe: async () =>
+		`Chromium session browser, CDP :${CDP_PORT} ${(await portOpen(CDP_PORT)) ? "up" : "down"}`,
+	detect: () => true,
+	ensureSession: () => ensureBrowser(),
+	openReview: (review, ctx) => {
+		const { chromium } = playwright();
+		return runReview(review, {
+			...ctx,
+			chromium,
+			executable: sessionBrowserPath(chromium),
+		});
+	},
+	closeReview: (ctx) =>
+		closeChromiumReview({ ...ctx, chromium: playwright().chromium }),
+	stopSession: () => closeSessionBrowser(),
+};
+
+const ADAPTERS = checkAdapters([...appBrowsers, orcaBrowser, chromiumBrowser]);
+// FUUTU_BROWSER=<name> | auto (default): app adapters that detect their IDE,
+// then Orca inside Orca, then Chromium.
+const BROWSER = (() => {
+	try {
+		return pickBrowser(ADAPTERS);
+	} catch (err) {
+		log(err.message);
+		process.exit(1);
+	}
+})();
+const CHECKLIST_FILE = join(STATE_DIR, "review.md");
+const REVIEW_FILE = join(STATE_DIR, "review-open.json");
+
+/** Closes the open review with the adapter that opened it. */
+async function closeReview() {
+	let name = "chromium"; // reviews opened before adapters existed
+	if (existsSync(REVIEW_FILE)) {
+		name = JSON.parse(readFileSync(REVIEW_FILE, "utf8")).browser ?? name;
+	}
+	const adapter = ADAPTERS.find((a) => a.name === name) ?? BROWSER;
+	const closed = await adapter.closeReview(browserContext());
+	rmSync(REVIEW_FILE, { force: true });
+	return closed;
+}
+
+/** Never hand over stale servers (slept, old checkout): reset first. */
+async function ensureFreshSession() {
+	const reasons = (await appsUp()) ? staleness() : [];
+	if (reasons.length === 0) return start();
+	if (!existsSync(PID_FILE)) {
+		log(
+			`apps are stale (${reasons.join(", ")}) but dev:session did not start them — restart them yourself`,
+		);
+		return start();
+	}
+	log(`apps are stale (${reasons.join(", ")}) — resetting them first`);
+	return reset();
+}
+
 async function review() {
 	const raw = process.argv[3];
 	// pnpm runs scripts from the repo root; resolve against the caller's cwd.
 	const arg =
-		raw && raw !== "--close"
+		raw && !raw.startsWith("--")
 			? resolve(process.env.INIT_CWD ?? process.cwd(), raw)
 			: raw;
-	const { chromium } = playwright();
 	if (arg === "--close") {
-		if (!(await closeReview({ root: ROOT, chromium, log })))
-			log("no review open");
+		if (!(await closeReview())) log("no review open");
+		return;
+	}
+	if (arg === "--read") {
+		const items = existsSync(CHECKLIST_FILE)
+			? readChecklist(readFileSync(CHECKLIST_FILE, "utf8"))
+			: [];
+		process.stdout.write(`${JSON.stringify(items, null, "\t")}\n`);
 		return;
 	}
 	if (!arg || !existsSync(arg)) {
 		throw new Error(
-			"usage: pnpm dev:session review <manifest.json> | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
+			"usage: pnpm dev:session review <manifest.json> | --read | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
 		);
 	}
-	await runReview(arg, {
-		root: ROOT,
-		project: PROJECT,
-		login: LOGIN,
-		chromium,
-		executable: sessionBrowserPath(chromium),
-		ensureSession: start,
-		seed: () =>
-			run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } }),
-		log,
+	const manifest = parseManifest(readFileSync(arg, "utf8"), {
+		origins: {
+			saas: PROJECT.urls.saas,
+			marketing: PROJECT.urls.marketing,
+			docs: PROJECT.urls.docs,
+			mailPreview: PROJECT.urls.mailPreview,
+		},
+		admin: LOGIN,
+		member: {
+			email: process.env.FUUTU_REVIEW_MEMBER_EMAIL ?? "member@fuutu.local",
+			password: LOGIN.password,
+		},
 	});
+	await ensureFreshSession();
+	await closeReview();
+	mkdirSync(STATE_DIR, { recursive: true });
+	writeFileSync(CHECKLIST_FILE, reviewChecklist(manifest));
+	writeFileSync(
+		REVIEW_FILE,
+		JSON.stringify({ browser: BROWSER.name, title: manifest.title }),
+	);
+	await BROWSER.openReview(manifest, browserContext());
+	process.stdout.write(`\n${checkTable(manifest)}\n`);
+	log(
+		`review open (${BROWSER.name}) — checklist .fuutu/session/review.md; \`pnpm dev:session review --read\` reads it back, \`--close\` closes it`,
+	);
+	const tabs = manifest.windows.reduce((n, w) => n + w.tabs.length, 0);
+	notify(
+		manifest.lang === "de" ? "Review bereit" : "Review ready",
+		`${manifest.title} · ${tabs} ${manifest.lang === "de" ? "Tabs" : "tabs"}`,
+	);
 }
 
 const commands = { start, status, stop, reset, review };

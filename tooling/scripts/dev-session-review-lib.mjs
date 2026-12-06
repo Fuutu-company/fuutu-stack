@@ -141,11 +141,13 @@ function parseTab(raw, path, origins, seen, issues) {
 	} else if (seen.has(raw.id)) {
 		issues.push(`${path}.id: duplicate tab id "${raw.id}"`);
 	} else seen.add(raw.id);
-	if (!nonEmpty(raw.label, 60) || /[[\]]/.test(raw.label)) {
-		issues.push(`${path}.label: 1–60 characters, no [ or ]`);
+	if (!nonEmpty(raw.label, 60) || /[[\]\n\r]/.test(raw.label)) {
+		issues.push(`${path}.label: 1–60 characters, no [ ] or line breaks`);
 	}
-	if (!nonEmpty(raw.check, 300)) {
-		issues.push(`${path}.check: what the reviewer checks, 1–300 characters`);
+	if (!nonEmpty(raw.check, 300) || /[\n\r]/.test(raw.check)) {
+		issues.push(
+			`${path}.check: what the reviewer checks, 1–300 characters, one line`,
+		);
 	}
 	const app = raw.app ?? "saas";
 	if (!APPS.includes(app))
@@ -322,4 +324,125 @@ export function launchCommand({ executable, args, platform, foreground }) {
 /** `Target.createTarget` params — background unless foreground is asked for. */
 export function targetParams({ url, newWindow = false, foreground = false }) {
 	return { url, newWindow, background: !foreground };
+}
+
+/* ------------------------------------------------------------------ */
+/* Browser adapters                                                    */
+/* ------------------------------------------------------------------ */
+
+/** True when the command runs inside Orca (its terminals and chats set these). */
+export const isOrca = (env = process.env) =>
+	Boolean(env.ORCA_CLI_BIN_DIR || env.ORCA_APP_VERSION);
+
+const ADAPTER_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+
+/** Throws when an adapter does not follow the BrowserAdapter contract. */
+export function checkAdapters(adapters) {
+	const issues = [];
+	const seen = new Set();
+	adapters.forEach((a, i) => {
+		const at = `browser adapter ${a?.name ?? i}`;
+		if (!a || typeof a !== "object") {
+			issues.push(`${at}: an object`);
+			return;
+		}
+		if (typeof a.name !== "string" || !ADAPTER_NAME.test(a.name)) {
+			issues.push(`${at}: name — lowercase letters, digits and -`);
+		} else if (seen.has(a.name)) {
+			issues.push(`${at}: duplicate name`);
+		} else seen.add(a.name);
+		for (const fn of [
+			"describe",
+			"detect",
+			"ensureSession",
+			"openReview",
+			"closeReview",
+		]) {
+			if (typeof a[fn] !== "function") issues.push(`${at}: ${fn}() missing`);
+		}
+	});
+	if (issues.length) throw new Error(issues.join("\n"));
+	return adapters;
+}
+
+/**
+ * The browser the session and its reviews use. `FUUTU_BROWSER=<name>` picks
+ * one adapter; `auto` (default) takes the first whose `detect(env)` is true —
+ * app adapters first, then Orca (inside Orca), then Chromium (always).
+ */
+export function pickBrowser(adapters, env = process.env) {
+	const wanted = (env.FUUTU_BROWSER ?? "auto").trim().toLowerCase();
+	if (wanted !== "auto") {
+		const found = adapters.find((a) => a.name === wanted);
+		if (found) return found;
+		throw new Error(
+			`FUUTU_BROWSER="${env.FUUTU_BROWSER}" — use auto or one of: ${adapters.map((a) => a.name).join(", ")}`,
+		);
+	}
+	const found = adapters.find((a) => a.detect(env));
+	if (!found) throw new Error("no browser adapter matched this environment");
+	return found;
+}
+
+const PROFILE_NAMES = { admin: "Admin", member: "Member", guest: "Guest" };
+
+/** Browser profile (own cookie jar) of a persona — shared by all slots, same name in every language. */
+export const profileLabel = (persona) =>
+	`Review · ${PROFILE_NAMES[persona.key] ?? persona.label}`;
+
+const CHECKLIST_TEXT = {
+	en: {
+		head: "Review",
+		intro:
+			"Tick an item when it works; write what is wrong on its note line. The agent reads this file back.",
+		note: "Note:",
+		check: "Check:",
+		signedOut: "signed out",
+	},
+	de: {
+		head: "Review",
+		intro:
+			"Haken setzen, wenn es passt; was nicht passt, in die Notiz-Zeile schreiben. Der Agent liest diese Datei zurück.",
+		note: "Notiz:",
+		check: "Prüfen:",
+		signedOut: "abgemeldet",
+	},
+};
+
+/** Markdown checklist the reviewer ticks — one item per review tab. */
+export function reviewChecklist(review) {
+	const t = CHECKLIST_TEXT[review.lang];
+	const lines = [`# ${t.head}: ${review.title}`, "", t.intro, ""];
+	for (const { persona, tabs } of review.windows) {
+		const who = persona.email
+			? persona.label
+			: `${persona.label} (${t.signedOut})`;
+		for (const tab of tabs) {
+			lines.push(
+				`- [ ] **${tab.tag}** · ${who}`,
+				`  ${tab.url}`,
+				`  ${t.check} ${tab.check}`,
+				`  ${t.note} `,
+				"",
+			);
+		}
+	}
+	return `${lines.join("\n")}\n`;
+}
+
+/** Reads a ticked checklist back: `{ id, done, note }` per item. */
+export function readChecklist(markdown) {
+	const items = [];
+	let current = null;
+	for (const line of markdown.split("\n")) {
+		const item = /^- \[([ xX])\] \*\*\[([^\s\]]+)[^\]]*\]\*\*/.exec(line);
+		if (item) {
+			current = { id: item[2], done: item[1] !== " ", note: "" };
+			items.push(current);
+			continue;
+		}
+		const note = /^ {2}(?:Notiz|Note):\s*(.*)$/.exec(line);
+		if (note && current) current.note = note[1].trim();
+	}
+	return items;
 }

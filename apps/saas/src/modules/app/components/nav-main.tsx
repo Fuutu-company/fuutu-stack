@@ -24,14 +24,18 @@ import {
 import { NavGroup } from "./nav-group";
 import { PendingLabel } from "./pending-label";
 import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 export function NavMain() {
 	const preview = useShellPreview();
 	const pathname = useShellPathname();
 	const t = useTranslations();
 	const orgSlug = orgSlugOf(pathname);
-	// A shell preview never loads a real organization.
-	const liveOrgRole = useOrgRole(preview ? null : orgSlug);
+	// A shell preview never loads a real organization, and the shell loads
+	// only the user's own: a soft navigation to another slug must not ask
+	// the API about it (owner review K13).
+	const { active } = useShellContext();
+	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
 	const orgRole = preview ? preview.orgRole : liveOrgRole;
 	const inOrg = orgSlug !== null;
 

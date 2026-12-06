@@ -4,6 +4,7 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { systemAdminProcedure } from "../../../../orpc/procedures";
+import { RECORD_ID_MAX } from "../../../../record-id";
 import { runAuditedAdminAction } from "../../audit";
 import { reasonSchema, withSubscriptionCancellation } from "../../shared";
 import { loadTargetOrganization, organizationIdSchema } from "../shared";
@@ -12,7 +13,7 @@ const deleteOrganizationInput = z.object({
 	organizationId: organizationIdSchema,
 	reason: reasonSchema,
 	/** The organization's slug, typed by the admin — checked server-side. */
-	confirmSlug: z.string().trim().min(1).max(64),
+	confirmSlug: z.string().trim().min(1).max(RECORD_ID_MAX),
 });
 
 export const deleteOrganizationProcedure = systemAdminProcedure(

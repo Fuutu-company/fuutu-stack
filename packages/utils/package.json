@@ -46,6 +46,9 @@
 		},
 		"./day-input": {
 			"default": "./src/day-input.ts"
+		},
+		"./review-label": {
+			"default": "./src/review-label.ts"
 		}
 	},
 	"dependencies": {

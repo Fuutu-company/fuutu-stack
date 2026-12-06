@@ -213,12 +213,15 @@ describe("release and prune", () => {
 			"fuutu-kit-s7",
 			"fuutu-kit-s7-e2e",
 			"fuutu-s12-e2e",
+			"shop-s7-it-db",
+			"fuutu-kit-s7-it-auth",
 			"x-s17",
 			"postgres",
 		];
 		expect(lib.legacySlotDatabases(7, names)).toEqual([
 			"fuutu-kit-s7",
 			"fuutu-kit-s7-e2e",
+			"fuutu-kit-s7-it-auth",
 		]);
 		expect(lib.legacySlotDatabases(12, names)).toEqual(["fuutu-s12-e2e"]);
 		expect(lib.legacySlotDatabases(1, names)).toEqual([]);
@@ -234,6 +237,8 @@ describe("release and prune", () => {
 		const inUse = lib.databasesInUse();
 		expect(inUse.has("renamed-s1")).toBe(true);
 		expect(inUse.has("renamed-s1-e2e")).toBe(true);
+		expect(inUse.has("renamed-s1-it-db")).toBe(true);
+		expect(inUse.has("renamed-s1-it-auth")).toBe(true);
 		expect(inUse.has("acme-s1")).toBe(true);
 	});
 
@@ -242,7 +247,7 @@ describe("release and prune", () => {
 		expect(lib.readRegistry().projects[b as string]?.database).toBe("acme-s1");
 		const released = await lib.releaseSlot(b as string, { busy: idle });
 		expect(lib.slotData(released)).toEqual({
-			databases: ["acme-s1", "acme-s1-e2e"],
+			databases: ["acme-s1", "acme-s1-e2e", "acme-s1-it-db", "acme-s1-it-auth"],
 			bucketPrefix: "s1-",
 		});
 	});
@@ -822,5 +827,74 @@ describe("db command environment", () => {
 				DATABASE_URL: "postgresql://u:p@127.0.0.1:5433/other",
 			}).DATABASE_URL,
 		).toBe("postgresql://u:p@127.0.0.1:5433/acme-s1");
+	});
+});
+
+describe("integration test database", () => {
+	it("gives each integration suite its own database, never the dev session's", async () => {
+		const p = await lib.ensureSlot(project("a"), { busy: idle });
+		const dev = { DATABASE_URL: "postgresql://u:p@localhost:5432/acme" };
+		expect(lib.slotEnv(p, dev, { integration: "db" }).DATABASE_URL).toBe(
+			"postgresql://u:p@localhost:5432/acme-it-db",
+		);
+		expect(lib.slotEnv(p, dev, { integration: "auth" }).DATABASE_URL).toBe(
+			"postgresql://u:p@localhost:5432/acme-it-auth",
+		);
+		expect(lib.slotEnv(p, dev).DATABASE_URL).toBe(
+			"postgresql://u:p@localhost:5432/acme",
+		);
+	});
+
+	it("names the slot's integration database after the slot database", async () => {
+		await lib.ensureSlot(project("a"), { busy: idle });
+		const p = await lib.ensureSlot(project("b"), { busy: idle });
+		expect(lib.integrationDatabase(p, "db")).toBe("acme-s1-it-db");
+		expect(() => lib.integrationDatabase(p, "../x")).toThrow();
+		expect(() => lib.integrationDatabase(p, "")).toThrow();
+	});
+
+	it("resets only the slot's own local integration database", async () => {
+		const p = await lib.ensureSlot(project("a"), { busy: idle });
+		const at = (name: string, host = "localhost") =>
+			`postgresql://u:p@${host}:5432/${name}`;
+		expect(
+			lib.isIntegrationResetTarget(at(`${p.database}-it-db`), p, "db"),
+		).toBe(true);
+		expect(lib.isIntegrationResetTarget(at(p.database), p, "db")).toBe(false);
+		expect(lib.isIntegrationResetTarget(at(`${p.database}-e2e`), p, "db")).toBe(
+			false,
+		);
+		expect(
+			lib.isIntegrationResetTarget(at(`${p.database}-it-auth`), p, "db"),
+		).toBe(false);
+		expect(
+			lib.isIntegrationResetTarget(
+				at(`${p.database}-it-db`, "db.prod.example.com"),
+				p,
+				"db",
+			),
+		).toBe(false);
+		expect(lib.isIntegrationResetTarget(undefined, p, "db")).toBe(false);
+	});
+
+	it("every package's test:integration runs on its own integration database", () => {
+		const root = join(import.meta.dirname, "../../../..");
+		const packages = execFileSync("git", ["ls-files", "*/package.json"], {
+			cwd: root,
+			encoding: "utf8",
+		})
+			.split("\n")
+			.filter(Boolean);
+		const scripts = packages.flatMap((file) => {
+			const json = JSON.parse(readFileSync(join(root, file), "utf8"));
+			const script = json.scripts?.["test:integration"];
+			return script ? [{ file, script: String(script) }] : [];
+		});
+		expect(scripts.length).toBeGreaterThan(0);
+		for (const { file, script } of scripts) {
+			expect(script, file).toMatch(
+				/^node \.\.\/\.\.\/tooling\/scripts\/with-integration-db\.mjs [a-z0-9]+ /,
+			);
+		}
 	});
 });

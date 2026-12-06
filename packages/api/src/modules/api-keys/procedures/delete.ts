@@ -9,11 +9,12 @@ import {
 	permissionProcedure,
 	sessionOnly,
 } from "../../../orpc/procedures";
+import { recordIdSchema } from "../../../record-id";
 import { apiKeyAuditFields } from "../audit-fields";
 import { requireOrgApiKeyManageAccess } from "../org-key-access";
 
 const apiKeyIdSchema = z.object({
-	id: z.string().min(1).max(64),
+	id: recordIdSchema,
 });
 
 export const deleteApiKeyProcedure = permissionProcedure(
