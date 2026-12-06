@@ -70,7 +70,7 @@ License-relevant (`LICENSE.md` §6(5), §7): `KIT_NAME` / `KIT_VERSION` / `KIT_F
 
 ## 9 · Testing
 
-Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`. By default every task ends with the apps running and a review set for the developer (`pnpm dev:session review`: one labelled tab per item, signed in as its persona, plus a checklist — in Orca a right-hand pane beside the chat, elsewhere one Chromium window per persona); they stop only in `close-work`.
+Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`. By default every task ends with the apps running and a review set for the developer (`pnpm dev:session review`: one labelled tab per item, signed in as its persona, plus a checklist — in Orca a right-hand pane beside the chat, elsewhere one Chromium window per persona, on macOS its own Dock app; `FUUTU_BROWSER_APP=0` for plain windows); they stop only in `close-work`.
 
 ## 10 · Workflow & skills
 
