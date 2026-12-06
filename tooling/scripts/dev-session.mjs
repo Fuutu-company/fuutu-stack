@@ -610,8 +610,10 @@ async function review() {
 			password: LOGIN.password,
 		},
 	});
-	await ensureFreshSession();
+	// Close the old review first: session tabs (re)opened by ensureFreshSession
+	// then land next to the chat, never in the review pane.
 	await closeReview();
+	await ensureFreshSession();
 	mkdirSync(STATE_DIR, { recursive: true });
 	writeFileSync(CHECKLIST_FILE, reviewChecklist(manifest));
 	writeFileSync(
