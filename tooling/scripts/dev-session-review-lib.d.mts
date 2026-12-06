@@ -53,3 +53,12 @@ export function targetParams(o: {
 	newWindow?: boolean;
 	foreground?: boolean;
 }): { url: string; newWindow: boolean; background: boolean };
+export const BROWSER_TARGETS: string[];
+export function browserTarget(
+	env?: Record<string, string | undefined>,
+): "orca" | "chromium";
+export function profileLabel(persona: { key: string; label: string }): string;
+export function reviewChecklist(review: Review): string;
+export function readChecklist(
+	markdown: string,
+): { id: string; done: boolean; note: string }[];

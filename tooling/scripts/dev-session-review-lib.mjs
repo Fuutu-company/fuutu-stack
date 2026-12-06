@@ -323,3 +323,83 @@ export function launchCommand({ executable, args, platform, foreground }) {
 export function targetParams({ url, newWindow = false, foreground = false }) {
 	return { url, newWindow, background: !foreground };
 }
+
+/* ------------------------------------------------------------------ */
+/* Browser target (Orca built-in browser or Playwright's Chromium)     */
+/* ------------------------------------------------------------------ */
+
+export const BROWSER_TARGETS = ["orca", "chromium"];
+
+/**
+ * Which browser the session and its reviews use. `FUUTU_BROWSER` = orca |
+ * chromium | auto (default): auto picks Orca's built-in browser when the
+ * command runs inside Orca, Playwright's Chromium everywhere else.
+ */
+export function browserTarget(env = process.env) {
+	const wanted = (env.FUUTU_BROWSER ?? "auto").toLowerCase();
+	if (BROWSER_TARGETS.includes(wanted)) return wanted;
+	if (wanted !== "auto") {
+		throw new Error(
+			`FUUTU_BROWSER="${env.FUUTU_BROWSER}" — use orca, chromium or auto`,
+		);
+	}
+	return env.ORCA_CLI_BIN_DIR || env.ORCA_APP_VERSION ? "orca" : "chromium";
+}
+
+/** Orca browser profile (own cookie jar) of a persona — shared by all slots. */
+export const profileLabel = (persona) => `Fuutu · ${persona.label}`;
+
+const CHECKLIST_TEXT = {
+	en: {
+		head: "Review",
+		intro:
+			"Tick an item when it works; write what is wrong on its note line. The agent reads this file back.",
+		note: "Note:",
+		signedOut: "signed out",
+	},
+	de: {
+		head: "Review",
+		intro:
+			"Haken setzen, wenn es passt; was nicht passt, in die Notiz-Zeile schreiben. Der Agent liest diese Datei zurück.",
+		note: "Notiz:",
+		signedOut: "abgemeldet",
+	},
+};
+
+/** Markdown checklist the reviewer ticks — one item per review tab. */
+export function reviewChecklist(review) {
+	const t = CHECKLIST_TEXT[review.lang];
+	const lines = [`# ${t.head}: ${review.title}`, "", t.intro, ""];
+	for (const { persona, tabs } of review.windows) {
+		const who = persona.email
+			? persona.label
+			: `${persona.label} (${t.signedOut})`;
+		for (const tab of tabs) {
+			lines.push(
+				`- [ ] **${tab.tag}** · ${who}`,
+				`  ${tab.url}`,
+				`  ${tab.check}`,
+				`  ${t.note} `,
+				"",
+			);
+		}
+	}
+	return `${lines.join("\n")}\n`;
+}
+
+/** Reads a ticked checklist back: `{ id, done, note }` per item. */
+export function readChecklist(markdown) {
+	const items = [];
+	let current = null;
+	for (const line of markdown.split("\n")) {
+		const item = /^- \[([ xX])\] \*\*\[([^\s\]]+)[^\]]*\]\*\*/.exec(line);
+		if (item) {
+			current = { id: item[2], done: item[1] !== " ", note: "" };
+			items.push(current);
+			continue;
+		}
+		const note = /^\s+(?:Notiz|Note):\s*(.*)$/.exec(line);
+		if (note && current) current.note = note[1].trim();
+	}
+	return items;
+}

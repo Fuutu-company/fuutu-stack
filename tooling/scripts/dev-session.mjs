@@ -20,6 +20,12 @@
  *                               tab per item, a check table (re-run replaces
  *                               it; see dev-session-review.mjs)
  *   pnpm dev:session review --close   close the review browsers
+ *   pnpm dev:session review --read    what the reviewer ticked and noted
+ *
+ * Inside Orca (or with FUUTU_BROWSER=orca) the session and review open as
+ * tabs of Orca's built-in browser instead — one isolated browser profile per
+ * persona, the checklist as a file tab (dev-session-orca.mjs).
+ * FUUTU_BROWSER=chromium keeps the Chromium session browser below.
  *
  * Ports, database and storage buckets come from this project's port slot
  * (tooling/ports, `pnpm ports`) — every project and every git worktree gets
@@ -55,12 +61,19 @@ import {
 } from "../ports/index.mjs";
 import { parseSysctlTime, staleReasons } from "./dev-session-clock.mjs";
 import {
+	closeOrcaReview,
+	ensureOrcaSession,
+	readReview,
+	runOrcaReview,
+} from "./dev-session-orca.mjs";
+import {
 	closeReview,
 	namedBrowser,
 	openPage,
 	runReview,
 	spawnBrowser,
 } from "./dev-session-review.mjs";
+import { browserTarget } from "./dev-session-review-lib.mjs";
 import { collectOpenWork } from "./open-work.mjs";
 import { detachedEnv, devGroupIsOurs } from "./process-identity.mjs";
 
@@ -118,6 +131,11 @@ const LOGIN = {
 };
 
 const log = (msg) => process.stdout.write(`[dev-session] ${msg}\n`);
+// Orca's built-in browser inside Orca, Playwright's Chromium elsewhere
+// (FUUTU_BROWSER=orca|chromium|auto).
+const TARGET = browserTarget();
+const seedDev = () =>
+	run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } });
 
 const portOpen = (port) =>
 	new Promise((resolve) => {
@@ -393,9 +411,11 @@ async function status() {
 			`${app.name.padEnd(9)} ${app.url}  ${(await portOpen(app.port)) ? "up" : "down"}`,
 		);
 	}
-	log(
-		`Browser   CDP :${CDP_PORT}  ${(await portOpen(CDP_PORT)) ? "up" : "down"}`,
-	);
+	if (TARGET === "orca") log("Browser   Orca built-in browser (this worktree)");
+	else
+		log(
+			`Browser   CDP :${CDP_PORT}  ${(await portOpen(CDP_PORT)) ? "up" : "down"}`,
+		);
 }
 
 /**
@@ -424,6 +444,7 @@ function stopApps() {
 }
 
 async function stop() {
+	closeOrcaReview({ root: ROOT, log });
 	await closeReview({ root: ROOT, chromium: playwright().chromium, log });
 	if (stopApps()) log("stopped the apps");
 	else log("apps were not started by dev:session (or already stopped)");
@@ -460,7 +481,15 @@ async function start() {
 	await ensureDatabase();
 	await ensureBuckets();
 	await ensureApps();
-	await ensureBrowser();
+	if (TARGET === "orca")
+		ensureOrcaSession({
+			root: ROOT,
+			apps: APPS,
+			login: LOGIN,
+			seed: seedDev,
+			log,
+		});
+	else await ensureBrowser();
 	await status();
 }
 
@@ -486,18 +515,35 @@ async function review() {
 	const raw = process.argv[3];
 	// pnpm runs scripts from the repo root; resolve against the caller's cwd.
 	const arg =
-		raw && raw !== "--close"
+		raw && !raw.startsWith("--")
 			? resolve(process.env.INIT_CWD ?? process.cwd(), raw)
 			: raw;
 	const { chromium } = playwright();
 	if (arg === "--close") {
-		if (!(await closeReview({ root: ROOT, chromium, log })))
-			log("no review open");
+		const closed =
+			closeOrcaReview({ root: ROOT, log }) ||
+			(await closeReview({ root: ROOT, chromium, log }));
+		if (!closed) log("no review open");
+		return;
+	}
+	if (arg === "--read") {
+		process.stdout.write(`${JSON.stringify(readReview(ROOT), null, "\t")}\n`);
+		return;
+	}
+	if (TARGET === "orca" && arg && existsSync(arg)) {
+		await runOrcaReview(arg, {
+			root: ROOT,
+			project: PROJECT,
+			login: LOGIN,
+			ensureSession: start,
+			seed: seedDev,
+			log,
+		});
 		return;
 	}
 	if (!arg || !existsSync(arg)) {
 		throw new Error(
-			"usage: pnpm dev:session review <manifest.json> | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
+			"usage: pnpm dev:session review <manifest.json> | --read | --close (manifest format: tooling/scripts/dev-session-review-lib.mjs)",
 		);
 	}
 	await runReview(arg, {
