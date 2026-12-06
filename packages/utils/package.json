@@ -46,9 +46,6 @@
 		},
 		"./day-input": {
 			"default": "./src/day-input.ts"
-		},
-		"./dev-clock": {
-			"default": "./src/dev-clock.ts"
 		}
 	},
 	"dependencies": {

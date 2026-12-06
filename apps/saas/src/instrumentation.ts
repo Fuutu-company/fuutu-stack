@@ -22,14 +22,6 @@ export async function register() {
 	const { env } = await import("@fuutu/env/saas");
 	const { initLogs } = await import("@fuutu/logs/server");
 	const { setPaymentProvider } = await import("@fuutu/payments");
-	// Dev only: keep React's server-component timings on the wall clock after
-	// the machine slept — see @fuutu/utils/dev-clock (vercel/next.js#86060).
-	if (env.NODE_ENV === "development") {
-		const { alignTimeOriginWithWallClock } = await import(
-			"@fuutu/utils/dev-clock"
-		);
-		alignTimeOriginWithWallClock();
-	}
 	// Activate configured log drains (LOG_DRAIN=sentry|axiom|fs|memory) and
 	// the LOG_LEVEL floor — without initLogs() the logger runs console-only.
 	// initLogs retries drain setup and rejects on failure; a logging outage
