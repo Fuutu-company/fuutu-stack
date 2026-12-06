@@ -294,16 +294,26 @@ const originOf = (url) => {
 /**
  * Pure plan for the session tabs: exactly one tab per app, never a second
  * set. A worktree tab counts as an app's session tab when it is on the app's
- * origin, is not a review tab (listed in the review state, or labelled
- * `[id label] …`) — the remembered one wins, then the first; the rest are
- * duplicates to close. Apps without a tab get `null` (open one).
- * @param {{ apps: { name: string, url: string }[], tabs: { browserPageId: string, url?: string, title?: string }[], known?: Record<string, string>, reviewPages?: string[] }} input
+ * origin, is in the session's browser profile (when Orca reports one — never
+ * another persona's tab), is not a review tab (listed in the review state, or
+ * labelled `[id label] …`) — the remembered one wins, then the first; the
+ * rest are duplicates to close. Apps without a tab get `null` (open one).
+ * @param {{ apps: { name: string, url: string }[], tabs: { browserPageId: string, url?: string, title?: string, profileId?: string }[], known?: Record<string, string>, reviewPages?: string[], profile?: string }} input
  * @returns {{ keep: Record<string, string | null>, close: string[] }}
  */
-export function planSessionTabs({ apps, tabs, known = {}, reviewPages = [] }) {
+export function planSessionTabs({
+	apps,
+	tabs,
+	known = {},
+	reviewPages = [],
+	profile,
+}) {
 	const review = new Set(reviewPages);
 	const candidates = tabs.filter(
-		(t) => !review.has(t.browserPageId) && !(t.title ?? "").startsWith("["),
+		(t) =>
+			!review.has(t.browserPageId) &&
+			!(t.title ?? "").startsWith("[") &&
+			(!profile || !t.profileId || t.profileId === profile),
 	);
 	const keep = {};
 	const close = [];
@@ -336,6 +346,7 @@ export function ensureOrcaSession({ root, apps, login, seed, log }) {
 		tabs: orca(["tab", "list", "--worktree", worktreeOf(root)]).tabs,
 		known: read(sessionFile(root), "pages", {}),
 		reviewPages: read(stateFile(root), "pages", []),
+		profile,
 	});
 	for (const page of close) {
 		try {

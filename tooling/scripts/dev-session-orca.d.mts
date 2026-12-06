@@ -14,9 +14,15 @@ export function orca(args: string[]): unknown;
 export function ensureProfile(persona: { key: string; label: string }): string;
 export function planSessionTabs(input: {
 	apps: { name: string; url: string }[];
-	tabs: { browserPageId: string; url?: string; title?: string }[];
+	tabs: {
+		browserPageId: string;
+		url?: string;
+		title?: string;
+		profileId?: string;
+	}[];
 	known?: Record<string, string>;
 	reviewPages?: string[];
+	profile?: string;
 }): { keep: Record<string, string | null>; close: string[] };
 export function ensureOrcaSession(ctx: BrowserContext): void;
 export const REVIEW_SPLIT: "right";

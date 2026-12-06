@@ -318,6 +318,33 @@ describe("Orca adapter", () => {
 		});
 	});
 
+	it("takes only tabs of the session profile: another persona's tab is neither adopted nor closed", () => {
+		// A Member tab on the SaaS origin that is not (yet) in the review state
+		// and not labelled — opened by hand, or left by an aborted review.
+		const tabs = [
+			{ browserPageId: "m1", url: `${ORIGINS.marketing}/de`, profileId: "pA" },
+			{ browserPageId: "d1", url: `${ORIGINS.docs}/docs`, profileId: "pA" },
+			{ browserPageId: "x1", url: `${SAAS}/dashboard`, profileId: "pM" },
+			{ browserPageId: "s1", url: `${SAAS}/dashboard`, profileId: "pA" },
+		];
+		const plan = orcaLib.planSessionTabs({ apps: APPS, tabs, profile: "pA" });
+		expect(plan).toEqual({
+			keep: { Marketing: "m1", Docs: "d1", SaaS: "s1" },
+			close: [],
+		});
+		// Only the Member tab on the origin: open a new admin tab, keep it.
+		expect(
+			orcaLib.planSessionTabs({
+				apps: APPS,
+				tabs: tabs.filter((t) => t.browserPageId !== "s1"),
+				profile: "pA",
+			}),
+		).toEqual({
+			keep: { Marketing: "m1", Docs: "d1", SaaS: null },
+			close: [],
+		});
+	});
+
 	it("ensureOrcaSession closes duplicates and opens no second set", () => {
 		const fake = fakeOrca();
 		orcaLib.useOrcaRunner(fake.runner);
