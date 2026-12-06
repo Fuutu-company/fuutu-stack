@@ -283,9 +283,9 @@ test.describe("leaving an organization (organizations list)", () => {
 			.getByRole("dialog")
 			.getByRole("button", { name: /leave organization/i })
 			.click();
-		await expect(page.getByTestId("org-leave-error")).toContainText(
-			/only owner/i,
-		);
+		await expect(
+			page.locator("[data-sonner-toast]").filter({ hasText: /only owner/i }),
+		).toBeVisible();
 		await expect(page.getByTestId("org-card-acme")).toBeVisible();
 	});
 

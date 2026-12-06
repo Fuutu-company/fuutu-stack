@@ -17,6 +17,7 @@ import {
 import { LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { syncOrganizationState } from "./sync-organization-state";
 import { useInvalidateOrganization } from "./use-full-organization";
@@ -36,11 +37,9 @@ const ONLY_OWNER = "YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER";
 export function LeaveOrganizationButton({
 	org,
 	onLeft,
-	onError,
 }: {
 	org: { id: string; slug: string; name: string };
 	onLeft: () => void | Promise<void>;
-	onError: (message: string) => void;
 }) {
 	const t = useTranslations("organizations.list");
 	const invalidateOrganization = useInvalidateOrganization();
@@ -54,7 +53,8 @@ export function LeaveOrganizationButton({
 		});
 		if (error) {
 			log.warn("leave organization failed", { code: error.code });
-			onError(
+			// A refused action answers with a toast, as everywhere in the app.
+			toast.error(
 				error.code === ONLY_OWNER
 					? t("leaveOnlyOwner", { org: org.name })
 					: t("leaveFailed", { org: org.name }),

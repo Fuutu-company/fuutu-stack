@@ -55,7 +55,6 @@ export function OrganizationsList({
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [creating, setCreating] = useState(false);
-	const [leaveError, setLeaveError] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -137,13 +136,6 @@ export function OrganizationsList({
 				</Card>
 			)}
 
-			{leaveError && (
-				<Alert variant="destructive" data-testid="org-leave-error">
-					<CircleAlert />
-					<AlertDescription>{leaveError}</AlertDescription>
-				</Alert>
-			)}
-
 			<CreateOrganizationDialog
 				open={creating && !orgLimit}
 				onOpenChange={setCreating}
@@ -195,14 +187,7 @@ export function OrganizationsList({
 									</p>
 								</div>
 							</Link>
-							<LeaveOrganizationButton
-								org={org}
-								onError={setLeaveError}
-								onLeft={async () => {
-									setLeaveError(null);
-									await load();
-								}}
-							/>
+							<LeaveOrganizationButton org={org} onLeft={load} />
 						</Card>
 					))}
 				</div>
