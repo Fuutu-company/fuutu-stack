@@ -2,6 +2,7 @@ import { paymentsConfig } from "@fuutu/payments/config";
 import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
 import { enCopy, orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
+import { paymentProviderConfigured } from "./payments-env";
 
 const MEMBER_EMAIL = "member@fuutu.local";
 
@@ -371,12 +372,16 @@ test.describe("admin user management", () => {
 		for (const cta of await planCtas.all()) {
 			await expect(cta).toBeDisabled();
 		}
-		// The seeded subscription is active in every env — its portal too.
-		await expect(
-			page.getByRole("button", {
-				name: orgSettingsCopy("billingManagePortal"),
-			}),
-		).toBeDisabled();
+		// The seeded subscription is active in every env; its portal shows only
+		// when the provider has credentials (none in CI) — then it is closed too.
+		const portal = page.getByRole("button", {
+			name: orgSettingsCopy("billingManagePortal"),
+		});
+		if (paymentProviderConfigured()) {
+			await expect(portal).toBeDisabled();
+		} else {
+			await expect(portal).toHaveCount(0);
+		}
 
 		await page.goto("/settings/api-keys");
 		await expect(page.getByText(reason).first()).toBeVisible({
