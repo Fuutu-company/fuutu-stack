@@ -7,6 +7,7 @@ import {
 	notFoundUnlessOrgMember,
 	requireOnboarded,
 	requireOrg,
+	requireOrgSettingsGate,
 } from "@/lib/auth-server";
 import { notFoundIfFeatureOff } from "@/lib/feature-routes";
 
@@ -22,6 +23,9 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 	await requireOrg();
 	// Another org's routes 404 here, before the shell renders.
 	await notFoundUnlessOrgMember();
+	// Org settings a role may not view redirect to the org home here — a
+	// real 307 with no flash (a plain member never configures the org).
+	await requireOrgSettingsGate();
 
 	const locale = await getLocale();
 	const messages = await getMessages();

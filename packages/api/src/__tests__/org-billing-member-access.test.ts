@@ -6,7 +6,7 @@ import type { Context } from "../context";
 /**
  * Org billing is for those who manage the org: a plain member no longer
  * reads the org's plan, subscription or invoices (PAYMENT.VIEW left the
- * member tier). Their own usage lives on "My membership".
+ * member tier). A member uses the app and never configures the org.
  */
 
 vi.mock("@fuutu/db", () => ({

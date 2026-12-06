@@ -331,13 +331,8 @@ describe("org settings extras", () => {
 		];
 		const items = nav.getOrgSettingsItems("acme", true);
 		const k = keys(items);
-		expect(k.slice(0, 4)).toEqual([
-			"membership",
-			"general",
-			"members",
-			"projects",
-		]);
-		expect(items[3]?.href).toBe("/organizations/acme/settings/projects");
+		expect(k.slice(0, 3)).toEqual(["general", "members", "projects"]);
+		expect(items[2]?.href).toBe("/organizations/acme/settings/projects");
 	});
 
 	it("appends an item without an anchor at the end", () => {
@@ -379,8 +374,7 @@ describe("org settings extras", () => {
 		expect(keys(nav.getOrgSettingsItems("acme", false))).not.toContain(
 			"auditLog",
 		);
-		expect(keys(nav.getOrgSettingsItems("acme", true)).slice(0, 3)).toEqual([
-			"membership",
+		expect(keys(nav.getOrgSettingsItems("acme", true)).slice(0, 2)).toEqual([
 			"general",
 			"members",
 		]);
@@ -509,10 +503,11 @@ describe("org settings — by role (settings-sections registry)", () => {
 	const all = () =>
 		keys(nav.getOrgSettingsItems("acme", true, canFor("owner")));
 
-	it("a member sees only My membership", () => {
+	// Owner decision 2026-12-06: a member uses the app, never configures it.
+	it("a member sees no org settings item (the group is not rendered)", () => {
 		expect(
-			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
-		).toEqual(["membership"]);
+			keys(nav.getOrgSettingsItems("acme", true, canFor("member"))),
+		).toEqual([]);
 	});
 
 	it("an admin sees every section but the danger zone", () => {
@@ -522,7 +517,7 @@ describe("org settings — by role (settings-sections registry)", () => {
 	});
 
 	it("an owner sees every section, danger zone last", () => {
-		expect(all()[0]).toBe("membership");
+		expect(all()[0]).toBe("general");
 		expect(all().at(-1)).toBe("danger");
 		expect(all()).toEqual(expect.arrayContaining(["general", "auditLog"]));
 	});
@@ -533,7 +528,7 @@ describe("org settings — by role (settings-sections registry)", () => {
 		];
 		expect(
 			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
-		).toEqual(["membership"]);
+		).toEqual([]);
 	});
 
 	it("an app item gated by a section permission follows the role", () => {
@@ -803,7 +798,6 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 			"webhooks",
 			"auditLog",
 			"danger",
-			"membership",
 		],
 		appAccountNavItems: [
 			"profile",

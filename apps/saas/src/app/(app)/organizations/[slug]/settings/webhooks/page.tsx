@@ -10,7 +10,7 @@ interface Props {
 export default async function OrgWebhooksPage({ params }: Props) {
 	if (!config.features.webhooks) notFound();
 	const { slug } = await params;
-	// Members go to My membership.
+	// Members go to the org home.
 	await requireOrgSettingsSection(slug, "webhooks");
 	return (
 		<div className="mx-auto max-w-4xl">

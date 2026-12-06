@@ -26,6 +26,14 @@ vi.mock("@fuutu/credits", async (importOriginal) => ({
 	getCreditBalanceSummary: vi.fn(),
 }));
 
+// A plain member holds no CREDIT permission (owner decision 2026-12-06).
+// The own-events-only scope still serves a custom role that reads credits
+// without managing them — `reader` here. Literal permission string:
+// importing rbac in this factory would load the module being mocked.
+vi.mock("../../../rbac/src/app-org-roles", () => ({
+	appOrgRoles: { reader: { base: "member", grants: ["view:credit"] } },
+}));
+
 vi.mock("@fuutu/auth", () => ({
 	auth: {
 		api: {
@@ -55,9 +63,10 @@ const orgWith = (role: string) => ({
 });
 
 /**
- * "My credits in this org": a member sees their own credit events only —
- * no history of other members — while those who manage the org's credits
- * (CREDIT.UPDATE or the credits settings section) see every event.
+ * A role that reads the org's credits without managing them sees its own
+ * credit events only — no history of other members — while those who
+ * manage the org's credits (CREDIT.UPDATE or the credits settings
+ * section) see every event. A plain member reads none.
  */
 describe("credits.history — scope by role", () => {
 	beforeEach(() => {
@@ -66,9 +75,22 @@ describe("credits.history — scope by role", () => {
 		vi.mocked(getCreditEventsForMeter).mockResolvedValue([] as never);
 	});
 
-	it("a member gets only the events they caused", async () => {
+	it("a plain member is refused", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgWith("member") as never,
+		);
+		await expect(
+			call(creditsRouter.history, { organizationId: ORG_ID }, { context }),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Insufficient permissions",
+		});
+		expect(getCreditEventsForOrganization).not.toHaveBeenCalled();
+	});
+
+	it("a reading role gets only the events they caused", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWith("reader") as never,
 		);
 		await call(creditsRouter.history, { organizationId: ORG_ID }, { context });
 		expect(getCreditEventsForOrganization).toHaveBeenCalledWith(ORG_ID, 50, {
@@ -76,9 +98,9 @@ describe("credits.history — scope by role", () => {
 		});
 	});
 
-	it("a member's meter filter is scoped to them too", async () => {
+	it("a reading role's meter filter is scoped to them too", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
-			orgWith("member") as never,
+			orgWith("reader") as never,
 		);
 		await call(
 			creditsRouter.history,
@@ -103,7 +125,7 @@ describe("credits.history — scope by role", () => {
 	});
 });
 
-describe("credits.balance — pool remainder for members", () => {
+describe("credits.balance — who reads the org's balance", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.mocked(getCreditBalanceSummary).mockResolvedValue([
@@ -111,43 +133,26 @@ describe("credits.balance — pool remainder for members", () => {
 		] as never);
 	});
 
-	it("hides the org pool from members when memberSeesPoolRemaining is off", async () => {
-		const { paymentsConfig } = await import("@fuutu/payments/config");
-		const before = paymentsConfig.memberSeesPoolRemaining;
-		paymentsConfig.memberSeesPoolRemaining = false;
-		try {
-			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
-				orgWith("member") as never,
-			);
-			const member = await call(
-				creditsRouter.balance,
-				{ organizationId: ORG_ID },
-				{ context },
-			);
-			expect(member.balances).toEqual([]);
-			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
-				orgWith("admin") as never,
-			);
-			const admin = await call(
-				creditsRouter.balance,
-				{ organizationId: ORG_ID },
-				{ context },
-			);
-			expect(admin.balances).toHaveLength(1);
-		} finally {
-			paymentsConfig.memberSeesPoolRemaining = before;
-		}
-	});
-
-	it("shows members the pool by default", async () => {
+	it("a plain member is refused; a reading role and an admin get it", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgWith("member") as never,
 		);
-		const member = await call(
-			creditsRouter.balance,
-			{ organizationId: ORG_ID },
-			{ context },
-		);
-		expect(member.balances).toHaveLength(1);
+		await expect(
+			call(creditsRouter.balance, { organizationId: ORG_ID }, { context }),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Insufficient permissions",
+		});
+		for (const role of ["reader", "admin"]) {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+				orgWith(role) as never,
+			);
+			const result = await call(
+				creditsRouter.balance,
+				{ organizationId: ORG_ID },
+				{ context },
+			);
+			expect(result.balances, role).toHaveLength(1);
+		}
 	});
 });

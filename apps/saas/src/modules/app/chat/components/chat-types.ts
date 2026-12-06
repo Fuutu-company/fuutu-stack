@@ -42,6 +42,10 @@ export type ChatSettings = {
 	capabilities: ChatCapabilityOption[];
 	attachmentTypes: readonly string[];
 	maxAttachmentBytes: number;
-	/** Where "Top up credits" leads for this chat's owner. */
-	creditsHref: string;
+	/**
+	 * Where "Top up credits" leads for this chat's owner; null when the
+	 * viewer may not open it (a plain org member uses the app and never
+	 * configures the org) — the alert then only says the limit is reached.
+	 */
+	creditsHref: string | null;
 };

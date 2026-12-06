@@ -21,7 +21,10 @@ import type { KnownPermission } from "./permissions";
  * reads (`requires` in `settings-sections.ts`) — the arch test fails when
  * a role sees a section it cannot read. `ORG_SETTINGS.API_KEYS` and
  * `ORG_SETTINGS.CREDITS` also let the role read every member's org keys
- * or credit events, as those sections list them.
+ * or credit events, as those sections list them. A `member` base holds
+ * no settings permission at all (members use the app, never configure
+ * it), so grant everything a section reads, e.g. `CREDIT.VIEW` for
+ * credits.
  *
  * ```ts
  * import { PERMISSIONS } from "./permissions";
@@ -34,6 +37,7 @@ import type { KnownPermission } from "./permissions";
  *       PERMISSIONS.ORG_SETTINGS.BILLING,
  *       PERMISSIONS.PAYMENT.VIEW,
  *       PERMISSIONS.ORG_SETTINGS.CREDITS,
+ *       PERMISSIONS.CREDIT.VIEW,
  *     ],
  *   },
  * };

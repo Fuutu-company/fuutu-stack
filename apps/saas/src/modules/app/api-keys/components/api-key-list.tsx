@@ -99,7 +99,7 @@ export function ApiKeyList({
 	manageHref?: string;
 	/** Next step under a revealed key, e.g. where to store it. */
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
-	/** Org keys: only the viewer's own (My membership), also for admins. */
+	/** Org keys: only the viewer's own, also for admins. */
 	mine?: boolean;
 }) {
 	const t = useTranslations("apiKeys");

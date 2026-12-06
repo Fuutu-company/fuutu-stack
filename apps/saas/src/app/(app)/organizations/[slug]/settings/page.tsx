@@ -8,6 +8,7 @@ export default async function OrgSettingsPage({
 	params,
 }: OrgSettingsPageProps) {
 	const { slug } = await params;
-	// Admins land on General, members on My membership.
+	// Admins land on General; a plain member sees no section and lands on
+	// the org home (the (app) layout already redirected a direct request).
 	await redirectToFirstOrgSettingsSection(slug);
 }

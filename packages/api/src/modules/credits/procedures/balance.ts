@@ -1,12 +1,8 @@
 import { getPlanCreditBalanceSummary } from "@fuutu/payments";
-import { type KnownPermission, PERMISSIONS } from "@fuutu/rbac";
+import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
-import {
-	memberHasOrgPermission,
-	requireOrgPermissionAccess,
-} from "../../../orpc/org-access";
+import { requireOrgPermissionAccess } from "../../../orpc/org-access";
 import { permissionProcedure } from "../../../orpc/procedures";
-import { seesOrgCreditPool } from "../pool-visibility";
 
 const balanceSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -24,20 +20,12 @@ export const getBalance = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 	.input(balanceSchema)
 	.handler(async ({ input, context }) => {
 		if (input.organizationId) {
-			const org = await requireOrgPermissionAccess(
+			await requireOrgPermissionAccess(
 				input.organizationId,
 				context.user.id,
 				PERMISSIONS.CREDIT.VIEW,
 				context,
 			);
-			// The org pool for members only while
-			// `paymentsConfig.memberSeesPoolRemaining` is on (default).
-			const member = org.members?.find((m) => m.userId === context.user.id);
-			const can = (permission: KnownPermission) =>
-				!!member && memberHasOrgPermission(member, permission);
-			if (!seesOrgCreditPool(can)) {
-				return { balances: [] };
-			}
 		}
 		// Grants a due free/lifetime plan period first, so the balance
 		// matches the plan's included credits.

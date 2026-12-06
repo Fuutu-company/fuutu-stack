@@ -51,6 +51,7 @@ describe("app org roles (additive)", () => {
 				PERMISSIONS.ORG_SETTINGS.BILLING,
 				PERMISSIONS.PAYMENT.VIEW,
 				PERMISSIONS.ORG_SETTINGS.CREDITS,
+				PERMISSIONS.CREDIT.VIEW,
 			],
 		},
 	});

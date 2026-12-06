@@ -10,7 +10,7 @@ export default async function OrgCreditsPage({
 }) {
 	if (!paymentsConfig.creditsEnabled) notFound();
 	const { slug } = await params;
-	// Members go to My membership.
+	// Members go to the org home.
 	await requireOrgSettingsSection(slug, "credits");
 	return (
 		<div className="mx-auto max-w-4xl space-y-6">

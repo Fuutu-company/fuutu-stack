@@ -39,10 +39,7 @@ import {
 } from "@fuutu/rbac";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
-import {
-	managesOrgCredits,
-	seesOrgCreditPool,
-} from "../../credits/pool-visibility";
+import { managesOrgCredits } from "../../credits/pool-visibility";
 import {
 	type ActivityDay,
 	type ActivityEvent,
@@ -248,24 +245,23 @@ export const dashboardOverviewProcedure = authProcedure({
 					}
 				: null,
 			// In an org, the pool only for those who may see it.
-			credits:
-				canCredits && (!org || seesOrgCreditPool(can))
-					? {
-							meterKey: AI_METER,
-							remaining: aiBalance?.total ?? 0,
-							granted:
-								(aiBalance?.recurring.granted ?? 0) +
-								(aiBalance?.topups.total ?? 0),
-							// `{ perSeat }` grants resolve to the org's seats.
-							included: creditGrantValue(
-								CREDITS[planId]?.[AI_METER] ?? 0,
-								seatsOfSource(
-									{ planId, quantity: subscription?.quantity },
-									org ? userCount : null,
-								),
+			credits: canCredits
+				? {
+						meterKey: AI_METER,
+						remaining: aiBalance?.total ?? 0,
+						granted:
+							(aiBalance?.recurring.granted ?? 0) +
+							(aiBalance?.topups.total ?? 0),
+						// `{ perSeat }` grants resolve to the org's seats.
+						included: creditGrantValue(
+							CREDITS[planId]?.[AI_METER] ?? 0,
+							seatsOfSource(
+								{ planId, quantity: subscription?.quantity },
+								org ? userCount : null,
 							),
-						}
-					: null,
+						),
+					}
+				: null,
 			api:
 				apiKeyCount === null
 					? null

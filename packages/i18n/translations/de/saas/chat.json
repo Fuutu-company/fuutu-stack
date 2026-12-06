@@ -17,6 +17,7 @@
 		"sendError": "Nachricht konnte nicht gesendet werden. Bitte erneut versuchen.",
 		"deleteError": "Konversation konnte nicht gelöscht werden. Bitte erneut versuchen.",
 		"creditsExhausted": "Deine KI-Credits sind aufgebraucht. Lade Credits nach oder wechsle den Plan, um weiterzuchatten.",
+		"creditsExhaustedMember": "Dein KI-Limit ist erreicht. Die Credits der Organisation verwalten ihre Inhaber und Admins.",
 		"emptyState": {
 			"title": "Wie kann ich helfen?",
 			"description": "Frag einfach – oder schalte unten Nachdenken, Websuche oder Bilderzeugung ein."

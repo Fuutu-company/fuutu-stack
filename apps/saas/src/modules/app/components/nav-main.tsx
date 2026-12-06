@@ -40,7 +40,14 @@ export function NavMain() {
 	const canViewAuditLog = can(PERMISSIONS.AUDIT_LOG.VIEW);
 	// Kit items (org-scoped inside an org) + app items (app-main-nav.ts).
 	const platformItems = getMainItems(orgSlug, can);
-	const showOrgGroup = inOrg && config.features.organizationsMode !== "off";
+	// A plain member sees no settings section — the group is not rendered.
+	const orgSettingsItems = orgSlug
+		? getOrgSettingsItems(orgSlug, canViewAuditLog, can)
+		: [];
+	const showOrgGroup =
+		inOrg &&
+		config.features.organizationsMode !== "off" &&
+		orgSettingsItems.length > 0;
 
 	const isActive = (item: MainNavItem): boolean =>
 		item.exact
@@ -82,7 +89,7 @@ export function NavMain() {
 							label={t("navigation.organizationSettings")}
 							icon={Settings}
 							activePrefix={orgSettingsBase(orgSlug)}
-							items={getOrgSettingsItems(orgSlug, canViewAuditLog, can)}
+							items={orgSettingsItems}
 						/>
 					</SidebarMenu>
 				</SidebarGroup>

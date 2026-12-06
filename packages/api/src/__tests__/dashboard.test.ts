@@ -360,19 +360,49 @@ describe("dashboard.overview — access", () => {
 		}
 	});
 
-	it("an org member's feed lists only the API keys they created", async () => {
+	it("a plain member's org home reads no API keys and no credits", async () => {
+		useOrgRole("member");
+
+		const result = await overview({ organizationId: "org-1" });
+
+		expect(result.api).toBeNull();
+		expect(result.credits).toBeNull();
+		expect(db.listOrgApiKeys).not.toHaveBeenCalled();
+		expect(db.getCreditEventsForOrganization).not.toHaveBeenCalled();
+		// The owner keeps the org's credits.
+		useOrgRole("owner");
+		expect(
+			(await overview({ organizationId: "org-1" })).credits,
+		).not.toBeNull();
+	});
+
+	it("a reading role's feed lists only the API keys they created", async () => {
+		// A plain member reads neither (owner decision 2026-12-06); a role
+		// granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
 		useOrgRole("member");
 
 		await overview({ organizationId: "org-1" });
 
-		// Other members' key names must not reach a member's dashboard.
+		// Other members' key names must not reach a non-manager's dashboard.
 		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
 			"org-1",
 			expect.objectContaining({ userId: "user-1" }),
 		);
 	});
 
-	it("an org member's activity counts only the credits they used", async () => {
+	it("a reading role's activity counts only the credits they used", async () => {
+		// A plain member reads neither (owner decision 2026-12-06); a role
+		// granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
 		useOrgRole("member");
 
 		await overview({ organizationId: "org-1" });
@@ -382,21 +412,6 @@ describe("dashboard.overview — access", () => {
 			expect.any(Number),
 			{ actorUserId: "user-1" },
 		);
-	});
-
-	it("hides the org's credit pool from a member when memberSeesPoolRemaining is off", async () => {
-		const before = paymentsConfig.memberSeesPoolRemaining;
-		paymentsConfig.memberSeesPoolRemaining = false;
-		try {
-			useOrgRole("member");
-			expect((await overview({ organizationId: "org-1" })).credits).toBeNull();
-			useOrgRole("owner");
-			expect(
-				(await overview({ organizationId: "org-1" })).credits,
-			).not.toBeNull();
-		} finally {
-			paymentsConfig.memberSeesPoolRemaining = before;
-		}
 	});
 
 	it("an org owner's feed lists every org API key", async () => {

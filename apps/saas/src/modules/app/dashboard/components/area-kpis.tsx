@@ -2,7 +2,7 @@
 
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
-import { type Area, AreaTile } from "@fuutu/ui";
+import { type Area, AreaTile, cn } from "@fuutu/ui";
 import { CreditCard, KeyRound, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -81,13 +81,23 @@ export function AreaKpis({
 	data,
 	orgSlug,
 	can = () => false,
+	className,
 }: {
 	data: DashboardOverviewData;
 	orgSlug: string | null;
-	/** The viewer's org permissions; tiles link only sections it opens. */
+	/**
+	 * The viewer's org permissions; tiles link only sections it opens. In
+	 * an org, a tile whose section the viewer may not open is left out — a
+	 * plain member configures nothing, so sees none of them.
+	 */
 	can?: OrgCan;
+	/** Classes for the wrapper (grid placement in the caller's layout). */
+	className?: string;
 }) {
 	const hrefs = areaHrefs(orgSlug, can);
+	// Personal scope keeps every tile ("no access" where it has none).
+	const shows = (area: Area) => !orgSlug || hrefs[area] !== null;
+	const areas: Area[] = ["users", "billing", "ai", "api"];
 	const t = useTranslations("dashboard");
 	const tp = useTranslations("payments");
 	const format = useFormatter();
@@ -131,75 +141,85 @@ export function AreaKpis({
 				: t("kpi.billing.noRenewal");
 	}
 
+	if (!areas.some(shows)) return null;
+
 	return (
-		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-			<TileLink href={hrefs.users}>
-				<AreaTile
-					aligned
-					area="users"
-					title={t(`kpi.${usersKind}.title`)}
-					icon={<Users />}
-					value={format.number(users.count)}
-					description={t(
-						`kpi.${usersKind}.description`,
-						limitParams(users.limit),
-					)}
-				/>
-			</TileLink>
-			<TileLink href={hrefs.billing}>
-				<AreaTile
-					aligned
-					area="billing"
-					title={t("kpi.billing.title")}
-					icon={<CreditCard />}
-					value={
-						billing ? (
-							<span className="text-3xl">{planName}</span>
-						) : (
-							<span className="font-bold text-base">{noAccess}</span>
-						)
-					}
-					description={billingDescription}
-				/>
-			</TileLink>
-			<TileLink href={hrefs.ai}>
-				<AreaTile
-					aligned
-					area="ai"
-					title={t("kpi.ai.title")}
-					icon={<Sparkles />}
-					value={
-						credits ? (
-							aiValue
-						) : (
-							<span className="font-bold text-base">{noAccess}</span>
-						)
-					}
-					description={aiDescription}
-				/>
-			</TileLink>
-			<TileLink href={hrefs.api}>
-				<AreaTile
-					aligned
-					area="api"
-					title={t("kpi.api.title")}
-					icon={<KeyRound />}
-					value={
-						api ? (
-							format.number(api.apiKeys)
-						) : (
-							<span className="font-bold text-base">{noAccess}</span>
-						)
-					}
-					description={
-						api
-							? api.webhooks !== null
-								? t("kpi.api.webhooks", { count: api.webhooks })
-								: t("kpi.api.ofLimit", limitParams(api.apiKeyLimit))
-							: undefined
-					}
-				/>
-			</TileLink>
+		<div className={cn("grid gap-4 md:grid-cols-2 lg:grid-cols-4", className)}>
+			{shows("users") && (
+				<TileLink href={hrefs.users}>
+					<AreaTile
+						aligned
+						area="users"
+						title={t(`kpi.${usersKind}.title`)}
+						icon={<Users />}
+						value={format.number(users.count)}
+						description={t(
+							`kpi.${usersKind}.description`,
+							limitParams(users.limit),
+						)}
+					/>
+				</TileLink>
+			)}
+			{shows("billing") && (
+				<TileLink href={hrefs.billing}>
+					<AreaTile
+						aligned
+						area="billing"
+						title={t("kpi.billing.title")}
+						icon={<CreditCard />}
+						value={
+							billing ? (
+								<span className="text-3xl">{planName}</span>
+							) : (
+								<span className="font-bold text-base">{noAccess}</span>
+							)
+						}
+						description={billingDescription}
+					/>
+				</TileLink>
+			)}
+			{shows("ai") && (
+				<TileLink href={hrefs.ai}>
+					<AreaTile
+						aligned
+						area="ai"
+						title={t("kpi.ai.title")}
+						icon={<Sparkles />}
+						value={
+							credits ? (
+								aiValue
+							) : (
+								<span className="font-bold text-base">{noAccess}</span>
+							)
+						}
+						description={aiDescription}
+					/>
+				</TileLink>
+			)}
+			{shows("api") && (
+				<TileLink href={hrefs.api}>
+					<AreaTile
+						aligned
+						area="api"
+						title={t("kpi.api.title")}
+						icon={<KeyRound />}
+						value={
+							api ? (
+								format.number(api.apiKeys)
+							) : (
+								<span className="font-bold text-base">{noAccess}</span>
+							)
+						}
+						description={
+							api
+								? api.webhooks !== null
+									? t("kpi.api.webhooks", { count: api.webhooks })
+									: t("kpi.api.ofLimit", limitParams(api.apiKeyLimit))
+								: undefined
+						}
+					/>
+				</TileLink>
+			)}
 		</div>
 	);
 }

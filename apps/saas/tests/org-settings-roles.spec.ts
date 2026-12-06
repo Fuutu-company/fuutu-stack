@@ -1,18 +1,19 @@
-import { authConfig } from "@fuutu/auth/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 
 /**
- * Org settings by role (settings-sections.ts): owners and admins see the
- * org's settings, every member sees "My membership"; a member's deep link
- * to an admin section lands on My membership — the nav and the route
- * guard read one registry.
+ * Org settings by role (settings-sections.ts). Owner decision 2026-12-06:
+ * a plain member uses the app and never configures it — no settings in
+ * the nav, every settings URL answers a real 307 to the org home (the
+ * (app) layout gate, before any HTML), and the settings procedures refuse
+ * them. Owners and admins keep the settings; leaving an org lives on the
+ * organizations list.
  */
 
 const PASSWORD = "DevPassword!2345";
-const MEMBERSHIP = /\/organizations\/acme\/settings\/membership$/;
+const ACME_HOME = /\/organizations\/acme\/dashboard$/;
 
 async function signIn(
 	browser: Browser,
@@ -47,12 +48,11 @@ async function orgSettingsLinks(
 	const prefix = `/organizations/${slug}/settings/`;
 	const sidebar = page.locator('[data-sidebar="sidebar"]');
 	const links = sidebar.locator(`a[href^="${prefix}"]`);
-	if ((await links.count()) === 0) {
-		await page
-			.getByRole("button", { name: /^settings$/i })
-			.first()
-			.click();
-	}
+	// The group mounts once the role has loaded (a plain member gets none)
+	// and opens itself on a settings route — wait for it before toggling.
+	const group = sidebar.getByRole("button", { name: /^settings$/i }).first();
+	await expect(group).toBeVisible({ timeout: 10_000 });
+	if ((await links.count()) === 0) await group.click();
 	await expect(sidebar.locator(`a[href="${prefix}${expectLast}"]`)).toBeVisible(
 		{ timeout: 10_000 },
 	);
@@ -141,17 +141,16 @@ async function joinThrowawayOrg(
 }
 
 test.describe("org settings — owner", () => {
-	test("sees every section, My membership first and the danger zone last", async ({
+	test("sees every section, General first and the danger zone last", async ({
 		page,
 		isMobile,
 	}) => {
 		test.skip(isMobile, "Sidebar is a sheet on mobile");
-		await page.goto("/organizations/acme/settings/membership");
-		await expect(page.getByTestId("membership-role")).toContainText(/owner/i);
+		await page.goto("/organizations/acme/settings/general");
 		const links = await orgSettingsLinks(page, "acme", "danger");
-		expect(links[0]).toBe("membership");
+		expect(links[0]).toBe("general");
 		expect(links).toEqual(
-			expect.arrayContaining(["general", "members", "api-keys", "audit-log"]),
+			expect.arrayContaining(["members", "api-keys", "audit-log"]),
 		);
 		expect(links.at(-1)).toBe("danger");
 	});
@@ -177,23 +176,28 @@ test.describe("org settings — member", () => {
 		await context?.close();
 	});
 
-	test("the sidebar offers My membership only", async ({ isMobile }) => {
+	test("the sidebar offers the app only, no org settings", async ({
+		isMobile,
+	}) => {
 		test.skip(isMobile, "Sidebar is a sheet on mobile");
 		await member.goto("/organizations/acme/dashboard");
-		expect(await orgSettingsLinks(member, "acme", "membership")).toEqual([
-			"membership",
-		]);
+		await expect(member.getByTestId("org-home")).toBeVisible({
+			timeout: 15_000,
+		});
+		const sidebar = member.locator('[data-sidebar="sidebar"]');
+		await expect(
+			sidebar.locator('a[href="/organizations/acme/dashboard"]').first(),
+		).toBeVisible();
+		await expect(
+			sidebar.locator('a[href^="/organizations/acme/settings"]'),
+		).toHaveCount(0);
+		await expect(
+			sidebar.getByRole("button", { name: /^settings$/i }),
+		).toHaveCount(0);
 	});
 
-	test("My membership shows the member role", async () => {
-		await member.goto("/organizations/acme/settings");
-		await expect(member).toHaveURL(MEMBERSHIP);
-		await expect(member.getByTestId("membership-role")).toContainText(
-			/member/i,
-		);
-	});
-
-	const ADMIN_URLS = [
+	const SETTINGS_URLS = [
+		"/organizations/acme/settings",
 		"/organizations/acme/settings/general",
 		"/organizations/acme/settings/members",
 		"/organizations/acme/settings/api-keys",
@@ -210,155 +214,82 @@ test.describe("org settings — member", () => {
 			: []),
 	];
 
-	for (const url of ADMIN_URLS) {
-		test(`a deep link to ${url} lands on My membership`, async () => {
+	for (const url of SETTINGS_URLS) {
+		test(`${url} answers a real 307 to the org home`, async () => {
+			// A real redirect status before any HTML — not a streamed
+			// redirect inside a 200 (no flash of the settings shell).
+			const response = await member.request.get(url, { maxRedirects: 0 });
+			expect(response.status()).toBe(307);
+			expect(response.headers().location ?? "").toMatch(ACME_HOME);
 			await member.goto(url);
-			await expect(member).toHaveURL(MEMBERSHIP);
+			await expect(member).toHaveURL(ACME_HOME);
 		});
 	}
 
-	test("the org dashboard links no admin section", async () => {
+	test("the org home shows no team, billing, credits, API or settings", async () => {
 		await member.goto("/organizations/acme/dashboard");
-		await expect(member.getByTestId("org-home")).toBeVisible({
-			timeout: 15_000,
-		});
-		const hrefs = await member
-			.getByTestId("org-home")
-			.locator('a[href*="/settings/"]')
-			.evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
-		for (const href of hrefs) {
-			expect(href).not.toMatch(
-				/\/settings\/(general|members|billing|credits|api-keys|webhooks|audit-log|danger)(\/|\?|$)/,
-			);
-		}
+		const home = member.getByTestId("org-home");
+		await expect(home).toBeVisible({ timeout: 15_000 });
+		await expect(member.getByTestId("org-home-team")).toHaveCount(0);
+		await expect(home.locator('a[href*="/settings"]')).toHaveCount(0);
+		await expect(home.locator('a[href*="/invoices"]')).toHaveCount(0);
+		await expect(home.locator('[data-slot="area-tile"]')).toHaveCount(0);
 	});
 
-	test("the org home team card lists no other members (directory off)", async () => {
-		test.skip(
-			authConfig.organizations.memberDirectory,
-			"The member directory is on: members may see the team",
+	test("the full-org read lists only the member themselves", async () => {
+		const session = (await (
+			await member.request.get("/api/auth/get-session")
+		).json()) as { user: { id: string } };
+		const response = await member.request.get(
+			"/api/auth/organization/get-full-organization?organizationSlug=acme",
 		);
-		await member.goto("/organizations/acme/dashboard");
-		const team = member.getByTestId("org-home-team");
-		await expect(team).toBeVisible({ timeout: 15_000 });
-		await expect(team).toContainText(/member user|member@fuutu\.local/i);
-		await expect(team).not.toContainText(/admin user|admin@fuutu\.local/i);
-		await expect(team.getByTestId("org-home-team-count")).toBeVisible();
+		expect(response.ok(), await response.text()).toBe(true);
+		const org = (await response.json()) as {
+			members: { userId: string }[];
+			invitations?: unknown[];
+		};
+		expect(org.members.map((m) => m.userId)).toEqual([session.user.id]);
+		expect(org.invitations ?? []).toEqual([]);
+	});
+
+	test("the settings API refuses a member", async ({ baseURL }) => {
+		const headers = { origin: baseURL ?? "" };
+		const orgs = await member.request.get("/api/organizations");
+		const acme = (
+			(await orgs.json()) as { items: { slug: string; id: string }[] }
+		).items.find((org) => org.slug === "acme");
+		expect(acme).toBeTruthy();
+		const id = acme?.id ?? "";
+		const refused = [
+			await member.request.get(`/api/organizations/${id}/members`),
+			await member.request.get(`/api/api-keys?organizationId=${id}`),
+			await member.request.post("/api/api-keys", {
+				data: { name: "e2e-member", organizationId: id, scopes: ["api"] },
+				headers,
+			}),
+			await member.request.get(`/api/credits/balance?organizationId=${id}`),
+		];
+		for (const response of refused) {
+			expect(response.status(), response.url()).toBe(403);
+		}
 	});
 });
 
-test.describe("My membership — API keys and leaving", () => {
-	test("a member lists and revokes only their own org keys", async ({
-		browser,
-		baseURL,
-	}) => {
-		const { context, page: member } = await signIn(
-			browser,
-			baseURL ?? "",
-			"member@fuutu.local",
-		);
-		const headers = { origin: baseURL ?? "" };
-		let keyId: string | undefined;
-		try {
-			const orgs = await member.request.get("/api/organizations");
-			const acme = (
-				(await orgs.json()) as { items: { slug: string; id: string }[] }
-			).items.find((org) => org.slug === "acme");
-			expect(acme).toBeTruthy();
-			const name = `e2e-member-key-${Date.now()}`;
-			const created = await member.request.post("/api/api-keys", {
-				data: { name, organizationId: acme?.id, scopes: ["api"] },
-				headers,
-			});
-			expect(created.ok(), await created.text()).toBe(true);
-			keyId = ((await created.json()) as { id: string }).id;
-
-			// Server-side: a member gets only the keys they created.
-			const listed = await member.request.get(
-				`/api/api-keys?organizationId=${acme?.id}&limit=100`,
-			);
-			const items = ((await listed.json()) as { items: { userId: string }[] })
-				.items;
-			const session = (await (
-				await member.request.get("/api/auth/get-session")
-			).json()) as { user: { id: string } };
-			expect(items.length).toBeGreaterThan(0);
-			expect(items.every((item) => item.userId === session.user.id)).toBe(true);
-
-			await member.goto("/organizations/acme/settings/membership");
-			const keys = member.locator("#my-api-keys");
-			await expect(keys.getByText(name)).toBeVisible({ timeout: 10_000 });
-		} finally {
-			if (keyId) {
-				const deleted = await member.request.delete(`/api/api-keys/${keyId}`, {
-					headers,
-				});
-				expect(deleted.ok(), await deleted.text()).toBe(true);
-			}
-			await context.close();
-		}
-	});
-
-	test("a member sees their own credits, no other member's history", async ({
-		browser,
-		baseURL,
-	}) => {
-		test.skip(...featureOff("credits"));
-		const { context, page: member } = await signIn(
-			browser,
-			baseURL ?? "",
-			"member@fuutu.local",
-		);
-		try {
-			const orgs = await member.request.get("/api/organizations");
-			const acme = (
-				(await orgs.json()) as { items: { slug: string; id: string }[] }
-			).items.find((org) => org.slug === "acme");
-			const session = (await (
-				await member.request.get("/api/auth/get-session")
-			).json()) as { user: { id: string } };
-			const history = await member.request.get(
-				`/api/credits/history?organizationId=${acme?.id}&limit=100`,
-			);
-			expect(history.ok(), await history.text()).toBe(true);
-			const { events } = (await history.json()) as {
-				events: { actorUserId: string | null }[];
-			};
-			for (const event of events) {
-				expect(event.actorUserId).toBe(session.user.id);
-			}
-
-			await member.goto("/organizations/acme/settings/membership");
-			const card = member.getByTestId("membership-credits");
-			await expect(card).toBeVisible({ timeout: 15_000 });
-			await expect(card.getByRole("button")).toHaveCount(0);
-			// Units are labelled and numbers grouped, never "454850 count".
-			const pools = await card
-				.getByText(/left for the organization/i)
-				.allTextContents();
-			expect(pools.length).toBeGreaterThan(0);
-			for (const text of pools) {
-				expect(text).not.toMatch(/\bcount\b/);
-				expect(text).not.toMatch(/\d{4,}/);
-			}
-		} finally {
-			await context.close();
-		}
-	});
-
+test.describe("leaving an organization (organizations list)", () => {
 	test("the only owner cannot leave", async ({ page }) => {
-		await page.goto("/organizations/acme/settings/membership");
-		const leave = page.getByTestId("membership-leave");
-		await leave.getByRole("button", { name: /leave organization/i }).click();
+		await page.goto("/organizations");
+		await page.getByTestId("org-leave-acme").click();
 		await page
 			.getByRole("dialog")
 			.getByRole("button", { name: /leave organization/i })
 			.click();
-		await expect(leave.getByRole("alert")).toContainText(/only owner/i);
-		await expect(page).toHaveURL(MEMBERSHIP);
+		await expect(page.getByTestId("org-leave-error")).toContainText(
+			/only owner/i,
+		);
+		await expect(page.getByTestId("org-card-acme")).toBeVisible();
 	});
 
-	test("a member leaves an organization from My membership", async ({
+	test("a member leaves an organization from the list", async ({
 		browser,
 		baseURL,
 		page,
@@ -366,14 +297,15 @@ test.describe("My membership — API keys and leaving", () => {
 		const origin = baseURL ?? new URL(page.url()).origin;
 		const org = await joinThrowawayOrg(browser, origin, page, "member");
 		try {
-			await page.goto(`/organizations/${org.slug}/settings/membership`);
-			const leave = page.getByTestId("membership-leave");
-			await leave.getByRole("button", { name: /leave organization/i }).click();
+			await page.goto("/organizations");
+			await page.getByTestId(`org-leave-${org.slug}`).click();
 			await page
 				.getByRole("dialog")
 				.getByRole("button", { name: /leave organization/i })
 				.click();
-			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
+			await expect(page.getByTestId(`org-card-${org.slug}`)).toHaveCount(0, {
+				timeout: 15_000,
+			});
 			const after = await page.request.get(
 				`/organizations/${org.slug}/dashboard`,
 			);
@@ -395,16 +327,20 @@ test.describe("org settings — org admin", () => {
 		const origin = baseURL ?? new URL(page.url()).origin;
 		const org = await joinThrowawayOrg(browser, origin, page, "admin");
 		try {
-			await page.goto(`/organizations/${org.slug}/settings/membership`);
-			await expect(page.getByTestId("membership-role")).toContainText(/admin/i);
-			const links = await orgSettingsLinks(page, org.slug, "general");
-			expect(links).toEqual(
-				expect.arrayContaining(["membership", "general", "members"]),
-			);
-			expect(links).not.toContain("danger");
-			await page.goto(`/organizations/${org.slug}/settings/danger`);
+			await page.goto(`/organizations/${org.slug}/settings`);
 			await expect(page).toHaveURL(
-				new RegExp(`/organizations/${org.slug}/settings/membership$`),
+				new RegExp(`/organizations/${org.slug}/settings/general$`),
+			);
+			const links = await orgSettingsLinks(page, org.slug, "general");
+			expect(links).toEqual(expect.arrayContaining(["general", "members"]));
+			expect(links).not.toContain("danger");
+			const danger = await page.request.get(
+				`/organizations/${org.slug}/settings/danger`,
+				{ maxRedirects: 0 },
+			);
+			expect(danger.status()).toBe(307);
+			expect(danger.headers().location ?? "").toMatch(
+				new RegExp(`/organizations/${org.slug}/dashboard$`),
 			);
 		} finally {
 			await org.cleanup();

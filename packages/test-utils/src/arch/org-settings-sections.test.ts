@@ -1,7 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authConfig } from "../../../auth/src/config";
 import {
 	createOrgRoleResolver,
 	ORG_ROLE_HIERARCHY,
@@ -85,42 +84,27 @@ describe("org settings — visible ⇒ permitted", () => {
 		},
 	);
 
-	it("still holds with the member directory switched on", () => {
-		const original = authConfig.organizations.memberDirectory;
-		(authConfig.organizations as { memberDirectory: boolean }).memberDirectory =
-			true;
-		try {
-			for (const role of ROLES) {
-				const can = canFor(role);
-				expect(sections.isOrgSettingsSectionPermitted("members", can)).toBe(
-					true,
-				);
-				for (const permission of sections.orgSettingsSection("members")
-					.requires) {
-					expect(can(permission)).toBe(true);
-				}
-			}
-		} finally {
-			(
-				authConfig.organizations as { memberDirectory: boolean }
-			).memberDirectory = original;
-		}
-	});
-
-	it("every section but My membership is gated by a view permission", () => {
+	it("every section is gated by a view permission", () => {
 		for (const section of sections.ORG_SETTINGS_SECTIONS) {
-			if (section.key === "membership") {
-				expect(section.view).toBeUndefined();
-			} else {
-				expect(section.view, section.key).toBeDefined();
-			}
+			expect(section.view, section.key).toBeDefined();
 		}
 	});
 
-	it("a plain member sees My membership only", () => {
-		expect(
-			sections.visibleOrgSettingsSections(canFor("member")).map((s) => s.key),
-		).toEqual(["membership"]);
+	// Owner decision 2026-12-06: a plain member uses the app and never
+	// configures it — no settings section at all, no settings landing.
+	it("a plain member sees no settings section", () => {
+		expect(sections.visibleOrgSettingsSections(canFor("member"))).toEqual([]);
+		expect(sections.firstVisibleOrgSettingsSection(canFor("member"))).toBe(
+			null,
+		);
+	});
+
+	it("admins and owners land on General", () => {
+		for (const role of ["admin", "owner"]) {
+			expect(sections.firstVisibleOrgSettingsSection(canFor(role))?.key).toBe(
+				"general",
+			);
+		}
 	});
 });
 
@@ -166,6 +150,40 @@ describe("org settings — nav and guard agree", () => {
 		).toBeNull();
 		expect(sections.orgSettingsSectionForPath("/settings/api-keys")).toBeNull();
 	});
+
+	it("gates every org settings path, the index and invoices included", () => {
+		const gate = (path: string) => {
+			const found = sections.orgSettingsGateForPath(path);
+			return found && { slug: found.slug, key: found.section?.key ?? null };
+		};
+		expect(gate("/organizations/acme/settings")).toEqual({
+			slug: "acme",
+			key: null,
+		});
+		expect(gate("/organizations/acme/settings/")).toEqual({
+			slug: "acme",
+			key: null,
+		});
+		expect(gate("/organizations/acme/settings/members")).toEqual({
+			slug: "acme",
+			key: "members",
+		});
+		expect(gate("/organizations/acme/settings/webhooks/abc")).toEqual({
+			slug: "acme",
+			key: "webhooks",
+		});
+		// The invoices page belongs to billing.
+		expect(gate("/organizations/acme/invoices")).toEqual({
+			slug: "acme",
+			key: "billing",
+		});
+		// App pages, the org home and other areas are not settings.
+		expect(gate("/organizations/acme/settings/my-page")).toBeNull();
+		expect(gate("/organizations/acme/dashboard")).toBeNull();
+		expect(gate("/organizations/acme/chat")).toBeNull();
+		expect(gate("/organizations")).toBeNull();
+		expect(gate("/settings/api-keys")).toBeNull();
+	});
 });
 
 describe("org settings — every kit settings route is in the registry", () => {
@@ -192,6 +210,7 @@ describe("org settings — app org roles (fixture)", () => {
 				PERMISSIONS.ORG_SETTINGS.BILLING,
 				PERMISSIONS.PAYMENT.VIEW,
 				PERMISSIONS.ORG_SETTINGS.CREDITS,
+				PERMISSIONS.CREDIT.VIEW,
 			],
 		},
 		// Broken on purpose: the section's view without what it reads.

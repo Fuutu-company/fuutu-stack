@@ -71,8 +71,7 @@ export type OrgSettingsNavKey =
 	| "apiKeys"
 	| "webhooks"
 	| "auditLog"
-	| "danger"
-	| "membership";
+	| "danger";
 
 /** Kit account-settings item keys — anchors for `AppAccountNavItem.after`. */
 export type AccountNavKey =

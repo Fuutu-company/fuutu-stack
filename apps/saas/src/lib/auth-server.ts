@@ -30,10 +30,12 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import {
+	canSeeOrgSettingsSection,
 	firstVisibleOrgSettingsSection,
 	isOrgSettingsSectionPermitted,
 	type OrgSettingsSectionKey,
-	orgMembershipHref,
+	orgHomeHref,
+	orgSettingsGateForPath,
 	orgSettingsSection,
 	orgSettingsSectionForPath,
 	orgSettingsSectionHref,
@@ -305,8 +307,9 @@ async function orgRoleForSlug(slug: string) {
 
 /**
  * Guard for an org settings section page (`settings-sections.ts`): 404
- * for non-members and switched-off sections, a redirect to "My
- * membership" for a role without the section's `view` permission. Call it
+ * for non-members and switched-off sections, a redirect to the org home
+ * for a role without the section's `view` permission (a plain member
+ * never configures the org). Call it
  * in every section page — layouts do not re-run on client navigation
  * between sibling pages. Reads the member role fresh on every request, so
  * a demotion applies on the next navigation. The section's procedures
@@ -323,9 +326,24 @@ export async function requireOrgSettingsSection(
 			orgCan(role, permission),
 		)
 	) {
-		redirect(orgMembershipHref(slug));
+		redirect(orgHomeHref(slug));
 	}
 	return { session, org, role };
+}
+
+/**
+ * Whether the viewer may open an org settings section (switched on and
+ * permitted) — for links into settings from app pages, e.g. the chat's
+ * "Top up credits". 404 for non-members, like the other org guards.
+ */
+export async function canOpenOrgSettingsSection(
+	slug: string,
+	key: OrgSettingsSectionKey,
+): Promise<boolean> {
+	const { role } = await orgRoleForSlug(slug);
+	return canSeeOrgSettingsSection(key, (permission) =>
+		orgCan(role, permission),
+	);
 }
 
 /**
@@ -339,7 +357,10 @@ export async function requireOrgSettingsPath(slug: string): Promise<void> {
 	if (section) await requireOrgSettingsSection(slug, section.key);
 }
 
-/** `/organizations/<slug>/settings` → the first section the viewer sees. */
+/**
+ * `/organizations/<slug>/settings` → the first section the viewer sees,
+ * the org home when they see none (a plain member).
+ */
 export async function redirectToFirstOrgSettingsSection(
 	slug: string,
 ): Promise<never> {
@@ -347,7 +368,29 @@ export async function redirectToFirstOrgSettingsSection(
 	const section = firstVisibleOrgSettingsSection((permission) =>
 		orgCan(role, permission),
 	);
-	redirect(orgSettingsSectionHref(slug, section.key));
+	redirect(
+		section ? orgSettingsSectionHref(slug, section.key) : orgHomeHref(slug),
+	);
+}
+
+/**
+ * Org settings gate for the `(app)` layout — the only place above every
+ * `loading.tsx` boundary, so a refusal is a real 307 before any HTML (no
+ * flash), not a streamed redirect. Reads the request path (`x-pathname`):
+ * outside org settings it does nothing; the settings index goes to the
+ * first visible section (or the org home); a switched-off section is a
+ * 404; a section the role may not view redirects to the org home. The
+ * page guards (`requireOrgSettingsSection`) stay for client navigation.
+ */
+export async function requireOrgSettingsGate(): Promise<void> {
+	const pathname = (await headers()).get("x-pathname") ?? "";
+	const gate = orgSettingsGateForPath(pathname);
+	if (!gate) return;
+	if (gate.section === null) {
+		await redirectToFirstOrgSettingsSection(gate.slug);
+		return;
+	}
+	await requireOrgSettingsSection(gate.slug, gate.section.key);
 }
 
 /**

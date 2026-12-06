@@ -119,7 +119,6 @@
 			"team": "Team",
 			"manageMembers": "Manage members",
 			"moreMembers": "{count, plural, one {and # more member} other {and # more members}}",
-			"teamCount": "{count, plural, one {# member} other {# members}} in this organization",
 			"quickActions": "Quick actions",
 			"actions": {
 				"billing": "Billing",

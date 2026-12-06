@@ -94,12 +94,6 @@ export interface PaymentsConfig {
 	 */
 	memberUsageVisibility: MemberUsageVisibility;
 	/**
-	 * Whether plain members see what is left of the organization's credit
-	 * pool on "My membership" (`credits.balance`). Default true; those who
-	 * manage the org's credits always see it.
-	 */
-	memberSeesPoolRemaining: boolean;
-	/**
 	 * Optional module: system admins assign plans by hand (partners,
 	 * internal accounts, sales deals) — stored as `provider: "manual"`
 	 * purchases. Off by default; every admin billing route is NOT_FOUND
@@ -165,7 +159,6 @@ export const paymentsConfig: PaymentsConfig = {
 	seatSync: "members",
 	creemUpdateBehavior: "proration-charge-immediately",
 	memberUsageVisibility: "orgAdmins",
-	memberSeesPoolRemaining: true,
 	manualBilling: {
 		enabled: false,
 		reminderDays: 7,

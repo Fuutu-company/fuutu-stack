@@ -38,8 +38,8 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		// (`memberUsageVisibility`: org admins under "orgAdmins").
 		let seeAllActors = false;
 		// In an org: every event only for those who manage its credits; a
-		// member sees the events they caused (My membership), no history
-		// of other members.
+		// custom role that reads credits without managing them sees the
+		// events they caused, no history of other members.
 		let ownOnly: { actorUserId?: string } = {};
 		if (input.organizationId) {
 			const org = await requireOrgPermissionAccess(

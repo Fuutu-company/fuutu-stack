@@ -190,14 +190,14 @@ test.describe("credits top-up dialog", () => {
 		).toBeVisible({ timeout: 15_000 });
 	});
 
-	test("a plain org member buys no org credits: the credits section leads to My membership", async ({
+	test("a plain org member buys no org credits: the credits section leads to the org home", async ({
 		browser,
 		baseURL,
 	}) => {
 		// Org settings by role: the org's credits section (and its top-up)
-		// is for those who manage credits; a member sees their own usage on
-		// My membership, without a buy button. The "who can buy" dialog
-		// remains for custom roles that see credits but may not pay.
+		// is for those who manage credits; a member uses the app and never
+		// configures the org (owner decision 2026-12-06). The "who can buy"
+		// dialog remains for custom roles that see credits but may not pay.
 		const context = await browser.newContext({
 			baseURL,
 			storageState: { cookies: [], origins: [] },
@@ -215,13 +215,12 @@ test.describe("credits top-up dialog", () => {
 
 			await stubPackages(page);
 			await page.goto("/organizations/acme/settings/credits");
-			await expect(page).toHaveURL(
-				/\/organizations\/acme\/settings\/membership$/,
-			);
-			const card = page.getByTestId("membership-credits");
-			await expect(card).toBeVisible({ timeout: 15_000 });
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			await expect(page.getByTestId("org-home")).toBeVisible({
+				timeout: 15_000,
+			});
 			await expect(
-				card.getByRole("button", { name: "Buy more credits" }),
+				page.getByRole("button", { name: "Buy more credits" }),
 			).toHaveCount(0);
 		} finally {
 			await context.close();

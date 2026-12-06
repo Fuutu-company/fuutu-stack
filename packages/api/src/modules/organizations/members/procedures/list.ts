@@ -16,14 +16,17 @@ export const listMembers = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 		path: "/organizations/{organizationId}/members",
 		tags: ["Organizations"],
 		summary: "List organization members",
-		description: "Returns paginated members of an organization.",
+		description:
+			"Returns paginated members of an organization. Needs the members settings section (`ORG_SETTINGS.MEMBERS`: admins, owners, custom roles granted it).",
 	})
 	.input(listMembersSchema)
 	.handler(async ({ input, context }) => {
 		const org = await requireOrgPermissionAccess(
 			input.organizationId,
 			context.user.id,
-			PERMISSIONS.ORGANIZATION.VIEW,
+			// The member list is org settings (members section), not for
+			// plain members.
+			PERMISSIONS.ORG_SETTINGS.MEMBERS,
 			context,
 		);
 		const members = sortByCreatedAt(org.members ?? [], "asc");

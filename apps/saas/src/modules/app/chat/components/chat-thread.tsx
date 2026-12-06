@@ -751,12 +751,20 @@ export function ChatThread({
 										<Wallet className="size-4" />
 										<AlertTitle>{t("errors.creditsTitle")}</AlertTitle>
 										<AlertDescription className="flex flex-col gap-3">
-											<span>{t("creditsExhausted")}</span>
-											<Button asChild className="self-start" size="sm">
-												<Link href={settings.creditsHref}>
-													{t("errors.creditsAction")}
-												</Link>
-											</Button>
+											{settings.creditsHref ? (
+												<>
+													<span>{t("creditsExhausted")}</span>
+													<Button asChild className="self-start" size="sm">
+														<Link href={settings.creditsHref}>
+															{t("errors.creditsAction")}
+														</Link>
+													</Button>
+												</>
+											) : (
+												<span data-testid="chat-credits-member-hint">
+													{t("creditsExhaustedMember")}
+												</span>
+											)}
 										</AlertDescription>
 									</Alert>
 								) : (

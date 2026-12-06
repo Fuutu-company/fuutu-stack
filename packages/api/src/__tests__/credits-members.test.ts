@@ -24,6 +24,14 @@ vi.mock("@fuutu/auth", () => ({
 	auth: { api: { getFullOrganization: mocks.getFullOrganization } },
 }));
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
+// A plain member holds no CREDIT permission (owner decision 2026-12-06:
+// members use the app, never configure it). The non-manager view (only
+// your own row) still serves a custom role that reads credits without
+// managing them — `reader` here. Literal permission string: importing
+// rbac in this factory would load the module being mocked.
+vi.mock("../../../rbac/src/app-org-roles", () => ({
+	appOrgRoles: { reader: { base: "member", grants: ["view:credit"] } },
+}));
 vi.mock("@fuutu/db", () => ({
 	getOrganizationWithMembers: mocks.getOrganizationWithMembers,
 	listCreditMemberUsage: mocks.listCreditMemberUsage,
@@ -67,12 +75,11 @@ const PERIOD_END = new Date("2027-01-01T00:00:00Z");
 const aiMeter = getMeter("ai_tokens");
 const kitOrgConfig = aiMeter?.organization;
 const kitVisibility = paymentsConfig.memberUsageVisibility;
-const kitPoolForMembers = paymentsConfig.memberSeesPoolRemaining;
 
 const asUser = (id: string) =>
 	makeSession<Context>(makeUser({ id, email: `${id}@test.local` }));
 
-type Role = "owner" | "admin" | "member";
+type Role = "owner" | "admin" | "member" | "reader";
 function orgWithRole(role: Role, targetRole: Role = "member") {
 	mocks.getFullOrganization.mockResolvedValue({
 		id: "org-1",
@@ -132,7 +139,6 @@ beforeEach(() => {
 afterEach(() => {
 	if (aiMeter) aiMeter.organization = kitOrgConfig;
 	paymentsConfig.memberUsageVisibility = kitVisibility;
-	paymentsConfig.memberSeesPoolRemaining = kitPoolForMembers;
 });
 
 const listInput = { organizationId: "org-1", meterKey: "ai_tokens" };
@@ -155,13 +161,28 @@ describe("credits.members", () => {
 		).toEqual({ "user-1": false, "user-2": true });
 	});
 
-	it("a plain member sees only themselves", async () => {
-		orgWithRole("member");
+	it("a plain member is refused (FORBIDDEN)", async () => {
 		mocks.getFullOrganization.mockResolvedValue({
 			id: "org-1",
 			members: [
 				{ id: "m-1", userId: "user-1", role: "admin" },
 				{ id: "m-2", userId: "user-2", role: "member" },
+			],
+		});
+		await expect(
+			call(getMemberUsage, listInput, { context: asUser("user-2") }),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Insufficient permissions",
+		});
+	});
+
+	it("a role that reads credits without managing them sees only themselves", async () => {
+		mocks.getFullOrganization.mockResolvedValue({
+			id: "org-1",
+			members: [
+				{ id: "m-1", userId: "user-1", role: "admin" },
+				{ id: "m-2", userId: "user-2", role: "reader" },
 			],
 		});
 		const result = await call(getMemberUsage, listInput, {
@@ -169,33 +190,8 @@ describe("credits.members", () => {
 		});
 		expect(result.canManage).toBe(false);
 		expect(result.members.map((m) => m.userId)).toEqual(["user-2"]);
-	});
-
-	it("hides the org pool from a plain member when memberSeesPoolRemaining is off", async () => {
-		paymentsConfig.memberSeesPoolRemaining = false;
-		mocks.getFullOrganization.mockResolvedValue({
-			id: "org-1",
-			members: [
-				{ id: "m-1", userId: "user-1", role: "admin" },
-				{ id: "m-2", userId: "user-2", role: "member" },
-			],
-		});
-		const member = await call(getMemberUsage, listInput, {
-			context: asUser("user-2"),
-		});
-		expect(member.pool).toBeNull();
-		// Those who manage credits keep the pool.
-		const admin = await call(getMemberUsage, listInput, {
-			context: asUser("user-1"),
-		});
-		expect(admin.pool).not.toBeNull();
-	});
-
-	it("shows a plain member the pool by default", async () => {
-		orgWithRole("member");
-		const result = await call(getMemberUsage, listInput, {
-			context: asUser("user-1"),
-		});
+		// Whoever may read the org's credits sees its pool (the
+		// `memberSeesPoolRemaining` flag is gone with member access).
 		expect(result.pool).not.toBeNull();
 	});
 

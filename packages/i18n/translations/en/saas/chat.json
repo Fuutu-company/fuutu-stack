@@ -17,6 +17,7 @@
 		"sendError": "Failed to send message. Please try again.",
 		"deleteError": "Failed to delete conversation. Please try again.",
 		"creditsExhausted": "You have used up your AI credits. Top up or upgrade your plan to keep chatting.",
+		"creditsExhaustedMember": "Your AI limit is reached. The organization's owners and admins manage its credits.",
 		"emptyState": {
 			"title": "How can I help?",
 			"description": "Ask anything — switch on reasoning, web search or image generation below."

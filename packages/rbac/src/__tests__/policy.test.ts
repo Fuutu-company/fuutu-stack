@@ -146,7 +146,7 @@ describe("ORG_POLICY", () => {
 		);
 		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
 		expect(hasOrgPermission(ac, "owner", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(true);
+		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.VIEW)).toBe(true);
 	});
 	it("member can view organization", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.ORGANIZATION.VIEW)).toBe(
@@ -188,15 +188,20 @@ describe("ORG_POLICY", () => {
 		expect(hasOrgPermission(ac, "owner", PERMISSIONS.INVITE_MEMBER)).toBe(true);
 	});
 
-	// Member base tier — mirrors system user for shared resources
-	it("member can view, create and update api-keys", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.VIEW)).toBe(true);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.CREATE)).toBe(
-			true,
-		);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.UPDATE)).toBe(
-			true,
-		);
+	// Owner decision 2026-12-06: a member uses the org's features and never
+	// configures the org — org API keys are an admin-tier setting.
+	it("member holds no api-key permission; admins manage org keys", () => {
+		for (const action of ["VIEW", "CREATE", "UPDATE", "DELETE"] as const) {
+			expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY[action])).toBe(
+				false,
+			);
+			expect(hasOrgPermission(ac, "admin", PERMISSIONS.API_KEY[action])).toBe(
+				true,
+			);
+			expect(hasOrgPermission(ac, "owner", PERMISSIONS.API_KEY[action])).toBe(
+				true,
+			);
+		}
 	});
 	// Revoking any org key (an admin's included) is admin-only; a member
 	// revokes the keys they created through the creator check in the procedure.
@@ -254,8 +259,9 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	it("member can view credits", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(true);
+	it("member cannot read the org's credits (admin tier)", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(false);
+		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.VIEW)).toBe(true);
 	});
 	it("member can view activity", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.ACTIVITY.VIEW)).toBe(

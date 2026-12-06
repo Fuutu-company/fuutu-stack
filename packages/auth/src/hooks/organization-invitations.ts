@@ -32,3 +32,29 @@ export function hideInvitationsFromNonInviters(input: {
 	}
 	return { ...org, invitations: [] };
 }
+
+/**
+ * The member list is org settings (members section): only callers who may
+ * open it (`PERMISSIONS.ORG_SETTINGS.MEMBERS` — admins, owners, custom
+ * roles granted it) see every member. Everyone else gets their own entry
+ * only, which is all the app needs to know their role. Null when the
+ * result stands unchanged (other paths, no session).
+ */
+export function hideOtherMembersFromNonManagers(input: {
+	path: string | undefined;
+	returned: unknown;
+	userId: string | undefined;
+}): Record<string, unknown> | null {
+	if (input.path !== FULL_ORGANIZATION_PATH || !input.userId) return null;
+	const org = input.returned;
+	if (!org || typeof org !== "object" || !("members" in org)) return null;
+	if (!Array.isArray(org.members)) return null;
+	const own = (org.members as Member[]).filter(
+		(m) => m.userId === input.userId,
+	);
+	const role = typeof own[0]?.role === "string" ? own[0].role : null;
+	if (own.length > 0 && orgCan(role, PERMISSIONS.ORG_SETTINGS.MEMBERS)) {
+		return null;
+	}
+	return { ...org, members: own };
+}

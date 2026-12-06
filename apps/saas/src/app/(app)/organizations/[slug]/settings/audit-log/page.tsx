@@ -23,7 +23,7 @@ export default async function OrgAuditLogPage({ params }: Props) {
 	const { slug } = await params;
 	const t = await getTranslations("organizations");
 
-	// 404 for non-members, other roles go to My membership.
+	// 404 for non-members, other roles go to the org home.
 	const { org } = await requireOrgSettingsSection(slug, "auditLog");
 	// Member names for the actor filter.
 	const fullOrg = await auth.api.getFullOrganization({

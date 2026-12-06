@@ -18,7 +18,7 @@ const listApiKeysSchema = z.object({
 	limit: z.coerce.number().int().min(1).max(100).default(50),
 	/** Only keys carrying this scope (e.g. the MCP keys of an org). */
 	scope: z.enum(apiConfig.apiKeyScopes).optional(),
-	/** Org keys: only the caller's own (My membership), even for admins. */
+	/** Org keys: only the caller's own, even for admins. */
 	mine: z.stringbool().optional(),
 });
 

@@ -142,10 +142,6 @@ export const authConfig = {
 		// procedures' slug rules, plan limits, rate limits, webhooks and
 		// role checks. Accept/reject, list, set-active and leave stay open.
 		exposeAuthEndpoints: false as boolean,
-		// `true` opens the members section of the org settings to every
-		// member, read-only (a team directory). Default: owners and admins
-		// only (`PERMISSIONS.ORG_SETTINGS.MEMBERS`).
-		memberDirectory: false as boolean,
 	},
 	// OAuth 2.1 sign-in for MCP clients (Claude.ai, ChatGPT, Claude Code,
 	// Cursor, VS Code) — Better Auth acts as the authorization server for

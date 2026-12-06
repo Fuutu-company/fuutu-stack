@@ -56,6 +56,8 @@ type AuthServer = {
 	) => Promise<{ org: { id: string }; role: string }>;
 	requireOrgSettingsPath: (slug: string) => Promise<void>;
 	redirectToFirstOrgSettingsSection: (slug: string) => Promise<never>;
+	requireOrgSettingsGate: () => Promise<void>;
+	canOpenOrgSettingsSection: (slug: string, key: string) => Promise<boolean>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
 };
 let authServer: AuthServer;
@@ -447,7 +449,9 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 });
 
 describe("org settings sections (requireOrgSettingsSection)", () => {
-	const MEMBERSHIP = "/organizations/acme/settings/membership";
+	// A plain member never configures the org: refused sections land on
+	// the org home (owner decision 2026-12-06).
+	const HOME = "/organizations/acme/dashboard";
 	const ADMIN_SECTIONS = [
 		"general",
 		"members",
@@ -461,24 +465,15 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 	});
 
-	it("sends a member who deep-links an admin section to My membership", async () => {
+	it("sends a member who deep-links any settings section to the org home", async () => {
 		mocks.getOrganizationMemberRole.mockResolvedValue("member");
 		for (const key of ADMIN_SECTIONS) {
 			expect(
 				await redirectOf(() =>
 					authServer.requireOrgSettingsSection("acme", key),
 				),
-			).toBe(MEMBERSHIP);
+			).toBe(HOME);
 		}
-	});
-
-	it("lets a member open My membership", async () => {
-		mocks.getOrganizationMemberRole.mockResolvedValue("member");
-		const result = await authServer.requireOrgSettingsSection(
-			"acme",
-			"membership",
-		);
-		expect(result).toMatchObject({ org: ACME, role: "member" });
 	});
 
 	it("lets an admin into every section but the danger zone", async () => {
@@ -494,7 +489,7 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 			await redirectOf(() =>
 				authServer.requireOrgSettingsSection("acme", "danger"),
 			),
-		).toBe(MEMBERSHIP);
+		).toBe(HOME);
 	});
 
 	it("lets the owner into the danger zone", async () => {
@@ -510,13 +505,13 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 		mocks.getOrganizationMemberRole.mockResolvedValue(null);
 		expect(
 			await outcome(() =>
-				authServer.requireOrgSettingsSection("acme", "membership"),
+				authServer.requireOrgSettingsSection("acme", "general"),
 			),
 		).toBe("404");
 		mocks.getOrganizationBySlug.mockResolvedValue(null);
 		expect(
 			await outcome(() =>
-				authServer.requireOrgSettingsSection("nobody", "membership"),
+				authServer.requireOrgSettingsSection("nobody", "general"),
 			),
 		).toBe("404");
 	});
@@ -533,7 +528,7 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 			await redirectOf(() =>
 				authServer.requireOrgSettingsSection("acme", "general"),
 			),
-		).toBe(MEMBERSHIP);
+		).toBe(HOME);
 	});
 
 	it("the settings layout guards by path; unknown segments are left alone", async () => {
@@ -541,20 +536,20 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 		mocks.pathname = "/organizations/acme/settings/webhooks";
 		expect(
 			await redirectOf(() => authServer.requireOrgSettingsPath("acme")),
-		).toBe(MEMBERSHIP);
+		).toBe(HOME);
 		mocks.pathname = "/organizations/acme/settings/my-app-page";
 		expect(
 			await redirectOf(() => authServer.requireOrgSettingsPath("acme")),
 		).toBeNull();
 	});
 
-	it("the settings index lands on the first section the role sees", async () => {
+	it("the settings index lands on the first section the role sees, members on the org home", async () => {
 		mocks.getOrganizationMemberRole.mockResolvedValue("member");
 		expect(
 			await redirectOf(() =>
 				authServer.redirectToFirstOrgSettingsSection("acme"),
 			),
-		).toBe(MEMBERSHIP);
+		).toBe(HOME);
 		// Admins keep landing on General, as before.
 		mocks.getOrganizationMemberRole.mockResolvedValue("owner");
 		expect(
@@ -562,6 +557,83 @@ describe("org settings sections (requireOrgSettingsSection)", () => {
 				authServer.redirectToFirstOrgSettingsSection("acme"),
 			),
 		).toBe("/organizations/acme/settings/general");
+	});
+});
+
+// The (app) layout gate: above every loading.tsx, so a refusal is a real
+// 307 before any HTML — no flash of the settings shell.
+describe("requireOrgSettingsGate ((app) layout)", () => {
+	const HOME = "/organizations/acme/dashboard";
+
+	beforeEach(() => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+	});
+
+	it("redirects a member from every settings path to the org home", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		for (const pathname of [
+			"/organizations/acme/settings",
+			"/organizations/acme/settings/general",
+			"/organizations/acme/settings/members",
+			"/organizations/acme/settings/api-keys",
+			"/organizations/acme/settings/audit-log",
+			"/organizations/acme/settings/danger",
+		]) {
+			mocks.pathname = pathname;
+			expect(
+				await redirectOf(() => authServer.requireOrgSettingsGate()),
+				pathname,
+			).toBe(HOME);
+		}
+	});
+
+	it("lets an admin through and sends the settings index to General", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("admin");
+		mocks.pathname = "/organizations/acme/settings/members";
+		expect(
+			await redirectOf(() => authServer.requireOrgSettingsGate()),
+		).toBeNull();
+		mocks.pathname = "/organizations/acme/settings";
+		expect(await redirectOf(() => authServer.requireOrgSettingsGate())).toBe(
+			"/organizations/acme/settings/general",
+		);
+	});
+
+	it("leaves app use and unknown settings pages alone", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		for (const pathname of [
+			"/organizations/acme/dashboard",
+			"/organizations/acme/chat",
+			"/organizations/acme/settings/my-app-page",
+			"/organizations",
+			"/settings",
+		]) {
+			mocks.pathname = pathname;
+			expect(
+				await redirectOf(() => authServer.requireOrgSettingsGate()),
+				pathname,
+			).toBeNull();
+		}
+	});
+
+	it("canOpenOrgSettingsSection follows the role (chat top-up link)", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		expect(await authServer.canOpenOrgSettingsSection("acme", "members")).toBe(
+			false,
+		);
+		mocks.getOrganizationMemberRole.mockResolvedValue("admin");
+		expect(await authServer.canOpenOrgSettingsSection("acme", "members")).toBe(
+			true,
+		);
+	});
+
+	it("answers 404 to a non-member", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue(null);
+		mocks.pathname = "/organizations/acme/settings/general";
+		expect(await outcome(() => authServer.requireOrgSettingsGate())).toBe(
+			"404",
+		);
 	});
 });
 
