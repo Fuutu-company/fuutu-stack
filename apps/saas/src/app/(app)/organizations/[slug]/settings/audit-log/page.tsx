@@ -1,14 +1,6 @@
 import { auth } from "@fuutu/auth";
-import { getOrganizationBySlug } from "@fuutu/db";
 import { auditConfig, orgAuditVisibleDays } from "@fuutu/logs";
 import { getOrgEntitlement } from "@fuutu/payments";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
 import {
 	Alert,
 	AlertDescription,
@@ -19,14 +11,12 @@ import {
 import { Lock } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getSession, requireOrgMembership } from "@/lib/auth-server";
+import {
+	requireOrgMembership,
+	requireOrgSettingsSection,
+} from "@/lib/auth-server";
 import { OrgAuditLog } from "@/modules/app/audit-log/components/org-audit-log";
-
-// Org audit log is gated by policy permission (admin+ in ORG_POLICY),
-// not bare membership — mirrors the API-side enforcement model.
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 interface Props {
 	params: Promise<{ slug: string }>;
@@ -36,31 +26,14 @@ export default async function OrgAuditLogPage({ params }: Props) {
 	const { slug } = await params;
 	// The [slug] layout stays cached on a soft navigation (QA N10).
 	await requireOrgMembership(slug);
+	// Roles without the audit log go to the org home.
+	const { org } = await requireOrgSettingsSection(slug, "auditLog");
 	const t = await getTranslations("organizations");
-
-	const session = await getSession();
-	if (!session) {
-		redirect("/auth/sign-in");
-	}
-
-	const org = await getOrganizationBySlug(slug);
-	if (!org) {
-		redirect("/organizations");
-	}
-
+	// Member names for the actor filter.
 	const fullOrg = await auth.api.getFullOrganization({
 		query: { organizationId: org.id },
 		headers: await headers(),
 	});
-	const member = fullOrg?.members?.find(
-		(m: { userId: string; role: string }) => m.userId === session.user.id,
-	);
-	if (
-		!member ||
-		!hasOrgPermission(orgAC, toOrgRole(member.role), PERMISSIONS.AUDIT_LOG.VIEW)
-	) {
-		redirect("/organizations");
-	}
 
 	// The plan decides whether the org sees its log and how far back
 	// (`LIMITS[plan].auditLogDays`, "unlimited" capped by auditConfig).

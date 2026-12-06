@@ -33,6 +33,12 @@
 			"api_calls": "API-Aufrufe",
 			"documents": "Dokumente"
 		},
+		"units": {
+			"count": "{count, number}",
+			"tokens": "{count, plural, one {# Token} other {# Tokens}}",
+			"mb": "{count, number} MB",
+			"seconds": "{count, plural, one {# Sekunde} other {# Sekunden}}"
+		},
 		"topup": {
 			"description": "Fülle dein Credit-Guthaben mit einmaligen Käufen auf",
 			"dialogTitle": "{meter} kaufen",

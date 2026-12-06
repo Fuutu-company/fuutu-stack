@@ -7,6 +7,7 @@ import { authConfig } from "@fuutu/auth/config";
 import type { UserWithRole } from "@fuutu/auth/types";
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
+import { orgCan } from "@fuutu/rbac";
 import {
 	Avatar,
 	AvatarFallback,
@@ -39,6 +40,8 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { getLegalLinks } from "@/lib/legal-links";
+import { canSeeOrgSettingsSection } from "@/modules/app/organizations/settings-sections";
+import { useOrgRole } from "@/modules/app/organizations/use-org-role";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { ACCOUNT_SETTINGS_PATH, orgBillingHref } from "./nav-config";
 import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
@@ -80,6 +83,16 @@ export function NavUser() {
 		orgSlug && paymentsConfig.billingAttachedTo === "organization"
 			? orgBillingHref(orgSlug)
 			: "/choose-plan";
+	// Inside an org, billing links only for roles that open its billing
+	// section — a member manages nothing there.
+	const liveOrgRole = useOrgRole(preview ? null : orgSlug);
+	const orgRole = preview ? preview.orgRole : liveOrgRole;
+	const showOrgBilling =
+		!orgSlug ||
+		paymentsConfig.billingAttachedTo !== "organization" ||
+		canSeeOrgSettingsSection("billing", (permission) =>
+			orgCan(orgRole, permission),
+		);
 
 	async function handleSignOut() {
 		if (inert) return;
@@ -165,15 +178,19 @@ export function NavUser() {
 							</div>
 						</DropdownMenuLabel>
 						<DropdownMenuSeparator />
-						<DropdownMenuGroup>
-							<DropdownMenuItem asChild>
-								<Link href={upgradeHref}>
-									<Sparkles />
-									{t("upgradeToPro")}
-								</Link>
-							</DropdownMenuItem>
-						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
+						{showOrgBilling && (
+							<>
+								<DropdownMenuGroup>
+									<DropdownMenuItem asChild>
+										<Link href={upgradeHref}>
+											<Sparkles />
+											{t("upgradeToPro")}
+										</Link>
+									</DropdownMenuItem>
+								</DropdownMenuGroup>
+								<DropdownMenuSeparator />
+							</>
+						)}
 						<DropdownMenuGroup>
 							<DropdownMenuItem asChild>
 								<Link href={ACCOUNT_SETTINGS_PATH}>
@@ -181,7 +198,7 @@ export function NavUser() {
 									{t("account")}
 								</Link>
 							</DropdownMenuItem>
-							{billingHref ? (
+							{!showOrgBilling ? null : billingHref ? (
 								<DropdownMenuItem asChild>
 									<Link href={billingHref}>
 										<CreditCard />

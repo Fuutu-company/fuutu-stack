@@ -2,26 +2,19 @@
 
 import { useFullOrganization } from "@app/organizations/use-full-organization";
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
 import { Button, Card, PageHeader } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CloudAlert, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { canSeeOrgSettingsSection } from "@/modules/app/organizations/settings-sections";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
 import { PlanUsage } from "./plan-usage";
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = { userId: string; role: string };
 
@@ -55,9 +48,9 @@ export function DashboardOverview({
 	const memberRole = (org?.members as Member[] | undefined)?.find(
 		(m) => m.userId === userId,
 	)?.role;
-	const canInvite = memberRole
-		? hasOrgPermission(ac, toOrgRole(memberRole), PERMISSIONS.INVITE_MEMBER)
-		: false;
+	const can = (permission: KnownPermission) => orgCan(memberRole, permission);
+	const canInvite =
+		can(PERMISSIONS.INVITE_MEMBER) && canSeeOrgSettingsSection("members", can);
 
 	const scopeLabel = org?.name ?? t("scopePersonal");
 	const description = data
@@ -111,7 +104,7 @@ export function DashboardOverview({
 			) : data ? (
 				<div className="motion-reveal grid gap-4 lg:grid-cols-12">
 					<div className="lg:col-span-12">
-						<AreaKpis data={data} orgSlug={orgSlug} />
+						<AreaKpis data={data} orgSlug={orgSlug} can={can} />
 					</div>
 					<ActivityChart days={data.activity.days} />
 					<HappeningNow feed={data.feed} />

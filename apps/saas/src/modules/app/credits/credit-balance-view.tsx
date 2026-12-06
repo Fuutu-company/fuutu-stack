@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 import { CreditEventAmount, CreditEventLabel } from "./credit-event-label";
 import { CreditPackagesSummary } from "./credit-packages-summary";
 import { TopUpDialog } from "./topup-dialog";
@@ -125,7 +126,12 @@ export function CreditBalanceView({
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${format.number(balance.total)} ${balance.unit}`}
+											: formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.total,
+												)}
 									</Badge>
 								</div>
 

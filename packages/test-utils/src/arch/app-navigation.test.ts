@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { orgCan } from "../../../rbac/src/index";
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 
@@ -504,6 +505,61 @@ describe("org settings — replaces", () => {
 		const k = keys(nav.getOrgSettingsItems("acme", true, () => false));
 		expect(k).not.toContain("apiKeys");
 		expect(k).not.toContain("keys");
+	});
+});
+
+describe("org settings — by role (settings-sections registry)", () => {
+	const canFor =
+		(role: string) =>
+		(permission: Parameters<typeof orgCan>[1]): boolean =>
+			orgCan(role, permission);
+	const without = (list: string[], ...drop: string[]) =>
+		list.filter((key) => !drop.includes(key));
+	const all = () =>
+		keys(nav.getOrgSettingsItems("acme", true, canFor("owner")));
+
+	// Owner decision 2026-12-06: a member uses the app, never configures it.
+	it("a member sees no org settings item (the group is not rendered)", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("member"))),
+		).toEqual([]);
+	});
+
+	it("an admin sees every section but the danger zone", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toEqual(without(all(), "danger"));
+	});
+
+	it("an owner sees every section, danger zone last", () => {
+		expect(all()[0]).toBe("general");
+		expect(all().at(-1)).toBe("danger");
+		expect(all()).toEqual(expect.arrayContaining(["general", "auditLog"]));
+	});
+
+	it("replacing a kit item the role hides drops a replacement without its own permission", () => {
+		extras.appOrgSettingsNavItems = [
+			{ titleKey: "keys", segment: "keys", replaces: "apiKeys" },
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).toEqual([]);
+	});
+
+	it("an app item gated by a section permission follows the role", () => {
+		extras.appOrgSettingsNavItems = [
+			{
+				titleKey: "invoicesExport",
+				segment: "invoices-export",
+				permission: "view:org-settings-billing",
+			},
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).not.toContain("invoicesExport");
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toContain("invoicesExport");
 	});
 });
 

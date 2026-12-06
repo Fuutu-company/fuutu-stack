@@ -13,6 +13,7 @@ import { config } from "@fuutu/config";
 import {
 	countOrganizationsForUser,
 	getOrganizationBySlug,
+	getOrganizationMemberRole,
 	getUserAccessState,
 	hasAcceptedInvitation,
 	isOrganizationMember,
@@ -20,6 +21,7 @@ import {
 } from "@fuutu/db";
 import {
 	hasSystemPermission,
+	orgCan,
 	PERMISSIONS,
 	SYSTEM_POLICY,
 	SystemAccessControl,
@@ -28,6 +30,15 @@ import {
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import {
+	firstVisibleOrgSettingsSection,
+	isOrgSettingsSectionPermitted,
+	type OrgSettingsSectionKey,
+	orgHomeHref,
+	orgSettingsGateForPath,
+	orgSettingsSection,
+	orgSettingsSectionHref,
+} from "../modules/app/organizations/settings-sections";
 
 const ac = new SystemAccessControl(SYSTEM_POLICY);
 
@@ -357,6 +368,82 @@ export async function requireOrgMembership(slug: string) {
 	}
 
 	return { session, org };
+}
+
+/**
+ * The viewer's raw member role in the org at `slug`, after the membership
+ * guard (`requireOrgMembership`: 404 for non-members, a removed member
+ * goes home with the notice).
+ */
+async function orgRoleForSlug(slug: string) {
+	const { session, org } = await requireOrgMembership(slug);
+	const role = await getOrganizationMemberRole(org.id, session.user.id);
+	if (!role) notFound();
+	return { session, org, role };
+}
+
+/**
+ * Guard for an org settings section page (`settings-sections.ts`): 404
+ * for non-members and switched-off sections, a redirect to the org home
+ * for a role without the section's `view` permission (a plain member
+ * never configures the org). Call it
+ * in every section page — layouts do not re-run on client navigation
+ * between sibling pages. Reads the member role fresh on every request, so
+ * a demotion applies on the next navigation. The section's procedures
+ * still check their own permissions server-side.
+ */
+export async function requireOrgSettingsSection(
+	slug: string,
+	key: OrgSettingsSectionKey,
+) {
+	const { session, org, role } = await orgRoleForSlug(slug);
+	if (!orgSettingsSection(key).enabled()) notFound();
+	if (
+		!isOrgSettingsSectionPermitted(key, (permission) =>
+			orgCan(role, permission),
+		)
+	) {
+		redirect(orgHomeHref(slug));
+	}
+	return { session, org, role };
+}
+
+/**
+ * `/organizations/<slug>/settings` → the first section the viewer sees,
+ * the org home when they see none (a plain member).
+ */
+export async function redirectToFirstOrgSettingsSection(
+	slug: string,
+): Promise<never> {
+	const { role } = await orgRoleForSlug(slug);
+	const section = firstVisibleOrgSettingsSection((permission) =>
+		orgCan(role, permission),
+	);
+	redirect(
+		section ? orgSettingsSectionHref(slug, section.key) : orgHomeHref(slug),
+	);
+}
+
+/**
+ * Org settings gate for the `[slug]` layout — above that segment's
+ * `loading.tsx` and every one below it, so a refusal is a real 307 before
+ * any HTML (no flash), not a streamed redirect. Reads the request path
+ * (`x-pathname`): outside org settings it does nothing; the settings index
+ * goes to the first visible section (or the org home); a switched-off
+ * section is a 404; a section the role may not view redirects to the org
+ * home — never a settings path, so the redirect cannot repeat. The page
+ * guards (`requireOrgSettingsSection`) stay for soft navigations, which
+ * keep the layout cached (QA N10).
+ */
+export async function requireOrgSettingsGate(): Promise<void> {
+	const pathname = (await headers()).get("x-pathname") ?? "";
+	const gate = orgSettingsGateForPath(pathname);
+	if (!gate) return;
+	if (gate.section === null) {
+		await redirectToFirstOrgSettingsSection(gate.slug);
+		return;
+	}
+	await requireOrgSettingsSection(gate.slug, gate.section.key);
 }
 
 /**

@@ -18,7 +18,7 @@
  * - mcp-oauth-revocation (MCP OAuth on): `/oauth2/delete-consent` revokes the consent's tokens.
  *
  * `hooks.after`, in this order:
- * - organization-invitations: `/organization/get-full-organization` lists invitations only to members who may invite.
+ * - organization-invitations: `/organization/get-full-organization` lists invitations only to members who may invite, and every member only to those who see the members section (others get their own entry).
  * - email-change-notice: tells the previous address once an email change is verified.
  * - impersonation-session: an ended impersonation's `/get-session` answers signed out.
  * - member-api-keys: `/organization/leave` revokes the user's org API keys.
@@ -94,8 +94,12 @@ import {
 	revokeApiKeysAfterLeave,
 	revokeApiKeysOfRemovedMember,
 } from "../hooks/member-api-keys";
-import { hideInvitationsFromNonInviters } from "../hooks/organization-invitations";
+import {
+	hideInvitationsFromNonInviters,
+	hideOtherMembersFromNonManagers,
+} from "../hooks/organization-invitations";
 import { assertPasswordPolicy } from "../hooks/password-policy";
+import { syncSeatsAfterLeave } from "../hooks/payments-sync";
 import { assertProfileInput } from "../hooks/profile-input";
 import {
 	assertSecondFactorForNewAccountLink,
@@ -250,7 +254,13 @@ export const securityHooks = {
 			returned: ctx.context.returned,
 			userId: ctx.context.session?.user.id,
 		});
-		if (withoutInvitations) return ctx.json(withoutInvitations);
+		const withoutOtherMembers = hideOtherMembersFromNonManagers({
+			path: ctx.path,
+			returned: withoutInvitations ?? ctx.context.returned,
+			userId: ctx.context.session?.user.id,
+		});
+		const redacted = withoutOtherMembers ?? withoutInvitations;
+		if (redacted) return ctx.json(redacted);
 		await notifyPreviousEmailAfterChange({
 			path: ctx.path,
 			token: ctx.query?.token,
@@ -270,6 +280,11 @@ export const securityHooks = {
 			returned: ctx.context.returned,
 			body: ctx.body,
 			userId: ctx.context.session?.user.id,
+		});
+		await syncSeatsAfterLeave({
+			path: ctx.path,
+			returned: ctx.context.returned,
+			body: ctx.body,
 		});
 		if (!mcpOAuth.active) return;
 		if (ctx.path === "/oauth2/authorize") {

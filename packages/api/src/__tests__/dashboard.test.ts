@@ -44,13 +44,22 @@ vi.mock("@fuutu/payments/config.server", () => ({
 // has them all).
 vi.mock("@fuutu/rbac", async (importOriginal) => {
 	const real = await importOriginal<typeof import("@fuutu/rbac")>();
+	const ORG_POLICY = {
+		member: [...real.ORG_POLICY.member],
+		admin: [...real.ORG_POLICY.admin],
+		owner: [...real.ORG_POLICY.owner],
+	};
 	return {
 		...real,
-		ORG_POLICY: {
-			member: [...real.ORG_POLICY.member],
-			admin: [...real.ORG_POLICY.admin],
-			owner: [...real.ORG_POLICY.owner],
-		},
+		ORG_POLICY,
+		// The single org check (`orgCan`) reads the mutable policy too.
+		orgCan: (role: string | null | undefined, permission: string) =>
+			!!role &&
+			real.hasOrgPermission(
+				new real.OrgAccessControl(ORG_POLICY),
+				real.toOrgRole(role),
+				permission,
+			),
 	};
 });
 
@@ -376,6 +385,71 @@ describe("dashboard.overview — access", () => {
 		for (const query of dataQueries()) {
 			expect(query).not.toHaveBeenCalled();
 		}
+	});
+
+	it("a plain member's org home reads no API keys and no credits", async () => {
+		useOrgRole("member");
+
+		const result = await overview({ organizationId: "org-1" });
+
+		expect(result.api).toBeNull();
+		expect(result.credits).toBeNull();
+		expect(db.listOrgApiKeys).not.toHaveBeenCalled();
+		expect(db.getCreditEventsForOrganization).not.toHaveBeenCalled();
+		// The owner keeps the org's credits.
+		useOrgRole("owner");
+		expect(
+			(await overview({ organizationId: "org-1" })).credits,
+		).not.toBeNull();
+	});
+
+	it("a reading role's feed lists only the API keys they created", async () => {
+		// A plain member reads neither (owner decision 2026-12-06); a role
+		// granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		// Other members' key names must not reach a non-manager's dashboard.
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.objectContaining({ userId: "user-1" }),
+		);
+	});
+
+	it("a reading role's activity counts only the credits they used", async () => {
+		// A plain member reads neither (owner decision 2026-12-06); a role
+		// granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.getCreditEventsForOrganization).toHaveBeenCalledWith(
+			"org-1",
+			expect.any(Number),
+			{ actorUserId: "user-1" },
+		);
+	});
+
+	it("an org owner's feed lists every org API key", async () => {
+		useOrgRole("owner");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.not.objectContaining({ userId: expect.anything() }),
+		);
 	});
 
 	it("org member without AUDIT_LOG.VIEW gets their own audit rows, not the org's", async () => {

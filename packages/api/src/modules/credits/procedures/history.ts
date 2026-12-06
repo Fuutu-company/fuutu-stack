@@ -11,7 +11,7 @@ import {
 	getCreditPackageLabels,
 } from "@fuutu/db";
 import { paymentsConfig } from "@fuutu/payments/config";
-import { PERMISSIONS } from "@fuutu/rbac";
+import { type KnownPermission, PERMISSIONS } from "@fuutu/rbac";
 
 import { z } from "zod";
 import {
@@ -19,6 +19,7 @@ import {
 	requireOrgPermissionAccess,
 } from "../../../orpc/org-access";
 import { permissionProcedure } from "../../../orpc/procedures";
+import { managesOrgCredits } from "../pool-visibility";
 
 const historySchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -33,7 +34,7 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		tags: ["Credits"],
 		summary: "Get credit event history",
 		description:
-			"Returns the audit trail of credit events. `kind` says what each one is (`usage`, `allowance`, `topup`, `support`, `grant`, `removal`); `signedAmount` is negative for usage and removals, positive for grants (`amount` is the stored, unsigned value). `actorUserId` is set on the caller's own events, and on every event for those who may see member usage (`memberUsageVisibility`); event metadata is never returned.",
+			"Returns the audit trail of credit events. `kind` says what each one is (`usage`, `allowance`, `topup`, `support`, `grant`, `removal`); `signedAmount` is negative for usage and removals, positive for grants (`amount` is the stored, unsigned value). `actorUserId` is set on the caller's own events, and on every event for those who may see member usage (`memberUsageVisibility`); event metadata is never returned. In an organization, a role that reads its credits without managing them gets only the events it caused.",
 	})
 	.input(historySchema)
 	.handler(async ({ input, context }) => {
@@ -41,6 +42,10 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 		// members' only for those who may see member usage
 		// (`memberUsageVisibility`: org admins under "orgAdmins").
 		let seeAllActors = false;
+		// In an org: every event only for those who manage its credits; a
+		// custom role that reads credits without managing them sees the
+		// events they caused, no history of other members.
+		let ownOnly: { actorUserId?: string } = {};
 		if (input.organizationId) {
 			const org = await requireOrgPermissionAccess(
 				input.organizationId,
@@ -53,6 +58,9 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 				paymentsConfig.memberUsageVisibility === "orgAdmins" &&
 				!!member &&
 				memberHasOrgPermission(member, PERMISSIONS.CREDIT.UPDATE);
+			const can = (permission: KnownPermission) =>
+				!!member && memberHasOrgPermission(member, permission);
+			if (!managesOrgCredits(can)) ownOnly = { actorUserId: context.user.id };
 		}
 		const events = input.meterKey
 			? await getCreditEventsForMeter({
@@ -60,11 +68,13 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 					organizationId: input.organizationId,
 					meterKey: input.meterKey,
 					limit: input.limit,
+					...ownOnly,
 				})
 			: input.organizationId
 				? await getCreditEventsForOrganization(
 						input.organizationId,
 						input.limit,
+						ownOnly,
 					)
 				: await getCreditEventsForUser(context.user.id, input.limit);
 		// Manual grants and revokes: the grant's category and the note for

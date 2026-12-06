@@ -1,14 +1,7 @@
 "use client";
 
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	SidebarGroup,
 	SidebarGroupLabel,
@@ -32,8 +25,6 @@ import { NavGroup } from "./nav-group";
 import { PendingLabel } from "./pending-label";
 import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
 
-const orgAC = new OrgAccessControl(ORG_POLICY);
-
 export function NavMain() {
 	const preview = useShellPreview();
 	const pathname = useShellPathname();
@@ -45,11 +36,18 @@ export function NavMain() {
 	const inOrg = orgSlug !== null;
 
 	const can = (permission: KnownPermission): boolean =>
-		orgRole ? hasOrgPermission(orgAC, toOrgRole(orgRole), permission) : false;
+		orgCan(orgRole, permission);
 	const canViewAuditLog = can(PERMISSIONS.AUDIT_LOG.VIEW);
 	// Kit items (org-scoped inside an org) + app items (app-main-nav.ts).
 	const platformItems = getMainItems(orgSlug, can);
-	const showOrgGroup = inOrg && config.features.organizationsMode !== "off";
+	// A plain member sees no settings section — the group is not rendered.
+	const orgSettingsItems = orgSlug
+		? getOrgSettingsItems(orgSlug, canViewAuditLog, can)
+		: [];
+	const showOrgGroup =
+		inOrg &&
+		config.features.organizationsMode !== "off" &&
+		orgSettingsItems.length > 0;
 
 	const isActive = (item: MainNavItem): boolean =>
 		item.exact
@@ -91,7 +89,7 @@ export function NavMain() {
 							label={t("navigation.organizationSettings")}
 							icon={Settings}
 							activePrefix={orgSettingsBase(orgSlug)}
-							items={getOrgSettingsItems(orgSlug, canViewAuditLog, can)}
+							items={orgSettingsItems}
 						/>
 					</SidebarMenu>
 				</SidebarGroup>

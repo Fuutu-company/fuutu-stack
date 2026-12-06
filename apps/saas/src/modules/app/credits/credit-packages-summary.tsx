@@ -1,7 +1,8 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 
 type Balance = Awaited<
 	ReturnType<typeof orpc.credits.balance.call>
@@ -15,7 +16,9 @@ type Balance = Awaited<
  */
 export function CreditPackagesSummary({ balance }: { balance: Balance }) {
 	const t = useTranslations("credits");
-	const format = useFormatter();
+	const locale = useLocale();
+	const amount = (count: number) =>
+		formatCreditAmount(t, locale, balance.unit, count);
 	const purchased = {
 		packageCount: balance.topups.packageCount - balance.manual.packageCount,
 		remaining: balance.topups.remaining - balance.manual.remaining,
@@ -32,9 +35,7 @@ export function CreditPackagesSummary({ balance }: { balance: Balance }) {
 					</div>
 					<div className="flex items-center justify-between text-sm">
 						<span className="text-muted-foreground">{t("remainingLabel")}</span>
-						<span className="font-medium">
-							{format.number(purchased.remaining)} {balance.unit}
-						</span>
+						<span className="font-medium">{amount(purchased.remaining)}</span>
 					</div>
 				</div>
 			)}
@@ -45,7 +46,7 @@ export function CreditPackagesSummary({ balance }: { balance: Balance }) {
 				>
 					<span className="text-muted-foreground">{t("fromSupport")}</span>
 					<span className="font-medium">
-						{format.number(balance.manual.remaining)} {balance.unit}
+						{amount(balance.manual.remaining)}
 					</span>
 				</div>
 			)}

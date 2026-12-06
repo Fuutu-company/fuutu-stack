@@ -1,13 +1,7 @@
 "use client";
 
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -56,8 +50,6 @@ type CreatedWebhook = {
 
 const log = createLogger({ scope: "webhooks" });
 
-const ac = new OrgAccessControl(ORG_POLICY);
-
 export function WebhookList({ slug }: { slug: string }) {
 	const t = useTranslations("webhooks");
 	const tRoot = useTranslations();
@@ -65,15 +57,9 @@ export function WebhookList({ slug }: { slug: string }) {
 	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (useFullOrganization(slug).data ?? null) as FullOrg | null;
 	const role = useOrgRole(slug);
-	const canCreate = role
-		? hasOrgPermission(ac, toOrgRole(role), PERMISSIONS.WEBHOOK.CREATE)
-		: false;
-	const canUpdate = role
-		? hasOrgPermission(ac, toOrgRole(role), PERMISSIONS.WEBHOOK.UPDATE)
-		: false;
-	const canDelete = role
-		? hasOrgPermission(ac, toOrgRole(role), PERMISSIONS.WEBHOOK.DELETE)
-		: false;
+	const canCreate = role ? orgCan(role, PERMISSIONS.WEBHOOK.CREATE) : false;
+	const canUpdate = role ? orgCan(role, PERMISSIONS.WEBHOOK.UPDATE) : false;
+	const canDelete = role ? orgCan(role, PERMISSIONS.WEBHOOK.DELETE) : false;
 	const [secretWebhook, setSecretWebhook] = useState<CreatedWebhook | null>(
 		null,
 	);

@@ -63,11 +63,15 @@ const REDIRECT = /\bredirectToOrgRoute\(/;
 const redirectLayouts = files("layout.tsx").filter((file) =>
 	calls(file, REDIRECT),
 );
-// The forced-mode gate (`requireOrg`, QA B4-3) and the org membership
+// The forced-mode gate (`requireOrg`, QA B4-3), the org membership
 // guard (`requireOrgMembership`: a removed member gets a 307 home with the
-// notice, QA N11).
+// notice, QA N11) and the org settings gate (`requireOrgSettingsGate`: a
+// role that may not view a settings section gets a 307 to the org home).
 const gateLayouts = files("layout.tsx").filter((layout) =>
-	calls(layout, /\brequireOrg\(\)|\brequireOrgMembership\(/),
+	calls(
+		layout,
+		/\brequireOrg\(\)|\brequireOrgMembership\(|\brequireOrgSettingsGate\(/,
+	),
 );
 const routes = (list: string[]) =>
 	list.map((file) => [relative(APP, file), file]);
@@ -76,6 +80,10 @@ describe("organization redirects answer 307 and keep the route's skeleton", () =
 	it("finds the redirecting route layouts and the gate layout", () => {
 		expect(redirectLayouts.length).toBeGreaterThan(0);
 		expect(gateLayouts.length).toBeGreaterThan(0);
+		expect(
+			gateLayouts.some((layout) => calls(layout, /\brequireOrgSettingsGate\(/)),
+			"the org settings gate runs in a layout above every loading.tsx",
+		).toBe(true);
 	});
 
 	// In the page the redirect would run inside the route's own loading.tsx.

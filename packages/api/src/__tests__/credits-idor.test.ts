@@ -205,9 +205,11 @@ describe("credits.history — IDOR protection", () => {
 			{ context: authenticatedContext },
 		);
 
+		// The owner manages the org's credits: every event, no actor filter.
 		expect(getCreditEventsForOrganization).toHaveBeenCalledWith(
 			"12345678-1234-1234-8123-123456789abc",
 			50,
+			{},
 		);
 		expect(getCreditEventsForUser).not.toHaveBeenCalled();
 	});
@@ -252,27 +254,25 @@ describe("credits.history — IDOR protection", () => {
 		expect(getCreditEventsForUser).not.toHaveBeenCalled();
 	});
 
-	it("filters events by meterKey for an org when user has member role", async () => {
+	it("refuses a plain member the org's events, also filtered by meter", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
 			...orgFixture,
 			members: [{ userId: "user-1", role: "member", id: "member-1" }],
 		} as never);
 
-		await call(
-			creditsRouter.history,
-			{
-				organizationId: "12345678-1234-1234-8123-123456789abc",
-				meterKey: "ai.tokens",
-			},
-			{ context: authenticatedContext },
-		);
-
-		expect(getCreditEventsForMeter).toHaveBeenCalledWith({
-			userId: undefined,
-			organizationId: "12345678-1234-1234-8123-123456789abc",
-			meterKey: "ai.tokens",
-			limit: 50,
-		});
+		// Members never read the org's credits (owner decision 2026-12-06);
+		// the own-events scope for reading roles: credits-member-scope.test.ts.
+		await expect(
+			call(
+				creditsRouter.history,
+				{
+					organizationId: "12345678-1234-1234-8123-123456789abc",
+					meterKey: "ai.tokens",
+				},
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(getCreditEventsForMeter).not.toHaveBeenCalled();
 		expect(getCreditEventsForOrganization).not.toHaveBeenCalled();
 		expect(getCreditEventsForUser).not.toHaveBeenCalled();
 	});

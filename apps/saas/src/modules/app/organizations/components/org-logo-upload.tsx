@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import { Button, Card, CardContent } from "@fuutu/ui";
 import { Building2, Trash2, Upload } from "lucide-react";
 import Image from "next/image";
@@ -28,8 +22,6 @@ import {
 } from "../use-full-organization";
 
 const log = createLogger({ scope: "org-logo-upload" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -63,11 +55,7 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const canEdit = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.ORGANIZATION.UPDATE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.UPDATE)
 		: false;
 
 	async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {

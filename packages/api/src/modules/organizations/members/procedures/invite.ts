@@ -1,6 +1,6 @@
 import { auth } from "@fuutu/auth";
 import { createLogger } from "@fuutu/logs";
-import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { orgRoles, PERMISSIONS } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -9,13 +9,18 @@ import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limi
 import { authProcedure } from "../../../../orpc/procedures";
 import { toInvitationError } from "../../invitation-errors";
 import { toSeatLimitError } from "../../seat-limit-error";
+import { orgRoleNameSchema } from "../role-schema";
 
 const log = createLogger({ scope: "api:organizations" });
+
+type InvitationRole = NonNullable<
+	Parameters<typeof auth.api.createInvitation>[0]
+>["body"]["role"];
 
 const inviteMemberSchema = z.object({
 	organizationId: z.string().min(1),
 	email: z.string().email(),
-	role: z.enum(["owner", "admin", "member"]).default("member"),
+	role: orgRoleNameSchema.default("member"),
 });
 
 // No `limit` pre-flight: the seat cap is enforced by the auth
@@ -43,9 +48,9 @@ export const inviteMember = authProcedure({
 		),
 	)
 	.handler(async ({ input, context }) => {
-		const actorRole = context.orgRole ?? "member";
-		const targetRole = toOrgRole(input.role);
-		if (!hasRoleAtLeast(actorRole, targetRole)) {
+		// Raw role: app roles never hand out a grant the actor lacks.
+		const actorRole = context.membership?.role ?? "member";
+		if (!orgRoles().canAssign(actorRole, null, input.role)) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot invite a member with a higher role than your own",
 			});
@@ -55,7 +60,9 @@ export const inviteMember = authProcedure({
 			invitation = await auth.api.createInvitation({
 				body: {
 					email: input.email,
-					role: input.role,
+					// Validated against kit + app role names (orgRoleNameSchema);
+					// Better Auth's type only knows the kit roles.
+					role: input.role as InvitationRole,
 					organizationId: input.organizationId,
 				},
 				headers: context.headers,

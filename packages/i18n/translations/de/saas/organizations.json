@@ -18,7 +18,15 @@
 			"createDisabled": "Das Erstellen von Organisationen ist deaktiviert. Nimm eine offene Einladung an oder bitte eine Administratorin oder einen Administrator um eine Einladung.",
 			"limitReachedTitle": "Organisationslimit erreicht",
 			"limitReached": "Dir gehören {owned, plural, one {# Organisation} other {# Organisationen}} – mehr kann dein Konto nicht erstellen. Lösche eine eigene Organisation oder übertrage sie an ein Teammitglied, um eine neue zu erstellen. Organisationen, denen du nur beigetreten bist, zählen nicht.",
-			"membershipLimitReached": "Du bist bereits in der maximal erlaubten Zahl an Organisationen — dieses Limit zählt auch Organisationen, denen du nur beigetreten bist. Verlasse eine, um eine neue zu erstellen."
+			"membershipLimitReached": "Du bist bereits in der maximal erlaubten Zahl an Organisationen — dieses Limit zählt auch Organisationen, denen du nur beigetreten bist. Verlasse eine, um eine neue zu erstellen.",
+			"leave": "Verlassen",
+			"leaveAria": "{org} verlassen",
+			"leaveConfirmTitle": "{org} verlassen?",
+			"leaveConfirmDescription": "Du verlierst den Zugriff auf {org}. Deine API-Schlüssel dafür werden widerrufen; ein Admin kann dich erneut einladen. Das lässt sich nicht rückgängig machen.",
+			"leaveCta": "Organisation verlassen",
+			"leaveCancel": "Abbrechen",
+			"leaveOnlyOwner": "Du bist der einzige Inhaber von {org}. Mache zuerst jemand anderen zum Inhaber, bevor du gehst.",
+			"leaveFailed": "{org} konnte nicht verlassen werden. Bitte versuche es erneut."
 		},
 		"settings": {
 			"general": "Allgemein",
@@ -76,6 +84,7 @@
 			"billingCurrent": "Aktueller Plan",
 			"billingChoosePlan": "Plan wählen",
 			"billingChoosePlanHint": "Upgrade oder Downgrade jederzeit. Deine Organisation wird für den neuen Plan abgerechnet.",
+			"billingReadOnly": "Den Plan ändern nur Mitglieder, die die Abrechnung der Organisation verwalten.",
 			"credits": "Guthaben",
 			"auditLog": {
 				"title": "Audit-Log",

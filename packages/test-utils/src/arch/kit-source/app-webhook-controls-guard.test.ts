@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Webhook create / update / delete need the org admin tier (`ORG_POLICY`);
  * plain members only view. The list UI must gate each control with the same
- * `hasOrgPermission` check the other org settings use, instead of showing
+ * `orgCan` check the other org settings use, instead of showing
  * controls the server answers with 403.
  */
 
@@ -19,9 +19,9 @@ const LIST = readFileSync(
 
 describe("webhook list permission gating", () => {
 	it.each(["WEBHOOK.CREATE", "WEBHOOK.UPDATE", "WEBHOOK.DELETE"])(
-		"checks PERMISSIONS.%s with hasOrgPermission",
+		"checks PERMISSIONS.%s with orgCan",
 		(permission) => {
-			expect(LIST).toContain("hasOrgPermission(");
+			expect(LIST).toContain("orgCan(");
 			expect(LIST).toContain(`PERMISSIONS.${permission}`);
 		},
 	);

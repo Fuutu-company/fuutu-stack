@@ -35,6 +35,7 @@ This skill uses the design that exists. Deriving a new one (more than one coordi
 - Facts on dashboards and landing pages are `AreaTile`s; a row of tiles passes `aligned`.
 - One column on phones, grids from `md`.
 - SaaS routes are flat (`/dashboard`, `/settings`); `(app)` is a route group, not a URL segment.
+- An org settings page is a section in `ORG_SETTINGS_SECTIONS` (`settings-sections.ts`) with a view permission, and its page calls `requireOrgSettingsSection`; app pages use `appOrgSettingsNavItems` with a `permission`. A plain member sees no settings: the `(app)` layout gate answers their settings URLs with a 307 to the org home, so member-facing features belong in app pages, never under settings.
 
 ## Components
 

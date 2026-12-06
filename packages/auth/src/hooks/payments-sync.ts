@@ -42,6 +42,27 @@ export async function syncSeatsForOrganization(
 	}
 }
 
+/**
+ * `hooks.after` on `/organization/leave` — Better Auth runs no
+ * organizationHooks there, so `afterRemoveMember`'s seat sync never ran
+ * when a member left. Only once leaving succeeded.
+ */
+export async function syncSeatsAfterLeave(
+	input: { path: string | undefined; returned: unknown; body: unknown },
+	sync: (organizationId: string) => Promise<void> = syncSeatsForOrganization,
+): Promise<void> {
+	if (input.path !== "/organization/leave") return;
+	if (input.returned instanceof Error) return;
+	const organizationId =
+		typeof input.body === "object" &&
+		input.body !== null &&
+		"organizationId" in input.body
+			? input.body.organizationId
+			: undefined;
+	if (typeof organizationId !== "string" || !organizationId) return;
+	await sync(organizationId);
+}
+
 export async function cancelActiveSubscriptionsForUser(
 	userId: string,
 ): Promise<void> {

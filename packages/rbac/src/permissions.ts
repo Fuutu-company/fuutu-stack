@@ -9,6 +9,22 @@ const CUSTOM_PERMISSIONS = {
 	INVITE_MEMBER: "invite:member",
 	REMOVE_MEMBER: "remove:member",
 	IMPERSONATE_USER: "impersonate:user",
+	// Org settings sections — who SEES a section in the org settings
+	// (nav + route guard). Reading or changing its data still needs the
+	// domain permissions (`PAYMENT.VIEW`, `WEBHOOK.CREATE`, …), checked
+	// server-side. Two widen what the domain permission returns, because
+	// their section lists the whole org: `API_KEYS` shows every member's
+	// org keys (`apiKeys.list`, dashboard feed) and `CREDITS` every
+	// member's credit events and the org's pool. Granted to org admins;
+	// give one to a custom role to open that section for it.
+	ORG_SETTINGS: {
+		GENERAL: "view:org-settings-general",
+		MEMBERS: "view:org-settings-members",
+		BILLING: "view:org-settings-billing",
+		CREDITS: "view:org-settings-credits",
+		API_KEYS: "view:org-settings-api-keys",
+		WEBHOOKS: "view:org-settings-webhooks",
+	},
 } as const;
 
 // ─── CRUD resources ────────────────────────────────────────────

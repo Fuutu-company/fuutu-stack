@@ -33,6 +33,12 @@
 			"api_calls": "API Calls",
 			"documents": "Documents"
 		},
+		"units": {
+			"count": "{count, number}",
+			"tokens": "{count, plural, one {# token} other {# tokens}}",
+			"mb": "{count, number} MB",
+			"seconds": "{count, plural, one {# second} other {# seconds}}"
+		},
 		"topup": {
 			"description": "Top up your credit balance with one-time purchases",
 			"dialogTitle": "Buy {meter}",

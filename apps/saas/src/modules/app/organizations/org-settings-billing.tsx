@@ -1,5 +1,6 @@
 "use client";
 
+import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
 	BILLING_CURRENCY,
@@ -14,6 +15,7 @@ import {
 	getSeatPlan,
 	type PlanTranslations,
 } from "@fuutu/payments/plans";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AreaIcon,
 	Badge,
@@ -49,6 +51,7 @@ type FullOrg = {
 	id: string;
 	name: string;
 	slug: string;
+	members?: { userId: string; role: string }[];
 };
 
 type ActiveSubscription = {
@@ -95,6 +98,15 @@ export function OrgSettingsBilling({
 	const [seatCount, setSeatCount] = useState(1);
 	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
+	// Reading billing (PAYMENT.VIEW) is not changing it: checkout needs
+	// PAYMENT.CREATE, the portal PAYMENT.UPDATE — same as the procedures,
+	// so a read-only app role (app-org-roles.ts) sees no dead buttons.
+	const { data: session, isPending: sessionPending } = authClient.useSession();
+	const myRole = org?.members?.find(
+		(m) => m.userId === session?.user?.id,
+	)?.role;
+	const canBuy = orgCan(myRole, PERMISSIONS.PAYMENT.CREATE);
+	const canManage = orgCan(myRole, PERMISSIONS.PAYMENT.UPDATE);
 
 	// The seat-priced plan (first `seatBased` plan an organization may buy)
 	// prices the selector — none for an assign-only plan.
@@ -192,7 +204,7 @@ export function OrgSettingsBilling({
 		}
 	}
 
-	if (loading) {
+	if (loading || sessionPending) {
 		return (
 			<div className="space-y-6" aria-busy="true">
 				<BillingSkeleton />
@@ -296,7 +308,7 @@ export function OrgSettingsBilling({
 						)}
 					</div>
 
-					{activeSub && (
+					{activeSub && canManage && (
 						<div className="flex flex-col gap-3 rounded-xl bg-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between">
 							<div>
 								<p className="font-medium text-sm">
@@ -321,56 +333,67 @@ export function OrgSettingsBilling({
 			</Card>
 
 			{/* Plan selection */}
-			<div>
-				<h2 className="font-bold font-heading text-lg tracking-heading">
-					{t("organizations.settings.billingChoosePlan")}
-				</h2>
-				<p className="mt-1 text-muted-foreground text-sm">
-					{t("organizations.settings.billingChoosePlanHint")}
+			{canBuy ? (
+				<>
+					<div>
+						<h2 className="font-bold font-heading text-lg tracking-heading">
+							{t("organizations.settings.billingChoosePlan")}
+						</h2>
+						<p className="mt-1 text-muted-foreground text-sm">
+							{t("organizations.settings.billingChoosePlanHint")}
+						</p>
+					</div>
+
+					{impersonating && <ImpersonationNotice />}
+
+					{error && (
+						<div className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
+							{error}
+						</div>
+					)}
+
+					{seatPlan && (
+						<SeatSelector
+							seatCount={seatCount}
+							onChange={setSeatCount}
+							pricePerSeat={seatPlan.amount}
+							currency={seatPlan.currency}
+							currencySymbol={currencySymbol}
+							locale={locale}
+							interval={seatPlan.interval}
+							translations={{
+								title: tp("seatSelector.title"),
+								seat: tp("seatSelector.seat"),
+								seats: tp("seatSelector.seats"),
+								perMonth: tp("seatSelector.perMonth"),
+								perYear: tp("seatSelector.perYear"),
+								description: tp("seatSelector.description"),
+								decrease: tp("seatSelector.decrease"),
+								increase: tp("seatSelector.increase"),
+								seatCount: tp("seatSelector.count"),
+							}}
+						/>
+					)}
+
+					<PricingCompact
+						tiers={tiersWithCurrent}
+						popularLabel={tp("choosePlan.popular")}
+						monthlyLabel={tp("choosePlan.monthly")}
+						yearlyLabel={tp("choosePlan.yearly")}
+						yearlyBadge={tp("choosePlan.yearlyBadge")}
+						seatLabel={(n) =>
+							`${n} ${n === 1 ? tp("seatSelector.seat") : tp("seatSelector.seats")}`
+						}
+					/>
+				</>
+			) : (
+				<p
+					className="text-muted-foreground text-sm"
+					data-testid="billing-read-only"
+				>
+					{t("organizations.settings.billingReadOnly")}
 				</p>
-			</div>
-
-			{impersonating && <ImpersonationNotice />}
-
-			{error && (
-				<div className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
-					{error}
-				</div>
 			)}
-
-			{seatPlan && (
-				<SeatSelector
-					seatCount={seatCount}
-					onChange={setSeatCount}
-					pricePerSeat={seatPlan.amount}
-					currency={seatPlan.currency}
-					currencySymbol={currencySymbol}
-					locale={locale}
-					interval={seatPlan.interval}
-					translations={{
-						title: tp("seatSelector.title"),
-						seat: tp("seatSelector.seat"),
-						seats: tp("seatSelector.seats"),
-						perMonth: tp("seatSelector.perMonth"),
-						perYear: tp("seatSelector.perYear"),
-						description: tp("seatSelector.description"),
-						decrease: tp("seatSelector.decrease"),
-						increase: tp("seatSelector.increase"),
-						seatCount: tp("seatSelector.count"),
-					}}
-				/>
-			)}
-
-			<PricingCompact
-				tiers={tiersWithCurrent}
-				popularLabel={tp("choosePlan.popular")}
-				monthlyLabel={tp("choosePlan.monthly")}
-				yearlyLabel={tp("choosePlan.yearly")}
-				yearlyBadge={tp("choosePlan.yearlyBadge")}
-				seatLabel={(n) =>
-					`${n} ${n === 1 ? tp("seatSelector.seat") : tp("seatSelector.seats")}`
-				}
-			/>
 		</div>
 	);
 }

@@ -1,16 +1,17 @@
 import { auth } from "@fuutu/auth";
-import { canChangeMemberRole, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { orgRoles, PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
 import { findOrgMember } from "../find-member";
+import { orgRoleNameSchema } from "../role-schema";
 
 const updateMemberRoleSchema = z.object({
 	organizationId: z.string().min(1),
 	memberId: z.string().min(1),
-	role: z.enum(["owner", "admin", "member"]),
+	role: orgRoleNameSchema,
 });
 
 export const updateMemberRole = authProcedure({
@@ -35,13 +36,12 @@ export const updateMemberRole = authProcedure({
 		),
 	)
 	.handler(async ({ input, context }) => {
-		const actorRole = context.orgRole ?? "member";
+		const actorRole = context.membership?.role ?? "member";
 		const targetMember = await findOrgMember(
 			input.organizationId,
 			context.org?.members,
 			input.memberId,
 		);
-		const targetRole = toOrgRole(input.role);
 		if (targetMember.userId === context.user.id) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot change your own role — use a transfer ownership flow",
@@ -50,9 +50,9 @@ export const updateMemberRole = authProcedure({
 		// Never above the actor's own role; only owners may touch a member at
 		// or above their level — otherwise an admin could demote an owner and
 		// then remove them (remove.ts's owner guard no longer applies).
-		if (
-			!canChangeMemberRole(actorRole, toOrgRole(targetMember.role), targetRole)
-		) {
+		// App roles rank as their base and never carry a grant the actor
+		// lacks, in either direction.
+		if (!orgRoles().canAssign(actorRole, targetMember.role, input.role)) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot change this member to that role",
 			});

@@ -14,6 +14,11 @@ import {
 	appAdminNavItems,
 	appOrgSettingsNavItems,
 } from "../../../app-navigation";
+import {
+	isOrgSettingsSectionPermitted,
+	ORG_SETTINGS_SECTIONS,
+	type OrgSettingsSectionKey,
+} from "../organizations/settings-sections";
 
 export interface NavSubItem {
 	titleKey: string;
@@ -315,31 +320,30 @@ export function getOrgSettingsItems(
 	can?: (permission: KnownPermission) => boolean,
 ): NavSubItem[] {
 	const base = orgSettingsBase(slug);
-	const items: NavSubItem[] = [
-		{ titleKey: "general", href: `${base}/general` },
-		{ titleKey: "members", href: `${base}/members` },
-	];
-	if (paymentsConfig.billingAttachedTo === "organization") {
-		items.push({ titleKey: "billing", href: `${base}/billing` });
+	// Kit sections from the shared registry (settings-sections.ts) — the
+	// route guard reads the same list. Without `can` (legacy callers) the
+	// kit sections keep their flag-only visibility; the guard still applies.
+	const permitted = (key: OrgSettingsSectionKey): boolean => {
+		if (key === "auditLog" && !canViewAuditLog) return false;
+		return can ? isOrgSettingsSectionPermitted(key, can) : true;
+	};
+	const items: NavSubItem[] = [];
+	// Kit items the viewer's role hides (not a feature flag).
+	const hiddenByRole = new Set<string>();
+	for (const section of ORG_SETTINGS_SECTIONS) {
+		if (!section.enabled()) continue;
+		if (!permitted(section.key)) {
+			hiddenByRole.add(section.key);
+			continue;
+		}
+		items.push({
+			titleKey: section.key,
+			href: `${base}/${section.segment}`,
+		});
 	}
-	if (paymentsConfig.creditsEnabled) {
-		items.push({ titleKey: "credits", href: `${base}/credits` });
-	}
-	items.push({ titleKey: "apiKeys", href: `${base}/api-keys` });
-	if (config.features.webhooks) {
-		items.push({ titleKey: "webhooks", href: `${base}/webhooks` });
-	}
-	// Audit log requires AUDIT_LOG.VIEW (admin+) — hide rather than link to a
-	// redirect dead-end for plain members.
-	if (canViewAuditLog) {
-		items.push({ titleKey: "auditLog", href: `${base}/audit-log` });
-	}
-	items.push({ titleKey: "danger", href: `${base}/danger` });
 	const toHref = (item: AppOrgSettingsNavItem) => `${base}/${item.segment}`;
 	const visible = (item: AppOrgSettingsNavItem) =>
 		!item.permission || (can?.(item.permission) ?? false);
-	// Kit items the viewer's role hides (not a feature flag).
-	const hiddenByRole = new Set<string>(canViewAuditLog ? [] : ["auditLog"]);
 	const {
 		base: replaced,
 		extras,

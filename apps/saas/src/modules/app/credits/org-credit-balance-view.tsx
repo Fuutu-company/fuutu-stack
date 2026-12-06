@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AreaIcon,
 	Badge,
@@ -24,6 +18,7 @@ import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
+import { formatCreditAmount } from "./credit-amount";
 import { CreditEventAmount, CreditEventLabel } from "./credit-event-label";
 import { CreditPackagesSummary } from "./credit-packages-summary";
 import { MemberUsageSection } from "./member-usage-section";
@@ -32,8 +27,6 @@ import { useTopupPackages } from "./use-topup-packages";
 import { useTopupReturn } from "./use-topup-return";
 
 const log = createLogger({ scope: "org-credit-balance-view" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type BalanceResult = Awaited<ReturnType<typeof orpc.credits.balance.call>>;
 type HistoryResult = Awaited<ReturnType<typeof orpc.credits.history.call>>;
@@ -55,11 +48,7 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 		(m) => m.userId === session?.user?.id,
 	)?.role;
 	const canPurchase = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.PAYMENT.CREATE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.PAYMENT.CREATE)
 		: false;
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);
@@ -154,7 +143,12 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 									<Badge variant="secondary">
 										{balance.unlimited
 											? t("unlimited")
-											: `${format.number(balance.total)} ${balance.unit}`}
+											: formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.total,
+												)}
 									</Badge>
 								</div>
 

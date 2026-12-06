@@ -32,11 +32,9 @@ import {
 	paymentsConfig,
 } from "@fuutu/payments/config";
 import {
-	hasOrgPermission,
 	hasSystemPermission,
 	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
+	orgCan,
 	PERMISSIONS,
 	SYSTEM_POLICY,
 	SystemAccessControl,
@@ -48,6 +46,7 @@ import {
 	toOrgAuditLogViews,
 } from "../../audit-logs/org-scope";
 import { type AuditLogPrivacy, toAuditLogView } from "../../audit-logs/shared";
+import { managesOrgCredits } from "../../credits/pool-visibility";
 import {
 	type ActivityDay,
 	type ActivityEvent,
@@ -68,7 +67,6 @@ import {
 } from "../feed";
 
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 /** Rows read per non-audit source for the 30-day series (newest first). */
 const SERIES_SOURCE_TAKE = 200;
@@ -158,12 +156,12 @@ export const dashboardOverviewProcedure = authProcedure({
 	})
 	.input(overviewSchema)
 	.handler(async ({ context }): Promise<DashboardOverview> => {
-		const { org, orgRole, systemRole, user } = context;
+		const { org, membership, systemRole, user } = context;
 		// Sub-permissions follow the same scope rule as the authorize
 		// middleware: org role inside an org, system role otherwise.
 		const can = (permission: KnownPermission) =>
 			org
-				? hasOrgPermission(orgAC, orgRole, permission)
+				? orgCan(membership?.role, permission)
 				: hasSystemPermission(systemAC, systemRole, permission);
 		const owner = org ? { organizationId: org.id } : { userId: user.id };
 		// Without AUDIT_LOG.VIEW a member sees only their own rows — inside
@@ -180,6 +178,9 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canCredits =
 			paymentsConfig.creditsEnabled && can(PERMISSIONS.CREDIT.VIEW);
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
+		const seeAllCredits = managesOrgCredits(can);
+		const seeAllApiKeys =
+			can(PERMISSIONS.API_KEY.DELETE) || can(PERMISSIONS.ORG_SETTINGS.API_KEYS);
 		const canWebhooks =
 			config.features.webhooks && Boolean(org) && can(PERMISSIONS.WEBHOOK.VIEW);
 		const entitlementPromise = org
@@ -256,7 +257,12 @@ export const dashboardOverviewProcedure = authProcedure({
 				: [],
 			canApi
 				? org
-					? listOrgApiKeys(org.id, { take: SERIES_SOURCE_TAKE })
+					? listOrgApiKeys(org.id, {
+							take: SERIES_SOURCE_TAKE,
+							// Key names of other members only for those who manage
+							// the org's keys (same rule as apiKeys.list).
+							...(seeAllApiKeys ? {} : { userId: user.id }),
+						})
 					: listApiKeys(user.id, {
 							take: SERIES_SOURCE_TAKE,
 							personalOnly: true,
@@ -264,7 +270,12 @@ export const dashboardOverviewProcedure = authProcedure({
 				: [],
 			canCredits
 				? org
-					? getCreditEventsForOrganization(org.id, SERIES_SOURCE_TAKE)
+					? getCreditEventsForOrganization(
+							org.id,
+							SERIES_SOURCE_TAKE,
+							// Other members' usage only for those who manage credits.
+							seeAllCredits ? {} : { actorUserId: user.id },
+						)
 					: getCreditEventsForUser(user.id, SERIES_SOURCE_TAKE)
 				: [],
 		]);
@@ -319,6 +330,7 @@ export const dashboardOverviewProcedure = authProcedure({
 						renewsAt: subscription?.currentPeriodEnd?.toISOString() ?? null,
 					}
 				: null,
+			// In an org, the pool only for those who may see it.
 			credits: canCredits
 				? {
 						meterKey: AI_METER,
