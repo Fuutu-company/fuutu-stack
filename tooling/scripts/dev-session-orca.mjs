@@ -12,6 +12,8 @@
  *   worktree moves to "In review" on the Orca board.
  *
  * All calls go through the `orca` CLI; nothing here is needed without Orca.
+ * Not using Orca? Delete this file and its import in dev-session.mjs —
+ * Chromium and the adapters in app-browsers.mjs keep working.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -30,14 +32,32 @@ import {
 
 const DEVICE_MOBILE = "iPhone 15";
 
-/** Runs `orca … --json` and returns `result`; throws with Orca's message. */
-export function orca(args) {
-	const res = spawnSync("orca", [...args, "--json"], {
+const CLI_TIMEOUT_MS = 60_000;
+
+/** Runs the Orca CLI without a shell; Orca's terminals name its binary in ORCA_CLI_COMMAND. */
+const spawnOrca = (args) =>
+	spawnSync(process.env.ORCA_CLI_COMMAND || "orca", args, {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
+		timeout: CLI_TIMEOUT_MS,
 	});
-	if (res.error)
-		throw new Error(`orca CLI not available (${res.error.message})`);
+let runOrca = spawnOrca;
+
+/** Tests swap the CLI for a stub: `(args) => ({ stdout, stderr?, error? })`. */
+export function useOrcaRunner(runner) {
+	runOrca = runner ?? spawnOrca;
+}
+
+/** Runs `orca … --json` and returns `result`; throws with Orca's message. */
+export function orca(args) {
+	const res = runOrca([...args, "--json"]);
+	if (res.error) {
+		throw new Error(
+			res.error.code === "ETIMEDOUT"
+				? `orca ${args[0]} ${args[1] ?? ""}: no answer within ${CLI_TIMEOUT_MS / 1000} s — is Orca running?`
+				: `orca CLI not available (${res.error.message})`,
+		);
+	}
 	let out;
 	try {
 		out = JSON.parse(res.stdout);
@@ -142,7 +162,11 @@ function createTab(root, url, profile) {
 	]).browserPageId;
 }
 
-/** Signs the persona in through Better Auth (or out, for a guest). The page must be on the SaaS origin. */
+/**
+ * Signs the persona in through Better Auth (or out, for a guest) — "unchanged",
+ * "changed" or false. The page must be on the SaaS origin. Personas are seeded
+ * local dev accounts; their password passes through the CLI's argv.
+ */
 function authenticate(page, persona, seed) {
 	const call = (path, body) =>
 		evaluate(
@@ -154,9 +178,9 @@ function authenticate(page, persona, seed) {
 	try {
 		email = JSON.parse(current?.text || "null")?.user?.email ?? null;
 	} catch {}
-	if (email === persona.email) return true;
+	if (email === persona.email) return "unchanged";
 	if (email) call("/api/auth/sign-out", {});
-	if (!persona.email) return true;
+	if (!persona.email) return "changed";
 	const signIn = () =>
 		call("/api/auth/sign-in/email", {
 			email: persona.email,
@@ -167,7 +191,7 @@ function authenticate(page, persona, seed) {
 		seed();
 		res = signIn();
 	}
-	return Boolean(res?.ok);
+	return res?.ok ? "changed" : false;
 }
 
 /** `[id label] …` title that survives client-side navigation; `window.name` marks the tab. */
@@ -209,26 +233,41 @@ function clickByRole(page, { role, name }) {
 /* Session tabs                                                        */
 /* ------------------------------------------------------------------ */
 
-/** Marketing, Docs and SaaS (signed in as the dev admin) as tabs of this worktree. */
+const sessionFile = (root) => join(root, ".fuutu/session/orca-session.json");
+
+/**
+ * Marketing, Docs and SaaS (signed in as the dev admin) as tabs of this
+ * worktree. The tabs it opened are remembered, so review tabs (other
+ * profiles, same origins) are never taken for session tabs.
+ */
 export function ensureOrcaSession({ root, apps, login, seed, log }) {
 	const admin = { key: "admin", label: "Admin", ...login };
 	const profile = ensureProfile(admin);
-	const { tabs } = orca(["tab", "list", "--worktree", worktreeOf(root)]);
+	const open = new Set(
+		orca(["tab", "list", "--worktree", worktreeOf(root)]).tabs.map(
+			(t) => t.browserPageId,
+		),
+	);
+	const known = existsSync(sessionFile(root))
+		? (JSON.parse(readFileSync(sessionFile(root), "utf8")).pages ?? {})
+		: {};
+	const pages = {};
 	for (const app of apps) {
-		const origin = new URL(app.url).origin;
-		const existing = tabs.find((t) => (t.url ?? "").startsWith(origin));
-		const page = existing?.browserPageId ?? createTab(root, app.url, profile);
+		const reuse = known[app.name] && open.has(known[app.name]);
+		const page = reuse ? known[app.name] : createTab(root, app.url, profile);
+		pages[app.name] = page;
+		mkdirSync(join(root, ".fuutu/session"), { recursive: true });
+		writeFileSync(sessionFile(root), JSON.stringify({ pages }, null, "\t"));
+		if (reuse) continue; // open already — never reload what the user is on
 		if (!ready(page, app.url)) {
 			log(`${app.name}: ${app.url} did not load in the Orca tab`);
 			continue;
 		}
-		if (app.name === "SaaS") {
-			if (authenticate(page, admin, seed)) {
-				goto(page, app.url);
-				log(`signed in as ${login.email} (Orca tab)`);
-			} else
-				log(`could not sign in as ${login.email} — sign in in the SaaS tab`);
-		}
+		if (app.name !== "SaaS") continue;
+		const signedIn = authenticate(page, admin, seed);
+		if (signedIn === "changed") goto(page, app.url);
+		if (signedIn) log(`signed in as ${login.email} (Orca tab)`);
+		else log(`could not sign in as ${login.email} — sign in in the SaaS tab`);
 	}
 	log("session tabs open in Orca's browser (this worktree)");
 }
@@ -249,8 +288,27 @@ export function closeOrcaReview({ root, log }) {
 			orca(["tab", "close", "--page", page]);
 		} catch {}
 	}
+	// Leave the board as the reviewer left it, unless it still says "In review".
 	try {
-		orca(["worktree", "set", "--worktree", worktreeOf(root), "--comment", ""]);
+		const { worktree } = orca([
+			"worktree",
+			"show",
+			"--worktree",
+			worktreeOf(root),
+		]);
+		const reset =
+			worktree?.workspaceStatus === "in-review"
+				? ["--workspace-status", "in-progress", "--read"]
+				: [];
+		orca([
+			"worktree",
+			"set",
+			"--worktree",
+			worktreeOf(root),
+			"--comment",
+			"",
+			...reset,
+		]);
 	} catch {}
 	rmSync(file, { force: true });
 	log(
@@ -288,7 +346,7 @@ export function openOrcaReview(review, ctx) {
 					profile,
 				);
 				ready(page, project.urls.saas);
-				if (!authenticate(page, persona, ctx.seed)) {
+				if (authenticate(page, persona, ctx.seed) === false) {
 					log(
 						`  ${persona.label}: sign-in as ${persona.email} failed — sign in manually`,
 					);
@@ -330,7 +388,7 @@ export function openOrcaReview(review, ctx) {
 	} catch (err) {
 		log(`checklist tab: ${err.message}`);
 	}
-	// The Orca board shows the worktree under "In review", marked unread.
+	// Best effort: the Orca board shows the worktree under "In review", unread.
 	try {
 		orca([
 			"worktree",

@@ -141,11 +141,13 @@ function parseTab(raw, path, origins, seen, issues) {
 	} else if (seen.has(raw.id)) {
 		issues.push(`${path}.id: duplicate tab id "${raw.id}"`);
 	} else seen.add(raw.id);
-	if (!nonEmpty(raw.label, 60) || /[[\]]/.test(raw.label)) {
-		issues.push(`${path}.label: 1–60 characters, no [ or ]`);
+	if (!nonEmpty(raw.label, 60) || /[[\]\n\r]/.test(raw.label)) {
+		issues.push(`${path}.label: 1–60 characters, no [ ] or line breaks`);
 	}
-	if (!nonEmpty(raw.check, 300)) {
-		issues.push(`${path}.check: what the reviewer checks, 1–300 characters`);
+	if (!nonEmpty(raw.check, 300) || /[\n\r]/.test(raw.check)) {
+		issues.push(
+			`${path}.check: what the reviewer checks, 1–300 characters, one line`,
+		);
 	}
 	const app = raw.app ?? "saas";
 	if (!APPS.includes(app))
@@ -382,8 +384,11 @@ export function pickBrowser(adapters, env = process.env) {
 	return found;
 }
 
-/** Orca browser profile (own cookie jar) of a persona — shared by all slots. */
-export const profileLabel = (persona) => `Fuutu · ${persona.label}`;
+const PROFILE_NAMES = { admin: "Admin", member: "Member", guest: "Guest" };
+
+/** Browser profile (own cookie jar) of a persona — shared by all slots, same name in every language. */
+export const profileLabel = (persona) =>
+	`Review · ${PROFILE_NAMES[persona.key] ?? persona.label}`;
 
 const CHECKLIST_TEXT = {
 	en: {
@@ -391,6 +396,7 @@ const CHECKLIST_TEXT = {
 		intro:
 			"Tick an item when it works; write what is wrong on its note line. The agent reads this file back.",
 		note: "Note:",
+		check: "Check:",
 		signedOut: "signed out",
 	},
 	de: {
@@ -398,6 +404,7 @@ const CHECKLIST_TEXT = {
 		intro:
 			"Haken setzen, wenn es passt; was nicht passt, in die Notiz-Zeile schreiben. Der Agent liest diese Datei zurück.",
 		note: "Notiz:",
+		check: "Prüfen:",
 		signedOut: "abgemeldet",
 	},
 };
@@ -414,7 +421,7 @@ export function reviewChecklist(review) {
 			lines.push(
 				`- [ ] **${tab.tag}** · ${who}`,
 				`  ${tab.url}`,
-				`  ${tab.check}`,
+				`  ${t.check} ${tab.check}`,
 				`  ${t.note} `,
 				"",
 			);
@@ -434,7 +441,7 @@ export function readChecklist(markdown) {
 			items.push(current);
 			continue;
 		}
-		const note = /^\s+(?:Notiz|Note):\s*(.*)$/.exec(line);
+		const note = /^ {2}(?:Notiz|Note):\s*(.*)$/.exec(line);
 		if (note && current) current.note = note[1].trim();
 	}
 	return items;

@@ -537,7 +537,14 @@ const chromiumBrowser = {
 const ADAPTERS = checkAdapters([...appBrowsers, orcaBrowser, chromiumBrowser]);
 // FUUTU_BROWSER=<name> | auto (default): app adapters that detect their IDE,
 // then Orca inside Orca, then Chromium.
-const BROWSER = pickBrowser(ADAPTERS);
+const BROWSER = (() => {
+	try {
+		return pickBrowser(ADAPTERS);
+	} catch (err) {
+		log(err.message);
+		process.exit(1);
+	}
+})();
 const CHECKLIST_FILE = join(STATE_DIR, "review.md");
 const REVIEW_FILE = join(STATE_DIR, "review-open.json");
 

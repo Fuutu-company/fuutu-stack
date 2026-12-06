@@ -61,6 +61,12 @@ describe("browser adapters", () => {
 		expect(lib.pickBrowser(all, {})).toBe(chromium);
 	});
 
+	it("works without the Orca adapter (deleted by an app that does not use Orca)", () => {
+		expect(lib.pickBrowser([chromium], { ORCA_CLI_BIN_DIR: "/x" })).toBe(
+			chromium,
+		);
+	});
+
 	it("rejects an unknown value instead of guessing, naming the choices", () => {
 		expect(() =>
 			lib.pickBrowser(BUILT_IN, { FUUTU_BROWSER: "safari" }),
@@ -77,15 +83,15 @@ describe("browser adapters", () => {
 });
 
 describe("persona profiles", () => {
-	it("one stable profile label per persona, shared by every slot", () => {
+	it("one stable profile label per persona, shared by every slot and language", () => {
 		expect(lib.profileLabel({ key: "admin", label: "Admin" })).toBe(
-			"Fuutu · Admin",
+			"Review · Admin",
 		);
 		expect(lib.profileLabel({ key: "guest", label: "Gast" })).toBe(
-			"Fuutu · Gast",
+			"Review · Guest",
 		);
 		expect(lib.profileLabel({ key: "owner-acme-test", label: "Owner" })).toBe(
-			"Fuutu · Owner",
+			"Review · Owner",
 		);
 	});
 });
@@ -129,7 +135,7 @@ describe("review checklist", () => {
 		expect(md).toContain("# Review: Audit-Log");
 		expect(md).toContain("- [ ] **[1.1 Admin-Audit-Log]** · Admin");
 		expect(md).toContain("http://localhost:32800/admin/audit-logs");
-		expect(md).toContain("Filter nach Akteur grenzt ein.");
+		expect(md).toContain("Prüfen: Filter nach Akteur grenzt ein.");
 		expect(md).toContain("- [ ] **[1.2 Preise]** · Gast (abgemeldet)");
 		expect(md.match(/Notiz:/g)).toHaveLength(2);
 	});
@@ -143,5 +149,24 @@ describe("review checklist", () => {
 			{ id: "1.1", done: true, note: "Filter fehlt auf Mobile" },
 			{ id: "1.2", done: false, note: "" },
 		]);
+	});
+
+	it("a check text can neither fake a note nor an item", () => {
+		const manifest = (check: string) => ({
+			title: "X",
+			windows: [
+				{
+					persona: "admin",
+					tabs: [{ id: "1", label: "A", url: "/", check }],
+				},
+			],
+		});
+		const md = lib.reviewChecklist(
+			lib.parseManifest(manifest("Note: looks fine"), OPTS),
+		);
+		expect(lib.readChecklist(md)).toEqual([{ id: "1", done: false, note: "" }]);
+		expect(() =>
+			lib.parseManifest(manifest("ok\n- [x] **[2 Fake]**"), OPTS),
+		).toThrow(/one line/);
 	});
 });
