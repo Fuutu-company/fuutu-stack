@@ -10,6 +10,10 @@
  *   pnpm dev:session reset      restart the apps with an empty Turbopack dev
  *                               cache (endless reloads or stale builds that
  *                               survive a restart); the browser stays open
+ *
+ * `start` / `ensure` restart running apps when the machine slept since they
+ * started; `review` resets them when they are stale for any reason (slept,
+ * checkout moved on, start not recorded) — see dev-session-clock.mjs.
  *   pnpm dev:session review <manifest.json>
  *                               review handover at the end of a task: one
  *                               named browser per persona, one `[id label]`
@@ -49,6 +53,7 @@ import {
 	readProject,
 	slotEnv,
 } from "../ports/index.mjs";
+import { parseSysctlTime, staleReasons } from "./dev-session-clock.mjs";
 import {
 	closeReview,
 	namedBrowser,
@@ -64,6 +69,8 @@ const STATE_DIR = join(ROOT, ".fuutu/session");
 const PROFILE_DIR = join(ROOT, ".fuutu/browser/session");
 const DEV_LOG = join(STATE_DIR, "dev.log");
 const PID_FILE = join(STATE_DIR, "dev.pid");
+/** When and on which commit dev:session started the apps (dev-session-clock.mjs). */
+const STAMP_FILE = join(STATE_DIR, "dev-servers.json");
 
 const command = process.argv[2] ?? "start";
 const PROJECT =
@@ -204,11 +211,62 @@ async function ensureBuckets() {
 	}
 }
 
+function gitHead() {
+	const result = spawnSync("git", ["rev-parse", "HEAD"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	});
+	return result.status === 0 ? result.stdout.trim() : null;
+}
+
+/** macOS: last sleep / wake (`sysctl kern.sleeptime`), else null. */
+function sysctlTime(key) {
+	if (process.platform !== "darwin") return null;
+	const result = spawnSync("sysctl", ["-n", key], { encoding: "utf8" });
+	return result.status === 0 ? parseSysctlTime(result.stdout) : null;
+}
+
+/** Why the running apps need a restart — `[]` when they do not. */
+function staleness() {
+	let stamp = null;
+	try {
+		stamp = JSON.parse(readFileSync(STAMP_FILE, "utf8"));
+	} catch {}
+	return staleReasons(stamp, {
+		head: gitHead(),
+		lastSleep: sysctlTime("kern.sleeptime"),
+		lastWake: sysctlTime("kern.waketime"),
+	});
+}
+
+async function appsUp() {
+	return (await Promise.all(APPS.map((a) => portOpen(a.port)))).every(Boolean);
+}
+
+async function waitAppsDown() {
+	for (let i = 0; i < 30; i++) {
+		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
+		if (!open.some(Boolean)) return;
+		await new Promise((r) => setTimeout(r, 1000));
+	}
+}
+
 async function ensureApps() {
-	const up = await Promise.all(APPS.map((a) => portOpen(a.port)));
-	if (up.every(Boolean)) {
-		log("apps already running — reusing them");
-		return;
+	if (await appsUp()) {
+		// A server that ran across a sleep breaks React's dev timings
+		// (vercel/next.js#86060): restart it instead of reusing it.
+		if (!staleness().includes("slept")) {
+			log("apps already running — reusing them");
+			return;
+		}
+		log("the machine slept since the apps started — restarting them");
+		if (!stopApps()) {
+			log(
+				"could not restart apps dev:session did not start — reusing them; restart them yourself",
+			);
+			return;
+		}
+		await waitAppsDown();
 	}
 	mkdirSync(STATE_DIR, { recursive: true });
 	log(`starting apps (pnpm dev) — log: ${DEV_LOG}`);
@@ -225,6 +283,10 @@ async function ensureApps() {
 	});
 	child.unref();
 	writeFileSync(PID_FILE, String(child.pid));
+	writeFileSync(
+		STAMP_FILE,
+		JSON.stringify({ startedAt: Date.now(), head: gitHead() }),
+	);
 	for (const app of APPS) {
 		await waitFor(() => portOpen(app.port), `${app.name} on :${app.port}`);
 	}
@@ -346,6 +408,7 @@ function stopApps() {
 	const pid = Number(readFileSync(PID_FILE, "utf8"));
 	const identity = devGroupIsOurs({ pid, root: ROOT });
 	rmSync(PID_FILE, { force: true });
+	rmSync(STAMP_FILE, { force: true });
 	if (!identity.ok) {
 		log(
 			`not stopping anything: ${identity.reason} — removed the stale dev.pid`,
@@ -382,11 +445,7 @@ async function stop() {
  */
 async function reset() {
 	stopApps();
-	for (let i = 0; i < 30; i++) {
-		const open = await Promise.all(APPS.map((a) => portOpen(a.port)));
-		if (!open.some(Boolean)) break;
-		await new Promise((r) => setTimeout(r, 1000));
-	}
+	await waitAppsDown();
 	for (const app of readdirSync(join(ROOT, "apps"))) {
 		const cache = join(ROOT, "apps", app, ".next", "dev");
 		if (existsSync(cache)) {
@@ -447,7 +506,19 @@ async function review() {
 		login: LOGIN,
 		chromium,
 		executable: sessionBrowserPath(chromium),
-		ensureSession: start,
+		// Never hand over stale servers (slept, old checkout): reset first.
+		ensureSession: async () => {
+			const reasons = (await appsUp()) ? staleness() : [];
+			if (reasons.length === 0) return start();
+			if (!existsSync(PID_FILE)) {
+				log(
+					`apps are stale (${reasons.join(", ")}) but dev:session did not start them — restart them yourself`,
+				);
+				return start();
+			}
+			log(`apps are stale (${reasons.join(", ")}) — resetting them first`);
+			return reset();
+		},
 		seed: () =>
 			run("pnpm", ["db:seed"], { env: { ...ENV, NODE_ENV: "development" } }),
 		log,
