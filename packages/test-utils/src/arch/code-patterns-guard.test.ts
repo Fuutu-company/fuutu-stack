@@ -65,6 +65,8 @@ const RULES: Rule[] = [
 			"packages/utils/src/base-url.ts":
 				"shared by apps with different env schemas",
 			"*/instrumentation.ts": "runtime detection before env validation",
+			"*/instrumentation-client.ts":
+				"NODE_ENV dev-only switch, inlined by Next.js in the browser bundle",
 		},
 		fix: "read env through `@fuutu/env/saas` | `/marketing` | `/docs`; add a new var to its Zod schema in `packages/env/src/` and to `.env.example`",
 	},

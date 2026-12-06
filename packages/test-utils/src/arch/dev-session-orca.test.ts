@@ -26,8 +26,13 @@ const LOGIN = { email: "admin@fuutu.local", password: "DevPassword!2345" };
 
 type Call = string[];
 
-/** A fake Orca: profiles, tabs with URLs, and the calls it received. */
-function fakeOrca() {
+/**
+ * A fake Orca: profiles, tabs with URLs, and the calls it received. With
+ * `opened: false` the worktree was never shown in Orca's window: its tabs
+ * stay unloaded and page commands fail until `worktree activate`.
+ */
+function fakeOrca({ opened = true } = {}) {
+	let active = opened;
 	const calls: Call[] = [];
 	const profiles: { id: string; label: string }[] = [];
 	const pages = new Map<string, string>();
@@ -54,7 +59,31 @@ function fakeOrca() {
 			pages.set(id, flag(args, "--url"));
 			return reply({ browserPageId: id });
 		}
-		if (cmd === "tab" && sub === "list") return reply({ tabs: [] });
+		if (cmd === "tab" && sub === "list") {
+			const tabs = [...pages].map(([browserPageId, url]) => ({
+				browserPageId,
+				url,
+				loaded: active,
+			}));
+			return reply({ tabs });
+		}
+		if (cmd === "worktree" && sub === "activate") {
+			active = true;
+			return reply({});
+		}
+		const page = flag(args, "--page");
+		if (args.includes("--page") && pages.has(page) && !active) {
+			return {
+				stdout: JSON.stringify({
+					ok: false,
+					error: {
+						code: "browser_tab_not_found",
+						message: `Browser page ${page} was not found`,
+					},
+				}),
+				stderr: "",
+			};
+		}
 		if (cmd === "goto") pages.set(flag(args, "--page"), flag(args, "--url"));
 		if (cmd === "eval") {
 			const expr = flag(args, "--expression");
@@ -179,6 +208,29 @@ describe("Orca adapter", () => {
 		);
 		expect(existsSync(state)).toBe(false);
 		expect(orcaLib.closeOrcaReview(ctx)).toBe(false);
+	});
+
+	it("activates a worktree Orca never showed, so its tabs load (once per run)", () => {
+		const fake = fakeOrca({ opened: false });
+		orcaLib.useOrcaRunner(fake.runner);
+		const root = mkdtempSync(join(tmpdir(), "orca-review-"));
+		orcaLib.openOrcaReview(review, {
+			root,
+			project: { name: "x", slot: 1, urls: ORIGINS, ports: {} },
+			apps: [],
+			login: LOGIN,
+			checklistPath: join(root, "review.md"),
+			seed: () => {},
+			log: () => {},
+		});
+		const activations = fake.calls.filter(
+			(c) => c[0] === "worktree" && c[1] === "activate",
+		);
+		expect(activations).toEqual([
+			["worktree", "activate", "--worktree", `path:${root}`],
+		]);
+		const firstEval = fake.calls.findIndex((c) => c[0] === "eval");
+		expect(fake.calls.indexOf(activations[0] ?? [])).toBeLessThan(firstEval);
 	});
 
 	it("names a missing or hanging CLI", () => {

@@ -115,7 +115,10 @@ function ready(page, url, timeoutMs = 180_000) {
 		let here = null;
 		try {
 			here = evaluate(page, "location.origin");
-		} catch {}
+		} catch (err) {
+			// The tab is gone (closed, or never loaded): waiting will not help.
+			if (/was not found/.test(err.message)) throw err;
+		}
 		if (here === origin) return true;
 		pause(2000);
 		try {
@@ -149,8 +152,29 @@ export function ensureProfile(persona) {
 	]).profile.id;
 }
 
+const activated = new Set();
+
+/**
+ * Orca loads the browser tabs of a worktree only once its window has shown
+ * that worktree; until then a tab is listed (`loaded: false`) but every page
+ * command fails with "Browser page … was not found". Such a worktree (e.g.
+ * one only agents worked in) is activated once, then the tab loads.
+ */
+function ensureLoaded(root, page) {
+	const loaded = () =>
+		orca(["tab", "list", "--worktree", worktreeOf(root)]).tabs.find(
+			(t) => t.browserPageId === page,
+		)?.loaded !== false;
+	if (loaded()) return;
+	if (!activated.has(root)) {
+		orca(["worktree", "activate", "--worktree", worktreeOf(root)]);
+		activated.add(root);
+	}
+	for (let i = 0; i < 40 && !loaded(); i++) pause(250);
+}
+
 function createTab(root, url, profile) {
-	return orca([
+	const page = orca([
 		"tab",
 		"create",
 		"--url",
@@ -160,6 +184,8 @@ function createTab(root, url, profile) {
 		"--profile",
 		profile,
 	]).browserPageId;
+	ensureLoaded(root, page);
+	return page;
 }
 
 /**
