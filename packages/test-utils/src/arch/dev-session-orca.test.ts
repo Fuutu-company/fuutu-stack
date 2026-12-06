@@ -270,6 +270,79 @@ describe("Orca adapter", () => {
 		expect(fake.pages.size).toBe(4);
 	});
 
+	const APPS = [
+		{ name: "Marketing", url: ORIGINS.marketing, port: 32801 },
+		{ name: "Docs", url: `${ORIGINS.docs}/docs`, port: 32900 },
+		{ name: "SaaS", url: `${SAAS}/dashboard`, port: 32800 },
+	];
+
+	it("keeps one session tab per app and closes the duplicates (5 tabs -> keep 3, close 2)", () => {
+		const tabs = [
+			{ browserPageId: "m1", url: `${ORIGINS.marketing}/de` },
+			{ browserPageId: "d1", url: `${ORIGINS.docs}/de/docs` },
+			{ browserPageId: "d2", url: `${ORIGINS.docs}/de/docs` },
+			{ browserPageId: "s1", url: `${SAAS}/dashboard` },
+			{ browserPageId: "s2", url: `${SAAS}/auth/sign-in` },
+		];
+		const plan = orcaLib.planSessionTabs({
+			apps: APPS,
+			tabs,
+			known: { SaaS: "s2" },
+		});
+		// The remembered tab wins; otherwise the first one on the app's origin.
+		expect(plan.keep).toEqual({ Marketing: "m1", Docs: "d1", SaaS: "s2" });
+		expect(plan.close.sort()).toEqual(["d2", "s1"]);
+	});
+
+	it("re-run with a review open: reuses the session set, never touches review tabs", () => {
+		const tabs = [
+			{ browserPageId: "m1", url: `${ORIGINS.marketing}/de` },
+			{ browserPageId: "d1", url: `${ORIGINS.docs}/docs` },
+			{ browserPageId: "s1", url: `${SAAS}/dashboard` },
+			{ browserPageId: "r1", url: `${SAAS}/dashboard`, title: "[1 Admin] x" },
+			{ browserPageId: "r2", url: `${SAAS}/settings`, title: "Loading" },
+		];
+		const known = { Marketing: "m1", Docs: "d1", SaaS: "s1" };
+		const plan = orcaLib.planSessionTabs({
+			apps: APPS,
+			tabs,
+			known,
+			reviewPages: ["r1", "r2"],
+		});
+		expect(plan).toEqual({ keep: known, close: [] });
+		// Nothing open yet: open all three.
+		expect(orcaLib.planSessionTabs({ apps: APPS, tabs: [] }).keep).toEqual({
+			Marketing: null,
+			Docs: null,
+			SaaS: null,
+		});
+	});
+
+	it("ensureOrcaSession closes duplicates and opens no second set", () => {
+		const fake = fakeOrca();
+		orcaLib.useOrcaRunner(fake.runner);
+		const root = mkdtempSync(join(tmpdir(), "orca-session-"));
+		const ctx = {
+			root,
+			project: { name: "x", slot: 1, urls: ORIGINS, ports: {} },
+			apps: APPS,
+			login: LOGIN,
+			checklistPath: join(root, "review.md"),
+			seed: () => {},
+			log: () => {},
+		};
+		orcaLib.ensureOrcaSession(ctx);
+		fake.pages.set("dup", `${ORIGINS.docs}/docs`);
+		orcaLib.ensureOrcaSession(ctx);
+		const creates = fake.calls.filter(
+			(c) => c[0] === "tab" && c[1] === "create",
+		);
+		expect(creates).toHaveLength(3);
+		expect(
+			fake.calls.filter((c) => c[0] === "tab" && c[1] === "close"),
+		).toEqual([["tab", "close", "--page", "dup"]]);
+	});
+
 	it("activates a worktree Orca never showed, so its tabs load (once per run)", () => {
 		const fake = fakeOrca({ opened: false });
 		orcaLib.useOrcaRunner(fake.runner);

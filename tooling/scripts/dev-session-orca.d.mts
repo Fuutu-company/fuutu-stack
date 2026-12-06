@@ -12,6 +12,12 @@ type OrcaRunner = (args: string[]) => {
 export function useOrcaRunner(runner: OrcaRunner | null): void;
 export function orca(args: string[]): unknown;
 export function ensureProfile(persona: { key: string; label: string }): string;
+export function planSessionTabs(input: {
+	apps: { name: string; url: string }[];
+	tabs: { browserPageId: string; url?: string; title?: string }[];
+	known?: Record<string, string>;
+	reviewPages?: string[];
+}): { keep: Record<string, string | null>; close: string[] };
 export function ensureOrcaSession(ctx: BrowserContext): void;
 export const REVIEW_SPLIT: "right";
 export type OrcaReviewStep = {
