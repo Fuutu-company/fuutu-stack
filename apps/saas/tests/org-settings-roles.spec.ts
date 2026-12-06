@@ -306,10 +306,15 @@ test.describe("leaving an organization (organizations list)", () => {
 			await expect(page.getByTestId(`org-card-${org.slug}`)).toHaveCount(0, {
 				timeout: 15_000,
 			});
+			// A former member is sent home with the "access lost" notice.
 			const after = await page.request.get(
 				`/organizations/${org.slug}/dashboard`,
+				{ maxRedirects: 0 },
 			);
-			expect(after.status()).toBe(404);
+			expect(after.status()).toBe(307);
+			expect(after.headers().location ?? "").not.toContain(
+				`/organizations/${org.slug}`,
+			);
 		} finally {
 			await org.cleanup();
 		}
