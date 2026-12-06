@@ -29,6 +29,7 @@ A claim without fresh evidence from this turn is a guess. Run the command, read 
 | Bug fixed | regression test: fails with the fix reverted, passes with it |
 | Requirements met | plan/spec re-read as a checklist, every line checked off |
 | Subagent says "done" | read its actual diff and rerun its checks yourself |
+| Ready for review | `pnpm dev:session review` set open, its check table in the report, apps still running (`check-in-browser` → *Hand over for review*) |
 
 ## Words that mean you skipped the gate
 

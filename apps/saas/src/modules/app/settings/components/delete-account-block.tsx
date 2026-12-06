@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@fuutu/auth/client";
+import { authConfig } from "@fuutu/auth/config";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -21,6 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { planGateMessage } from "@/lib/api-error";
 
 export function DeleteAccountBlock() {
@@ -59,15 +61,20 @@ export function DeleteAccountBlock() {
 				setError(
 					code === "SOLE_ORGANIZATION_OWNER"
 						? t("settings.danger.soleOwner")
-						: code === "SESSION_NOT_FRESH"
-							? t("settings.danger.reauthRequired")
-							: code === "SUBSCRIPTION_CANCELLATION_FAILED"
-								? t("settings.danger.subscriptionNotCancelled")
-								: planGateMessage(res.error, t, "settings.danger.failed"),
+						: code === "INVALID_PASSWORD"
+							? t("settings.danger.wrongPassword")
+							: code === "SESSION_NOT_FRESH"
+								? t("settings.danger.reauthRequired")
+								: code === "SUBSCRIPTION_CANCELLATION_FAILED"
+									? t("settings.danger.subscriptionNotCancelled")
+									: planGateMessage(res.error, t, "settings.danger.failed"),
 				);
 				return;
 			}
-			router.push("/");
+			// The root layout's toaster outlives the navigation: the sign-in
+			// page confirms the deletion (QA B20).
+			toast.success(t("settings.danger.deleted"));
+			router.push(authConfig.redirects.afterSignOut);
 			router.refresh();
 		} finally {
 			setIsLoading(false);

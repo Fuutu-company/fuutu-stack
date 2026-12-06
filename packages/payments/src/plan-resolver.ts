@@ -21,8 +21,11 @@ export type ResolvedPlan = {
 };
 
 /**
- * Resolve the active plan for a user or organization.
- * Falls back to "free" when no active subscription exists.
+ * Resolve the active plan for a user or organization — the single-plan
+ * view: the newest access-gating subscription (else a lifetime plan,
+ * else "free"). Gates and UIs use `getOrgEntitlement` /
+ * `getUserEntitlement` instead, which merge every held plan (most
+ * generous per key) and pick the display plan by tier.
  *
  * Uses getActivePlanId (from sync.ts) which queries the DB for the
  * active purchase, then maps the product/price ID back to a PlanId.

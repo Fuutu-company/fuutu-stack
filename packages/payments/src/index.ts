@@ -16,7 +16,9 @@ export {
 	type CheckoutDecision,
 	type CheckoutRequest,
 	getPlanSubscription,
+	getProviderPlanSubscription,
 	isAddonPlan,
+	planIdOfPurchase,
 	RESUME_INSTEAD,
 } from "./billing-policy";
 export {
@@ -34,6 +36,7 @@ export {
 	isPaymentsEnabled,
 	LIMITS,
 	type LimitValue,
+	type MemberUsageVisibility,
 	type PaymentProviderId,
 	type PaymentsConfig,
 	PLAN_IDS,
@@ -49,10 +52,21 @@ export {
 	TIER_ORDER,
 } from "./config";
 export { getPlanIdForProductId } from "./config.server";
+export {
+	buildCreditSources,
+	type CreditSources,
+	isPerSeatLed,
+	loadCreditSources,
+	memberShareOf,
+	metersLedBy,
+	seatsOfSource,
+} from "./credit-sources";
 export { createCustomerForUser } from "./customers";
 export {
 	type Entitlement,
 	type EntitlementScope,
+	type EntitlementSource,
+	entitlementFromSources,
 	getOrgEntitlement,
 	getUserEntitlement,
 	hasFeature,
@@ -90,6 +104,47 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	assignableManualPlans,
+	assignManualPlan,
+	describeManualPlanChange,
+	getManualPlan,
+	isManualBillingEnabled,
+	listManualPlans,
+	ManualBillingError,
+	type ManualBillingErrorCode,
+	type ManualPlan,
+	type ManualPlanChange,
+	type ManualPlanMetadata,
+	removeManualPlan,
+	updateManualPlan,
+} from "./manual-billing";
+export {
+	type CreditGrant,
+	type CreditSourceInput,
+	creditGrantValue,
+	highestTier,
+	type MergedCredit,
+	mergeCredits,
+	mergeFeatureIds,
+	mergeLimits,
+	mostGenerous,
+	type PlanSourceKind,
+	pickDisplaySource,
+} from "./merge";
+export {
+	getOrganizationQuota,
+	type OrganizationQuota,
+} from "./organization-quota";
+export {
+	ensureCreditsBeforeConsume,
+	ensurePlanCredits,
+	getPlanCreditBalanceSummary,
+	type PlanCreditBalanceSummary,
+	type PlanCreditsOwner,
+	type PlanCreditsState,
+	planPeriodEnd,
+} from "./plan-credits";
+export {
 	checkLimit,
 	getPlanLimit,
 	type LimitCheckResult,
@@ -97,6 +152,7 @@ export {
 	type ResolvedPlan,
 	resolveActivePlan,
 } from "./plan-resolver";
+export { resolvePlanSources } from "./plan-sources";
 export {
 	type BuildPricingTiersOptions,
 	type BuiltPricingTier,

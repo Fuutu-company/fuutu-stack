@@ -89,9 +89,13 @@ export async function proxy(req: NextRequest) {
 	const { pathname } = req.nextUrl;
 
 	// Forward pathname so server components / layouts can branch on it
-	// (e.g. the onboarding gate in `requireOnboarded`).
+	// (e.g. the org gates in `requireOrg` / `notFoundUnlessOrgMember`).
 	const requestHeaders = new Headers(req.headers);
 	requestHeaders.set("x-pathname", pathname);
+	// The query, for a route layout that redirects on with it (forced
+	// `/dashboard`: `forwardedQuery` in lib/org-route.ts) — layouts get no
+	// searchParams.
+	requestHeaders.set("x-search", req.nextUrl.search);
 
 	if (isPublic(pathname)) {
 		return stamp(NextResponse.next({ request: { headers: requestHeaders } }));
@@ -112,7 +116,7 @@ export async function proxy(req: NextRequest) {
 		return stamp(NextResponse.redirect(loginUrl));
 	}
 
-	// Forced-mode org enforcement lives in `requireOrg()` ((app) layout):
+	// Forced-mode org enforcement lives in `requireOrg()` ((org-required) layout):
 	// it needs a DB membership count — a cookie can't distinguish "member
 	// with no active org" from "no memberships", so an optimistic check
 	// here would redirect valid members. Proxy stays auth-only.

@@ -33,3 +33,25 @@ export function adminErrorKey(err: unknown): AdminErrorKey {
 			return "generic";
 	}
 }
+
+/**
+ * The organizations a user owns alone, from the CONFLICT the user delete
+ * answers for a sole owner (`data.organizations`) — null for any other
+ * error. The dialog names them instead of the generic conflict (QA N8).
+ */
+export function soleOwnedOrganizationNames(err: unknown): string[] | null {
+	if (!(err instanceof ORPCError) || err.code !== "CONFLICT") return null;
+	const organizations = (err.data as { organizations?: unknown } | undefined)
+		?.organizations;
+	if (!Array.isArray(organizations) || organizations.length === 0) return null;
+	const names = organizations
+		.map((org: { name?: unknown; slug?: unknown }) =>
+			typeof org?.name === "string" && org.name
+				? org.name
+				: typeof org?.slug === "string"
+					? org.slug
+					: null,
+		)
+		.filter((name): name is string => name !== null);
+	return names.length > 0 ? names : null;
+}

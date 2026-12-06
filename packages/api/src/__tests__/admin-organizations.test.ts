@@ -43,15 +43,38 @@ vi.mock("@fuutu/payments/config.server", () => ({
 		({ prod_pro: "pro", prod_ent: "enterprise" })[productId],
 }));
 
+const payments = vi.hoisted(() => ({
+	ensurePlanCredits: vi.fn(),
+	getOrgEntitlement: vi.fn(),
+}));
+vi.mock("@fuutu/payments", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments")>()),
+	ensurePlanCredits: payments.ensurePlanCredits,
+	getOrgEntitlement: payments.getOrgEntitlement,
+}));
+
 const audit = vi.hoisted(() => {
 	const record = vi.fn();
 	// Strict rows land in `record` too, so order assertions see every row.
 	return { record, recordStrict: vi.fn((event: unknown) => record(event)) };
 });
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => audit,
-}));
+// Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
+// the generic `api.*` capture rows are not what these tests are about.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: async (id: string, input?: object) => {
+				if (!id.startsWith("api.")) await audit.record(asRow(id, input));
+			},
+			recordStrict: (id: string, input?: object) =>
+				audit.recordStrict(asRow(id, input)),
+		},
+	};
+});
 
 // Records every rate-limit bucket checked — proves each procedure is wired
 // to its endpoint budget.
@@ -160,7 +183,13 @@ beforeEach(() => {
 	vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 		id: ORG_ID,
 		purchases: [],
+		creditBalances: [],
 	} as never);
+	payments.ensurePlanCredits.mockResolvedValue({ unlimitedMeters: [] });
+	payments.getOrgEntitlement.mockResolvedValue({
+		planId: "free",
+		hasManual: false,
+	});
 	vi.mocked(db.getOrganizationById).mockResolvedValue(ORG as never);
 	vi.mocked(db.getOrganizationMemberForAdmin).mockResolvedValue(MEMBER);
 	vi.mocked(db.adminRenameOrganization).mockResolvedValue({
@@ -347,10 +376,10 @@ function expectAudit(action: string, metadata: Record<string, unknown>) {
 		userId: ADMIN_ID,
 		// Customer org audit pages must not list support actions.
 		organizationId: null,
-		metadata,
+		details: metadata,
 	});
 	// Ids only — the audit log outlives the user row.
-	expect(JSON.stringify(event?.metadata)).not.toContain("@");
+	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
 
 // ─── Reads ──────────────────────────────────────────────────────────────────
@@ -472,6 +501,24 @@ describe("admin.organizations.list", () => {
 });
 
 describe("admin.organizations.get", () => {
+	// Owner review: organization ids longer than 64 characters answered 400,
+	// so the admin detail loaded forever.
+	it("accepts any organization id the database can hold", async () => {
+		const organizationId =
+			"it_org_e12081f8-ef26-480f-a564-5943da7da7f7_074d8a83-aeb4-4edc-9341-d3f18a3b6505";
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: organizationId,
+			purchases: [],
+			creditBalances: [],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(organizationId);
+	});
+
 	it("returns the detail with each purchase mapped to its plan", async () => {
 		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 			id: ORG_ID,
@@ -479,6 +526,7 @@ describe("admin.organizations.get", () => {
 				{ id: "pur-1", priceId: "price_pro", productId: "prod_pro" },
 				{ id: "pur-2", priceId: "topup", productId: "topup" },
 			],
+			creditBalances: [],
 		} as never);
 		const detail = await call(
 			orgs.get,
@@ -487,6 +535,140 @@ describe("admin.organizations.get", () => {
 		);
 		expect(db.adminGetOrganizationDetail).toHaveBeenCalledWith(ORG_ID);
 		expect(detail.purchases.map((p) => p.planId)).toEqual(["pro", null]);
+	});
+
+	// QA B07: right after support assigned a plan the credit table still
+	// showed the free grant — plan credits are granted lazily, on the
+	// customer's next read. The admin read grants a due period first.
+	it("grants the held plans' due credits before it reads the balances", async () => {
+		await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.ensurePlanCredits).toHaveBeenCalledWith({
+			organizationId: ORG_ID,
+		});
+		const granted = payments.ensurePlanCredits.mock.invocationCallOrder[0];
+		const read = vi.mocked(db.adminGetOrganizationDetail).mock
+			.invocationCallOrder[0];
+		expect(granted).toBeLessThan(read ?? 0);
+	});
+
+	it("still answers when the plan grant fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(ORG_ID);
+	});
+
+	// QA N2: a manual Pro plan grants documents "unlimited" — the customer
+	// sees Unlimited, the admin table showed the free grant's "50 of 50".
+	// Each balance carries the merged plans' unlimited flag, as the
+	// customer's balance read does.
+	it("marks the meters the held plans grant as unlimited", async () => {
+		payments.ensurePlanCredits.mockResolvedValue({
+			unlimitedMeters: ["documents"],
+		});
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "ai_tokens", recurringGranted: 500, recurringConsumed: 0 },
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances.map((c) => [c.meterKey, c.unlimited])).toEqual(
+			[
+				["ai_tokens", false],
+				["documents", true],
+			],
+		);
+	});
+
+	it("marks no meter unlimited when the plan read fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances).toEqual([
+			{
+				meterKey: "documents",
+				recurringGranted: 50,
+				recurringConsumed: 0,
+				unlimited: false,
+			},
+		]);
+	});
+
+	it("carries the plan the organization is on — a manual Pro plan, not Free", async () => {
+		payments.getOrgEntitlement.mockResolvedValue({
+			planId: "pro",
+			hasManual: true,
+		});
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.getOrgEntitlement).toHaveBeenCalledWith(ORG_ID);
+		expect(detail.plan).toEqual({ planId: "pro", hasManual: true });
+	});
+
+	it("a timed plan past its end shows as expired, not as cancelling at period end", async () => {
+		vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+		try {
+			vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+				id: ORG_ID,
+				purchases: [
+					{
+						id: "ended",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-05-31T23:59:59Z"),
+					},
+					{
+						id: "running",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-06-30T23:59:59Z"),
+					},
+				],
+				creditBalances: [],
+			} as never);
+			const detail = await call(
+				orgs.get,
+				{ organizationId: ORG_ID },
+				{ context: adminContext() },
+			);
+			expect(detail.purchases.map((p) => [p.id, p.status])).toEqual([
+				["ended", "EXPIRED"],
+				["running", "SCHEDULED_CANCEL"],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("returns 404 for an unknown organization", async () => {
@@ -521,6 +703,10 @@ describe("admin.organizations.rename", () => {
 			targetOrganizationId: ORG_ID,
 			reason: REASON,
 			changedFields: ["name"],
+		});
+		expect(lastAudit()).toMatchObject({
+			targetLabel: "Acme Inc",
+			changes: { name: { from: "Acme", to: "Acme Inc" } },
 		});
 	});
 
@@ -598,6 +784,9 @@ describe("admin.organizations.updateMemberRole", () => {
 			targetUserId: "user-2",
 			reason: REASON,
 			changedFields: ["role"],
+		});
+		expect(lastAudit()?.changes).toEqual({
+			role: { from: "member", to: "admin" },
 		});
 	});
 

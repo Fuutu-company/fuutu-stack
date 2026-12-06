@@ -13,6 +13,13 @@ vi.mock("../../prisma/client", () => ({
 		},
 		invitation: {
 			findUnique: vi.fn(),
+			count: vi.fn(),
+		},
+		passkey: {
+			count: vi.fn(),
+		},
+		session: {
+			count: vi.fn(),
 		},
 		member: {
 			count: vi.fn(),
@@ -36,6 +43,7 @@ vi.mock("../../prisma/client", () => ({
 			count: vi.fn(),
 			update: vi.fn(),
 			updateMany: vi.fn(),
+			deleteMany: vi.fn(),
 		},
 		webhook: {
 			create: vi.fn(),
@@ -78,6 +86,38 @@ import * as webhookQueries from "../../prisma/queries/webhook";
 
 describe("DB query functions - smoke tests", () => {
 	describe("user queries", () => {
+		it("getAccountSecurityStatus counts passkeys and unexpired sessions", async () => {
+			vi.mocked(db.user.findUnique).mockResolvedValueOnce({
+				emailVerified: true,
+				twoFactorEnabled: null,
+			} as never);
+			vi.mocked(db.passkey.count).mockResolvedValueOnce(2);
+			vi.mocked(db.session.count).mockResolvedValueOnce(3);
+			await expect(
+				userQueries.getAccountSecurityStatus("user-1"),
+			).resolves.toEqual({
+				emailVerified: true,
+				twoFactorEnabled: false,
+				passkeys: 2,
+				activeSessions: 3,
+			});
+			expect(db.passkey.count).toHaveBeenCalledWith({
+				where: { userId: "user-1" },
+			});
+			expect(db.session.count).toHaveBeenCalledWith({
+				where: { userId: "user-1", expiresAt: { gt: expect.any(Date) } },
+			});
+		});
+
+		it("getAccountSecurityStatus is null for an unknown user", async () => {
+			vi.mocked(db.user.findUnique).mockResolvedValueOnce(null);
+			vi.mocked(db.passkey.count).mockResolvedValueOnce(0);
+			vi.mocked(db.session.count).mockResolvedValueOnce(0);
+			await expect(
+				userQueries.getAccountSecurityStatus("nobody"),
+			).resolves.toBeNull();
+		});
+
 		it("exports getUserById function", () => {
 			expect(typeof userQueries.getUserById).toBe("function");
 		});
@@ -147,6 +187,33 @@ describe("DB query functions - smoke tests", () => {
 			).resolves.toBe(false);
 		});
 
+		it("hasAcceptedInvitation looks for an accepted invitation of that address to that org", async () => {
+			vi.mocked(db.invitation.count).mockResolvedValueOnce(1);
+			await expect(
+				organizationQueries.hasAcceptedInvitation({
+					email: "Ada@Example.com",
+					organizationId: "org-1",
+				}),
+			).resolves.toBe(true);
+			expect(db.invitation.count).toHaveBeenCalledWith({
+				where: {
+					organizationId: "org-1",
+					email: { equals: "Ada@Example.com", mode: "insensitive" },
+					status: "accepted",
+				},
+			});
+		});
+
+		it("hasAcceptedInvitation is false without one", async () => {
+			vi.mocked(db.invitation.count).mockResolvedValueOnce(0);
+			await expect(
+				organizationQueries.hasAcceptedInvitation({
+					email: "ada@example.com",
+					organizationId: "org-2",
+				}),
+			).resolves.toBe(false);
+		});
+
 		it("findOrganizationMember matches id, user id or email inside that org only", async () => {
 			vi.mocked(db.member.findFirst).mockResolvedValueOnce({
 				id: "member-0",
@@ -205,6 +272,36 @@ describe("DB query functions - smoke tests", () => {
 			await expect(
 				organizationQueries.getOrganizationMemberRole("org-2", "user-1"),
 			).resolves.toBeNull();
+		});
+
+		it("listOrganizationCardsForUser adds logo, role and member count", async () => {
+			vi.mocked(db.member.findMany).mockResolvedValueOnce([
+				{
+					role: "admin",
+					organization: {
+						id: "org-1",
+						name: "Acme",
+						slug: "acme",
+						logo: null,
+						_count: { members: 4 },
+					},
+				},
+			] as never);
+			await expect(
+				organizationQueries.listOrganizationCardsForUser("user-1"),
+			).resolves.toEqual([
+				{
+					id: "org-1",
+					name: "Acme",
+					slug: "acme",
+					logo: null,
+					role: "admin",
+					memberCount: 4,
+				},
+			]);
+			expect(db.member.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({ where: { userId: "user-1" } }),
+			);
 		});
 
 		it("listMembershipsForUser flattens org + role for the user only", async () => {
@@ -316,6 +413,47 @@ describe("DB query functions - smoke tests", () => {
 
 		it("exports markAllRead function", () => {
 			expect(typeof notificationQueries.markAllRead).toBe("function");
+		});
+
+		it("markUnread clears readAt only on the owner's row", async () => {
+			vi.mocked(db.notification.updateMany).mockResolvedValueOnce({
+				count: 1,
+			} as never);
+
+			expect(await notificationQueries.markUnread("n-1", "user-1")).toBe(true);
+			expect(db.notification.updateMany).toHaveBeenCalledWith({
+				where: { id: "n-1", userId: "user-1" },
+				data: { readAt: null },
+			});
+		});
+
+		it("markUnread returns false when the row is missing or not owned", async () => {
+			vi.mocked(db.notification.updateMany).mockResolvedValueOnce({
+				count: 0,
+			} as never);
+			expect(await notificationQueries.markUnread("n-1", "user-2")).toBe(false);
+		});
+
+		it("deleteNotification removes only the owner's row", async () => {
+			vi.mocked(db.notification.deleteMany).mockResolvedValueOnce({
+				count: 1,
+			} as never);
+
+			expect(
+				await notificationQueries.deleteNotification("n-1", "user-1"),
+			).toBe(true);
+			expect(db.notification.deleteMany).toHaveBeenCalledWith({
+				where: { id: "n-1", userId: "user-1" },
+			});
+		});
+
+		it("deleteNotification returns false when the row is missing or not owned", async () => {
+			vi.mocked(db.notification.deleteMany).mockResolvedValueOnce({
+				count: 0,
+			} as never);
+			expect(
+				await notificationQueries.deleteNotification("n-1", "user-2"),
+			).toBe(false);
 		});
 	});
 

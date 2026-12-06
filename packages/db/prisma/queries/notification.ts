@@ -51,6 +51,27 @@ export const markRead = async (id: string, userId: string) => {
 	});
 };
 
+/** Clears `readAt` on the owner's row; false when missing or not owned. */
+export const markUnread = async (
+	id: string,
+	userId: string,
+): Promise<boolean> => {
+	const result = await db.notification.updateMany({
+		where: { id, userId },
+		data: { readAt: null },
+	});
+	return result.count > 0;
+};
+
+/** Deletes the owner's row (dismiss); false when missing or not owned. */
+export const deleteNotification = async (
+	id: string,
+	userId: string,
+): Promise<boolean> => {
+	const result = await db.notification.deleteMany({ where: { id, userId } });
+	return result.count > 0;
+};
+
 export const markAllRead = (userId: string) =>
 	db.notification.updateMany({
 		where: { userId, readAt: null },

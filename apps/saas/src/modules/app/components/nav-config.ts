@@ -1,9 +1,8 @@
 import { config } from "@fuutu/config";
-import { paymentsConfig } from "@fuutu/payments/config";
+import { paymentsConfig, personalCreditsEnabled } from "@fuutu/payments/config";
 import type { KnownPermission } from "@fuutu/rbac";
 import { insertAfter } from "@fuutu/utils/insert-after";
 import {
-	Bell,
 	LayoutDashboard,
 	type LucideIcon,
 	MessageSquare,
@@ -26,6 +25,21 @@ export interface NavSubItem {
 	isDefaultTab?: boolean;
 }
 
+/**
+ * Which context a feature belongs to — "Personal = me, Org = we".
+ * - `"personal"`: only on personal routes (outside `/organizations/<slug>`).
+ * - `"organization"`: only inside an org; needs an organization (e.g. CRM).
+ *   Its data scope is the org in the URL, never the session's active org.
+ * - `"both"`: in both contexts, scoped to the current one.
+ */
+export type NavScope = "personal" | "organization" | "both";
+
+/** Whether a `scope` is shown in the current context. */
+export function isInNavScope(scope: NavScope, inOrg: boolean): boolean {
+	if (scope === "both") return true;
+	return inOrg ? scope === "organization" : scope === "personal";
+}
+
 /** Top-level item of the Platform group (`NavMain`). */
 export interface MainNavItem {
 	titleKey: string;
@@ -35,7 +49,12 @@ export interface MainNavItem {
 	exact?: boolean;
 }
 
-/** Kit Platform-group item keys — anchors for `AppMainNavItem.after`. */
+/**
+ * Kit Platform-group item keys — anchors for `AppMainNavItem.after`.
+ * `notifications` is no longer a sidebar item (the inbox lives in the bell
+ * dropdown); it stays in the union so existing anchors still compile and,
+ * like any hidden anchor, append the item.
+ */
 export type MainNavKey = "dashboard" | "aiChat" | "crm" | "notifications";
 
 /** Kit org-settings item keys — anchors for `AppOrgSettingsNavItem.after`. */
@@ -54,6 +73,7 @@ export type AccountNavKey =
 	| "profile"
 	| "security"
 	| "sessions"
+	| "activity"
 	| "billing"
 	| "credits"
 	| "apiKeys"
@@ -113,25 +133,32 @@ export interface AppOrgSettingsNavItem
 	replaces?: OrgSettingsNavKey;
 }
 
-/** Where an app main-nav item links — exactly one of the three. */
+/**
+ * Where an app main-nav item links — exactly one of the three — and in
+ * which context it shows (`scope`, default `"both"`; `orgSegment` is
+ * always `"organization"`).
+ */
 type AppMainNavTarget =
 	| {
 			/** Scoped like the kit items: `/<segment>`, in an org `/organizations/<slug>/<segment>`. */
 			segment: string;
 			orgSegment?: never;
 			href?: never;
+			scope?: NavScope;
 	  }
 	| {
 			/** `/organizations/<slug>/<orgSegment>`; hidden outside org routes. */
 			orgSegment: string;
 			segment?: never;
 			href?: never;
+			scope?: "organization";
 	  }
 	| {
 			/** Absolute path, the same everywhere. */
 			href: string;
 			segment?: never;
 			orgSegment?: never;
+			scope?: NavScope;
 	  };
 
 /** App item in the Platform group (top-level sidebar items). */
@@ -186,40 +213,67 @@ function mergeAppItems<T extends AppNavItemBase<string>>(
 }
 
 /**
+ * Context of each kit Platform item. CRM needs an organization, so it has
+ * no personal variant: `/crm` only redirects into an org
+ * (`redirectToOrgRoute`).
+ */
+export const KIT_MAIN_NAV_SCOPES: Readonly<Record<MainNavKey, NavScope>> = {
+	dashboard: "both",
+	aiChat: "both",
+	crm: "organization",
+	notifications: "both",
+};
+
+/** An app item's context: explicit `scope`, else `orgSegment` → org-only. */
+export function appMainNavScope(item: AppMainNavItem): NavScope {
+	if (item.orgSegment !== undefined) return "organization";
+	return item.scope ?? "both";
+}
+
+/**
  * Platform group: kit items (demo modules per `config.features`) merged
- * with `appMainNavItems`. `orgSlug` null = personal routes; `can` checks
- * the viewer's org role for permission-gated app items (fail closed).
+ * with `appMainNavItems`. `orgSlug` null = personal routes; items whose
+ * `scope` excludes the current context are hidden. `can` checks the
+ * viewer's org role for permission-gated app items (fail closed).
  */
 export function getMainItems(
 	orgSlug: string | null,
 	can?: (permission: KnownPermission) => boolean,
 ): MainNavItem[] {
+	const inOrg = orgSlug !== null;
 	const base = orgSlug ? `/organizations/${orgSlug}` : "";
-	const items: MainNavItem[] = [
+	const kitItems: (MainNavItem & { titleKey: MainNavKey })[] = [
 		{ titleKey: "dashboard", url: `${base}/dashboard`, icon: LayoutDashboard },
 	];
 	if (config.features.aiChat) {
-		items.push({
+		kitItems.push({
 			titleKey: "aiChat",
 			url: `${base}/chat`,
 			icon: MessageSquare,
 		});
 	}
+	// Context-only items after the shared ones: switching personal ↔ org
+	// never moves Dashboard or AI Chat.
 	if (config.features.crm) {
-		items.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
+		kitItems.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
 	}
-	items.push({ titleKey: "notifications", url: "/notifications", icon: Bell });
+	const items: MainNavItem[] = kitItems.filter((item) =>
+		isInNavScope(KIT_MAIN_NAV_SCOPES[item.titleKey], inOrg),
+	);
 
-	const urlOf = (item: AppMainNavItem): string | null => {
+	const urlOf = (item: AppMainNavItem): string => {
 		if (item.href !== undefined) return item.href;
-		if (item.orgSegment !== undefined) {
-			return orgSlug ? `${base}/${item.orgSegment}` : null;
-		}
-		return `${base}/${item.segment}`;
+		return `${base}/${item.orgSegment ?? item.segment}`;
 	};
 	const extras = appMainNavItems.flatMap((item) => {
+		// Kit keys are reserved in every context, also where the kit item is
+		// hidden by its scope or flag.
+		if (Object.hasOwn(KIT_MAIN_NAV_SCOPES, item.titleKey)) {
+			throw new Error(`nav-config: duplicate key "${item.titleKey}"`);
+		}
+		if (item.enabled === false) return [];
+		if (!isInNavScope(appMainNavScope(item), inOrg)) return [];
 		const url = urlOf(item);
-		if (item.enabled === false || url === null) return [];
 		if (item.permission && !(orgSlug && (can?.(item.permission) ?? false))) {
 			return [];
 		}
@@ -366,6 +420,7 @@ export function getAccountItems(): NavSubItem[] {
 		},
 		{ titleKey: "security", href: `${ACCOUNT_SETTINGS_PATH}?tab=security` },
 		{ titleKey: "sessions", href: `${ACCOUNT_SETTINGS_PATH}?tab=sessions` },
+		{ titleKey: "activity", href: `${ACCOUNT_SETTINGS_PATH}?tab=activity` },
 	];
 	if (paymentsConfig.billingAttachedTo === "user") {
 		items.push({
@@ -373,7 +428,7 @@ export function getAccountItems(): NavSubItem[] {
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=billing`,
 		});
 	}
-	if (paymentsConfig.creditsEnabled) {
+	if (personalCreditsEnabled()) {
 		items.push({
 			titleKey: "credits",
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=credits`,

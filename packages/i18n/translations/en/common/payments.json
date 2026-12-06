@@ -4,7 +4,6 @@
 			"title": "Choose your plan",
 			"redirecting": "Redirecting…",
 			"error": "Checkout failed",
-			"noOrganization": "Select an organization first — billing is attached to organizations.",
 			"unavailable": "Payments are not configured for this environment.",
 			"popular": "Most popular",
 			"monthly": "Monthly",
@@ -130,6 +129,41 @@
 					"support_sla": "Custom SLA"
 				}
 			}
+		},
+		"manualBilling": {
+			"notices": {
+				"unlimited": "no end date",
+				"planAssigned": {
+					"title": "{plan} plan added",
+					"body": "Support added the {plan} plan to your account, valid until {date}."
+				},
+				"planChanged": {
+					"title": "Your {plan} plan was updated",
+					"body": "Support updated your {plan} plan. It is now valid until {date}."
+				},
+				"planRemoved": {
+					"title": "{plan} plan ended",
+					"body": "Support ended the {plan} plan on your account."
+				},
+				"planEndingSoon": {
+					"title": "{plan} plan ends soon",
+					"body": "Your {plan} plan from support ends on {date}."
+				},
+				"creditsGranted": {
+					"title": "Credits added",
+					"body": "Support added {amount} {meter} to your account."
+				},
+				"creditsRevoked": {
+					"title": "Credits removed",
+					"body": "Support removed {amount} unused {meter} from your account."
+				}
+			},
+			"banner": {
+				"title": "{plan} plan from {appName} support",
+				"until": "Valid until {date}. It does not renew.",
+				"unlimited": "No end date."
+			},
+			"switcherLabel": "{plan} · manual"
 		}
 	}
 }

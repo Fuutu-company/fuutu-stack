@@ -31,6 +31,19 @@ describe("system-admin permissions", () => {
 		expect(hasSystemPermission(systemAC, "user", permission)).toBe(false);
 	});
 
+	it.each([
+		"view:admin-billing",
+		"create:admin-billing",
+		"update:admin-billing",
+		"delete:admin-billing",
+	] as const)("only a system admin holds %s (manual billing)", (permission) => {
+		expect(hasSystemPermission(systemAC, "admin", permission)).toBe(true);
+		expect(hasSystemPermission(systemAC, "user", permission)).toBe(false);
+		for (const role of ["owner", "admin", "member"] as const) {
+			expect(hasOrgPermission(orgAC, role, permission)).toBe(false);
+		}
+	});
+
 	it("does not grant create:admin-organization (support never creates orgs)", () => {
 		expect(
 			hasSystemPermission(systemAC, "admin", "create:admin-organization"),

@@ -200,14 +200,53 @@ test.describe("navigation", () => {
 			await expect(localeButton).toBeVisible();
 			await localeButton.click();
 
-			// Dropdown opens with one item per enabled locale — pick it by its label
-			const item = page.getByRole("menuitem", {
+			// Dropdown opens with one radio item per enabled locale, the active
+			// one checked — pick the target by its label
+			await expect(
+				page.getByRole("menuitemradio", { checked: true }),
+			).toHaveCount(1);
+			const item = page.getByRole("menuitemradio", {
 				name: new RegExp(localeLabel(locale), "i"),
 			});
 			await expect(item).toBeVisible();
+			await expect(item).toHaveAttribute("aria-checked", "false");
 			await item.click();
 			await page.waitForLoadState("domcontentloaded");
 			await expect(page).toHaveURL(new RegExp(`/${locale}`));
+		});
+	}
+
+	// Regression: the root layout sets <html lang> on the server only, so a
+	// client-side switch kept announcing the previous language.
+	for (const locale of OTHER_LOCALES) {
+		test(`<html lang> follows a client-side switch to ${locale} and back`, async ({
+			page,
+		}) => {
+			const html = page.locator("html");
+			const switchTo = async (target: string) => {
+				await page
+					.getByRole("button", { name: /switch language|sprache wechseln/i })
+					.first()
+					.click();
+				const name = new RegExp(localeLabel(target), "i");
+				await page
+					.getByRole("menuitem", { name })
+					.or(page.getByRole("menuitemradio", { name }))
+					.click();
+			};
+
+			await page.goto(`${localePrefix(DEFAULT_LOCALE)}/pricing`);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
+
+			await switchTo(locale);
+			await expect(page).toHaveURL(new RegExp(`/${locale}/pricing`));
+			await expect(html).toHaveAttribute("lang", locale);
+
+			await switchTo(DEFAULT_LOCALE);
+			await expect(page).toHaveURL(
+				new RegExp(`${localePrefix(DEFAULT_LOCALE)}/pricing$`),
+			);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
 		});
 	}
 
@@ -556,11 +595,13 @@ test.describe("share images", () => {
 	}
 
 	for (const path of POST_PATHS) {
-		test(`${path} uses its own opengraph-image route`, async ({ page }) => {
+		// The post's own share card, addressed without a locale prefix that
+		// would redirect (QA B22: `<post>/og`, not `/en/…/opengraph-image`).
+		test(`${path} uses its own share image route`, async ({ page }) => {
 			await page.goto(path);
 			await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 				"content",
-				/\/opengraph-image/,
+				new RegExp(`${path}/og$`),
 			);
 		});
 	}

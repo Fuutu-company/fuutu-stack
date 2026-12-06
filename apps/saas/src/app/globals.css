@@ -8,12 +8,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fuutu/config/theme.css";
+@import "@fuutu/ui/motion.css";
 
 /* Exclude build artifacts from class scanning — binary Turbopack SST
  * caches under .next/ inject corrupted candidates that break prod builds. */
 @source not "../../.next";
 @source not "../../.next-e2e";
 @source not "../../.turbo";
+
+/* The chat's markdown renderer styles its output with Tailwind classes
+ * (lists, tables, headings) — scan them, or lists lose their markers. */
+@source "../../node_modules/streamdown/dist/*.js";
+@source "../../node_modules/@streamdown/code/dist/*.js";
 
 /* State preview for /design: `data-preview="hover focus-visible"` pins a
  * state without interaction. Re-registering a core variant keeps its sort

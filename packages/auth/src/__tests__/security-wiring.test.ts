@@ -66,7 +66,12 @@ vi.mock("../lib/email", () => ({
 	sendEmail: (...args: unknown[]) => sendEmail(...args),
 }));
 
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 }));
@@ -252,6 +257,19 @@ describe("deletion guards (L2, payments L2)", () => {
 				updatedAt: new Date(),
 			}),
 		).rejects.toMatchObject({ statusCode: 409 });
+	});
+
+	// QA K1: Better Auth deletes sessions and credentials before the
+	// user-row hook — `beforeDelete` refuses before anything is deleted.
+	it("refuses a sole owner in deleteUser.beforeDelete, before Better Auth deletes anything", async () => {
+		listSoleOwnedOrganizations.mockResolvedValue([
+			{ id: "org-1", name: "Acme", slug: "acme" },
+		]);
+		const beforeDelete = auth.options.user?.deleteUser?.beforeDelete;
+		expect(beforeDelete).toBeTypeOf("function");
+		await expect(beforeDelete?.({ id: "u-1" })).rejects.toMatchObject({
+			statusCode: 409,
+		});
 	});
 
 	it("aborts an organization delete whose subscription cannot be cancelled", async () => {

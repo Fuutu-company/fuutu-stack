@@ -18,6 +18,8 @@
 
 <!-- Link to issue: Closes #123, Fixes #456 -->
 
+Hub topic: <!-- https://app.fuutustack.com/community/<number> — the Community Hub topic this PR implements (comment there first and wait for "In progress") -->
+
 ## Changes
 
 <!-- List the key changes -->
@@ -37,5 +39,6 @@
 - [ ] No new `any` types or `@ts-ignore`
 - [ ] Tests added for new functionality
 - [ ] No secrets, API keys, or credentials in the diff
+- [ ] If an AI agent helped, I reviewed every line and say so in the description; my own sign-off certifies the contribution
 - [ ] Provider interfaces used (no direct concrete provider imports)
 - [ ] If this pull request is merged, list me on the contributors page at fuutustack.com with my GitHub username, avatar and profile link. (Optional. Withdraw any time: privacy@fuutustack.com.)

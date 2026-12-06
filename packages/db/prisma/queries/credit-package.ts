@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { PACKAGE_SPEND_ORDER } from "./credit-balance";
 
 export const getActiveCreditPackages = (params: {
 	userId?: string;
@@ -16,12 +17,13 @@ export const getActiveCreditPackages = (params: {
 						organizationId: params.organizationId ?? null,
 					},
 					{ meterKey: params.meterKey },
+					{ revokedAt: null },
 					{
 						OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 					},
 				],
 			},
-			orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+			orderBy: PACKAGE_SPEND_ORDER,
 		})
 		.then((packages) => packages.filter((p) => p.amount - p.consumed > 0));
 

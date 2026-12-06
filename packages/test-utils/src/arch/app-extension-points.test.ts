@@ -97,7 +97,7 @@ const EXTENSION_POINTS: {
 		wiredInto: [
 			"apps/saas/src/app/(app)/settings/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/settings/billing/page.tsx",
-			"apps/saas/src/app/(app)/dashboard/page.tsx",
+			"apps/saas/src/app/(app)/(org-required)/dashboard/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/dashboard/page.tsx",
 		].map((file) => ({ file, import: /\{ appSlots \} from "@\/app-slots"/ })),
 	},
@@ -170,6 +170,16 @@ const EXTENSION_POINTS: {
 			{
 				file: "packages/cron/src/jobs/index.ts",
 				import: /\{ appJobs \} from "\.\.\/app-jobs"/,
+			},
+		],
+	},
+	{
+		file: "packages/logs/src/app-audit-events.ts",
+		exports: ["appAuditEvents"],
+		wiredInto: [
+			{
+				file: "packages/logs/src/audit-catalog.ts",
+				import: /\{ appAuditEvents \} from "\.\/app-audit-events"/,
 			},
 		],
 	},
@@ -280,6 +290,16 @@ const EXTENSION_POINTS: {
 		],
 	})),
 	{
+		file: "tooling/scripts/app-browsers.mjs",
+		exports: ["appBrowsers"],
+		wiredInto: [
+			{
+				file: "tooling/scripts/dev-session.mjs",
+				import: /\{ appBrowsers \} from "\.\/app-browsers\.mjs"/,
+			},
+		],
+	},
+	{
 		file: "apps/docs/app-redirects.ts",
 		exports: ["appRedirects"],
 		wiredInto: [
@@ -323,7 +343,9 @@ describe("app-owned extension points", () => {
 		for (const point of EXTENSION_POINTS) {
 			const base = point.file.split("/").at(-1) ?? "";
 			if (base !== "server-init.ts") {
-				expect(base, point.file).toMatch(/^app-[a-z-]+(\.server)?\.tsx?$/);
+				expect(base, point.file).toMatch(
+					/^app-[a-z-]+(\.server)?\.(tsx?|mjs)$/,
+				);
 			}
 			for (const name of point.exports) {
 				if (name === "registerApp") continue;

@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { roleListMatches } from "./role-list";
 
 export const getOrganizationBySlug = (slug: string) =>
 	db.organization.findUnique({ where: { slug } });
@@ -122,6 +123,39 @@ export const isOrganizationMember = async (
 	(await db.member.count({ where: { userId, organizationId } })) > 0;
 
 /**
+ * Whether `email` once accepted an invitation to the org — a member removed
+ * (or gone) since. The row outlives the membership; a stranger never has
+ * one. Lets the org guard tell "you lost access" from "no such org".
+ */
+export const hasAcceptedInvitation = async (input: {
+	email: string;
+	organizationId: string;
+}): Promise<boolean> =>
+	(await db.invitation.count({
+		where: {
+			organizationId: input.organizationId,
+			email: { equals: input.email, mode: "insensitive" },
+			status: "accepted",
+		},
+	})) > 0;
+
+/**
+ * Which of `userIds` are members of the org right now — one query, for
+ * deciding whose IP and user agent an org's audit log may show.
+ */
+export const listOrganizationMemberUserIds = async (
+	organizationId: string,
+	userIds: readonly string[],
+): Promise<Set<string>> => {
+	if (userIds.length === 0) return new Set();
+	const rows = await db.member.findMany({
+		where: { organizationId, userId: { in: [...userIds] } },
+		select: { userId: true },
+	});
+	return new Set(rows.map((row) => row.userId));
+};
+
+/**
  * The user's member role in an org, or `null` when they are not a member —
  * API-key verification re-checks this on every request so a removed
  * member's org keys stop working immediately.
@@ -159,8 +193,57 @@ export const listMembershipsForUser = async (
 	return members.map(({ role, organization }) => ({ ...organization, role }));
 };
 
+export type OrganizationCard = UserMembership & {
+	logo: string | null;
+	memberCount: number;
+};
+
+/**
+ * The user's organizations as the personal home lists them: identity,
+ * the user's role in each and how many members each has.
+ */
+export const listOrganizationCardsForUser = async (
+	userId: string,
+): Promise<OrganizationCard[]> => {
+	const members = await db.member.findMany({
+		where: { userId },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: {
+			role: true,
+			organization: {
+				select: {
+					id: true,
+					name: true,
+					slug: true,
+					logo: true,
+					_count: { select: { members: true } },
+				},
+			},
+		},
+	});
+	return members.map(({ role, organization }) => ({
+		id: organization.id,
+		name: organization.name,
+		slug: organization.slug,
+		logo: organization.logo ?? null,
+		role,
+		memberCount: organization._count.members,
+	}));
+};
+
+/** Every org the user belongs to — created and joined. */
 export const countOrganizationsForUser = (userId: string) =>
 	db.organization.count({ where: { members: { some: { userId } } } });
+
+/**
+ * Orgs the user owns (member role includes `owner`) — what the per-user
+ * `LIMITS.<plan>.organizations` cap counts. Orgs the user merely joined
+ * as admin or member do not count.
+ */
+export const countOwnedOrganizationsForUser = (userId: string) =>
+	db.organization.count({
+		where: { members: { some: { userId, ...roleListMatches("owner") } } },
+	});
 
 /**
  * Pending invitations addressed to an email — the no-org landing/onboarding
@@ -190,4 +273,19 @@ export const listPendingInvitationsForUser = async (user: {
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
+};
+
+/**
+ * The organization's owner (oldest owner member) — the "creator" free-plan
+ * credit grants for organizations are capped by. `null` without an owner.
+ */
+export const getOrganizationOwnerUserId = async (
+	organizationId: string,
+): Promise<string | null> => {
+	const member = await db.member.findFirst({
+		where: { organizationId, ...roleListMatches("owner") },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: { userId: true },
+	});
+	return member?.userId ?? null;
 };

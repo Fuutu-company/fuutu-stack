@@ -14,7 +14,11 @@ vi.mock("@fuutu/logs", () => ({
 }));
 
 import { grantRecurringCreditsTx, grantTopUpCreditsTx } from "@fuutu/db";
-import { grantRecurringCredits, grantTopUpCredits } from "../grant";
+import {
+	grantManualCredits,
+	grantRecurringCredits,
+	grantTopUpCredits,
+} from "../grant";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -181,7 +185,7 @@ describe("grantTopUpCredits", () => {
 	});
 
 	it("calls grantTopUpCreditsTx with parsed params and defaults", async () => {
-		vi.mocked(grantTopUpCreditsTx).mockResolvedValue(undefined);
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue("pkg-1");
 
 		await grantTopUpCredits({
 			userId: "user-1",
@@ -201,7 +205,7 @@ describe("grantTopUpCredits", () => {
 	});
 
 	it("passes optional fields through", async () => {
-		vi.mocked(grantTopUpCreditsTx).mockResolvedValue(undefined);
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue("pkg-1");
 		const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000);
 
 		await grantTopUpCredits({
@@ -236,7 +240,7 @@ describe("grantTopUpCredits", () => {
 	});
 
 	it("accepts null expiresAt and purchaseId", async () => {
-		vi.mocked(grantTopUpCreditsTx).mockResolvedValue(undefined);
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue("pkg-1");
 
 		await grantTopUpCredits({
 			userId: "user-1",
@@ -315,5 +319,71 @@ describe("grantTopUpCredits", () => {
 				amount: 100,
 			}),
 		).rejects.toThrow("db down");
+	});
+});
+
+describe("manual grants", () => {
+	it("grantManualCredits creates a separate package with reason manual_grant", async () => {
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue("pkg-1");
+		await grantManualCredits({
+			organizationId: "org-1",
+			meterKey: "ai_tokens",
+			amount: 5_000,
+		});
+		expect(grantTopUpCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				meterKey: "ai_tokens",
+				amount: 5_000,
+				reason: "manual_grant",
+				// Revocable as a manual grant: always carries a category.
+				category: "support",
+			}),
+		);
+	});
+
+	it("grantManualCredits returns the package and records who granted it, with the customer note", async () => {
+		vi.mocked(grantTopUpCreditsTx).mockResolvedValue("pkg-9");
+		const expiresAt = new Date("2099-01-01");
+		const packageId = await grantManualCredits({
+			userId: "u-1",
+			meterKey: "ai_tokens",
+			amount: 1_000,
+			expiresAt,
+			category: "refund",
+			customerNote: "Sorry for the outage",
+			grantedById: "admin-1",
+		});
+		expect(packageId).toBe("pkg-9");
+		expect(grantTopUpCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userId: "u-1",
+				expiresAt,
+				category: "refund",
+				customerNote: "Sorry for the outage",
+				metadata: { grantedById: "admin-1" },
+			}),
+		);
+	});
+
+	it("grantManualCredits rejects an unknown meter", async () => {
+		await expect(
+			grantManualCredits({ userId: "u-1", meterKey: "nope", amount: 1 }),
+		).rejects.toThrow(/unknown meter/);
+	});
+
+	it("grantRecurringCredits passes a manual reason through", async () => {
+		vi.mocked(grantRecurringCreditsTx).mockResolvedValue(undefined);
+		const periodEnd = new Date("2099-01-01");
+		await grantRecurringCredits({
+			userId: "u-1",
+			meterKey: "ai_tokens",
+			amount: 50_000,
+			periodEnd,
+			reason: "manual_grant",
+		});
+		expect(grantRecurringCreditsTx).toHaveBeenCalledWith(
+			expect.objectContaining({ reason: "manual_grant", amount: 50_000 }),
+		);
 	});
 });

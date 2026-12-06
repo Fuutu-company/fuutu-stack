@@ -17,6 +17,7 @@
 			"profile": "Profile",
 			"security": "Security",
 			"sessions": "Sessions",
+			"activity": "Activity",
 			"danger": "Danger zone",
 			"billing": "Billing",
 			"credits": "Credits"
@@ -115,7 +116,9 @@
 			"subscriptionNotCancelled": "Your subscription could not be cancelled, so nothing was deleted. Try again in a moment.",
 			"failed": "Could not delete account.",
 			"passwordlessHint": "Your account has no password. Deleting it needs a recent sign-in.",
-			"reauthRequired": "For your security, sign out and sign in again, then delete your account."
+			"reauthRequired": "For your security, sign out and sign in again, then delete your account.",
+			"wrongPassword": "That password is not correct.",
+			"deleted": "Your account was deleted."
 		},
 		"billing": {
 			"title": "Billing",

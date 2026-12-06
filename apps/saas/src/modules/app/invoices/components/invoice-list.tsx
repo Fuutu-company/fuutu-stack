@@ -18,6 +18,8 @@ import { Download, FileText } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
+import { orgBillingHref } from "@/modules/app/components/nav-config";
+import { InvoicesContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
 import { InvoiceStatusBadge } from "./invoice-status-badge";
@@ -34,7 +36,8 @@ export function InvoiceList({ slug }: { slug?: string }) {
 	const t = useTranslations("invoices");
 	const locale = useLocale();
 	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
-	const org = (useFullOrganization(slug).data ?? null) as FullOrg | null;
+	const orgQuery = useFullOrganization(slug);
+	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const [dateFilter, setDateFilter] = useState<DateFilter>("all");
 
 	const query = useQuery(
@@ -47,6 +50,10 @@ export function InvoiceList({ slug }: { slug?: string }) {
 			enabled: slug ? org !== null : true,
 		}),
 	);
+
+	// While the org is still loading the invoice query is disabled (not
+	// "loading"): keep the skeleton, not the empty state.
+	const loading = query.isLoading || (Boolean(slug) && orgQuery.isPending);
 
 	// oRPC infers the Prisma Invoice type (amount is Decimal, serialized as string over JSON).
 	const allInvoices = query.data?.items ?? [];
@@ -88,12 +95,12 @@ export function InvoiceList({ slug }: { slug?: string }) {
 				}
 			/>
 
-			{query.isLoading ? (
-				<p className="text-muted-foreground text-sm">{t("loading")}</p>
+			{loading ? (
+				<InvoicesContentSkeleton />
 			) : query.isError ? (
-				<p className="text-destructive text-sm">{t("failed")}</p>
+				<p className="motion-reveal text-destructive text-sm">{t("failed")}</p>
 			) : filteredInvoices.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center">
 						<AreaIcon area="billing">
 							<FileText />
@@ -103,12 +110,14 @@ export function InvoiceList({ slug }: { slug?: string }) {
 							{t("emptyDescription")}
 						</p>
 						<Button asChild>
-							<Link href="/choose-plan">{t("emptyCta")}</Link>
+							<Link href={slug ? orgBillingHref(slug) : "/choose-plan"}>
+								{t("emptyCta")}
+							</Link>
 						</Button>
 					</CardContent>
 				</Card>
 			) : (
-				<Card className="overflow-hidden py-0">
+				<Card className="motion-reveal overflow-hidden py-0">
 					<div className="overflow-x-auto">
 						<table className="w-full text-sm">
 							<thead className="bg-muted/50">

@@ -3,7 +3,6 @@
 		"list": {
 			"title": "Organisationen",
 			"create": "Organisation erstellen",
-			"createHeading": "Neue Organisation",
 			"name": "Organisationsname",
 			"namePlaceholder": "Acme GmbH",
 			"submit": "Erstellen",
@@ -16,7 +15,10 @@
 			"slugPlaceholder": "acme-gmbh",
 			"pendingInvitations": "Offene Einladungen",
 			"acceptInvitation": "Einladung annehmen",
-			"createDisabled": "Das Erstellen von Organisationen ist deaktiviert. Nimm eine offene Einladung an oder bitte eine Administratorin oder einen Administrator um eine Einladung."
+			"createDisabled": "Das Erstellen von Organisationen ist deaktiviert. Nimm eine offene Einladung an oder bitte eine Administratorin oder einen Administrator um eine Einladung.",
+			"limitReachedTitle": "Organisationslimit erreicht",
+			"limitReached": "Dir gehören {owned, plural, one {# Organisation} other {# Organisationen}} – mehr kann dein Konto nicht erstellen. Lösche eine eigene Organisation oder übertrage sie an ein Teammitglied, um eine neue zu erstellen. Organisationen, denen du nur beigetreten bist, zählen nicht.",
+			"membershipLimitReached": "Du bist bereits in der maximal erlaubten Zahl an Organisationen — dieses Limit zählt auch Organisationen, denen du nur beigetreten bist. Verlasse eine, um eine neue zu erstellen."
 		},
 		"settings": {
 			"general": "Allgemein",
@@ -24,6 +26,7 @@
 			"name": "Name",
 			"members": "Teammitglieder",
 			"invitePlaceholder": "teammitglied@firma.de",
+			"inviteEmailLabel": "E-Mail-Adresse für die Einladung",
 			"roleMember": "Teammitglied",
 			"roleAdmin": "Admin",
 			"roleOwner": "Inhaber",
@@ -37,9 +40,26 @@
 			"removeMember": "Entfernen",
 			"pendingInvitations": "Offene Einladungen",
 			"cancelInvite": "Einladung zurückziehen",
+			"removeMemberTitle": "{name} aus der Organisation entfernen?",
+			"removeMemberDescription": "Die Person verliert sofort den Zugriff auf diese Organisation. Du kannst sie später wieder einladen.",
+			"removeMemberConfirm": "Mitglied entfernen",
+			"cancelInviteTitle": "Einladung an {email} zurückziehen?",
+			"cancelInviteDescription": "Der Link in der Einladungs-E-Mail funktioniert dann nicht mehr. Du kannst die Person später wieder einladen.",
+			"cancelInviteConfirm": "Ja, zurückziehen",
+			"keepInvite": "Einladung behalten",
 			"seatLimitReached": "Sitzplatzlimit erreicht ({seats, plural, one {# Platz} other {# Plätze}})",
 			"seatLimitHint": "Entferne ein Mitglied oder ziehe eine offene Einladung zurück, um einen Platz freizugeben, oder upgrade deinen Plan.",
 			"seatLimitCta": "Plan upgraden",
+			"inviteAlreadyInvited": "Für diese E-Mail-Adresse gibt es bereits eine offene Einladung.",
+			"inviteAlreadyMember": "Diese Person ist bereits Mitglied der Organisation.",
+			"inviteInvalidRole": "Diese Rolle gibt es nicht.",
+			"inviteRoleNotAllowed": "Du kannst niemanden mit dieser Rolle einladen.",
+			"inviteNotAllowed": "Du darfst keine Mitglieder einladen.",
+			"inviteLimitReached": "Zu viele offene Einladungen. Ziehe eine zurück, bevor du weitere einlädst.",
+			"inviteInvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+			"inviteSent": "Einladung an {email} gesendet.",
+			"memberRemoved": "{name} wurde aus der Organisation entfernt.",
+			"inviteCancelled": "Einladung für {email} zurückgezogen.",
 			"danger": "Gefahrenzone",
 			"deleteOrg": "Organisation löschen",
 			"deleteTitle": "Organisation wirklich löschen?",
@@ -51,7 +71,6 @@
 			"billingUpgrade": "Plan upgraden",
 			"billingCurrentPlan": "Aktueller Plan",
 			"billingNoPlan": "Kein aktives Abonnement",
-			"billingNoPlanHint": "Wähle unten einen Plan, um loszulegen.",
 			"billingManagePortal": "Abrechnung verwalten",
 			"billingPortalHint": "Zahlungsmethode aktualisieren, Rechnungen herunterladen oder kündigen.",
 			"billingCurrent": "Aktueller Plan",
@@ -60,11 +79,12 @@
 			"credits": "Guthaben",
 			"auditLog": {
 				"title": "Audit-Log",
-				"filterAll": "Alle Ereignisse",
-				"filterMember": "Mitgliederänderungen",
-				"filterBilling": "Abrechnung",
-				"filterSettings": "Einstellungen",
-				"filterAuth": "Authentifizierung"
+				"retentionNote": "Ereignisse der letzten {days, plural, one {# Tag} other {# Tage}} – die Audit-Log-Aufbewahrung deines Plans.",
+				"upgrade": {
+					"title": "Das Audit-Log ist Teil eines bezahlten Plans",
+					"description": "Führe ein Upgrade durch, um zu sehen, wer in dieser Organisation was geändert hat – Mitglieder, Rollen, Abrechnung und Einstellungen.",
+					"cta": "Pläne ansehen"
+				}
 			},
 			"apiKeys": {
 				"title": "API-Schlüssel",
@@ -85,11 +105,26 @@
 				"uploading": "Lade hoch…",
 				"remove": "Logo entfernen",
 				"removing": "Entferne…",
-				"hint": "PNG, JPG oder WebP. Max 5 MB.",
+				"hint": "PNG, JPG, WebP, GIF oder AVIF. Max. 5 MB.",
 				"saved": "Logo aktualisiert.",
 				"failed": "Logo konnte nicht aktualisiert werden.",
-				"tooLarge": "Datei ist zu groß. Maximum 5 MB."
+				"tooLarge": "Datei ist zu groß. Maximum 5 MB.",
+				"unreadable": "Diese Datei konnte nicht gelesen werden. Liegt sie in einem Cloud-Ordner (OneDrive, iCloud), lade sie zuerst herunter und versuche es erneut.",
+				"unsupported": "Dieser Dateityp wird nicht unterstützt. Verwende PNG, JPG, WebP, GIF oder AVIF."
 			}
+		},
+		"create": {
+			"title": "Organisation erstellen",
+			"description": "Ein gemeinsamer Bereich für dein Team, mit eigenen Mitgliedern, eigenem Plan und eigenen Einstellungen.",
+			"slug": "URL",
+			"slugHint": "Kleinbuchstaben, Ziffern und Bindestriche — /organizations/{slug}",
+			"logo": "Logo (optional)",
+			"uploadLogo": "Logo hochladen",
+			"removeLogo": "Entfernen",
+			"logoHint": "PNG, JPG, WebP, GIF oder AVIF, bis 5 MB. Später unter Einstellungen änderbar.",
+			"logoFailed": "Die Organisation wurde erstellt, aber das Logo konnte nicht hochgeladen werden. Füge es unter Einstellungen > Allgemein hinzu.",
+			"quota": "Das wird Organisation {next} von {limit}, die dir gehören.",
+			"submit": "Erstellen und öffnen"
 		}
 	}
 }

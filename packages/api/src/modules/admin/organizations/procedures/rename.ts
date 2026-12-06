@@ -44,8 +44,10 @@ export const renameOrganizationProcedure = systemAdminProcedure(
 		await recordAdminAction(context, {
 			action: "admin.org.rename",
 			targetOrganizationId: org.id,
+			targetLabel: input.name,
 			reason: input.reason,
 			changedFields: ["name"],
+			changes: { name: { from: org.name, to: input.name } },
 		});
 		return { success: true, changed: true, organization };
 	});

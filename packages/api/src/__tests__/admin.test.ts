@@ -3,6 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { listAuditLogsProcedure } from "../modules/admin/procedures/list-audit-logs";
+import { RECORD_ID_MAX } from "../record-id";
 
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
@@ -129,8 +130,9 @@ describe("admin.auditLogs.list", () => {
 		expect(result.totalPages).toBe(3);
 	});
 
-	it.each(["", "x".repeat(65)])(
-		"rejects an invalid userId (%#: empty or over 64 chars)",
+	// Ids are bounded by RECORD_ID_MAX, not 64: stored ids can be longer.
+	it.each(["", "x".repeat(RECORD_ID_MAX + 1)])(
+		"rejects an invalid userId (%#: empty or over RECORD_ID_MAX chars)",
 		async (userId) => {
 			await expect(
 				call(listAuditLogsProcedure, { userId }, { context: adminContext }),

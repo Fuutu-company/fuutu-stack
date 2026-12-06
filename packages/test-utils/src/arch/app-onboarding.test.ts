@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -199,6 +199,46 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 		);
 	});
 
+	// The tab's progress lives in sessionStorage: a closed tab or another
+	// tab loses it. An org membership proves the org step done (QA B12).
+	it("resumes after the org step once the user belongs to an org, even in a new tab", () => {
+		expect(
+			resumeOnboardingStep(kit, ["organization"], null, "organization"),
+		).toBe("done");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], null, "organization"),
+		).toBe("tour");
+		// A step saved before the org step (accepted invitation from step 2).
+		expect(
+			resumeOnboardingStep(
+				flow,
+				["organization"],
+				"organization",
+				"organization",
+			),
+		).toBe("tour");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "role", "organization"),
+		).toBe("tour");
+	});
+
+	it("keeps a later step the tab had reached", () => {
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "done", "organization"),
+		).toBe("done");
+	});
+
+	it("ignores a reached step the flow does not have (forced mode drops it)", () => {
+		expect(
+			resumeOnboardingStep(
+				onboardingStepsFor("forced", true, []),
+				["organization"],
+				null,
+				"organization",
+			),
+		).toBe("profile");
+	});
+
 	it("ignores a stored step the flow no longer has", () => {
 		expect(resumeOnboardingStep(kit, [], "removed-app-step")).toBe("profile");
 		// Org step dropped because the user now belongs to one.
@@ -209,5 +249,28 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 				"organization",
 			),
 		).toBe("profile");
+	});
+});
+
+describe("the onboarding route sits outside the (app) layout that redirects to it", () => {
+	// The (app) layout redirects unfinished users to /onboarding. Layouts
+	// are not re-rendered on soft navigation, so a target inside (app)
+	// reuses the cached (app) segment that holds the redirect — an endless
+	// `/onboarding?_rsc=` loop and an empty page (QA B01).
+	const APP = join(import.meta.dirname, "../../../../apps/saas/src/app");
+
+	it("has no /onboarding page under (app)", () => {
+		expect(existsSync(join(APP, "(app)/onboarding/page.tsx"))).toBe(false);
+		expect(existsSync(join(APP, "(onboarding)/onboarding/page.tsx"))).toBe(
+			true,
+		);
+	});
+
+	it("its own layout signs in but does not require a finished onboarding", () => {
+		const layout = readFileSync(join(APP, "(onboarding)/layout.tsx"), "utf8");
+		// Signed in, onboarding not finished — finished users go to the
+		// dashboard (QA B13).
+		expect(layout).toMatch(/await requireUnfinishedOnboarding\(\)/);
+		expect(layout).not.toMatch(/requireOnboarded\(/);
 	});
 });

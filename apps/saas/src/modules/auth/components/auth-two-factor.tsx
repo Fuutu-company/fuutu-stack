@@ -74,7 +74,7 @@ export function AuthTwoFactor() {
 					: t("twoFactor.backupDescription")
 			}
 		>
-			<form onSubmit={handleSubmit}>
+			<form method="post" onSubmit={handleSubmit}>
 				<FieldGroup>
 					{errorKey && (
 						<div
@@ -122,10 +122,12 @@ export function AuthTwoFactor() {
 						<Button
 							type="submit"
 							size="lg"
-							disabled={isLoading || code.length === 0}
+							status={isLoading ? "pending" : "idle"}
+							pendingLabel={t("twoFactor.verifying")}
+							disabled={!isLoading && code.length === 0}
 							className="w-full"
 						>
-							{isLoading ? t("twoFactor.verifying") : t("twoFactor.verify")}
+							{t("twoFactor.verify")}
 						</Button>
 					</Field>
 

@@ -41,17 +41,24 @@ import {
 	updatePurchase,
 	upsertInvoiceByProviderId,
 } from "@fuutu/db";
-import { createLogger } from "@fuutu/logs";
+import { type AuditEventIdInput, audit, createLogger } from "@fuutu/logs";
 import { dispatchEvent, type WebhookEventType } from "@fuutu/webhooks";
 import { z } from "zod";
 import { getPlanSubscription, shouldSupersede } from "./billing-policy";
-import { CREDIT_TOPUPS, CREDITS, type PlanId } from "./config";
+import {
+	CREDIT_TOPUPS,
+	CREDITS,
+	MANUAL_PROVIDER_ID,
+	type PlanId,
+} from "./config";
 import {
 	getCreditTopupPriceId,
 	getOneTimePlanPriceIds,
 	getPlanIdForProductId,
 } from "./config.server";
+import { loadCreditSources, metersLedBySubscription } from "./credit-sources";
 import { notifyPurchaseChanged } from "./extensions";
+import { creditGrantValue } from "./merge";
 import { resolvePaymentProviderById } from "./resolve";
 import {
 	type PaymentProvider,
@@ -132,6 +139,13 @@ export async function processWebhookEvents(
 	providerId: string,
 	events: ProviderEvent[],
 ): Promise<void> {
+	// Admin-assigned plans are written by `./manual-billing`, never by an
+	// event: nothing may sync events under the reserved manual id.
+	if (providerId === MANUAL_PROVIDER_ID) {
+		throw new Error(
+			`[payments] "${MANUAL_PROVIDER_ID}" is not a payment provider — events are rejected`,
+		);
+	}
 	const failures: Error[] = [];
 	for (const event of events) {
 		try {
@@ -719,6 +733,16 @@ async function updateExistingPurchase(
 			status: resolvedStatus,
 			provider: providerId,
 		},
+		{
+			planId: {
+				from: planIdOf(stored.productId),
+				to: planIdOf(event.productId ?? stored.productId),
+			},
+			status: {
+				from: stored.status ?? null,
+				to: resolvedStatus ?? stored.status ?? null,
+			},
+		},
 	);
 	return resolvedStatus;
 }
@@ -765,7 +789,10 @@ async function cancelOldSubscriptionsForOwner(
 			old.type !== "SUBSCRIPTION" ||
 			!old.subscriptionId ||
 			old.subscriptionId === newSubscriptionId ||
-			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral)
+			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral) ||
+			// A manual plan is never superseded by a purchase: plans merge,
+			// and an admin ends a manual plan explicitly.
+			old.provider === MANUAL_PROVIDER_ID
 		) {
 			continue;
 		}
@@ -940,6 +967,13 @@ async function handlePaymentReversed(
 					subscriptionId: event.subscriptionId,
 					status: "CANCELED",
 					provider: providerId,
+				},
+				{
+					planId: {
+						from: planIdOf(row.productId ?? row.priceId),
+						to: planIdOf(row.productId ?? row.priceId),
+					},
+					status: { from: row.status, to: "CANCELED" },
 				},
 			);
 		}
@@ -1279,7 +1313,15 @@ async function emitWebhookEvent(
 	userId: string | null,
 	organizationId: string | null,
 	payload: Record<string, unknown>,
+	auditChanges?: BillingAuditChanges,
 ): Promise<void> {
+	await recordBillingAudit(
+		event,
+		userId,
+		organizationId,
+		payload,
+		auditChanges,
+	);
 	try {
 		await dispatchEvent({
 			event,
@@ -1292,6 +1334,75 @@ async function emitWebhookEvent(
 			event,
 			err: String(err),
 		});
+	}
+}
+
+/** Provider-confirmed billing changes → audit events (`billing.*`). */
+const BILLING_AUDIT_EVENTS: Partial<
+	Record<WebhookEventType, { id: AuditEventIdInput; target: string }>
+> = {
+	"invoice.paid": { id: "billing.invoice.paid", target: "purchase" },
+	"subscription.created": {
+		id: "billing.subscription.created",
+		target: "subscription",
+	},
+	// A cancel the customer asked for is `billing.subscription.canceled`
+	// from the API (actor: the user); the provider's confirmation is a
+	// state change like any other.
+	"subscription.updated": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+	"subscription.canceled": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+};
+
+/** Plan and status before/after a provider-reported change. */
+type BillingAuditChanges = {
+	planId?: { from: string | null; to: string | null };
+	status?: { from: string | null; to: string | null };
+};
+
+const planIdOf = (productId: unknown): string | null =>
+	typeof productId === "string"
+		? (getPlanIdForProductId(productId) ?? null)
+		: null;
+
+/**
+ * Audit row for a billing change the provider reported. The provider is
+ * the actor; `userId` keeps the owner of a personal purchase so it shows
+ * in their own activity. Never throws.
+ */
+async function recordBillingAudit(
+	event: WebhookEventType,
+	userId: string | null,
+	organizationId: string | null,
+	payload: Record<string, unknown>,
+	changes?: BillingAuditChanges,
+): Promise<void> {
+	const mapped = BILLING_AUDIT_EVENTS[event];
+	if (!mapped) return;
+	const targetId =
+		mapped.target === "purchase" ? payload.purchaseId : payload.subscriptionId;
+	try {
+		await audit.record(mapped.id, {
+			userId: organizationId ? null : userId,
+			organizationId,
+			actorType: "provider",
+			actorId: typeof payload.provider === "string" ? payload.provider : null,
+			targetType: mapped.target,
+			targetId: typeof targetId === "string" ? targetId : null,
+			details: {
+				planId: changes?.planId?.to ?? planIdOf(payload.productId),
+				status: payload.status,
+				provider: payload.provider,
+			},
+			changes,
+		});
+	} catch {
+		// Audit must never fail a billing sync.
 	}
 }
 
@@ -1326,12 +1437,16 @@ export async function getActivePlanId(
  * Numeric credit grants for a plan — "unlimited" meters have no numeric
  * balance and are skipped (they are gated by plan, not by a counter).
  */
-function numericGrantsForPlan(planId: PlanId): Record<string, number> {
-	const planCredits = CREDITS[planId];
+function numericGrantsForPlan(
+	planId: PlanId,
+	seats = 1,
+): Record<string, number> {
+	const planCredits = CREDITS[planId] ?? {};
 	const grants: Record<string, number> = {};
 	for (const [meterKey, grant] of Object.entries(planCredits)) {
-		if (typeof grant === "number" && grant > 0) {
-			grants[meterKey] = grant;
+		const value = creditGrantValue(grant, seats);
+		if (typeof value === "number" && value > 0) {
+			grants[meterKey] = value;
 		}
 	}
 	return grants;
@@ -1342,6 +1457,36 @@ function numericGrantsForPlan(planId: PlanId): Record<string, number> {
  * Looks up the plan from the product/price ID, then grants credits
  * for all meters configured for that plan.
  */
+/**
+ * Meters the event's subscription leads among every plan the owner holds
+ * (most generous grant per meter wins, granted once — see
+ * ./credit-sources). `null` when the merge does not see the subscription:
+ * its own plan applies, the single-plan rule.
+ */
+async function metersLedByEvent(
+	event: ProviderEvent,
+	userId: string | null,
+	organizationId: string | null,
+): Promise<{ led: Set<string>; amounts: Record<string, number> } | null> {
+	if (!event.subscriptionId) return null;
+	const owner: PurchaseOwner | null = organizationId
+		? { organizationId }
+		: userId
+			? { userId }
+			: null;
+	if (!owner) return null;
+	const state = await loadCreditSources(owner);
+	const led = metersLedBySubscription(state, event.subscriptionId);
+	if (!led) return null;
+	// The merged amounts carry `{ perSeat }` grants resolved to seats.
+	const amounts: Record<string, number> = {};
+	for (const key of led) {
+		const amount = state.merged[key]?.amount;
+		if (typeof amount === "number" && amount > 0) amounts[key] = amount;
+	}
+	return { led, amounts };
+}
+
 async function grantCreditsForSubscription(
 	event: ProviderEvent,
 	userId: string | null,
@@ -1360,10 +1505,14 @@ async function grantCreditsForSubscription(
 
 	const periodEnd =
 		event.currentPeriodEnd ?? new Date(Date.now() + DEFAULT_PERIOD_MS);
+	const leading = await metersLedByEvent(event, userId, organizationId);
 
-	for (const [meterKey, grant] of Object.entries(
-		numericGrantsForPlan(planId),
+	for (const [meterKey, planGrant] of Object.entries(
+		numericGrantsForPlan(planId, event.units ?? 1),
 	)) {
+		// Another held plan grants more of this meter — it leads, not us.
+		if (leading && !leading.led.has(meterKey)) continue;
+		const grant = leading?.amounts[meterKey] ?? planGrant;
 		// Idempotency: activation events are redelivered on retry. Skip
 		// meters whose balance already reflects this exact grant — the
 		// set-absolute write would be harmless, but the ledger must not
@@ -1411,13 +1560,29 @@ async function resetCreditsOnRenewal(
 	const planId = event.productId
 		? getPlanIdForProductId(event.productId)
 		: undefined;
-	const newGranted = planId ? numericGrantsForPlan(planId) : undefined;
+	const leading = await metersLedByEvent(event, userId, organizationId);
+	const led = leading?.led;
+	const planGrants = planId
+		? numericGrantsForPlan(planId, event.units ?? 1)
+		: undefined;
+	// Only the meters this subscription leads renew with it; a meter another
+	// held plan leads keeps that plan's period. Per-seat grants renew at the
+	// current seat count.
+	const newGranted =
+		planGrants && leading
+			? Object.fromEntries(
+					Object.entries(planGrants)
+						.filter(([key]) => leading.led.has(key))
+						.map(([key, value]) => [key, leading.amounts[key] ?? value]),
+				)
+			: planGrants;
 
 	await resetRecurringCredits({
 		userId: userId ?? undefined,
 		organizationId: organizationId ?? undefined,
 		newPeriodEnd: new Date(event.currentPeriodEnd),
 		newGranted,
+		...(led && { meterKeys: [...led] }),
 	});
 
 	log.info("reset credits on renewal", { userId, organizationId });

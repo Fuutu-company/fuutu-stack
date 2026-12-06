@@ -3,8 +3,10 @@ import { getCreditTopupPriceId } from "@fuutu/payments/config.server";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../orpc/org-access";
+import { requireOrganizationWhenForced } from "../../../orpc/organization-required";
 import {
 	denyImpersonation,
 	protectedProcedure,
@@ -29,10 +31,20 @@ export const createTopupCheckout = protectedProcedure
 		tags: ["Payments"],
 		summary: "Create top-up checkout link",
 		description:
-			"Creates a provider checkout URL for a one-time credit top-up package.",
+			'Creates a provider checkout URL for a one-time credit top-up package. Forced organizations mode: `organizationId` is required (403, `data.reason: "organization_required"`).',
 	})
 	.input(topupSchema)
+	.use(
+		audited("billing.checkout.started", {
+			details: ({ input }: { input: { topupId: string } }) => ({
+				kind: "topup",
+				packageId: input.topupId,
+			}),
+		}),
+	)
 	.handler(async ({ input, context }) => {
+		// Forced organizations mode: personal credits could never be spent.
+		requireOrganizationWhenForced(input.organizationId);
 		if (input.organizationId) {
 			await requireOrgPermissionAccess(
 				input.organizationId,

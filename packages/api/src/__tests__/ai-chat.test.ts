@@ -3,6 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { chat } from "../modules/ai/procedures/chat";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
@@ -23,6 +24,10 @@ vi.mock("@fuutu/db", () => ({
 		priceId: "price-pro",
 	})),
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
+	// The same paying owner, as the credit sync sees it (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => [
+		{ status: "ACTIVE", productId: "prod-pro", priceId: "price-pro" },
+	]),
 	getActiveCreditPackages: vi.fn(async () => []),
 	consumeCreditsTx: vi.fn(async () => ({
 		ok: true,
@@ -61,6 +66,9 @@ function mockProviderStream() {
 		chat: vi.fn(),
 	} as never);
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("ai.chat", () => {
 	beforeEach(() => {

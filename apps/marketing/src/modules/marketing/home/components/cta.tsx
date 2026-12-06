@@ -4,11 +4,13 @@ import { Button } from "@fuutu/ui";
 import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { urls } from "@/lib/urls";
+import { SignedInSwitch } from "@/modules/marketing/components/signed-in-switch";
 import { INK_BUTTON, SOFT_BUTTON } from "./landing-styles";
 import { Blob } from "./section-heading";
 
 export function CTA() {
 	const t = useTranslations("home.cta");
+	const tNav = useTranslations("nav");
 	const freePlanId = getFreePlanId();
 	const freeMembers = freePlanId
 		? (LIMITS[freePlanId] as PlanLimits).membersPerOrg
@@ -29,15 +31,26 @@ export function CTA() {
 					})}
 				</p>
 				<div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-					<Button size="lg" className={INK_BUTTON} asChild>
-						<a href={urls.auth.signUp}>
-							{t("start")}
-							<ArrowRight />
-						</a>
-					</Button>
-					<Button size="lg" variant="outline" className={SOFT_BUTTON} asChild>
-						<a href={urls.auth.signIn}>{t("signIn")}</a>
-					</Button>
+					<SignedInSwitch
+						signedIn={
+							<Button size="lg" className={INK_BUTTON} asChild>
+								<a href={urls.dashboard}>
+									{tNav("goToDashboard")}
+									<ArrowRight />
+								</a>
+							</Button>
+						}
+					>
+						<Button size="lg" className={INK_BUTTON} asChild>
+							<a href={urls.auth.signUp}>
+								{t("start")}
+								<ArrowRight />
+							</a>
+						</Button>
+						<Button size="lg" variant="outline" className={SOFT_BUTTON} asChild>
+							<a href={urls.auth.signIn}>{t("signIn")}</a>
+						</Button>
+					</SignedInSwitch>
 				</div>
 			</div>
 		</section>

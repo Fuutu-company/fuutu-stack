@@ -11,12 +11,40 @@
 		"unread": "unread",
 		"bellAria": "Notifications",
 		"moreThanNine": "9+",
-		"viewAll": "View all",
 		"types": {
 			"info": "Info",
 			"success": "Success",
 			"warning": "Warning",
 			"error": "Error"
+		},
+		"today": "Today",
+		"earlier": "Earlier",
+		"loadMore": "Load more",
+		"loadingMore": "Loading…",
+		"loadError": "Couldn't load notifications.",
+		"retry": "Try again",
+		"markRead": "Mark as read",
+		"markUnread": "Mark as unread",
+		"dismiss": "Dismiss",
+		"markUnreadError": "Failed to mark notification as unread.",
+		"dismissError": "Failed to dismiss notification.",
+		"unreadLabel": "Unread",
+		"readLabel": "Read",
+		"bellAriaUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
+		"unreadSummary": "{count, plural, =0 {No unread notifications} one {# unread notification} other {# unread notifications}}",
+		"kinds": {
+			"auth": "Security",
+			"org": "Organization",
+			"billing": "Billing",
+			"ai": "AI",
+			"api": "API",
+			"webhook": "Webhook",
+			"system": "System",
+			"info": "Info",
+			"success": "Success",
+			"warning": "Warning",
+			"error": "Error",
+			"other": "Notification"
 		}
 	}
 }

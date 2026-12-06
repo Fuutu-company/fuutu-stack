@@ -18,7 +18,6 @@ import {
 } from "@fuutu/ui";
 import { Settings, UserCog } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOrgRole } from "../organizations/use-org-role";
 import {
@@ -30,21 +29,23 @@ import {
 	orgSettingsBase,
 } from "./nav-config";
 import { NavGroup } from "./nav-group";
+import { PendingLabel } from "./pending-label";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
-/** Extract org slug from pathname if inside an org route */
-function useOrgSlug(): string | null {
-	const pathname = usePathname();
-	const match = pathname.match(/^\/organizations\/([^/]+)/);
-	return match?.[1] ?? null;
-}
-
 export function NavMain() {
-	const pathname = usePathname();
+	const preview = useShellPreview();
+	const pathname = useShellPathname();
 	const t = useTranslations();
-	const orgSlug = useOrgSlug();
-	const orgRole = useOrgRole(orgSlug);
+	const orgSlug = orgSlugOf(pathname);
+	// A shell preview never loads a real organization, and the shell loads
+	// only the user's own: a soft navigation to another slug must not ask
+	// the API about it (owner review K13).
+	const { active } = useShellContext();
+	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
+	const orgRole = preview ? preview.orgRole : liveOrgRole;
 	const inOrg = orgSlug !== null;
 
 	const can = (permission: KnownPermission): boolean =>
@@ -68,7 +69,7 @@ export function NavMain() {
 			>
 				<Link href={item.url}>
 					<item.icon />
-					<span>{t(`navigation.${item.titleKey}`)}</span>
+					<PendingLabel>{t(`navigation.${item.titleKey}`)}</PendingLabel>
 				</Link>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
@@ -100,7 +101,10 @@ export function NavMain() {
 				</SidebarGroup>
 			)}
 
-			<SidebarGroup>
+			{/* Account (and Administration after it) sit at the bottom, so the
+			    Organization group appears in free space instead of pushing them
+			    down when switching personal ↔ org. */}
+			<SidebarGroup className="mt-auto">
 				<SidebarGroupLabel>{t("navigation.groupAccount")}</SidebarGroupLabel>
 				<SidebarMenu>
 					<NavGroup

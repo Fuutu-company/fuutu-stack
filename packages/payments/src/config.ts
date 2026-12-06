@@ -87,6 +87,50 @@ export interface PaymentsConfig {
 	seatUpgradeUrl?: (orgSlug: string) => string;
 	/** Creem only: how a seat change is billed. Default "proration-charge-immediately". */
 	creemUpdateBehavior: CreemUpdateBehavior;
+	/**
+	 * Who sees an organization's credit usage per member:
+	 * "orgAdmins" (default) — admins see every member, members themselves;
+	 * "self" — everyone only themselves; "off" — no member usage view.
+	 */
+	memberUsageVisibility: MemberUsageVisibility;
+	/**
+	 * Optional module: system admins assign plans by hand (partners,
+	 * internal accounts, sales deals) — stored as `provider: "manual"`
+	 * purchases. Off by default; every admin billing route is NOT_FOUND
+	 * while it is off.
+	 */
+	manualBilling: ManualBillingConfig;
+}
+
+export type MemberUsageVisibility = "orgAdmins" | "self" | "off";
+
+export interface ManualBillingConfig {
+	enabled: boolean;
+	/** Days before a timed manual plan ends that its owner is reminded. Default 7. */
+	reminderDays: number;
+	/** Channels for manual billing notices. Default in-app only (no email). */
+	notificationChannels: readonly ("in-app" | "email")[];
+}
+
+/**
+ * `Purchase.provider` of an admin-assigned plan. Never a payment provider:
+ * no checkout, no incoming webhook and no provider call resolves to it.
+ */
+export const MANUAL_PROVIDER_ID = "manual";
+
+/** Prefix of a manual purchase's `priceId` (`manual:<planId>`). */
+const MANUAL_PRICE_PREFIX = "manual:";
+
+/** The `priceId` a manual purchase of `planId` stores. */
+export function manualPriceId(planId: PlanId): string {
+	return `${MANUAL_PRICE_PREFIX}${planId}`;
+}
+
+/** Plan of a manual purchase's `priceId`; null for any other price or an unknown plan. */
+export function planIdOfManualPrice(priceId: string): PlanId | null {
+	if (!priceId.startsWith(MANUAL_PRICE_PREFIX)) return null;
+	const planId = priceId.slice(MANUAL_PRICE_PREFIX.length);
+	return Object.hasOwn(PLANS, planId) ? (planId as PlanId) : null;
 }
 
 export const paymentsConfig: PaymentsConfig = {
@@ -114,6 +158,12 @@ export const paymentsConfig: PaymentsConfig = {
 	creditsEnabled: config.features.credits ?? true,
 	seatSync: "members",
 	creemUpdateBehavior: "proration-charge-immediately",
+	memberUsageVisibility: "orgAdmins",
+	manualBilling: {
+		enabled: false,
+		reminderDays: 7,
+		notificationChannels: ["in-app"],
+	},
 };
 
 /** Seat-limit upgrade target for an org — one source for API and UI. */
@@ -121,6 +171,19 @@ export function getSeatUpgradeUrl(orgSlug: string): string {
 	return (
 		paymentsConfig.seatUpgradeUrl?.(orgSlug) ??
 		`/organizations/${encodeURIComponent(orgSlug)}/settings/billing`
+	);
+}
+
+/**
+ * Whether users have personal credits (the account settings' Credits tab,
+ * `/settings/credits`): credits on and organizations not "forced" — forced
+ * mode is org-only and bills orgs, so a personal balance could never be
+ * spent (QA N4). Org credits are unaffected.
+ */
+export function personalCreditsEnabled(): boolean {
+	return (
+		paymentsConfig.creditsEnabled &&
+		config.features.organizationsMode !== "forced"
 	);
 }
 
@@ -288,6 +351,22 @@ export interface Plan {
 	 * `getPlanPriceIds`.
 	 */
 	noTrialPriceIdEnvVars?: { month?: string; year?: string };
+	/**
+	 * Who may hold this plan. `purchase`: owner kinds that may buy it at
+	 * checkout — default `[paymentsConfig.billingAttachedTo]` for
+	 * `subscription` / `one_time` plans, `[]` for `free` / `custom`.
+	 * `[]` on a paid plan makes it assign-only (hidden from pricing,
+	 * rejected at checkout). `assign`: owner kinds a system admin may
+	 * assign it to (optional `manualBilling` module) — default both.
+	 * See `getPlanAudience`.
+	 */
+	audience?: PlanAudience;
+}
+
+/** Owner kinds a plan is open to — see `Plan.audience`. */
+export interface PlanAudience {
+	purchase?: readonly BillingAttachedTo[];
+	assign?: readonly BillingAttachedTo[];
 }
 
 export const PLANS = {
@@ -359,7 +438,9 @@ export interface PlanLimits {
 
 export const LIMITS = {
 	free: {
-		organizations: 1,
+		// Orgs a user may OWN (joined orgs never count) — an abuse cap, not a
+		// billing gate: each org has its own plan and starts on free.
+		organizations: 5,
 		membersPerOrg: 5,
 		apiKeys: 2,
 		webhooks: false,
@@ -387,12 +468,20 @@ export const LIMITS = {
 // ─── 4. Credits ────────────────────────────────────────────────────────────────
 
 /**
+ * A plan's recurring grant for one meter: an amount, "unlimited", or
+ * `{ perSeat }` — perSeat × seats (the billed quantity of a seat-based
+ * plan, else the organization's member count; 1 for a personal account).
+ */
+export type CreditGrant = LimitValue | { perSeat: number };
+
+/**
  * Per-plan credit grants (recurring, reset each period).
  * - number = exact amount per period
+ * - `{ perSeat: n }` = n per seat (org pool grows with the seats)
  * - "unlimited" = no limit
  * - 0 or missing = no credits for this meter on this plan
  */
-export const CREDITS: Record<PlanId, Record<string, LimitValue>> = {
+export const CREDITS: Record<PlanId, Record<string, CreditGrant>> = {
 	free: {
 		ai_tokens: 10_000,
 		api_calls: 1_000,

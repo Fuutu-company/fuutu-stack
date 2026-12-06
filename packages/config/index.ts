@@ -98,7 +98,11 @@ export const config = {
 		 * Organization mode:
 		 * - "off": no org features, billing is personal
 		 * - "on": orgs optional, user can switch between personal and org
-		 * - "forced": user must be in an org, redirected to org selection after login
+		 * - "forced": org-only, no personal workspace. A user without an org is
+		 *   sent to /organizations; /dashboard (the post-sign-in landing) and
+		 *   /chat open the last active org (else the only one, else
+		 *   /organizations). No personal chat or credits; the account settings
+		 *   (profile, security, API keys, deletion) stay personal.
 		 */
 		organizationsMode: "on" as "off" | "on" | "forced",
 		payments: true,

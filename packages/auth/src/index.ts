@@ -2,16 +2,16 @@ import { mcp } from "@better-auth/mcp";
 import { DEFAULT_OAUTH_SCOPES } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { config } from "@fuutu/config";
-import { getUserByEmail, prismaAuditSink } from "@fuutu/db";
+import { getUserByEmail } from "@fuutu/db";
 import { db } from "@fuutu/db/internal/client";
 import { env } from "@fuutu/env/saas";
-import { createLogger, logsConfig, setAuditSink } from "@fuutu/logs";
+import { createLogger } from "@fuutu/logs";
 import { createCustomerForUser } from "@fuutu/payments";
+import { signedInHintCookieName } from "@fuutu/utils/signed-in-hint";
 import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
-	admin,
 	jwt,
 	lastLoginMethod,
 	magicLink,
@@ -21,13 +21,20 @@ import {
 	twoFactor,
 	username,
 } from "better-auth/plugins";
+import { adminPlugin } from "./admin-plugin";
 import { authConfig } from "./config";
 import { beforeOrganizationDelete } from "./hooks/account-deletion";
 import {
 	persistActiveOrganizationChange,
 	restoreActiveOrganization,
 } from "./hooks/active-organization";
-import { logSessionCreated, logSignUp } from "./hooks/audit";
+import {
+	eraseAccountFromAuditLog,
+	logAccountDeleted,
+	logSessionCreated,
+	logSignUp,
+	organizationAuditHooks,
+} from "./hooks/audit";
 import { syncSeatsForOrganization } from "./hooks/payments-sync";
 import {
 	assertInviteSeatAvailable,
@@ -40,28 +47,31 @@ import { saasBaseUrl } from "./lib/saas-url";
 import { MCP_ORG_CLAIM, mcpOAuth } from "./mcp-oauth";
 import { getSocialCredentials, isSocialProviderActive } from "./methods";
 import { mcpConnectedApps } from "./plugins/mcp-connected-apps";
+import {
+	resolveSignedInHintDomain,
+	signedInHint,
+	signedInHintWarnings,
+} from "./plugins/signed-in-hint";
 import { readOnlyRateLimitRules } from "./rate-limit-rules";
 import {
 	authIpAddressOptions,
 	composeDisabledPaths,
+	deleteUserBeforeDelete,
 	revokeCredentialsOnPasswordReset,
 	securityDatabaseHooks,
 	securityHooks,
 	securityOrganizationHooks,
 } from "./security";
 
-// Route every `createAuditLogger` call across the monorepo into the canonical
-// Postgres `AuditLog` table — but only when LOG_AUDIT_SINK=db (the default is
-// "console"). Registration lives here because @fuutu/auth owns the @fuutu/db
-// dependency edge; @fuutu/logs stays dependency-free so it can never import
-// the Prisma sink itself (@fuutu/db pulls `pg`, Node-only, and would leak
-// into client bundles). This runs at import time — server contexts that
-// never import @fuutu/auth keep the console sink, which is intentional.
-if (logsConfig.auditSink === "db") {
-	setAuditSink(prismaAuditSink);
-}
-
 const log = createLogger({ scope: "auth" });
+
+for (const warning of signedInHintWarnings({
+	enabled: authConfig.signedInHint.enabled,
+	authCookiePrefix: env.FUUTU_AUTH_COOKIE_PREFIX,
+	publicCookiePrefix: env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
+})) {
+	log.warn(warning);
+}
 
 if (env.FUUTU_DISABLE_RATE_LIMIT) {
 	log.warn(
@@ -90,12 +100,6 @@ const socialCredentials = getSocialCredentials();
 
 /** Lifetime of MCP OAuth access tokens (JWT, not revocable). */
 const MCP_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-
-const adminPlugin = admin({
-	defaultBanReason: authConfig.admin.defaultBanReason,
-	bannedUserMessage: authConfig.admin.bannedUserMessage,
-	impersonationSessionDuration: authConfig.admin.impersonationMinutes * 60,
-});
 
 /** HTTP paths of every admin-plugin endpoint (closed via `disabledPaths`). */
 const adminEndpointPaths = Object.values(adminPlugin.endpoints).map(
@@ -172,10 +176,11 @@ const authOptions = {
 				input: false,
 			},
 		},
-		// Self-service delete (`/delete-user`); the guards run in
-		// `databaseHooks.user.delete.before`.
+		// Self-service delete (`/delete-user`); the guards run before Better
+		// Auth deletes sessions or credentials (security/index.ts).
 		deleteUser: {
 			enabled: authConfig.features.deleteAccount,
+			beforeDelete: deleteUserBeforeDelete,
 		},
 		changeEmail: {
 			enabled: authConfig.features.changeEmail,
@@ -364,7 +369,13 @@ const authOptions = {
 					}
 				},
 			},
-			delete: securityDatabaseHooks.user.delete,
+			delete: {
+				...securityDatabaseHooks.user.delete,
+				after: async (user) => {
+					await eraseAccountFromAuditLog(user);
+					await logAccountDeleted(user.id);
+				},
+			},
 			update: securityDatabaseHooks.user.update,
 		},
 		account: securityDatabaseHooks.account,
@@ -477,14 +488,21 @@ const authOptions = {
 							beforeAcceptInvitation: async ({ invitation }) => {
 								await assertSeatAvailable(invitation.organizationId);
 							},
-							afterAddMember: async ({ member }) => {
+							// Audit rows for every member action (hooks/audit.ts); the
+							// hooks below that share a name call them first.
+							...organizationAuditHooks,
+							afterAddMember: async (data) => {
+								const { member } = data;
+								await organizationAuditHooks.afterAddMember(data);
 								await syncSeatsForOrganization(member.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
 									member.organizationId,
 								);
 							},
-							afterAcceptInvitation: async ({ invitation, member }) => {
+							afterAcceptInvitation: async (data) => {
+								const { invitation, member } = data;
+								await organizationAuditHooks.afterAcceptInvitation(data);
 								await syncSeatsForOrganization(invitation.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
@@ -493,8 +511,13 @@ const authOptions = {
 							},
 							// Last owner and API-key revocation (security/index.ts).
 							...securityOrganizationHooks,
-							afterRemoveMember: async ({ member }) => {
-								await syncSeatsForOrganization(member.organizationId);
+							afterUpdateMemberRole: async (data) => {
+								await organizationAuditHooks.afterUpdateMemberRole(data);
+								await securityOrganizationHooks.afterUpdateMemberRole(data);
+							},
+							afterRemoveMember: async (data) => {
+								await organizationAuditHooks.afterRemoveMember(data);
+								await syncSeatsForOrganization(data.member.organizationId);
 							},
 							beforeDeleteOrganization: async ({ organization }) => {
 								// A subscription that cannot be cancelled aborts the delete.
@@ -513,6 +536,21 @@ const authOptions = {
 		// magic-link) in a cookie so the sign-in page can highlight the method
 		// the user used last time — prevents accidental duplicate accounts.
 		lastLoginMethod(),
+
+		// `<prefix>.signed_in=1` next to the session cookie, read by the
+		// marketing site (plugins/signed-in-hint.ts, authConfig.signedInHint).
+		...(authConfig.signedInHint.enabled
+			? [
+					signedInHint({
+						cookieName: signedInHintCookieName(env.FUUTU_AUTH_COOKIE_PREFIX),
+						domain: resolveSignedInHintDomain(
+							authConfig.signedInHint.cookieDomain,
+							saasBaseUrl,
+							env.NEXT_PUBLIC_MARKETING_URL,
+						),
+					}),
+				]
+			: []),
 
 		// OAuth 2.1 authorization server for MCP clients (`/api/mcp`).
 		// Discovery documents are served from the app root by

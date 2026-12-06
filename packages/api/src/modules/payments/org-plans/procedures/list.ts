@@ -17,7 +17,7 @@ export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 		tags: ["Payments"],
 		summary: "List organization plans",
 		description:
-			"Returns the resolved plan ID of every organization the current user belongs to.",
+			"Returns the resolved plan ID of every organization the current user belongs to, and whether a manually assigned plan is among its plans.",
 	})
 	.input(z.object({}).optional())
 	.handler(async ({ context }) => {
@@ -25,10 +25,15 @@ export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 			headers: context.headers,
 		});
 		const items = await Promise.all(
-			orgs.map(async (org) => ({
-				organizationId: org.id,
-				planId: (await getOrgEntitlement(org.id)).planId,
-			})),
+			orgs.map(async (org) => {
+				const entitlement = await getOrgEntitlement(org.id);
+				return {
+					organizationId: org.id,
+					planId: entitlement.planId,
+					// A plan support assigned by hand is among the org's plans.
+					hasManual: entitlement.hasManual === true,
+				};
+			}),
 		);
 		return { items };
 	});

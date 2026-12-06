@@ -15,7 +15,12 @@
  * Add your own scope here (and a `apiKeys.scopes.<scope>` label in every
  * locale), then guard its surface with `requireApiKey(headers, "<scope>")`.
  */
-export const API_KEY_SCOPES = ["mcp", "versioning", "api"] as const;
+export const API_KEY_SCOPES = [
+	"mcp",
+	"versioning",
+	"api",
+	"audit:read",
+] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
@@ -39,3 +44,9 @@ export const API_KEY_DEFAULT_SCOPES: readonly ApiKeyScope[] = ["api"];
 
 /** Scope that admits a scoped key on the oRPC/REST API. */
 export const API_SCOPE: ApiKeyScope = "api";
+
+/**
+ * Scope an API key needs, on top of `api`, to read an organization's audit
+ * log — never granted implicitly, not even by an unscoped key.
+ */
+export const AUDIT_READ_SCOPE: ApiKeyScope = "audit:read";

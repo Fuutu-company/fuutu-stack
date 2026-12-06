@@ -220,6 +220,26 @@ describe("admin.system.status payload", () => {
 		});
 	});
 
+	it("marks the console mail and mock AI providers as development, not just unconfigured (QA B31)", async () => {
+		envOverrides.values = { EMAIL_PROVIDER: "console", AI_PROVIDER: "mock" };
+		const { providers } = await status();
+		expect(providers.find((p) => p.domain === "mail")).toMatchObject({
+			provider: "console",
+			configured: false,
+			development: true,
+		});
+		expect(providers.find((p) => p.domain === "ai")).toMatchObject({
+			provider: "mock",
+			configured: false,
+			development: true,
+		});
+		// Disabled (noop) and real providers are not development providers.
+		envOverrides.values = { EMAIL_PROVIDER: "noop", AI_PROVIDER: "noop" };
+		for (const p of (await status()).providers) {
+			expect(p, p.domain).not.toHaveProperty("development");
+		}
+	});
+
 	it("never returns a secret value", async () => {
 		envOverrides.values = {
 			EMAIL_PROVIDER: "resend",
@@ -264,6 +284,20 @@ describe("admin.system.status payload", () => {
 			expect(["boolean", "string"]).toContain(typeof feature.value);
 		}
 		expect(features.map((f) => f.key)).toContain("organizationsMode");
+	});
+
+	it("lists credit meters without a purchasable top-up package", async () => {
+		envOverrides.values = {
+			CREDITS_AI_TOKENS_100K_PRICE_ID: "price_ai",
+			CREDITS_AI_TOKENS_500K_PRICE_ID: undefined,
+			CREDITS_API_CALLS_50K_PRICE_ID: undefined,
+		};
+		const { topups } = await status();
+		// ai_tokens has a priced package; api_calls has none priced and
+		// documents has no package at all.
+		expect(topups.metersWithoutTopup).toEqual(["api_calls", "documents"]);
+		// Env var names and price IDs stay out of the payload.
+		expect(JSON.stringify(topups)).not.toMatch(/price_ai|PRICE_ID/);
 	});
 
 	it("reports the app and kit version", async () => {

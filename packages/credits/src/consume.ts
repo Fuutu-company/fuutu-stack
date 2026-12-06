@@ -2,13 +2,44 @@ import {
 	consumeCreditsTx,
 	getActiveCreditPackages,
 	getCreditBalance as getBalance,
+	getMemberLimits,
+	type MemberAllocation,
 } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import { z } from "zod";
-import { type CreditMeter, getMeter } from "./meters";
+import { recurringRemainingOf } from "./balance";
+import { type CreditMeter, getMeter, meterOrganizationConfig } from "./meters";
 import { ownerXorCheck } from "./owner";
 
 const log = createLogger({ scope: "credits" });
+
+/**
+ * The member allocation an org-owned consume by `actorUserId` runs under;
+ * undefined for personal owners, for consumes without an acting member
+ * and for meters without member rules (pool without caps).
+ */
+function memberAllocationFor(
+	meter: CreditMeter,
+	params: {
+		organizationId?: string;
+		actorUserId?: string;
+		memberIncluded?: number;
+	},
+): MemberAllocation | undefined {
+	if (!params.organizationId || !params.actorUserId) return undefined;
+	const config = meterOrganizationConfig(meter);
+	if (config.allocation === "pool" && !config.memberCaps) return undefined;
+	return {
+		userId: params.actorUserId,
+		allocation: config.allocation,
+		beyondIncluded: config.beyondIncluded,
+		included:
+			config.allocation === "perMember"
+				? Math.max(0, Math.floor(params.memberIncluded ?? 0))
+				: 0,
+		caps: config.memberCaps,
+	};
+}
 
 /** Overage needs both the meter's and the caller's consent. */
 function overageAllowed(
@@ -28,6 +59,9 @@ export const ConsumeCreditsSchema = ownerXorCheck(
 		metadata: z.record(z.string(), z.unknown()).optional(),
 		idempotencyKey: z.string().min(1).max(255).optional(),
 		allowOverage: z.boolean().optional(),
+		unlimited: z.boolean().optional(),
+		actorUserId: z.string().min(1).optional(),
+		memberIncluded: z.number().int().nonnegative().optional(),
 	}),
 );
 
@@ -45,14 +79,34 @@ export interface ConsumeCreditsParams {
 	 * true. Default false.
 	 */
 	allowOverage?: boolean;
+	/**
+	 * The owner's plan grants this meter "unlimited" (decided by the
+	 * caller, e.g. `ensurePlanCredits` in @fuutu/payments): the usage is
+	 * recorded with `source: "unlimited"` and never blocked. Default false.
+	 */
+	unlimited?: boolean;
+	/**
+	 * The user who spent the credits — stored as `CreditEvent.actorUserId`
+	 * so org admins can see usage per member. Pass the acting user on
+	 * every consume, also on org-owned ones.
+	 */
+	actorUserId?: string;
+	/**
+	 * The acting member's share of the recurring credits on a
+	 * `perMember` meter (`ensureCreditsBeforeConsume` in @fuutu/payments
+	 * returns it). Ignored for pool meters and personal owners.
+	 */
+	memberIncluded?: number;
 }
 
 export interface ConsumeCreditsResult {
 	ok: boolean;
 	consumed: number;
+	/** Not meaningful for `source: "unlimited"` (always 0). */
 	remaining: number;
-	source: "recurring" | "topup" | "overage";
-	error?: "credits_exceeded";
+	source: "recurring" | "topup" | "overage" | "unlimited";
+	/** `member_limit_exceeded`: the acting member's cap or share is used up. */
+	error?: "credits_exceeded" | "member_limit_exceeded";
 	deduplicated?: boolean;
 }
 
@@ -61,9 +115,13 @@ export interface ConsumeCreditsResult {
  *
  * Consumption order:
  * 1. Recurring (monthly) balance — until exhausted
- * 2. Top-up packages — oldest/lowest-priority first, until exhausted
+ * 2. Packages (top-ups, manual grants) — lowest `priority` first, then
+ *    the one expiring soonest (never-expiring last), then the oldest
  * 3. Overage — only if meter.allowOverage and params.allowOverage are true
  * 4. If none of the above: return { ok: false, error: "credits_exceeded" }
+ *
+ * A recurring balance whose period has ended counts as 0. With
+ * `params.unlimited` the usage is only recorded (`source: "unlimited"`).
  */
 export async function consumeCredits(
 	params: ConsumeCreditsParams,
@@ -77,6 +135,9 @@ export async function consumeCredits(
 		metadata,
 		idempotencyKey,
 		allowOverage,
+		unlimited,
+		actorUserId,
+		memberIncluded,
 	} = ConsumeCreditsSchema.parse(params);
 
 	const meter = getMeter(meterKey);
@@ -93,6 +154,13 @@ export async function consumeCredits(
 		metadata,
 		idempotencyKey,
 		allowOverage: overageAllowed(meter, allowOverage),
+		unlimited: unlimited === true,
+		...(actorUserId !== undefined && { actorUserId }),
+		member: memberAllocationFor(meter, {
+			organizationId,
+			actorUserId,
+			memberIncluded,
+		}),
 	});
 
 	if (result.ok) {
@@ -131,6 +199,9 @@ export const CheckCreditsSchema = ownerXorCheck(
 		meterKey: z.string().min(1),
 		amount: z.number().int().positive().max(2_147_483_647),
 		allowOverage: z.boolean().optional(),
+		/** The acting member of an org-owned check (caps, perMember share). */
+		actorUserId: z.string().min(1).optional(),
+		memberIncluded: z.number().int().nonnegative().optional(),
 	}),
 );
 
@@ -147,16 +218,39 @@ export async function checkCredits(
 	allowed: boolean;
 	remaining: number;
 	wouldUseTopup: boolean;
+	/** Set when the member's cap or share — not the owner's credits — blocks. */
+	error?: "member_limit_exceeded";
 }> {
-	const { userId, organizationId, meterKey, amount, allowOverage } =
-		CheckCreditsSchema.parse(params);
+	const {
+		userId,
+		organizationId,
+		meterKey,
+		amount,
+		allowOverage,
+		actorUserId,
+		memberIncluded,
+	} = CheckCreditsSchema.parse(params);
 	const meter = getMeter(meterKey);
 	if (!meter) throw new Error(`checkCredits: unknown meter key "${meterKey}"`);
 
 	const balance = await getBalance({ userId, organizationId, meterKey });
-	const recurringRemaining = balance
-		? Math.max(0, balance.recurringGranted - balance.recurringConsumed)
-		: 0;
+	let recurringRemaining = recurringRemainingOf(balance);
+	const member = memberAllocationFor(meter, {
+		organizationId,
+		actorUserId,
+		memberIncluded,
+	});
+	let hardLimit = Number.POSITIVE_INFINITY;
+	if (member && organizationId && balance) {
+		const limits = await getMemberLimits({
+			organizationId,
+			meterKey,
+			periodEnd: balance.recurringPeriodEnd,
+			allocation: member,
+		});
+		recurringRemaining = Math.min(recurringRemaining, limits.recurringLimit);
+		hardLimit = limits.hardLimit;
+	}
 	const packages = await getActiveCreditPackages({
 		userId,
 		organizationId,
@@ -167,6 +261,14 @@ export async function checkCredits(
 		0,
 	);
 	const totalRemaining = recurringRemaining + topupRemaining;
+	if (amount > hardLimit) {
+		return {
+			allowed: false,
+			remaining: Math.min(hardLimit, totalRemaining),
+			wouldUseTopup: false,
+			error: "member_limit_exceeded",
+		};
+	}
 
 	if (totalRemaining >= amount) {
 		return {

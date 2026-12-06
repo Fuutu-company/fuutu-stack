@@ -10,7 +10,11 @@ vi.mock("@fuutu/webhooks", () => ({
 }));
 
 vi.mock("@fuutu/db", () => ({
-	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 5 }),
+	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 0 }),
+	deleteExpiredAuditLogs: vi.fn().mockResolvedValue({ count: 5 }),
+	clearAuditLogPiiBefore: vi.fn().mockResolvedValue({ count: 0 }),
+	listAuditLogOrganizationIdsBefore: vi.fn().mockResolvedValue([]),
+	listExistingOrganizationIds: vi.fn().mockResolvedValue(new Set()),
 	getTrialingSubscriptions: vi.fn().mockResolvedValue([]),
 	notificationExists: vi.fn().mockResolvedValue(false),
 	getCronJobRun: vi.fn().mockResolvedValue(null),
@@ -22,8 +26,7 @@ vi.mock("@fuutu/payments/config", () => ({
 	LIMITS: {
 		free: { auditLogDays: false },
 		pro: { auditLogDays: 30 },
-		// Finite on every plan — "unlimited" makes the job a no-op.
-		enterprise: { auditLogDays: 90 },
+		enterprise: { auditLogDays: "unlimited" },
 	},
 }));
 
@@ -50,6 +53,7 @@ vi.mock("@fuutu/telemetry", () => ({
 }));
 
 import { claimCronJobRun, getCronJobRun, recordCronJobRun } from "@fuutu/db";
+import { audit } from "@fuutu/logs";
 import { processPendingDeliveries } from "@fuutu/webhooks";
 import { cronConfig } from "../config";
 import { listJobs, runAllJobs, runJob } from "../runner";
@@ -91,6 +95,20 @@ describe("runJob", () => {
 		const result = await runJob("nonexistent");
 		expect(result.success).toBe(false);
 		expect(result.errors).toContain('unknown job "nonexistent"');
+	});
+
+	it("leaves a system audit row for a failed job — the error count, not the messages", async () => {
+		const record = vi.spyOn(audit, "record").mockResolvedValue(undefined);
+		await runJob("nonexistent");
+		expect(record).toHaveBeenCalledWith("system.job.failed", {
+			outcome: "failure",
+			source: "cron",
+			metadata: { job: "nonexistent", errors: 1 },
+		});
+		record.mockClear();
+		await runJob("webhook-retry");
+		expect(record).not.toHaveBeenCalled();
+		record.mockRestore();
 	});
 
 	it("reports failure when force-running a disabled job", async () => {

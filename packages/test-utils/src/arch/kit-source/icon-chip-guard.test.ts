@@ -31,10 +31,6 @@ const FILLED = /(?<![\w:-])bg-(?!clip|transparent|none\b)[\w/[\].-]+/;
 const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/app/components/org-switcher.tsx":
 		"organization avatar: logo or initial in the brand tile",
-	"apps/saas/src/modules/app/chat/components/chat-message-list.tsx":
-		"chat avatar with the assistant's initial",
-	"apps/saas/src/modules/app/chat/components/chat-message-bubble.tsx":
-		"chat avatar with initials",
 	"apps/saas/src/modules/app/design-system/components/design-header.tsx":
 		"numbered step marker (text, not an icon)",
 	"apps/saas/src/modules/app/onboarding/onboarding-wizard.tsx":
@@ -55,6 +51,10 @@ const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/auth/components/auth-sign-up.tsx":
 		"'last used' marker on the corner of a provider button",
 	"packages/ui/src/components/avatar.tsx": "avatar",
+	"apps/saas/src/components/ai-elements/model-selector.tsx":
+		"model avatar: the model's initials (text, not an icon)",
+	"apps/saas/src/components/ai-elements/sources.tsx":
+		"source number the reply cites (text, not an icon)",
 	"packages/ui/src/components/checkbox.tsx": "checkbox control",
 	"packages/ui/src/components/radio-group.tsx": "radio control",
 	"packages/ui/src/components/switch.tsx": "switch control",

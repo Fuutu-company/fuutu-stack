@@ -161,6 +161,21 @@ describe("@fuutu/env/saas", () => {
 		expect(env.BETTER_AUTH_SECRET).toBe("a".repeat(32));
 	});
 
+	it("accepts AUDIT_HASH_SECRET only with 32+ characters and distinct from BETTER_AUTH_SECRET", async () => {
+		setRequiredSaasEnv();
+		process.env.AUDIT_HASH_SECRET = "short";
+		await expect(import("../saas")).rejects.toThrow();
+
+		vi.resetModules();
+		process.env.AUDIT_HASH_SECRET = process.env.BETTER_AUTH_SECRET;
+		await expect(import("../saas")).rejects.toThrow();
+
+		vi.resetModules();
+		process.env.AUDIT_HASH_SECRET = "h".repeat(32);
+		const { env } = await import("../saas");
+		expect(env.AUDIT_HASH_SECRET).toBe("h".repeat(32));
+	});
+
 	describe("production hardening", () => {
 		const LEAKED_SECRET = "gVq2v3iiw7jd5dggl/z6Vk1iPqUMhMinbKq56R/Z6x8=";
 		const STRONG_SECRET = "k3Xv9pQ2mR7tW1yZ4bN8cF6hJ0sL5dG2aE9uI3oP7qM=";
@@ -176,6 +191,38 @@ describe("@fuutu/env/saas", () => {
 			setProductionEnv();
 			const { env } = await import("../saas");
 			expect(env.BETTER_AUTH_URL).toBe("https://app.example.com");
+		});
+
+		it("rejects AI_PROVIDER=mock in production without the E2E flag", async () => {
+			setProductionEnv();
+			process.env.AI_PROVIDER = "mock";
+			delete process.env.FUUTU_E2E_MOCK_AI;
+			await expect(import("../saas")).rejects.toThrow();
+		});
+
+		// Review P4: the demo image painter is as off-limits as the mock chat.
+		it("rejects AI_IMAGE_PROVIDER=mock in production without the E2E flag", async () => {
+			setProductionEnv();
+			process.env.AI_IMAGE_PROVIDER = "mock";
+			delete process.env.FUUTU_E2E_MOCK_AI;
+			await expect(import("../saas")).rejects.toThrow();
+		});
+
+		it("allows AI_PROVIDER=mock in production for E2E servers (FUUTU_E2E_MOCK_AI=1)", async () => {
+			setProductionEnv();
+			process.env.AI_PROVIDER = "mock";
+			process.env.FUUTU_E2E_MOCK_AI = "1";
+			const { env } = await import("../saas");
+			expect(env.AI_PROVIDER).toBe("mock");
+		});
+
+		it("still allows AI_PROVIDER=mock outside production", async () => {
+			setRequiredSaasEnv();
+			process.env.NODE_ENV = "development";
+			process.env.AI_PROVIDER = "mock";
+			delete process.env.FUUTU_E2E_MOCK_AI;
+			const { env } = await import("../saas");
+			expect(env.AI_PROVIDER).toBe("mock");
 		});
 
 		it("rejects the BETTER_AUTH_SECRET once published in .env.example", async () => {

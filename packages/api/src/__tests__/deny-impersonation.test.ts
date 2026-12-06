@@ -62,6 +62,9 @@ const { updateUserProfile } = await import(
 	"../modules/users/procedures/update-user-profile"
 );
 const { chat } = await import("../modules/ai/procedures/chat");
+const { updateMemberAllowance } = await import(
+	"../modules/credits/procedures/update-member"
+);
 const { streamMessageProcedure } = await import(
 	"../modules/chat/messages/procedures/stream"
 );
@@ -128,6 +131,17 @@ const DENIED = [
 		{ id: "wh-1", organizationId: "org-1", url: "https://example.com/hook" },
 	],
 	["users.updateProfile", updateUserProfile, { name: "Renamed" }],
+	// Caps or raises a member's share of the org's credits.
+	[
+		"credits.updateMember",
+		updateMemberAllowance,
+		{
+			organizationId: "org-1",
+			userId: "user-2",
+			meterKey: "ai_tokens",
+			cap: 10,
+		},
+	],
 	// Spends the user's/org's AI credits at a paid provider.
 	["ai.chat", chat, { messages: [{ role: "user", content: "Hi" }] }],
 	[

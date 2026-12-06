@@ -1,4 +1,5 @@
 import {
+	getSubscriptionsEndingBetween,
 	getTrialingSubscriptions,
 	isUniqueViolation,
 	notificationExists,
@@ -7,6 +8,12 @@ import { getMessagesForLocale } from "@fuutu/i18n";
 import { i18nConfig } from "@fuutu/i18n/config";
 import { createLogger } from "@fuutu/logs";
 import { resolveNotificationProvider } from "@fuutu/notifications";
+import {
+	MANUAL_PROVIDER_ID,
+	paymentsConfig,
+	planIdOfManualPrice,
+} from "@fuutu/payments/config";
+import { sendManualBillingNotice } from "../billing-notices";
 import { cronConfig } from "../config";
 import type { CronJob, CronJobResult } from "../types";
 
@@ -100,6 +107,44 @@ const isLostRaceError = (err: unknown): boolean => {
 };
 
 /**
+ * Manual billing (`paymentsConfig.manualBilling`): remind the owners of
+ * a timed manual plan `reminderDays` before it ends — once per end date
+ * (an extended plan is reminded again before its new end).
+ */
+async function remindManualPlansEnding(
+	now: Date,
+	errors: string[],
+): Promise<number> {
+	const { enabled, reminderDays } = paymentsConfig.manualBilling;
+	if (!enabled) return 0;
+	const ending = await getSubscriptionsEndingBetween({
+		provider: MANUAL_PROVIDER_ID,
+		from: now,
+		until: new Date(now.getTime() + reminderDays * DAY_MS),
+	});
+	let sent = 0;
+	for (const purchase of ending) {
+		const planId = planIdOfManualPrice(purchase.priceId);
+		const endsAt = purchase.currentPeriodEnd;
+		if (!planId || !endsAt) continue;
+		const owner = purchase.organizationId
+			? { organizationId: purchase.organizationId }
+			: purchase.userId
+				? { userId: purchase.userId }
+				: null;
+		if (!owner) continue;
+		const result = await sendManualBillingNotice(
+			owner,
+			{ kind: "planEndingSoon", planId, endsAt },
+			{ id: `${purchase.id}-ends-${endsAt.toISOString().slice(0, 10)}` },
+		);
+		sent += result.sent;
+		errors.push(...result.errors.map((e) => `purchase ${purchase.id}: ${e}`));
+	}
+	return sent;
+}
+
+/**
  * Find trialing subscriptions ending soon and send reminder
  * notifications. Idempotent: constructs a deterministic notification ID
  * from `{purchaseId}-{userId}-{YYYY-MM-DD}` and skips if a notification
@@ -170,6 +215,8 @@ export const subscriptionReminderJob: CronJob = {
 					}
 				}
 			}
+
+			processed += await remindManualPlansEnding(now, errors);
 
 			return { success: errors.length === 0, processed, errors };
 		} catch (err) {

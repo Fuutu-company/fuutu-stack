@@ -1,4 +1,7 @@
+import { paymentsConfig } from "@fuutu/payments/config";
 import { expect, test } from "./fixtures";
+import { createFreshUser } from "./fresh-user";
+import { enCopy, orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
 
 const MEMBER_EMAIL = "member@fuutu.local";
 
@@ -158,6 +161,53 @@ test.describe("admin user management", () => {
 		).toBeVisible();
 	});
 
+	// Regression (QA N8): deleting a sole owner showed the generic conflict
+	// toast ("…for example an email already in use or…").
+	test("deleting a sole owner names their organization and asks to transfer ownership first", async ({
+		page,
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const owner = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+			const orgName = `Soleorg ${suffix}`;
+			const created = await owner.context.request.post("/api/organizations", {
+				data: { name: orgName, slug: `e2e-sole-${suffix}` },
+				headers: { origin: new URL(baseURL ?? "").origin },
+			});
+			expect(created.ok(), await created.text()).toBe(true);
+			const session = await owner.context.request.get("/api/auth/get-session");
+			const userId = ((await session.json()) as { user: { id: string } }).user
+				.id;
+
+			await page.goto(`/admin/users/${userId}`);
+			await page.getByRole("button", { name: /^actions$/i }).click();
+			await page.getByRole("menuitem", { name: /^delete user/i }).click();
+			const dialog = page.getByRole("dialog");
+			await dialog.getByLabel(/type .* to confirm/i).fill(owner.email);
+			await dialog.getByLabel("Reason").fill("E2E sole owner check");
+			await dialog.getByRole("button", { name: /^delete user$/i }).click();
+
+			const toast = page.locator("[data-sonner-toast]").filter({
+				hasText: /only owner/i,
+			});
+			await expect(toast).toBeVisible({ timeout: 10_000 });
+			await expect(toast).toContainText(orgName);
+			await expect(toast).toContainText(/transfer ownership/i);
+			await expect(
+				page.getByText(/that conflicts with the current state/i),
+			).toHaveCount(0);
+		} finally {
+			await owner.cleanup();
+		}
+	});
+
 	test("user billing lists the organizations the user pays through", async ({
 		page,
 	}) => {
@@ -230,41 +280,63 @@ test.describe("admin user management", () => {
 
 	test("onboarding tells support the name step is closed while impersonating", async ({
 		page,
+		browser,
+		baseURL,
+		request,
 	}) => {
-		await page.goto("/admin/users?q=member@");
-		await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
-		await page.getByRole("button", { name: /^actions$/i }).click();
-		await page.getByRole("menuitem", { name: /^impersonate/i }).click();
-		const dialog = page.getByRole("dialog");
-		await dialog.getByLabel("Reason").fill("E2E onboarding check");
-		await dialog.getByRole("button", { name: /^impersonate$/i }).click();
-		await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+		// Only a user who has not finished onboarding sees the wizard.
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+		});
+		try {
+			await page.goto(`/admin/users?q=${encodeURIComponent(user.email)}`);
+			await page.getByRole("link", { name: user.email }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
+			await page.getByRole("button", { name: /^actions$/i }).click();
+			await page.getByRole("menuitem", { name: /^impersonate/i }).click();
+			const dialog = page.getByRole("dialog");
+			await dialog.getByLabel("Reason").fill("E2E onboarding check");
+			await dialog.getByRole("button", { name: /^impersonate$/i }).click();
+			await expect(page).toHaveURL(/\/dashboard|\/onboarding/, {
+				timeout: 15_000,
+			});
 
-		// The name update would answer 403 (IMPERSONATION_FORBIDDEN).
-		const updateUser: string[] = [];
-		page.on("request", (request) => {
-			if (request.url().includes("/api/auth/update-user")) {
-				updateUser.push(request.url());
-			}
-		});
-		await page.goto("/onboarding");
-		await expect(
-			page.getByText(/can't change this user's name while impersonating/i),
-		).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByLabel(/full name/i)).toBeDisabled();
-		await expect(
-			page.getByRole("button", { name: /continue/i }),
-		).toBeDisabled();
-		expect(updateUser).toEqual([]);
+			// The name update would answer 403 (IMPERSONATION_FORBIDDEN).
+			const updateUser: string[] = [];
+			page.on("request", (request) => {
+				if (request.url().includes("/api/auth/update-user")) {
+					updateUser.push(request.url());
+				}
+			});
+			await page.goto("/onboarding");
+			// Streaming SSR briefly keeps a hidden copy of the step in React's
+			// `<div hidden id="S:…">` — role locators and the visible filter skip it.
+			const reason = /can't change this user's name while impersonating/i;
+			await expect(
+				page.getByText(reason).filter({ visible: true }),
+			).toBeVisible({
+				timeout: 10_000,
+			});
+			const fullName = page.getByRole("textbox", { name: /full name/i });
+			await expect(fullName).toBeDisabled();
+			await expect(fullName).toHaveAccessibleDescription(reason);
+			await expect(
+				page.getByRole("button", { name: /continue/i }),
+			).toBeDisabled();
+			expect(updateUser).toEqual([]);
 
-		const banner = page.getByRole("status").filter({
-			hasText: /you are impersonating/i,
-		});
-		await banner.getByRole("button", { name: /stop impersonating/i }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
-			timeout: 15_000,
-		});
+			const banner = page.getByRole("status").filter({
+				hasText: /you are impersonating/i,
+			});
+			await banner.getByRole("button", { name: /stop impersonating/i }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
+				timeout: 15_000,
+			});
+		} finally {
+			await user.cleanup();
+		}
 	});
 
 	test("billing and API-key creation are closed up front while impersonating", async ({
@@ -287,8 +359,23 @@ test.describe("admin user management", () => {
 		await expect(page.getByText(reason).first()).toBeVisible({
 			timeout: 10_000,
 		});
+		// Acme's plan depends on the seed env (Pro only with
+		// PAYMENTS_PRO_PRICE_ID, else Free) — whichever it is, every plan CTA
+		// (upgrade or downgrade) and the portal are closed.
+		const planCtas = page.getByRole("button", {
+			name: new RegExp(
+				`^(${saasPlanCtaLabels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
+			),
+		});
+		await expect(planCtas.first()).toBeVisible();
+		for (const cta of await planCtas.all()) {
+			await expect(cta).toBeDisabled();
+		}
+		// The seeded subscription is active in every env — its portal too.
 		await expect(
-			page.getByRole("button", { name: /upgrade to pro/i }),
+			page.getByRole("button", {
+				name: orgSettingsCopy("billingManagePortal"),
+			}),
 		).toBeDisabled();
 
 		await page.goto("/settings/api-keys");
@@ -420,7 +507,10 @@ test.describe("admin organizations", () => {
 		await expect(emailInput).toBeVisible({ timeout: 10_000 });
 		await emailInput.fill(inviteEmail);
 		await page.getByRole("button", { name: /^invite$/i }).click();
-		await expect(page.getByText(inviteEmail)).toBeVisible({ timeout: 10_000 });
+		// In the members list, not the "Invitation sent to …" toast.
+		await expect(page.locator("main").getByText(inviteEmail)).toBeVisible({
+			timeout: 10_000,
+		});
 
 		await page.goto("/admin/organizations?q=acme");
 		await page.getByRole("link", { name: /acme/i }).first().click();
@@ -454,13 +544,16 @@ test.describe("admin audit logs", () => {
 			timeout: 10_000,
 		});
 
-		await page.getByLabel("Action starts with").fill("org.create");
-		await expect(page).toHaveURL(/action=org\.create/);
+		await page.getByLabel("Action starts with").fill("org.created");
+		await expect(page).toHaveURL(/action=org\.created/);
+		// The event cell shows the sentence and the id below it.
 		await expect(
-			page.getByRole("cell", { name: "org.create", exact: true }).first(),
+			page
+				.getByRole("cell", { name: /created the organization.* org\.created/ })
+				.first(),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
-			page.getByRole("cell", { name: "auth.session_created" }),
+			page.getByRole("cell", { name: /auth\.session\.created/ }),
 		).toHaveCount(0);
 		await expect(
 			page.getByRole("link", { name: /^[0-9a-z-]{8}$/ }).first(),
@@ -473,6 +566,212 @@ test.describe("admin audit logs", () => {
 
 		await page.getByRole("button", { name: /clear filters/i }).click();
 		await expect(page).not.toHaveURL(/action=/);
+	});
+
+	test("finds a failed sign-in by category and outcome, and exports the view", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		// A failed sign-in from another client (no session).
+		const anonymous = await playwright.request.newContext({ baseURL });
+		await anonymous.post("/api/auth/sign-in/email", {
+			data: { email: "admin@fuutu.local", password: "not-the-password-1" },
+			headers: { origin: baseURL ?? "" },
+		});
+		await anonymous.dispose();
+
+		await page.goto("/admin/audit-logs");
+		await page.getByRole("combobox", { name: "Category" }).click();
+		await page.getByRole("option", { name: "Sign-in" }).click();
+		await page.getByRole("combobox", { name: "Outcome" }).click();
+		await page.getByRole("option", { name: "Failed" }).click();
+		await expect(page).toHaveURL(/category=auth/);
+		await expect(page).toHaveURL(/outcome=failure/);
+		const row = page
+			.getByRole("row", { name: /Failed sign-in attempt/ })
+			.first();
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		// The email is never stored — only a keyed hash of it.
+		await expect(row).not.toContainText("admin@fuutu.local");
+
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByTestId("audit-log-export").click(),
+		]);
+		expect(download.suggestedFilename()).toMatch(/^audit-log-.*\.csv$/);
+	});
+});
+
+test.describe("admin audit log dates", () => {
+	// Regression (QA B17b): From after To silently showed no rows.
+	test("a From date after the To date says so", async ({ page }) => {
+		await page.goto("/admin/audit-logs");
+		// Rows come from the client query: the filters are live (hydrated).
+		await expect(page.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		const from = page.getByLabel(
+			enCopy("saas/admin.json", "admin.auditLogs.filters.from"),
+			{ exact: true },
+		);
+		const to = page.getByLabel(
+			enCopy("saas/admin.json", "admin.auditLogs.filters.to"),
+			{ exact: true },
+		);
+		await from.fill("2026-12-05");
+		// Each date is committed to the URL — wait before the next one.
+		await expect(page).toHaveURL(/from=2026-12-05/);
+		await to.fill("2026-12-01");
+		await expect(page).toHaveURL(/to=2026-12-01/);
+		await expect(
+			page.getByText(enCopy("saas/audit.json", "audit.view.dateRangeInvalid")),
+		).toBeVisible();
+		await expect(to).toHaveAttribute("aria-invalid", "true");
+	});
+});
+
+test.describe("admin manual billing", () => {
+	test.skip(
+		!paymentsConfig.manualBilling.enabled,
+		"paymentsConfig.manualBilling is off",
+	);
+
+	// Regression (QA B17a): a typed past end date made "Assign plan" do
+	// nothing, without a word.
+	test("a typed past end date says so instead of doing nothing", async ({
+		page,
+	}) => {
+		const copy = (key: string) =>
+			enCopy("saas/admin.json", `admin.manualBilling.plan.${key}`);
+		await page.goto("/admin/users?q=member@");
+		await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
+		await page.getByRole("tab", { name: /^billing/i }).click();
+		await page.getByRole("button", { name: copy("assign") }).click();
+		const dialog = page.getByRole("dialog");
+		const endsOn = dialog.getByLabel(copy("endsAt"), { exact: true });
+		await endsOn.fill("2020-01-01");
+
+		await expect(dialog.getByText(copy("endsAtPast"))).toBeVisible();
+		await expect(endsOn).toHaveAttribute("aria-invalid", "true");
+		await expect(
+			dialog.getByRole("button", { name: copy("assignConfirm") }),
+		).toBeDisabled();
+	});
+});
+
+test.describe("admin audit-log erasure", () => {
+	test("the dialog checks its input and shows a zero count without erasing", async ({
+		page,
+	}) => {
+		await page.goto("/admin/audit-logs");
+		await page.getByTestId("audit-erase-open").click();
+		const dialog = page.getByTestId("audit-erase");
+		const preview = dialog.getByTestId("audit-erase-preview");
+		await expect(preview).toBeDisabled();
+
+		// Not an address: an error, and no preview yet.
+		await dialog.getByLabel("Email address").fill("not-an-email");
+		await dialog.getByLabel("Reason").fill("Erasure request #e2e");
+		await expect(
+			dialog.getByText("Enter a valid email address."),
+		).toBeVisible();
+		await expect(preview).toBeDisabled();
+
+		// Nobody stored under this address: nothing to confirm.
+		await dialog
+			.getByLabel("Email address")
+			.fill(`nobody-${Date.now()}@fuutu.local`);
+		await preview.click();
+		await expect(dialog.getByTestId("audit-erase-count")).toHaveAttribute(
+			"data-rows",
+			"0",
+		);
+		await expect(
+			dialog.getByText("No audit entry contains this data"),
+		).toBeVisible();
+		await expect(dialog.getByTestId("audit-erase-confirm")).toBeDisabled();
+
+		// Back keeps what was typed; cancel closes.
+		await dialog.getByRole("button", { name: "Back" }).click();
+		await expect(dialog.getByLabel("Reason")).toHaveValue(
+			"Erasure request #e2e",
+		);
+		await dialog.getByRole("button", { name: "Cancel" }).click();
+		await expect(dialog).toBeHidden();
+	});
+
+	test("erases an invitee's email after a preview and a confirm step", async ({
+		page,
+	}) => {
+		const inviteEmail = `erase-e2e-${Date.now()}@fuutu.local`;
+		await page.goto("/organizations/acme/settings/members");
+		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
+		await expect(emailInput).toBeVisible({ timeout: 10_000 });
+		await emailInput.fill(inviteEmail);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		// In the members list, not the "Invitation sent to …" toast.
+		await expect(page.locator("main").getByText(inviteEmail)).toBeVisible({
+			timeout: 10_000,
+		});
+
+		await page.goto("/admin/audit-logs?action=org.invitation.created");
+		// Audit writes are batched: wait until the invitation row is stored.
+		await expect(async () => {
+			await page.reload();
+			await expect(
+				page.getByRole("row").filter({ hasText: inviteEmail }).first(),
+			).toBeVisible({ timeout: 2_000 });
+		}).toPass({ timeout: 15_000 });
+
+		await page.getByTestId("audit-erase-open").click();
+		const dialog = page.getByTestId("audit-erase");
+		await dialog.getByLabel("Email address").fill(inviteEmail.toUpperCase());
+		await dialog.getByLabel("Reason").fill("Erasure request #e2e");
+		await dialog.getByTestId("audit-erase-preview").click();
+
+		await expect(
+			dialog.getByRole("heading", { name: "Confirm erasure" }),
+		).toBeVisible();
+		const count = dialog.getByTestId("audit-erase-count");
+		await expect(count).toHaveAttribute("data-rows", "1");
+		await expect(count).toContainText("1 audit entry contains this data");
+
+		await dialog.getByTestId("audit-erase-confirm").click();
+		await expect(
+			page.getByText("Personal data erased from 1 audit entry."),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(dialog).toBeHidden();
+
+		// The invitation row stays, without the email.
+		await page.reload();
+		await expect(page.getByRole("row").nth(1)).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(page.getByText(inviteEmail)).toHaveCount(0);
+
+		// The request itself is audited — reason and count, not the address.
+		await page.goto("/admin/audit-logs?action=admin.audit.erase");
+		const erased = page
+			.getByRole("row")
+			.filter({ hasText: "Erasure request #e2e" });
+		await expect(async () => {
+			await page.reload();
+			await expect(erased.first()).toBeVisible({ timeout: 2_000 });
+		}).toPass({ timeout: 15_000 });
+		await expect(erased.first()).not.toContainText(inviteEmail);
+
+		// Cleanup: cancel the pending invitation.
+		await page.goto("/admin/organizations?q=acme");
+		await page.getByRole("link", { name: /acme/i }).first().click();
+		await page.getByRole("tab", { name: /^invitations/i }).click();
+		const row = page.getByRole("row").filter({ hasText: inviteEmail });
+		await row.getByRole("button", { name: /^cancel$/i }).click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /^cancel invitation$/i })
+			.click();
+		await expect(row).toBeHidden({ timeout: 10_000 });
 	});
 });
 

@@ -65,6 +65,9 @@ describe("visual-local: container never receives host secrets", () => {
 			"DATABASE_URL",
 			"BETTER_AUTH_URL",
 			"EMAIL_PROVIDER",
+			// Scripted chat replies, like the CI e2e job — no provider key.
+			"AI_PROVIDER",
+			"FUUTU_E2E_MOCK_AI",
 			"NEXT_PUBLIC_ANALYTICS_PROVIDER",
 			"NEXT_PUBLIC_MARKETING_URL",
 			"PAYMENTS_PRO_PRICE_ID",
@@ -76,6 +79,18 @@ describe("visual-local: container never receives host secrets", () => {
 		]);
 		// The only interpolated host value is the throwaway container DB.
 		expect(body?.match(/\$\{?\w+/g)).toEqual(["${DATABASE_URL"]);
+	});
+
+	// Regression: the audit stack refuses to start a production server
+	// without AUDIT_HASH_SECRET, so the saas visual run timed out. Like CI,
+	// the container generates a throwaway one — never a host value.
+	it("generates the production-only secrets for the saas server", () => {
+		const saas = script.match(
+			/if \[ "\$APP" = "saas" \]; then\n {2}\{([\s\S]*?)\} >> \.env/,
+		)?.[1];
+		for (const key of ["BETTER_AUTH_SECRET", "AUDIT_HASH_SECRET"]) {
+			expect(saas, key).toContain(`echo "${key}=$(openssl rand -base64 32)"`);
+		}
 	});
 
 	it("passes no host environment into the container", () => {

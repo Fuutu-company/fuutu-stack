@@ -1,6 +1,8 @@
 export { ChatLayout } from "./components/chat-layout";
-export { ChatMessageBubble } from "./components/chat-message-bubble";
-export { ChatMessageInput } from "./components/chat-message-input";
-export { ChatMessageList } from "./components/chat-message-list";
-export { ChatSidebar } from "./components/chat-sidebar";
-export { ChatStreamingText } from "./components/chat-streaming-text";
+export { ChatSearchDialog } from "./components/chat-search-dialog";
+export { ChatThread } from "./components/chat-thread";
+export type {
+	ChatCapabilityOption,
+	ChatModelOption,
+	ChatSettings,
+} from "./components/chat-types";

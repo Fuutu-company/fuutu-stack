@@ -1,27 +1,24 @@
 "use client";
 
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	AreaIcon,
 	Button,
 	Card,
 	CardContent,
-	Field,
-	FieldGroup,
-	FieldLabel,
-	Input,
 	PageHeader,
 } from "@fuutu/ui";
-import { slugify } from "@fuutu/utils";
-import { Building2, Plus } from "lucide-react";
+import { Building2, CircleAlert, Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { planGateMessage } from "@/lib/api-error";
+import { OrganizationsContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
+import { CreateOrganizationDialog } from "./create-organization-dialog";
 
 const log = createLogger({ scope: "organizations-list" });
 
@@ -41,23 +38,22 @@ type PendingInvitation = {
 export function OrganizationsList({
 	pendingInvitations: invitations,
 	canCreateOrg,
+	orgLimit,
 	emailVerified,
 	userEmail,
 }: {
 	pendingInvitations: PendingInvitation[];
 	canCreateOrg: boolean;
+	/** Set when the user owns as many orgs as their plan allows. */
+	orgLimit?: { owned: number };
 	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	userEmail: string;
 }) {
 	const t = useTranslations();
-	const router = useRouter();
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [creating, setCreating] = useState(false);
-	const [name, setName] = useState("");
-	const [error, setError] = useState<string | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -75,30 +71,6 @@ export function OrganizationsList({
 		void load();
 	}, [load]);
 
-	async function create(e: React.FormEvent) {
-		e.preventDefault();
-		setError(null);
-		setIsLoading(true);
-		const slug = slugify(name);
-		try {
-			const slugRes = await authClient.organization.checkSlug({ slug });
-			if (slugRes.error || slugRes.data?.status === false) {
-				setError(t("organizations.list.slugTaken"));
-				return;
-			}
-			await orpc.organizations.create.call({ name, slug });
-			setName("");
-			setCreating(false);
-			await load();
-			router.push(`/organizations/${slug}`);
-		} catch (e) {
-			log.error("organization create failed", { err: e });
-			setError(planGateMessage(e, t, "organizations.list.failed"));
-		} finally {
-			setIsLoading(false);
-		}
-	}
-
 	return (
 		<div className="space-y-6">
 			<PageHeader
@@ -106,13 +78,27 @@ export function OrganizationsList({
 				title={t("organizations.list.title")}
 				actions={
 					canCreateOrg && (
-						<Button onClick={() => setCreating((v) => !v)}>
+						<Button
+							onClick={() => setCreating(true)}
+							disabled={Boolean(orgLimit)}
+							aria-describedby={orgLimit ? "org-limit-notice" : undefined}
+						>
 							<Plus className="size-4" />
 							{t("organizations.list.create")}
 						</Button>
 					)
 				}
 			/>
+
+			{canCreateOrg && orgLimit && (
+				<Alert id="org-limit-notice" data-testid="org-limit-notice">
+					<CircleAlert />
+					<AlertTitle>{t("organizations.list.limitReachedTitle")}</AlertTitle>
+					<AlertDescription>
+						{t("organizations.list.limitReached", { owned: orgLimit.owned })}
+					</AlertDescription>
+				</Alert>
+			)}
 
 			{!emailVerified && (
 				<VerifyEmailForInvitations
@@ -149,52 +135,15 @@ export function OrganizationsList({
 				</Card>
 			)}
 
-			{creating && (
-				<Card className="py-0">
-					<CardContent className="p-6">
-						<form onSubmit={create}>
-							<FieldGroup>
-								<Field>
-									<FieldLabel htmlFor="org-name">
-										{t("organizations.list.name")}
-									</FieldLabel>
-									<Input
-										id="org-name"
-										value={name}
-										onChange={(e) => setName(e.target.value)}
-										placeholder={t("organizations.list.namePlaceholder")}
-										required
-									/>
-								</Field>
-								{error && (
-									<div className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
-										{error}
-									</div>
-								)}
-								<div className="flex gap-3">
-									<Button type="submit" disabled={isLoading || !name.trim()}>
-										{isLoading
-											? t("organizations.list.submitting")
-											: t("organizations.list.submit")}
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										onClick={() => setCreating(false)}
-									>
-										{t("common.cancel")}
-									</Button>
-								</div>
-							</FieldGroup>
-						</form>
-					</CardContent>
-				</Card>
-			)}
+			<CreateOrganizationDialog
+				open={creating && !orgLimit}
+				onOpenChange={setCreating}
+			/>
 
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<OrganizationsContentSkeleton />
 			) : orgs.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="p-10 text-center">
 						<div className="mb-4 flex items-center justify-center">
 							<Building2 className="size-6 text-muted-foreground" />
@@ -207,14 +156,20 @@ export function OrganizationsList({
 								? t("organizations.list.emptyDescription")
 								: t("organizations.list.createDisabled")}
 						</p>
+						{canCreateOrg && !orgLimit && (
+							<Button className="mt-4" onClick={() => setCreating(true)}>
+								<Plus className="size-4" />
+								{t("organizations.list.create")}
+							</Button>
+						)}
 					</CardContent>
 				</Card>
 			) : (
-				<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				<div className="motion-reveal grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 					{orgs.map((org) => (
 						<Link
 							key={org.id}
-							href={`/organizations/${org.slug}`}
+							href={`/organizations/${org.slug}/dashboard`}
 							className="group rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
 							<Card className="h-full flex-row items-center gap-3 p-5 transition-shadow group-hover:shadow-md">

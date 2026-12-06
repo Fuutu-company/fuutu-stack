@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateOrganizationForm } from "@app/organizations/create-organization-form";
 import { authClient } from "@fuutu/auth/client";
 import { config } from "@fuutu/config";
 import {
@@ -14,7 +15,6 @@ import {
 	FieldLabel,
 	Input,
 } from "@fuutu/ui";
-import { slugify } from "@fuutu/utils";
 import { ArrowRight, Building2, Check, CircleCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { appOnboardingSteps } from "@/app-onboarding";
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
-import { orpc } from "@/utils/orpc";
 import { completeOnboardingAction } from "./actions";
 import {
 	nextOnboardingStep,
@@ -46,6 +45,11 @@ interface OnboardingWizardProps {
 	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	canCreateOrg: boolean;
+	/**
+	 * The user owns as many orgs as their plan allows — create is off and
+	 * the step explains why (`canCreateOrg` is false then).
+	 */
+	orgLimitReached?: boolean;
 	/** Support impersonation: Better Auth refuses `/update-user` (403). */
 	impersonating: boolean;
 	/**
@@ -53,9 +57,20 @@ interface OnboardingWizardProps {
 	 * the org step is left out of the flow.
 	 */
 	hasOrganization: boolean;
+	/**
+	 * The user is a member of an org (created here or an accepted
+	 * invitation) — the org step counts as done, so a new tab resumes
+	 * after it instead of starting over.
+	 */
+	belongsToOrganization?: boolean;
 }
 
-type SavedProgress = { step: string; orgCreated: boolean };
+type SavedProgress = {
+	step: string;
+	orgCreated: boolean;
+	/** Slug of the org created in this run — finishing lands there. */
+	orgSlug: string | null;
+};
 
 /** Progress of this tab's run, so a reload resumes instead of restarting. */
 function readProgress(key: string): SavedProgress | null {
@@ -64,9 +79,13 @@ function readProgress(key: string): SavedProgress | null {
 		if (!raw) return null;
 		const parsed: unknown = JSON.parse(raw);
 		if (typeof parsed !== "object" || parsed === null) return null;
-		const { step, orgCreated } = parsed as Record<string, unknown>;
+		const { step, orgCreated, orgSlug } = parsed as Record<string, unknown>;
 		return typeof step === "string"
-			? { step, orgCreated: orgCreated === true }
+			? {
+					step,
+					orgCreated: orgCreated === true,
+					orgSlug: typeof orgSlug === "string" ? orgSlug : null,
+				}
 			: null;
 	} catch {
 		return null;
@@ -91,8 +110,10 @@ export function OnboardingWizard({
 	pendingInvitations: invitations,
 	emailVerified,
 	canCreateOrg,
+	orgLimitReached = false,
 	impersonating,
 	hasOrganization,
+	belongsToOrganization = false,
 }: OnboardingWizardProps) {
 	const t = useTranslations("onboarding");
 	const router = useRouter();
@@ -104,15 +125,16 @@ export function OnboardingWizard({
 	);
 	const progressKey = `fuutu.onboarding.${userEmail}`;
 	const [name, setName] = useState(initialName);
-	const [orgName, setOrgName] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	// Created in this flow — navigating back or forward (or reloading)
 	// skips the org step so "Create" can't run a second time.
 	const [orgCreated, setOrgCreated] = useState(false);
-	const completed = orgCreated ? ["organization"] : [];
+	const [orgSlug, setOrgSlug] = useState<string | null>(null);
+	const completed = orgCreated || belongsToOrganization ? ["organization"] : [];
+	const reached = belongsToOrganization ? "organization" : null;
 	const [step, setStep] = useState<string>(() =>
-		resumeOnboardingStep(steps, completed, null),
+		resumeOnboardingStep(steps, completed, null, reached),
 	);
 	// Saving starts on the render after the restore — the first commit
 	// still holds the initial step and must not overwrite the saved one.
@@ -123,16 +145,18 @@ export function OnboardingWizard({
 	useEffect(() => {
 		const saved = readProgress(progressKey);
 		if (saved) {
-			const savedCompleted = saved.orgCreated ? ["organization"] : [];
+			const savedCompleted =
+				saved.orgCreated || belongsToOrganization ? ["organization"] : [];
 			setOrgCreated(saved.orgCreated);
-			setStep(resumeOnboardingStep(steps, savedCompleted, saved.step));
+			setOrgSlug(saved.orgSlug);
+			setStep(resumeOnboardingStep(steps, savedCompleted, saved.step, reached));
 		}
 		setRestored(true);
 	}, []);
 
 	useEffect(() => {
-		if (restored) writeProgress(progressKey, { step, orgCreated });
-	}, [restored, progressKey, step, orgCreated]);
+		if (restored) writeProgress(progressKey, { step, orgCreated, orgSlug });
+	}, [restored, progressKey, step, orgCreated, orgSlug]);
 
 	const currentIndex = steps.indexOf(step);
 	const goNext = (from: string) =>
@@ -157,27 +181,6 @@ export function OnboardingWizard({
 				return;
 			}
 			goNext("profile");
-		} catch {
-			setError(t("failed"));
-		} finally {
-			setIsLoading(false);
-		}
-	}
-
-	async function createOrgAndContinue(skip = false) {
-		if (skip || !orgName.trim()) {
-			// Forced mode never allows skipping the org step.
-			if (forcedOrgs) return;
-			goNext("organization");
-			return;
-		}
-		setIsLoading(true);
-		setError(null);
-		try {
-			const slug = slugify(orgName);
-			await orpc.organizations.create.call({ name: orgName, slug });
-			setOrgCreated(true);
-			goNext("organization");
 		} catch {
 			setError(t("failed"));
 		} finally {
@@ -214,7 +217,13 @@ export function OnboardingWizard({
 		} finally {
 			setIsLoading(false);
 		}
-		router.push("/dashboard");
+		// Land where the user just set things up: the org created in this
+		// run (Better Auth made it the active one), else the personal home.
+		router.push(
+			orgSlug
+				? `/organizations/${encodeURIComponent(orgSlug)}/dashboard`
+				: "/dashboard",
+		);
 		router.refresh();
 	}
 
@@ -290,7 +299,8 @@ export function OnboardingWizard({
 							</Field>
 							<Button
 								onClick={saveProfile}
-								disabled={impersonating || isLoading || !name.trim()}
+								status={isLoading ? "pending" : "idle"}
+								disabled={impersonating || (!isLoading && !name.trim())}
 								className="w-full"
 							>
 								{t("profile.continue")}
@@ -309,43 +319,48 @@ export function OnboardingWizard({
 													? "org.forcedDescription"
 													: "org.description",
 											)
-										: t("org.createDisabled")}
+										: t(
+												orgLimitReached
+													? "org.limitReached"
+													: "org.createDisabled",
+											)}
 								</p>
 							</div>
-							{canCreateOrg && (
-								<Field>
-									<FieldLabel htmlFor="org">{t("org.name")}</FieldLabel>
-									<Input
-										id="org"
-										value={orgName}
-										onChange={(e) => setOrgName(e.target.value)}
-										placeholder={t("org.placeholder")}
-									/>
-								</Field>
-							)}
-							{(canCreateOrg || !forcedOrgs) && (
-								<div className="flex gap-3">
-									{!forcedOrgs && (
+							{canCreateOrg ? (
+								// Same form as the create dialog; stays in the wizard and
+								// lands in the org on "Go to dashboard".
+								<CreateOrganizationForm
+									navigate={false}
+									submitLabel={t("org.create")}
+									onCreated={(org) => {
+										setOrgCreated(true);
+										setOrgSlug(org.slug);
+										goNext("organization");
+									}}
+									secondaryAction={
+										forcedOrgs ? undefined : (
+											<Button
+												type="button"
+												variant="outline"
+												onClick={() => goNext("organization")}
+											>
+												{t("org.skip")}
+											</Button>
+										)
+									}
+								/>
+							) : (
+								!forcedOrgs && (
+									<div className="flex gap-3">
 										<Button
 											variant="outline"
-											onClick={() => createOrgAndContinue(true)}
-											disabled={isLoading}
+											onClick={() => goNext("organization")}
 											className="flex-1"
 										>
 											{t("org.skip")}
 										</Button>
-									)}
-									{canCreateOrg && (
-										<Button
-											onClick={() => createOrgAndContinue(false)}
-											disabled={isLoading || !orgName.trim()}
-											className="flex-1"
-										>
-											{t("org.create")}
-											<ArrowRight className="ml-2 size-4" />
-										</Button>
-									)}
-								</div>
+									</div>
+								)
 							)}
 							{!emailVerified && (
 								<VerifyEmailForInvitations

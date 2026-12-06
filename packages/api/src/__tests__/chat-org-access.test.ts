@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
 	listMessages: vi.fn(),
 	countMessages: vi.fn(),
 	deleteConversation: vi.fn(),
+	updateConversationTitle: vi.fn(),
+	listConversations: vi.fn(),
+	countConversations: vi.fn(),
 	getCreditBalance: vi.fn(),
 	getActiveCreditPackages: vi.fn(),
 	consumeCreditsTx: vi.fn(),
@@ -24,7 +27,24 @@ const mocks = vi.hoisted(() => ({
 	getFullOrganization: vi.fn(),
 }));
 
-vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
+// The real model/mode validation; the provider model comes from the mock.
+vi.mock("@fuutu/ai", async () => {
+	const actual = await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
+	return {
+		resolveAIProvider: mocks.resolveAIProvider,
+		chatInstructionsFor: actual.chatInstructionsFor,
+		resolveChatModel: (...args: Parameters<typeof actual.resolveChatModel>) => {
+			const resolved = actual.resolveChatModel(...args);
+			return (
+				resolved && {
+					...resolved,
+					languageModel: () =>
+						mocks.resolveAIProvider().languageModel(resolved.option.id),
+				}
+			);
+		},
+	};
+});
 vi.mock("@fuutu/db", () => ({
 	getConversation: mocks.getConversation,
 	getConversationScope: mocks.getConversationScope,
@@ -32,6 +52,9 @@ vi.mock("@fuutu/db", () => ({
 	listMessages: mocks.listMessages,
 	countMessages: mocks.countMessages,
 	deleteConversation: mocks.deleteConversation,
+	updateConversationTitle: mocks.updateConversationTitle,
+	listConversations: mocks.listConversations,
+	countConversations: mocks.countConversations,
 	getCreditBalance: mocks.getCreditBalance,
 	// A paying owner: null balances run on overage, which needs a paid plan.
 	getActiveSubscriptionForUser: vi.fn(async () => ({
@@ -45,6 +68,10 @@ vi.mock("@fuutu/db", () => ({
 		priceId: "price-pro",
 	})),
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
+	// The same paying owner, as the credit sync sees it (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => [
+		{ status: "ACTIVE", productId: "prod-pro", priceId: "price-pro" },
+	]),
 	getActiveCreditPackages: mocks.getActiveCreditPackages,
 	consumeCreditsTx: mocks.consumeCreditsTx,
 }));
@@ -60,6 +87,12 @@ const { streamMessageProcedure } = await import(
 );
 const { deleteConversationProcedure } = await import(
 	"../modules/chat/conversations/procedures/delete"
+);
+const { renameConversationProcedure } = await import(
+	"../modules/chat/conversations/procedures/rename"
+);
+const { listConversationsProcedure } = await import(
+	"../modules/chat/conversations/procedures/list"
 );
 
 // Kit suite: the credits module on — an app may ship config.features.credits off.
@@ -221,5 +254,73 @@ describe("chat.conversations.delete — org conversations", () => {
 			call(deleteConversationProcedure, { conversationId: "c-x" }, { context }),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 		expect(mocks.deleteConversation).not.toHaveBeenCalled();
+	});
+});
+
+describe("chat.conversations.rename", () => {
+	it("forbids an ex-member of the org and renames nothing", async () => {
+		await expect(
+			call(
+				renameConversationProcedure,
+				{ conversationId: "c-org", title: "Hijacked" },
+				{ context },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.updateConversationTitle).not.toHaveBeenCalled();
+	});
+
+	it("lets a current member rename their conversation (title trimmed)", async () => {
+		mocks.getFullOrganization.mockResolvedValue(MEMBER_ORG);
+		mocks.updateConversationTitle.mockResolvedValue({
+			id: "c-org",
+			title: "Trip plans",
+		});
+		await expect(
+			call(
+				renameConversationProcedure,
+				{ conversationId: "c-org", title: "  Trip plans " },
+				{ context },
+			),
+		).resolves.toEqual({ id: "c-org", title: "Trip plans" });
+		expect(mocks.updateConversationTitle).toHaveBeenCalledWith(
+			"c-org",
+			"user-1",
+			"Trip plans",
+		);
+	});
+
+	it("rejects an empty title and answers 404 for a foreign conversation", async () => {
+		await expect(
+			call(
+				renameConversationProcedure,
+				{ conversationId: "c-org", title: "   " },
+				{ context },
+			),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		mocks.getConversationScope.mockResolvedValue(null);
+		await expect(
+			call(
+				renameConversationProcedure,
+				{ conversationId: "c-x", title: "Mine now" },
+				{ context },
+			),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+		expect(mocks.updateConversationTitle).not.toHaveBeenCalled();
+	});
+});
+
+describe("chat.conversations.list — search", () => {
+	it("passes the trimmed title query to the list and the count", async () => {
+		mocks.listConversations.mockResolvedValue([]);
+		mocks.countConversations.mockResolvedValue(0);
+		await call(listConversationsProcedure, { query: " trip " }, { context });
+		expect(mocks.listConversations).toHaveBeenCalledWith("user-1", null, {
+			take: 50,
+			skip: 0,
+			query: "trip",
+		});
+		expect(mocks.countConversations).toHaveBeenCalledWith("user-1", null, {
+			query: "trip",
+		});
 	});
 });

@@ -1,4 +1,5 @@
 import { WCAG_AA } from "./color";
+import { TOAST_STATUS_TOKENS } from "./toast-tint";
 
 /**
  * A foreground/surface token pair that must reach `min` contrast (WCAG AA).
@@ -15,12 +16,15 @@ import { WCAG_AA } from "./color";
  * the `bg-primary` band (the 8% layer moves the fill toward the text color).
  * `effective: "focus-ring"` measures what `ring-ring/50` renders: ring at
  * 50% over background, card and popover. The worst ratio counts.
+ * `effective: "toast-tint"` measures `fg` on a status toast: the `bg` status
+ * token mixed into popover at `TOAST_TINT_PERCENT` (`toast-tint.ts`).
  */
 export type EffectiveKind =
 	| "destructive-fill"
 	| "primary-hover-blend"
 	| "primary-band-tile"
-	| "focus-ring";
+	| "focus-ring"
+	| "toast-tint";
 
 export type ContrastPair = {
 	fg: string;
@@ -75,6 +79,11 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
 		text(`area-${area}-foreground`, `area-${area}`),
 		...TEXT_ON_SURFACES.map((bg) => text(`area-${area}-foreground`, bg)),
 	]),
+	...Object.values(TOAST_STATUS_TOKENS).flatMap((status) =>
+		["popover-foreground", "muted-foreground"].map(
+			(fg): ContrastPair => ({ ...text(fg, status), effective: "toast-tint" }),
+		),
+	),
 	ui("ring", "background"),
 	{ ...ui("ring", "background"), effective: "focus-ring" },
 	ui("sidebar-ring", "sidebar"),

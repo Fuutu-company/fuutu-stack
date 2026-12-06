@@ -148,7 +148,11 @@ const TreeRenderer = createPageTreeRenderer({
 	SidebarSeparator,
 });
 
-/** Brand, search, banner, the page tree and the footer, in the app's sidebar parts. */
+/**
+ * Brand, banner, the page tree and the footer, in the app's sidebar parts.
+ * Search and language live in the top bar; in the phone drawer the top
+ * bar's other actions (theme, GitHub, language) sit under the brand.
+ */
 function SidebarBody({
 	mobile,
 	banner,
@@ -157,18 +161,19 @@ function SidebarBody({
 }: Pick<SidebarProps, "banner" | "footer" | "components"> & {
 	mobile: boolean;
 }) {
-	const { slots } = useDocsLayout();
-	const { navTitle: NavTitle, languageSelect, searchTrigger } = slots;
+	const { slots, menuItems } = useDocsLayout();
+	const NavTitle = slots.navTitle;
 	return (
 		<>
 			<SidebarHeader>
 				{NavTitle ? (
 					<NavTitle className="flex items-center gap-2.5 px-2 py-2" />
 				) : null}
-				{searchTrigger ? (
-					<searchTrigger.full
-						hideIfDisabled
-						className="h-10 rounded-full bg-transparent ps-3"
+				{mobile ? (
+					<DocsActions
+						slots={slots}
+						menuItems={menuItems}
+						className="justify-end"
 					/>
 				) : null}
 				{banner}
@@ -185,18 +190,7 @@ function SidebarBody({
 					</div>
 				</SidebarGroup>
 			</SidebarContent>
-			<SidebarFooter>
-				{mobile ? <DocsActions className="justify-end" /> : null}
-				{languageSelect ? (
-					<languageSelect.root
-						variant="secondary"
-						className="w-full justify-start rounded-full"
-					>
-						<languageSelect.text />
-					</languageSelect.root>
-				) : null}
-				{footer}
-			</SidebarFooter>
+			<SidebarFooter>{footer}</SidebarFooter>
 		</>
 	);
 }

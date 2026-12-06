@@ -14,6 +14,7 @@ import {
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 import { urls } from "@/lib/urls";
+import { SignedInSwitch } from "@/modules/marketing/components/signed-in-switch";
 import { enterStyle } from "./enter";
 import { INK_BUTTON, SOFT_BUTTON } from "./landing-styles";
 import { Screen, ScreenWindow } from "./screen-window";
@@ -68,6 +69,7 @@ function highlight(chunks: ReactNode) {
 
 export function Hero() {
 	const t = useTranslations("home.hero");
+	const tNav = useTranslations("nav");
 	const tPlans = useTranslations("payments.plans");
 	const showcase = getShowcasePlan();
 	const appName = config.app.name;
@@ -119,12 +121,23 @@ export function Hero() {
 					className="hero-enter mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row md:mt-9"
 					style={enterStyle(2)}
 				>
-					<Button size="lg" className={INK_BUTTON} asChild>
-						<a href={urls.auth.signUp}>
-							{t("cta.start")}
-							<ArrowRight />
-						</a>
-					</Button>
+					<SignedInSwitch
+						signedIn={
+							<Button size="lg" className={INK_BUTTON} asChild>
+								<a href={urls.dashboard}>
+									{tNav("goToDashboard")}
+									<ArrowRight />
+								</a>
+							</Button>
+						}
+					>
+						<Button size="lg" className={INK_BUTTON} asChild>
+							<a href={urls.auth.signUp}>
+								{t("cta.start")}
+								<ArrowRight />
+							</a>
+						</Button>
+					</SignedInSwitch>
 					<Button size="lg" variant="outline" className={SOFT_BUTTON} asChild>
 						<a href="#tour">
 							<PlayCircle />

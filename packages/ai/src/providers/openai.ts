@@ -1,3 +1,4 @@
+import type { LanguageModel } from "ai";
 import type {
 	AIChatOptions,
 	AIChatResponse,
@@ -14,6 +15,12 @@ import type {
  */
 export class OpenAIProvider implements AIProvider {
 	readonly id = "openai";
+
+	languageModel(_modelId?: string): LanguageModel {
+		throw new Error(
+			"OpenAI provider not implemented. Set AI_PROVIDER=openrouter to use the active provider.",
+		);
+	}
 
 	async chat(
 		_messages: AIMessage[],

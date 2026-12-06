@@ -33,3 +33,17 @@ export function legalLinks(
 	const imprint = legalPageUrl("imprint", options);
 	return privacy && imprint ? { privacy, imprint } : null;
 }
+
+/**
+ * Absolute URL of the marketing home page for this locale (default locale
+ * unprefixed, like `legalPageUrl`). `null` without a marketing URL.
+ */
+export function marketingHomeUrl({
+	marketingUrl,
+	locale,
+	defaultLocale,
+}: LegalLinkOptions): string | null {
+	if (!marketingUrl) return null;
+	const base = marketingUrl.replace(/\/+$/, "");
+	return locale === defaultLocale ? `${base}/` : `${base}/${locale}`;
+}

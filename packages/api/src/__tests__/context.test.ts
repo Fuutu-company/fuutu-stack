@@ -69,7 +69,11 @@ describe("createContext — x-api-key path", () => {
 		});
 
 		expect(verifyApiKeyWithOwner).toHaveBeenCalledWith("futu_sk_valid");
-		expect(ctx.apiKey).toEqual({ id: "key-1", organizationId: null });
+		expect(ctx.apiKey).toEqual({
+			id: "key-1",
+			organizationId: null,
+			scopes: [],
+		});
 		expect(ctx.session?.user.id).toBe("user-9");
 	});
 
@@ -111,7 +115,11 @@ describe("createContext — x-api-key path", () => {
 			context: fakeHonoContext(new Headers({ "x-api-key": "futu_sk_org" })),
 		});
 
-		expect(ctx.apiKey).toEqual({ id: "key-2", organizationId: "org-7" });
+		expect(ctx.apiKey).toEqual({
+			id: "key-2",
+			organizationId: "org-7",
+			scopes: [],
+		});
 	});
 
 	it("rejects org keys whose owner is no longer a member of the org", async () => {

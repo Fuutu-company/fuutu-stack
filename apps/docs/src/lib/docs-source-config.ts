@@ -1,4 +1,7 @@
-import type { RehypeCodeOptions } from "fumadocs-core/mdx-plugins";
+import type {
+	RehypeCodeOptions,
+	StructureOptions,
+} from "fumadocs-core/mdx-plugins";
 import type { ZodRawShape } from "zod";
 
 /**
@@ -37,15 +40,75 @@ export function docsContentDir(source: AppDocsSource): string {
 	return source.contentDir ?? KIT_DOCS_CONTENT_DIR;
 }
 
+/** The parts of an MDX JSX node the search index reads. */
+type JsxNodeLike = {
+	type: string;
+	name?: string | null;
+	attributes?: { type: string; name?: string; value?: unknown }[];
+	children?: unknown[];
+};
+
+/** The node as a JSX element, or `null` for any other node type. */
+function asJsx(node: { type: string }): JsxNodeLike | null {
+	return node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement"
+		? (node as JsxNodeLike)
+		: null;
+}
+
+/** A JSX element without children (`<Card … />`), else `null`. */
+function asJsxLeaf(node: { type: string }): JsxNodeLike | null {
+	const jsx = asJsx(node);
+	return jsx && (!jsx.children || jsx.children.length === 0) ? jsx : null;
+}
+
 /**
- * fumadocs-mdx `mdxOptions` from the app source config — `{}` (the kit
- * default) unless the app sets code themes. fumadocs merges
- * `rehypeCodeOptions` over its defaults, so only the themes change.
+ * How the docs search index reads MDX components. A component without
+ * children (`<Card title="…" href="…" icon="…" />`) is indexed by its
+ * `title` only — fumadocs' default stringifies the whole tag, so the search
+ * results showed raw props (`href`, `icon`). Other leaf components add no
+ * text; a component with children keeps the default (its children are the text).
+ */
+const SEARCH_STRINGIFY: NonNullable<
+	Extract<StructureOptions["stringify"], object>
+> = {
+	filterElement(node) {
+		const jsx = asJsx(node);
+		if (!jsx) return true;
+		if (asJsxLeaf(node)) return jsx.name === "Card" ? true : "children-only";
+		switch (jsx.name) {
+			case "File":
+			case "TypeTable":
+			case "Callout":
+			case "Card":
+				return true;
+		}
+		return "children-only";
+	},
+	stringify(node) {
+		const card = asJsxLeaf(node);
+		if (card?.name !== "Card") return undefined;
+		const title = card.attributes?.find(
+			(attribute) =>
+				attribute.type === "mdxJsxAttribute" && attribute.name === "title",
+		)?.value;
+		return typeof title === "string" ? title : undefined;
+	},
+};
+
+/**
+ * fumadocs-mdx `mdxOptions` from the app source config: the kit's search
+ * index reading (`remarkStructureOptions`) and, when the app sets code
+ * themes, `rehypeCodeOptions`. fumadocs merges `rehypeCodeOptions` over its
+ * defaults, so only the themes change.
  */
 export function docsMdxOptions(source: AppDocsSource): {
 	rehypeCodeOptions?: Pick<ThemedCodeOptions, "themes">;
+	remarkStructureOptions: StructureOptions;
 } {
-	return source.codeThemes
-		? { rehypeCodeOptions: { themes: { ...source.codeThemes } } }
-		: {};
+	return {
+		remarkStructureOptions: { stringify: SEARCH_STRINGIFY },
+		...(source.codeThemes
+			? { rehypeCodeOptions: { themes: { ...source.codeThemes } } }
+			: {}),
+	};
 }

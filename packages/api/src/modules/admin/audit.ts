@@ -1,7 +1,19 @@
-import { createAuditLogger } from "@fuutu/logs";
+import { type AuditChange, type AuditEventIdInput, audit } from "@fuutu/logs";
+import type { ManualPlanChange } from "@fuutu/payments";
 import { getClientIp } from "../../client-ip";
 
-const audit = createAuditLogger({ scope: "admin" });
+/** Typed audit values of a manual credit grant or revoke (`admin.billing.credits_*`). */
+export type ManualCreditChange = {
+	kind: "credits_grant" | "credits_revoke";
+	/** null on the row written before a grant creates the package. */
+	packageId: string | null;
+	meterKey: string;
+	/** Granted amount, or the unused rest taken back (null: not known yet). */
+	amount: number | null;
+	validity?: "untilUsed" | "untilDate" | "untilPeriodEnd";
+	expiresAt?: string | null;
+	category?: string;
+};
 
 /** `admin.<domain>.<verb>`, e.g. `admin.user.ban`, `admin.org.rename`. */
 export type AdminAuditAction = `admin.${string}.${string}`;
@@ -19,19 +31,33 @@ export type AdminAuditEntry = {
 	changedFields?: string[];
 	/** How an action ended when it has more than one way to, e.g. `signed_out`. */
 	outcome?: string;
+	/** Rows an action changed (an audit erasure) — a count, never the values. */
+	rows?: number;
+	/** Before/after of the fields the catalog allows for `admin.*` (role, name). */
+	changes?: Record<string, AuditChange>;
+	/** What the log shows for an organization target (its name). */
+	targetLabel?: string;
+	/**
+	 * `admin.billing.*`: what a manual billing change did, as typed values
+	 * (plan from → to, end date from → to, term) — the change history.
+	 */
+	billing?: ManualPlanChange | ManualCreditChange;
 };
 
 /**
  * Audit row for a support action. `userId` is the acting admin and
  * `organizationId` stays null — customer org audit pages must not list
- * support actions; targets live in metadata (`listAuditLogs` timelines
- * read them). Ids only, no emails: the audit log outlives user deletion.
+ * support actions. The main target (the user, else the organization or
+ * invitation) is in `targetType`/`targetId`; all targets stay in the
+ * details too (timelines match either). Ids only, no emails: the audit log
+ * outlives user deletion.
  */
 export async function recordAdminAction(
 	context: AdminAuditContext,
 	entry: AdminAuditEntry,
 ): Promise<void> {
-	await audit.record(toAuditEvent(context, entry));
+	const { id, input } = toAuditEvent(context, entry);
+	await audit.record(id, input);
 }
 
 /**
@@ -43,23 +69,36 @@ export async function recordAdminActionStrict(
 	context: AdminAuditContext,
 	entry: AdminAuditEntry,
 ): Promise<void> {
-	await audit.recordStrict(toAuditEvent(context, entry));
+	const { id, input } = toAuditEvent(context, entry);
+	await audit.recordStrict(id, input);
 }
 
 type AdminAuditContext = { user: { id: string }; headers: Headers };
 
 function toAuditEvent(context: AdminAuditContext, entry: AdminAuditEntry) {
-	const { action, actorUserId, ...details } = entry;
-	const metadata = Object.fromEntries(
-		Object.entries(details).filter(([, value]) => value !== undefined),
+	const { action, actorUserId, changes, targetLabel, ...rest } = entry;
+	const details = Object.fromEntries(
+		Object.entries(rest).filter(([, value]) => value !== undefined),
 	);
+	const target = entry.targetUserId
+		? { targetType: "user", targetId: entry.targetUserId }
+		: entry.targetOrganizationId
+			? { targetType: "organization", targetId: entry.targetOrganizationId }
+			: entry.targetInvitationId
+				? { targetType: "invitation", targetId: entry.targetInvitationId }
+				: {};
 	return {
-		action,
-		userId: actorUserId ?? context.user.id,
-		organizationId: null,
-		ip: getClientIp(context.headers),
-		userAgent: context.headers.get("user-agent"),
-		metadata,
+		id: action as AuditEventIdInput,
+		input: {
+			userId: actorUserId ?? context.user.id,
+			organizationId: null,
+			...target,
+			ip: getClientIp(context.headers),
+			userAgent: context.headers.get("user-agent"),
+			details,
+			...(changes ? { changes } : {}),
+			...(targetLabel ? { targetLabel } : {}),
+		},
 	};
 }
 

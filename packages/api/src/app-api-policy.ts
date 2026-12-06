@@ -10,7 +10,9 @@ import type { ProcedurePolicyExceptions, RoutePolicy } from "./api-policy";
  * - every oRPC mutation is rate-limited (`createRateLimitMiddleware`);
  * - mutations under a sensitive prefix (money, credentials, org structure)
  *   also reject impersonation (`denyImpersonation`) and API keys
- *   (`sessionOnly`) — add your module's prefix below;
+ *   (`sessionOnly`) and record their own audit event (`audited(id)` from
+ *   `orpc/middleware/audit.ts`) — add your module's prefix below;
+ * - every other mutation is audited as `api.<procedure>` automatically;
  * - every Hono route (`custom-routes.ts`) is listed with how it
  *   authenticates, its body limit and rate limit, and whether the saas
  *   proxy lets it through without a session (`proxy-public.ts`).

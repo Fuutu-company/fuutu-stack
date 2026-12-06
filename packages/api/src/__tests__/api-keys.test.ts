@@ -156,7 +156,7 @@ describe("apiKeys.create", () => {
 	});
 
 	it("passes organizationId and expiresAt when provided", async () => {
-		const expiry = new Date("2025-12-31");
+		const expiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 		await call(
 			apiKeysRouter.create,
 			{ name: "Org Key", organizationId: "org-1", expiresAt: expiry },
@@ -170,6 +170,72 @@ describe("apiKeys.create", () => {
 			expiresAt: expiry,
 			max: 2,
 		});
+	});
+
+	describe("expiry and plan limit (QA B10)", () => {
+		// Own user: the file's other creates share user-1's rate limit.
+		const ownerContext = makeSession<Context>(makeUser({ id: "user-b10" }));
+
+		beforeEach(() => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+				...orgFixture,
+				members: [{ userId: "user-b10", role: "owner", id: "member-b10" }],
+			} as never);
+		});
+
+		// A past expiry created a key that was dead on arrival.
+		it("rejects an expiry in the past", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "CI", expiresAt: new Date("2020-01-01") },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+		});
+
+		// An expired key still took a slot of the plan limit.
+		it("does not count expired keys toward the plan limit", async () => {
+			// Two keys on a two-key plan, one of them expired: only the live one counts.
+			const count = async (_owner: string, opts?: { live?: boolean }) =>
+				opts?.live ? 1 : 2;
+			// `as never`: the real ones return a PrismaPromise.
+			vi.mocked(countApiKeys).mockImplementation(count as never);
+			vi.mocked(countOrgApiKeys).mockImplementation(count as never);
+
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Personal" },
+					{ context: ownerContext },
+				),
+			).resolves.toMatchObject({ id: KEY_ID });
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Org", organizationId: "org-1", scopes: ["api"] },
+					{ context: ownerContext },
+				),
+			).resolves.toMatchObject({ id: KEY_ID });
+		});
+	});
+
+	// QA B4-4: org keys the user created took slots of the personal limit.
+	it("does not count the user's org keys toward the personal plan limit", async () => {
+		// Two org keys, no personal key, on a two-key plan.
+		const count = async (_owner: string, opts?: { personalOnly?: boolean }) =>
+			opts?.personalOnly ? 0 : 2;
+		// `as never`: the real one returns a PrismaPromise.
+		vi.mocked(countApiKeys).mockImplementation(count as never);
+
+		await expect(
+			call(
+				apiKeysRouter.create,
+				{ name: "Personal" },
+				{ context: makeSession<Context>(makeUser({ id: "user-b4-4" })) },
+			),
+		).resolves.toMatchObject({ id: KEY_ID });
 	});
 
 	describe("with apiConfig.apiKeyMaxLifetimeDays", () => {

@@ -80,28 +80,54 @@
 			"unavailable": "Not on {plan}",
 			"noAccess": "No access with your role"
 		},
-		"yours": {
-			"title": "Make it yours",
-			"body": "Every color you see comes from <code>brand.css</code>. Preview the tokens on <design>/design</design> or let the <code>setup-brand</code> skill design a brand for you.",
-			"openDesign": "Open design system",
-			"theming": "Read the theming guide",
-			"swatches": "Area color tokens"
-		},
 		"activity": {
 			"justNow": "just now",
 			"minutesAgo": "{n, plural, one {#m ago} other {#m ago}}",
 			"hoursAgo": "{n, plural, one {#h ago} other {#h ago}}",
 			"daysAgo": "{n, plural, one {#d ago} other {#d ago}}"
 		},
-		"orgSelection": {
-			"title": "Select an organization",
-			"subtitle": "Choose an organization to work in, or create a new one.",
-			"createNew": "New organization",
-			"noOrgs": "You're not in any organization yet",
-			"noOrgsDescription": "Create your first organization to get started.",
-			"members": "{count, plural, =0 {No members} =1 {1 member} other {# members}}"
-		},
 		"freePlan": "Free",
-		"backToOrgs": "Back to organizations"
+		"personalHome": {
+			"scope": "Personal — your account, your organizations and your invitations.",
+			"myOrgs": "My organizations",
+			"quota": "{owned} of {limit} organizations you own",
+			"members": "{count, plural, one {# member} other {# members}}",
+			"open": "Open",
+			"openOrg": "Open {name}",
+			"newOrg": "New organization",
+			"emptyTitle": "You're not in an organization yet",
+			"emptyDescription": "Create one for your team, or accept an invitation.",
+			"emptyDescriptionNoCreate": "Ask an admin to invite you, then accept the invitation here.",
+			"invitations": "Pending invitations",
+			"invitedAs": "Invited as {role}",
+			"viewInvitation": "View",
+			"noInvitations": "No pending invitations.",
+			"security": "Account security",
+			"securityDone": "{done} of {total} on",
+			"emailVerified": "Email verified",
+			"twoFactor": "Two-factor authentication",
+			"passkeys": "{count, plural, =0 {Passkeys} one {# passkey} other {# passkeys}}",
+			"sessions": "{count, plural, one {# active session} other {# active sessions}}",
+			"on": "On",
+			"off": "Off",
+			"manageSecurity": "Manage security",
+			"chat": "Your AI chat",
+			"chatDescription": "Your own conversations — never shared with an organization.",
+			"openChat": "Open chat"
+		},
+		"orgHome": {
+			"team": "Team",
+			"manageMembers": "Manage members",
+			"moreMembers": "{count, plural, one {and # more member} other {and # more members}}",
+			"quickActions": "Quick actions",
+			"actions": {
+				"billing": "Billing",
+				"apiKeys": "API keys",
+				"chat": "Team AI chat",
+				"settings": "Organization settings"
+			},
+			"subtitle": "{plan} plan · Shared with your team",
+			"subtitleWithRole": "{plan} plan · You · {role} · Shared with your team"
+		}
 	}
 }

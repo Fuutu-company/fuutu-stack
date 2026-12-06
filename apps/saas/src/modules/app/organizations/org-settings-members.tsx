@@ -14,6 +14,14 @@ import {
 	toOrgRole,
 } from "@fuutu/rbac";
 import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
 	Button,
 	Card,
 	CardContent,
@@ -24,17 +32,20 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	useButtonStatus,
 } from "@fuutu/ui";
 import { Mail, Sparkles, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
+	invitationRefusalKey,
 	planGateMessage,
 	type SeatLimit,
 	seatLimitFromError,
 } from "@/lib/api-error";
+import { MembersSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,
@@ -67,6 +78,11 @@ type FullOrg = {
 	invitations?: Invitation[];
 };
 
+/** The destructive action waiting for its confirm dialog. */
+type PendingConfirm =
+	| { kind: "removeMember"; memberId: string; name: string }
+	| { kind: "cancelInvite"; invitationId: string; email: string };
+
 export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const t = useTranslations();
 	const { data: session } = authClient.useSession();
@@ -83,8 +99,23 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const [actionError, setActionError] = useState<string | null>(null);
 	// Set from the server's PAYMENT_REQUIRED answer — seats are never
 	// pre-counted here; the auth seat hook is the single source of truth.
+	// Once known, Invite waits for a freed seat (QA N12): removing a member
+	// or cancelling an invitation clears it.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
+	const seatLimitHintId = useId();
 	const [busy, setBusy] = useState<string | null>(null);
+	// Removing a member and cancelling an invitation ask first. The action
+	// outlives `confirmOpen` so the dialog keeps its text while it closes.
+	const [confirm, setConfirmState] = useState<PendingConfirm | null>(null);
+	const [confirmOpen, setConfirmOpen] = useState(false);
+	const setConfirm = (next: PendingConfirm) => {
+		setConfirmState(next);
+		setConfirmOpen(true);
+	};
+	const inviteStatus = useButtonStatus(
+		inviting,
+		inviteError === null && seatLimit === null,
+	);
 
 	const currentUserId = session?.user?.id;
 	const currentUserRole = org?.members?.find(
@@ -144,6 +175,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				email: inviteEmail,
 				role: inviteRole,
 			});
+			toast.success(
+				t("organizations.settings.inviteSent", { email: inviteEmail }),
+			);
 			setInviteEmail("");
 			await load();
 		} catch (e) {
@@ -151,15 +185,26 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			const limit = seatLimitFromError(e);
 			if (limit) {
 				setSeatLimit(limit);
+				// Every refusal says so, not only the banner (QA N12).
+				toast.error(
+					t("organizations.settings.seatLimitReached", {
+						seats: limit.seatsTotal,
+					}),
+				);
 			} else {
-				setInviteError(planGateMessage(e, t, "organizations.settings.failed"));
+				const refusalKey = invitationRefusalKey(e);
+				setInviteError(
+					refusalKey
+						? t(refusalKey)
+						: planGateMessage(e, t, "organizations.settings.failed"),
+				);
 			}
 		} finally {
 			setInviting(false);
 		}
 	}
 
-	async function removeMember(memberId: string) {
+	async function removeMember(memberId: string, name: string) {
 		if (!org) return;
 		setBusy(memberId);
 		setActionError(null);
@@ -168,6 +213,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				organizationId: org.id,
 				memberIdOrEmail: memberId,
 			});
+			toast.success(t("organizations.settings.memberRemoved", { name }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -200,13 +246,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function cancelInvite(id: string) {
+	async function cancelInvite(id: string, email: string) {
 		setBusy(id);
 		setActionError(null);
 		try {
 			await orpc.organizations.invitations.revoke.call({
 				invitationId: id,
 			});
+			toast.success(t("organizations.settings.inviteCancelled", { email }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -217,9 +264,19 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
+	function confirmPending() {
+		if (!confirm) return;
+		if (confirm.kind === "removeMember") {
+			void removeMember(confirm.memberId, confirm.name);
+		} else void cancelInvite(confirm.invitationId, confirm.email);
+		setConfirmOpen(false);
+	}
+
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<MembersSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -227,7 +284,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.members")}
@@ -243,7 +300,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 										seats: seatLimit.seatsTotal,
 									})}
 								</p>
-								<p className="font-medium text-xs">
+								<p id={seatLimitHintId} className="font-medium text-xs">
 									{t("organizations.settings.seatLimitHint")}
 								</p>
 							</div>
@@ -259,6 +316,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 						<form onSubmit={invite} className="flex flex-col gap-3 sm:flex-row">
 							<Input
 								type="email"
+								aria-label={t("organizations.settings.inviteEmailLabel")}
 								placeholder={t("organizations.settings.invitePlaceholder")}
 								value={inviteEmail}
 								onChange={(e) => setInviteEmail(e.target.value)}
@@ -284,11 +342,15 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 									</SelectItem>
 								</SelectContent>
 							</Select>
-							<Button type="submit" disabled={inviting || !inviteEmail}>
-								<Mail className="mr-2 size-4" />
-								{inviting
-									? t("organizations.settings.sending")
-									: t("organizations.settings.sendInvite")}
+							<Button
+								type="submit"
+								status={inviteStatus}
+								pendingLabel={t("organizations.settings.sending")}
+								disabled={!inviting && (!inviteEmail || seatLimit !== null)}
+								aria-describedby={seatLimit ? seatLimitHintId : undefined}
+							>
+								<Mail className="size-4" />
+								{t("organizations.settings.sendInvite")}
 							</Button>
 						</form>
 					)}
@@ -355,7 +417,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													<Button
 														variant="ghost"
 														size="sm"
-														onClick={() => removeMember(m.id)}
+														onClick={() =>
+															setConfirm({
+																kind: "removeMember",
+																memberId: m.id,
+																name: memberName,
+															})
+														}
 														disabled={busy === m.id}
 													>
 														<UserMinus className="size-4" />
@@ -397,7 +465,13 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 												<Button
 													variant="ghost"
 													size="sm"
-													onClick={() => cancelInvite(i.id)}
+													onClick={() =>
+														setConfirm({
+															kind: "cancelInvite",
+															invitationId: i.id,
+															email: i.email,
+														})
+													}
 													disabled={busy === i.id}
 												>
 													{t("organizations.settings.cancelInvite")}
@@ -410,6 +484,39 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 					)}
 				</CardContent>
 			</Card>
+
+			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteTitle", {
+										email: confirm.email,
+									})
+								: t("organizations.settings.removeMemberTitle", {
+										name: confirm?.name ?? "",
+									})}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteDescription")
+								: t("organizations.settings.removeMemberDescription")}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.keepInvite")
+								: t("common.cancel")}
+						</AlertDialogCancel>
+						<AlertDialogAction variant="destructive" onClick={confirmPending}>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteConfirm")
+								: t("organizations.settings.removeMemberConfirm")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

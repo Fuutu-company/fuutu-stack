@@ -29,7 +29,15 @@ export function PricingCTA({
 				variant={variant}
 				size={size}
 				onClick={() => tier.onCtaClick?.(interval)}
-				disabled={tier.disabled}
+				status={
+					tier.ctaPending === undefined
+						? undefined
+						: tier.ctaPending
+							? "pending"
+							: "idle"
+				}
+				pendingLabel={tier.ctaPendingLabel}
+				disabled={tier.disabled && !tier.ctaPending}
 				className="w-full"
 			>
 				{tier.ctaLabel}

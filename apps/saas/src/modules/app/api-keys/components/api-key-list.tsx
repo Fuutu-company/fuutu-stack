@@ -16,6 +16,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
+import { ApiKeysContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
 import type { ApiKeyOrgOption } from "./api-key-create-dialog";
@@ -156,11 +157,11 @@ export function ApiKeyList({
 		<>
 			{impersonating && <ImpersonationNotice />}
 			{query.isLoading ? (
-				<p className="text-muted-foreground text-sm">{t("loading")}</p>
+				<ApiKeysContentSkeleton />
 			) : query.isError ? (
-				<p className="text-destructive text-sm">{t("failed")}</p>
+				<p className="motion-reveal text-destructive text-sm">{t("failed")}</p>
 			) : items.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center">
 						<AreaIcon area="api">
 							<KeyRound />
@@ -173,7 +174,7 @@ export function ApiKeyList({
 					</CardContent>
 				</Card>
 			) : (
-				<Card className="overflow-hidden py-0">
+				<Card className="motion-reveal overflow-hidden py-0">
 					<div className="overflow-x-auto">
 						<table className="w-full text-sm">
 							<thead className="bg-muted/50">
@@ -246,7 +247,8 @@ export function ApiKeyList({
 												<ApiKeyStatusBadge status={status} />
 											</td>
 											<td className="px-4 py-3 text-right">
-												{status === "active" && key.canRevoke && (
+												{/* Expired keys too: revoking clears them from the list. */}
+												{status !== "revoked" && key.canRevoke && (
 													<ApiKeyRevokeDialog
 														apiKeyId={key.id}
 														onRevoked={refetch}
@@ -267,9 +269,10 @@ export function ApiKeyList({
 					<Button
 						variant="outline"
 						onClick={() => void query.fetchNextPage()}
-						disabled={query.isFetchingNextPage}
+						status={query.isFetchingNextPage ? "pending" : "idle"}
+						pendingLabel={t("loading")}
 					>
-						{query.isFetchingNextPage ? t("loading") : t("loadMore")}
+						{t("loadMore")}
 					</Button>
 				</div>
 			)}

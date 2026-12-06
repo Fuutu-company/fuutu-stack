@@ -21,6 +21,8 @@ export function useAdminAction<TVars, TResult = unknown>(options: {
 	 * a refetch would run with the new cookie and answer 403.
 	 */
 	navigatesAway?: boolean;
+	/** A specific error text; `null` falls back to the generic one. */
+	errorMessage?: (error: unknown) => string | null;
 }) {
 	const t = useTranslations("admin");
 	const queryClient = useQueryClient();
@@ -42,7 +44,9 @@ export function useAdminAction<TVars, TResult = unknown>(options: {
 		},
 		onError: (error) => {
 			log.error("admin action failed", { err: error });
-			toast.error(t(`errors.${adminErrorKey(error)}`));
+			toast.error(
+				options.errorMessage?.(error) ?? t(`errors.${adminErrorKey(error)}`),
+			);
 		},
 	});
 }

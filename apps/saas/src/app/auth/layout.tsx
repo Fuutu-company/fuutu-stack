@@ -4,7 +4,7 @@ import { AreaBackdrop, BrandLogo } from "@fuutu/ui";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { getLegalLinks } from "@/lib/legal-links";
+import { getLegalLinks, getMarketingHomeUrl } from "@/lib/legal-links";
 
 const FOOTER_LINK_CLASS =
 	"text-muted-foreground text-xs hover:text-foreground hover:underline hover:underline-offset-4";
@@ -25,7 +25,7 @@ export default async function AuthLayout({
 				<AreaBackdrop />
 				<div className="flex w-full max-w-md flex-col gap-6">
 					<a
-						href="/"
+						href={getMarketingHomeUrl(locale)}
 						className="flex items-center gap-2.5 self-center font-extrabold font-heading text-lg tracking-heading"
 					>
 						<BrandLogo size="lg" className="dark:invert" />

@@ -81,12 +81,44 @@ const kitServerEnv = {
 	GITHUB_CLIENT_SECRET: z.string().optional(),
 	GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
 	// AI
+	// `mock` answers with scripted replies — for tests and E2E only. In
+	// production it needs FUUTU_E2E_MOCK_AI=1, which only the E2E servers
+	// (tooling/scripts/next.mjs e2e, the CI e2e job) set.
 	AI_PROVIDER: z
-		.enum(["openrouter", "google", "openai", "anthropic", "noop"])
-		.optional(),
+		.enum(["openrouter", "google", "openai", "anthropic", "noop", "mock"])
+		.optional()
+		.refine(
+			(v) =>
+				v !== "mock" ||
+				!isProduction() ||
+				process.env.FUUTU_E2E_MOCK_AI === "1",
+			{
+				message:
+					"AI_PROVIDER=mock is for tests and E2E servers only — set a real provider (or noop) in production",
+			},
+		),
+	FUUTU_E2E_MOCK_AI: strictFlag().optional(),
 	AI_API_KEY: z.string().optional(),
 	AI_BASE_URL: z.url().optional(),
 	AI_MODEL: z.string().optional(),
+	// Image generation for the chat's image tool — off in production until
+	// set. AI_IMAGE_API_KEY falls back to AI_API_KEY only when the image
+	// provider is the chat provider (same vendor).
+	AI_IMAGE_PROVIDER: z
+		.enum(["openrouter", "google", "mock"])
+		.optional()
+		.refine(
+			(v) =>
+				v !== "mock" ||
+				!isProduction() ||
+				process.env.FUUTU_E2E_MOCK_AI === "1",
+			{
+				message:
+					"AI_IMAGE_PROVIDER=mock is for tests and E2E servers only — set a real image provider (or leave it unset) in production",
+			},
+		),
+	AI_IMAGE_MODEL: z.string().optional(),
+	AI_IMAGE_API_KEY: z.string().optional(),
 	// Cron
 	CRON_PROVIDER: z.enum(["inline", "trigger-dev"]).optional(),
 	// Bearer secret for the /api/cron trigger endpoint (Vercel Cron,
@@ -164,7 +196,36 @@ const kitServerEnv = {
 			},
 		)
 		.optional(),
-	LOG_AUDIT_SINK: z.enum(["console", "db"]).default("console"),
+	// Keyed hash for audit pseudonyms (failed sign-in identifiers,
+	// auditConfig.privacy.identity "pseudonymize") — read directly by
+	// @fuutu/logs. Recommended in production: without it failed sign-ins are
+	// kept without an identifier (a boot warning says so); "pseudonymize"
+	// needs it (registerAuditSinks fails). Its own key, never the auth secret.
+	AUDIT_HASH_SECRET: z
+		.string()
+		.min(32)
+		.refine((v) => v !== process.env.BETTER_AUTH_SECRET, {
+			message:
+				"AUDIT_HASH_SECRET must differ from BETTER_AUTH_SECRET (openssl rand -base64 32)",
+		})
+		.optional(),
+	// Comma-separated audit sinks: "db,console" (default when unset), "db",
+	// "console" or "none" — read directly by @fuutu/logs (logsConfig.auditSinks).
+	LOG_AUDIT_SINK: z
+		.string()
+		.refine(
+			(v) =>
+				v.trim() === "" ||
+				v.trim().toLowerCase() === "none" ||
+				v
+					.split(",")
+					.every((s) => ["db", "console"].includes(s.trim().toLowerCase())),
+			{
+				message:
+					'LOG_AUDIT_SINK must be "none" or a comma-separated list of: db, console',
+			},
+		)
+		.optional(),
 	LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 	// Service label for log output — read directly by @fuutu/logs
 	// (documented exception, see top of file); optional, default "fuutu".
@@ -235,6 +296,12 @@ const kitClientEnv = {
 	NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN: cookieDomainSchema,
 	NEXT_PUBLIC_UMAMI_WEBSITE_ID: z.string().optional(),
 	NEXT_PUBLIC_UMAMI_SCRIPT_URL: z.url().optional(),
+	// The prefix the marketing site reads the signed-in hint with — the app
+	// compares it with FUUTU_AUTH_COOKIE_PREFIX at boot (authConfig.signedInHint).
+	NEXT_PUBLIC_AUTH_COOKIE_PREFIX: z
+		.string()
+		.regex(/^[a-z0-9-]+$/)
+		.optional(),
 };
 
 // App vars (./app-env) join the kit groups; a key the kit already defines
@@ -267,6 +334,7 @@ export const env = createEnv({
 			process.env.NEXT_PUBLIC_ANALYTICS_CONSENT_DOMAIN,
 		NEXT_PUBLIC_UMAMI_WEBSITE_ID: process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID,
 		NEXT_PUBLIC_UMAMI_SCRIPT_URL: process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL,
+		NEXT_PUBLIC_AUTH_COOKIE_PREFIX: process.env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
 		DATABASE_URL: process.env.DATABASE_URL,
 		REDIS_URL: process.env.REDIS_URL,
 		BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
@@ -281,9 +349,13 @@ export const env = createEnv({
 		GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
 		GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
 		AI_PROVIDER: process.env.AI_PROVIDER,
+		FUUTU_E2E_MOCK_AI: process.env.FUUTU_E2E_MOCK_AI,
 		AI_API_KEY: process.env.AI_API_KEY,
 		AI_BASE_URL: process.env.AI_BASE_URL,
 		AI_MODEL: process.env.AI_MODEL,
+		AI_IMAGE_PROVIDER: process.env.AI_IMAGE_PROVIDER,
+		AI_IMAGE_MODEL: process.env.AI_IMAGE_MODEL,
+		AI_IMAGE_API_KEY: process.env.AI_IMAGE_API_KEY,
 		CRON_PROVIDER: process.env.CRON_PROVIDER,
 		CRON_SECRET: process.env.CRON_SECRET,
 		NODE_ENV: process.env.NODE_ENV,
@@ -321,6 +393,7 @@ export const env = createEnv({
 		AXIOM_DATASET: process.env.AXIOM_DATASET,
 		LOG_DRAIN: process.env.LOG_DRAIN,
 		LOG_AUDIT_SINK: process.env.LOG_AUDIT_SINK,
+		AUDIT_HASH_SECRET: process.env.AUDIT_HASH_SECRET,
 		LOG_LEVEL: process.env.LOG_LEVEL,
 		SERVICE_NAME: process.env.SERVICE_NAME,
 		FUUTU_LICENSE_KEY: process.env.FUUTU_LICENSE_KEY,

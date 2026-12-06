@@ -1,6 +1,7 @@
 import { paymentsConfig } from "@fuutu/payments/config";
 import type { Page } from "@playwright/test";
 import { featureOff } from "./features";
+import { createFreshUser } from "./fresh-user";
 import {
 	expect,
 	expectVisual,
@@ -26,8 +27,8 @@ import {
  *   fallback state instead)
  * - onboarding steps 2+ (multi-step wizard state persisted server-side)
  * - checkout / payment success routes (require provider redirect state)
- * - org chat/crm variants under /organizations/acme/* (same UI as the
- *   personal /chat + /crm routes already covered below)
+ * - the org chat variant under /organizations/acme/* (same UI as the
+ *   personal /chat route covered below; CRM is org-only and covered there)
  */
 
 /** Dashboard widgets load client-side — wait for the activity feed rows. */
@@ -119,20 +120,35 @@ test.describe("visual regression — app pages", () => {
 		});
 	});
 
-	test("onboarding matches baseline", async ({ page }) => {
-		await page.goto("/onboarding");
-		await page.waitForLoadState("domcontentloaded");
-		await expectVisual(page, "core--onboarding.png", {
-			fullPage: true,
+	test("onboarding matches baseline", async ({
+		page,
+		browser,
+		baseURL,
+		request,
+	}) => {
+		// Onboarded users (the seeded admin) go to the dashboard — the wizard
+		// is shown to a fresh sign-up, named like the admin; its per-run
+		// address is volatile.
+		const user = await createFreshUser({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: request,
+			name: "Admin User",
 		});
-	});
-
-	test("notifications matches baseline", async ({ page }) => {
-		await page.goto("/notifications");
-		await page.waitForLoadState("domcontentloaded");
-		await expectVisual(page, "core--notifications.png", {
-			fullPage: true,
-		});
+		try {
+			await page.context().clearCookies();
+			await page.context().addCookies(await user.context.cookies());
+			await page.goto("/onboarding");
+			await page.waitForLoadState("load");
+			const email = page.getByText(user.email);
+			await expect(email).toBeVisible();
+			await markVolatile(email);
+			await expectVisual(page, "core--onboarding.png", {
+				fullPage: true,
+			});
+		} finally {
+			await user.cleanup();
+		}
 	});
 
 	test("settings matches baseline", async ({ page }) => {
@@ -257,7 +273,8 @@ test.describe("visual regression — app pages", () => {
 
 	test("crm matches baseline", async ({ page }) => {
 		test.skip(...featureOff("crm"));
-		await page.goto("/crm");
+		// CRM is org-only — `/crm` just redirects into an org.
+		await page.goto("/organizations/acme/crm");
 		await page.waitForLoadState("domcontentloaded");
 		await expectVisual(page, "core--crm.png", {
 			fullPage: true,

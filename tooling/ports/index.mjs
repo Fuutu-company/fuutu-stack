@@ -594,8 +594,24 @@ export async function releaseSlot(path, { busy = isPortBusy } = {}) {
 }
 
 /**
+ * The integration suites (`test:integration` scripts) that get their own
+ * database `<db>-it-<suite>` — see `integrationDatabase`.
+ */
+export const INTEGRATION_SUITES = ["db", "auth"];
+
+/** A slot database with every twin the tooling creates next to it. */
+export function databaseTwins(name) {
+	return [
+		name,
+		`${name}-e2e`,
+		...INTEGRATION_SUITES.map((suite) => `${name}-it-${suite}`),
+	];
+}
+
+/**
  * What local data a released slot leaves behind, limited to names that can
- * only be that slot's: `<db>-s<N>` (+ `-e2e`) and buckets `s<N>-…`. Nothing
+ * only be that slot's: `<db>-s<N>` (+ `-e2e`, `-it-<suite>`) and buckets
+ * `s<N>-…`. Nothing
  * for slot 0, an unknown database name, or a slot another project now holds.
  */
 export function slotData(released, registry = readRegistry()) {
@@ -609,7 +625,7 @@ export function slotData(released, registry = readRegistry()) {
 	const safeDb = typeof db === "string" && db.endsWith(`-s${slot}`);
 	return {
 		databases: safeDb
-			? [db, `${db}-e2e`].filter((name) => !inUse.has(name))
+			? databaseTwins(db).filter((name) => !inUse.has(name))
 			: [],
 		bucketPrefix: `s${slot}-`,
 	};
@@ -618,7 +634,7 @@ export function slotData(released, registry = readRegistry()) {
 /**
  * Every database name a registered project may use: recorded in the
  * registry, in its .fuutu/project.json, or derived from its .env now —
- * each with its `-e2e` twin.
+ * each with its `-e2e` and `-it-<suite>` twins.
  */
 export function databasesInUse(registry = readRegistry()) {
 	const names = new Set();
@@ -638,8 +654,7 @@ export function databasesInUse(registry = readRegistry()) {
 		}
 		for (const name of found) {
 			if (typeof name !== "string" || !name) continue;
-			names.add(name);
-			names.add(`${name}-e2e`);
+			for (const twin of databaseTwins(name)) names.add(twin);
 		}
 	}
 	return names;
@@ -647,12 +662,12 @@ export function databasesInUse(registry = readRegistry()) {
 
 /**
  * For a released slot whose database name was never recorded: the local
- * databases that can only be that slot's (`<name>-s<N>` or `<name>-s<N>-e2e`),
- * minus every name a registered project uses.
+ * databases that can only be that slot's (`<name>-s<N>`, `<name>-s<N>-e2e`
+ * or `<name>-s<N>-it-<suite>`), minus every name a registered project uses.
  */
 export function legacySlotDatabases(slot, names, inUse = databasesInUse()) {
 	if (!Number.isInteger(slot) || slot === 0) return [];
-	const pattern = new RegExp(`^.+-s${slot}(-e2e)?$`);
+	const pattern = new RegExp(`^.+-s${slot}(-e2e|-it-[a-z0-9]+)?$`);
 	return names.filter((name) => pattern.test(name) && !inUse.has(name));
 }
 
@@ -842,6 +857,37 @@ export function isE2eResetTarget(value, project) {
 	}
 }
 
+const INTEGRATION_SUITE = /^[a-z0-9]+$/;
+
+/**
+ * The slot's database for one integration suite: `<database>-it-<suite>`.
+ * Integration tests write real rows — they never run on the dev session's
+ * database (the admin lists would fill with their leftovers).
+ */
+export function integrationDatabase(project, suite) {
+	if (typeof suite !== "string" || !INTEGRATION_SUITE.test(suite)) {
+		throw new Error(`invalid integration suite "${suite}"`);
+	}
+	return `${project.database}-it-${suite}`;
+}
+
+/**
+ * The integration reset drops this database — only ever the slot's own local
+ * `<database>-it-<suite>`, never a remote, the dev one or another project's.
+ */
+export function isIntegrationResetTarget(value, project, suite) {
+	if (!value || !isLocal(value)) return false;
+	const url = parseUrl(value);
+	try {
+		return (
+			decodeURIComponent(url.pathname.slice(1)) ===
+			integrationDatabase(project, suite)
+		);
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Set in every slot env to `<slot>:<root>` so this project's child commands
  * don't re-apply it. A marker of another checkout (a shell spawned by its
@@ -853,9 +899,14 @@ const slotEnvMark = (project) => `${project.slot}:${project.root}`;
 /**
  * Env for an app process of this project. Local URLs (unset or pointing at
  * localhost) follow the slot; explicit remote values (a tunnel, a cloud DB)
- * are never touched. `e2e` points SaaS/Marketing/Docs at the slot's E2E ports.
+ * are never touched. `e2e` points SaaS/Marketing/Docs at the slot's E2E ports;
+ * `integration: "<suite>"` points the database at `<database>-it-<suite>`.
  */
-export function slotEnv(project, env = process.env, { e2e = false } = {}) {
+export function slotEnv(
+	project,
+	env = process.env,
+	{ e2e = false, integration } = {},
+) {
 	const { ports } = project;
 	const saas = `http://localhost:${e2e ? ports.e2eSaas : ports.saas}`;
 	const marketing = `http://localhost:${e2e ? ports.e2eMarketing : ports.marketing}`;
@@ -876,7 +927,12 @@ export function slotEnv(project, env = process.env, { e2e = false } = {}) {
 		const url = new URL(env.DATABASE_URL);
 		// E2E servers get their own database (reset per run by next.mjs) —
 		// tests never write into the dev session's data.
-		url.pathname = `/${project.database}${e2e ? "-e2e" : ""}`;
+		// Integration suites likewise (reset per run by with-integration-db.mjs).
+		url.pathname = `/${
+			integration
+				? integrationDatabase(project, integration)
+				: `${project.database}${e2e ? "-e2e" : ""}`
+		}`;
 		out.DATABASE_URL = url.toString();
 	}
 	if (project.storageBucketPrefix && isLocal(env.S3_ENDPOINT)) {
@@ -891,6 +947,8 @@ export function slotEnv(project, env = process.env, { e2e = false } = {}) {
 		}
 	}
 	out.FUUTU_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
+	// Same prefix for the public apps' signed-in hint (navbar).
+	out.NEXT_PUBLIC_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
 	out[SLOT_ENV_MARKER] = slotEnvMark(project);
 	return out;
 }

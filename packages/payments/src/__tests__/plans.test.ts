@@ -209,6 +209,26 @@ describe("buildPricingTiers()", () => {
 		expect(proTier?.disabled).toBe(true);
 	});
 
+	it("marks only the loading plan's CTA as pending", () => {
+		const tiers = buildPricingTiers({
+			audience: "saas",
+			t: mockTranslations,
+			loadingId: fixturePlanId("pro"),
+			pendingLabel: "Redirecting…",
+		});
+		const pro = tiers.find((t) => t.id === "pro");
+		expect(pro?.ctaPending).toBe(true);
+		expect(pro?.ctaPendingLabel).toBe("Redirecting…");
+		for (const tier of tiers.filter((t) => t.id !== "pro")) {
+			expect(tier.ctaPending).toBe(false);
+		}
+	});
+
+	it("leaves ctaPending unset when the caller tracks no loading state", () => {
+		const tiers = buildPricingTiers({ audience: "saas", t: mockTranslations });
+		for (const tier of tiers) expect(tier.ctaPending).toBeUndefined();
+	});
+
 	it("disabled is true for all when allDisabled is true", () => {
 		const tiers = buildPricingTiers({
 			audience: "saas",

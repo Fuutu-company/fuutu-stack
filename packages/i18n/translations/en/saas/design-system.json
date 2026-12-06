@@ -40,13 +40,17 @@
 				"title": "Patterns",
 				"description": "Kit compositions built from those primitives and fed with real config: stats, pricing, auth card, media frames, logo rail and the mesh gradient."
 			},
+			"motion": {
+				"title": "Motion",
+				"description": "Instant feedback, calm waiting, nothing jumps: duration and curve tokens and the animated components, live. Reduced motion or <code>data-motion=\"off\"</code> turns all of it off."
+			},
 			"doDont": {
 				"title": "Do & Don't",
 				"description": "The rules from <code>DESIGN.md</code>, rendered as right and wrong pairs."
 			},
 			"example": {
 				"title": "Example screen",
-				"description": "A complete settings screen assembled only from tokens and <code>@fuutu/ui</code>: what your product looks like before you write a line of CSS."
+				"description": "The real app shell — sidebar, org switcher, header and user menu — with demo data instead of your session: exactly what your product's pages sit in. Nothing here navigates or changes anything."
 			}
 		},
 		"foundations": {
@@ -90,6 +94,10 @@
 					"nonText": {
 						"title": "Focus, form edges and charts",
 						"description": "Non-text elements need 3:1 against the surface they sit on."
+					},
+					"toastTint": {
+						"title": "Status toasts",
+						"description": "Toast text on popover with a 12% tint of its status color (success, destructive, warning, info). Measured as rendered."
 					}
 				}
 			},
@@ -261,18 +269,13 @@
 				"fullToggle": "Full plan comparison"
 			},
 			"auth": {
-				"title": "Auth card",
-				"description": "The shell around every sign-in and sign-up screen. This form does not submit.",
-				"card": {
-					"title": "Welcome back",
-					"description": "Sign in to continue to your workspace.",
-					"email": "Email",
-					"emailPlaceholder": "you@company.com",
-					"password": "Password",
-					"forgot": "Forgot password?",
-					"submit": "Sign in",
-					"footer": "Sessions, OAuth and two-factor ship with the kit."
-				}
+				"title": "Auth forms",
+				"description": "The real sign-in, sign-up and forgot-password forms with the sign-in methods this server serves. Nothing here submits or signs you in.",
+				"tabsLabel": "Auth form",
+				"signIn": "Sign in",
+				"signUp": "Sign up",
+				"forgotPassword": "Forgot password",
+				"frameLabel": "Auth form preview"
 			},
 			"media": {
 				"title": "Media frames",
@@ -404,64 +407,8 @@
 			}
 		},
 		"example": {
-			"orgName": "Acme",
-			"plan": "Pro",
-			"heading": "Organization settings",
-			"subheading": "Manage how your team works in Acme.",
-			"tabs": {
-				"label": "Organization sections",
-				"general": "General",
-				"members": "Members",
-				"billing": "Billing"
-			},
-			"general": {
-				"nameLabel": "Organization name",
-				"nameValue": "Acme",
-				"slugLabel": "URL slug",
-				"slugValue": "acme",
-				"slugHint": "Used in links like /organizations/acme. Changing it breaks existing links.",
-				"roleLabel": "Default role for new members",
-				"rolePlaceholder": "Choose a role",
-				"roles": {
-					"admin": "Admin",
-					"member": "Member",
-					"viewer": "Viewer"
-				},
-				"twoFactorLabel": "Require two-factor authentication",
-				"twoFactorHint": "Members without it are asked to set it up on their next sign-in.",
-				"inviteLabel": "Let members invite teammates",
-				"inviteHint": "Admins can always invite."
-			},
-			"members": {
-				"title": "Members",
-				"owner": "Owner",
-				"admin": "Admin",
-				"member": "Member",
-				"items": {
-					"one": {
-						"name": "Admin User",
-						"email": "admin@fuutu.local",
-						"initials": "AU"
-					},
-					"two": {
-						"name": "Maya Lindqvist",
-						"email": "maya@acme.test",
-						"initials": "ML"
-					},
-					"three": {
-						"name": "Tom Brandt",
-						"email": "tom@acme.test",
-						"initials": "TB"
-					}
-				}
-			},
-			"callout": "All 5 seats on your Pro plan are in use. Add seats in Billing before you invite more people.",
-			"cancel": "Cancel",
-			"save": "Save changes",
-			"billing": {
-				"seats": "Seats in use",
-				"usage": "{used} of {total} seats"
-			}
+			"frameLabel": "App shell preview on the personal dashboard",
+			"placeholder": "Every page of the product renders here, below the header."
 		},
 		"components": {
 			"matrix": {
@@ -517,6 +464,16 @@
 			"slider": {
 				"aria": "Storage limit"
 			},
+			"inputGroup": {
+				"aria": "Website",
+				"value": "acme.com",
+				"textareaAria": "Message",
+				"textareaPlaceholder": "Ask anything…",
+				"send": "Send"
+			},
+			"spinner": {
+				"aria": "Loading"
+			},
 			"otp": {
 				"title": "One-time code",
 				"aria": "Verification code"
@@ -555,6 +512,16 @@
 					"digestTitle": "Weekly digest",
 					"digestHint": "One summary instead of single emails.",
 					"compact": "Use compact layout"
+				},
+				"date": {
+					"name": "Date",
+					"label": "Expires on",
+					"hint": "Click anywhere in the field to open the calendar, or type the date."
+				},
+				"time": {
+					"name": "Time",
+					"label": "Send at",
+					"hint": "Click anywhere in the field to pick a time, or type it."
 				}
 			},
 			"overlays": {
@@ -603,6 +570,10 @@
 					"export": "Export data",
 					"import": "Import data"
 				},
+				"localeSwitcher": {
+					"title": "Locale switcher",
+					"description": "The language menu of every app, next to the theme toggle. Each app keeps its own switch: a cookie in the app, the URL in marketing and docs. Here it only changes this demo."
+				},
 				"tooltip": {
 					"title": "Tooltip",
 					"description": "A short hint on hover and keyboard focus.",
@@ -635,6 +606,16 @@
 					"error": {
 						"trigger": "Error",
 						"title": "Could not send the invite"
+					},
+					"warning": {
+						"trigger": "Warning",
+						"title": "Seat limit almost reached",
+						"description": "2 of 10 seats left on your plan."
+					},
+					"info": {
+						"trigger": "Info",
+						"title": "New version available",
+						"description": "Reload to get the latest changes."
 					}
 				},
 				"secretReveal": {
@@ -699,27 +680,82 @@
 					"toggle": "Show more",
 					"first": "Passkeys",
 					"second": "Audit log, 30 days"
+				},
+				"themeToggle": {
+					"caption": "Switches the whole app between light and dark."
 				}
 			},
 			"sidebar": {
 				"title": "Sidebar",
-				"description": "Every sidebar part, in an inline copy of the app shell. The toggle and rail are disabled here.",
-				"toggle": "Toggle sidebar",
-				"brand": "Fuutu Stack",
+				"description": "The real app sidebar — org switcher, nav groups, admin links and user menu — fed with demo data on an org route. Links, menus and actions are inert here, and toggling it never touches your own sidebar. The page area shows the sidebar parts the app shell does not use yet.",
+				"frameLabel": "App shell preview on an organization route",
+				"partsTitle": "Parts the app shell does not use yet",
 				"search": "Search",
-				"platform": "Platform",
+				"group": "Group",
 				"add": "Add item",
-				"dashboard": "Dashboard",
 				"notifications": "Notifications",
 				"unread": "3",
-				"organizations": "Organizations",
+				"item": "Item with action",
 				"more": "More actions",
-				"members": "Members",
-				"billing": "Billing",
-				"apiKeys": "API keys",
-				"loading": "Loading",
-				"footer": "admin@fuutu.local",
-				"content": "Page content"
+				"loading": "Loading"
+			}
+		},
+		"shell": {
+			"demo": {
+				"userName": "Ada Lovelace",
+				"userEmail": "ada@example.com",
+				"orgName": "Acme",
+				"secondOrgName": "Globex"
+			}
+		},
+		"motion": {
+			"tokens": {
+				"durations": "Durations",
+				"curves": "Curves",
+				"description": "From <code>@fuutu/ui/motion.css</code>, read live from the running CSS: zero under reduced motion or <code>data-motion=\"off\"</code>. Use them as <code>duration-(--duration-base)</code>, never a raw number.",
+				"curvesDescription": "<code>ease-enter</code> for arriving, <code>ease-exit</code> for leaving, springs (CSS <code>linear()</code>) for movement; the bouncy spring only for small toggles.",
+				"slowed": "Slowed to one second so the curve is visible.",
+				"play": "Play",
+				"notes": {
+					"instant": "Press, hover, focus",
+					"fast": "Exits, small state changes",
+					"base": "Enters, overlays, crossfades",
+					"slow": "Sheets, drawers",
+					"spring": "Tab indicator (soft spring)",
+					"spring-bouncy": "Switch thumb, success check"
+				}
+			},
+			"button": {
+				"title": "Button status",
+				"description": "<code>status=\"pending\"</code> swaps the label for a spinner, <code>\"success\"</code> for a drawn check. Same width, focus kept, <code>pendingLabel</code> read to screen readers. <code>useButtonStatus(pending, succeeded)</code> derives it."
+			},
+			"check": {
+				"title": "Success check",
+				"description": "<code>SuccessCheck</code>: the circle pops on the bouncy spring, then the tick draws itself."
+			},
+			"tabs": {
+				"title": "Tab indicator and switch",
+				"description": "The active tab pill slides on the soft spring; the switch thumb overshoots a little, like a physical toggle."
+			},
+			"reveal": {
+				"title": "Skeleton and reveal",
+				"description": "Route skeletons have the page's geometry and show only after 150ms, without an entrance animation. Content that replaces a visible skeleton fades in with <code>motion-reveal</code>; a fast load just swaps. Navigations never animate the shell."
+			},
+			"demos": {
+				"invite": "Invite",
+				"sending": "Sending…",
+				"replay": "Play again",
+				"switch": "Email notifications",
+				"next": "Next page (slow)",
+				"nextFast": "Fast load",
+				"pageTitle": "Page {page}",
+				"pageBody": "Faded in after a visible skeleton.",
+				"tabs": {
+					"overview": "Overview",
+					"activity": "Activity",
+					"settings": "Settings",
+					"panel": "Content of {tab}"
+				}
 			}
 		}
 	}

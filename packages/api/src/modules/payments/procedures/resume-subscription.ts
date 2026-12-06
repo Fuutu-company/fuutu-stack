@@ -1,6 +1,7 @@
-import { resolvePaymentProvider } from "@fuutu/payments";
+import { planIdOfPurchase, resolvePaymentProvider } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import {
 	denyImpersonation,
@@ -30,6 +31,12 @@ export const resumeSubscription = protectedProcedure
 			"Undoes a cancellation scheduled for the end of the period (`cancel` with `atPeriodEnd`).",
 	})
 	.input(resumeSubscriptionSchema)
+	.use(
+		audited.delegated(
+			"billing.subscription.resumed",
+			"handler — the purchase's organization",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertPaymentsEnabled();
 		try {
@@ -53,6 +60,14 @@ export const resumeSubscription = protectedProcedure
 				});
 			}
 			await provider.resumeSubscription(input.subscriptionId);
+			await recordAudit(context, "billing.subscription.resumed", {
+				organizationId: purchase.organizationId ?? null,
+				targetId: input.subscriptionId,
+				details: {
+					planId: planIdOfPurchase(purchase),
+					provider: provider.id,
+				},
+			});
 			return { success: true };
 		} catch (err) {
 			throwIfPaymentsDisabled(err);

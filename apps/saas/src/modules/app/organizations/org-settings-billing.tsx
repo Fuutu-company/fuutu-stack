@@ -24,13 +24,19 @@ import {
 	PricingCompact,
 	SeatSelector,
 } from "@fuutu/ui";
+import { useQuery } from "@tanstack/react-query";
 import { CreditCard, ExternalLink } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-
 import { paymentsErrorKey } from "@/lib/api-error";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
+import { BillingSkeleton } from "@/modules/app/components/route-skeletons";
+import {
+	currentPlanOf,
+	type PlanPriceIds,
+} from "@/modules/app/payments/current-plan";
+import { ManualPlanNotice } from "@/modules/app/payments/manual-plan-notice";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,
@@ -55,9 +61,6 @@ type ActiveSubscription = {
 	currentPeriodEnd?: Date;
 };
 
-/** Provider-side price IDs per plan, keyed by billing interval. */
-type PlanPriceIds = { monthly?: string; yearly?: string };
-
 export function OrgSettingsBilling({
 	slug,
 	paymentsEnabled,
@@ -78,15 +81,24 @@ export function OrgSettingsBilling({
 	const orgId = org?.id;
 	const [activeSub, setActiveSub] = useState<ActiveSubscription | null>(null);
 	const [subLoading, setSubLoading] = useState(paymentsEnabled);
-	const loading = orgQuery.isPending || subLoading;
+	// The plan the org is on — every plan it holds, a manual one too.
+	const planQuery = useQuery(
+		orpc.payments.subscription.plan.queryOptions({
+			input: { organizationId: orgId ?? "" },
+			enabled: Boolean(orgId),
+		}),
+	);
+	const loading =
+		orgQuery.isPending || subLoading || (Boolean(orgId) && planQuery.isPending);
 	const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [seatCount, setSeatCount] = useState(1);
 	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
-	// The seat-priced plan (first `seatBased` plan) prices the selector.
-	const seatPlan = getSeatPlan()?.plan;
+	// The seat-priced plan (first `seatBased` plan an organization may buy)
+	// prices the selector — none for an assign-only plan.
+	const seatPlan = getSeatPlan("organization")?.plan;
 	// Orgs without a matching subscription are on the free plan.
 	const freePlanId = getFreePlanId();
 
@@ -124,32 +136,18 @@ export function OrgSettingsBilling({
 		void loadSubscription();
 	}, [loadSubscription]);
 
-	// Map the active subscription's provider productId to a plan ID.
-	// A yearly subscription carries the yearly price ID — check both so a
-	// yearly sub resolves to its plan (and the correct interval label).
-	const { activePlanId, activeInterval } = ((): {
-		activePlanId: PlanId | undefined;
-		activeInterval: BillingInterval;
-	} => {
-		if (activeSub?.planId) {
-			return {
-				activePlanId: activeSub.planId,
-				activeInterval: activeSub.interval ?? "month",
-			};
-		}
-		if (activeSub?.productId) {
-			for (const id of Object.keys(PLANS) as PlanId[]) {
-				const ids = priceIds[id];
-				if (ids?.yearly === activeSub.productId) {
-					return { activePlanId: id, activeInterval: "year" };
-				}
-				if (ids?.monthly === activeSub.productId) {
-					return { activePlanId: id, activeInterval: "month" };
-				}
-			}
-		}
-		return { activePlanId: freePlanId, activeInterval: "month" };
-	})();
+	// The entitlement's plan is current (a plan support assigned by hand
+	// too); the provider subscription adds its billing interval.
+	const { planId: activePlanId, interval: activeInterval } = currentPlanOf({
+		entitlementPlanId: planQuery.data?.planId,
+		subscription: activeSub,
+		priceIds,
+		freePlanId,
+	});
+	// A paid plan without a provider subscription (assigned by support,
+	// lifetime) is no "No active subscription · Free".
+	const onHeldPlan =
+		!activeSub && activePlanId !== undefined && activePlanId !== freePlanId;
 
 	async function checkout(planId: PlanId, interval?: BillingInterval) {
 		if (!org) return;
@@ -196,7 +194,9 @@ export function OrgSettingsBilling({
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<BillingSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -213,11 +213,9 @@ export function OrgSettingsBilling({
 			string
 		>,
 		ctaLabel:
-			checkoutLoading === id
-				? tp("choosePlan.redirecting")
-				: activePlanId === id
-					? t("organizations.settings.billingCurrent")
-					: tp(`plans.${id}.ctaLabel`),
+			activePlanId === id
+				? t("organizations.settings.billingCurrent")
+				: tp(`plans.${id}.ctaLabel`),
 	});
 
 	const tiers = buildPricingTiers({
@@ -225,6 +223,7 @@ export function OrgSettingsBilling({
 		t: resolve,
 		onCtaClick: checkout,
 		loadingId: checkoutLoading,
+		pendingLabel: tp("choosePlan.redirecting"),
 		allDisabled: checkoutLoading !== null || impersonating,
 		seatCountFor: (id) =>
 			(PLANS[id] as Plan).seatBased ? seatCount : undefined,
@@ -250,11 +249,13 @@ export function OrgSettingsBilling({
 			.find((part) => part.type === "currency")?.value ?? seatCurrency;
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.billing")}
 			/>
+
+			<ManualPlanNotice organizationId={org.id} />
 
 			{/* Current plan summary */}
 			<Card className="py-0">
@@ -276,11 +277,13 @@ export function OrgSettingsBilling({
 														: "choosePlan.monthly",
 												),
 											})
-										: t("organizations.settings.billingNoPlan")}
+										: onHeldPlan
+											? tp(`plans.${activePlanId}.name`)
+											: t("organizations.settings.billingNoPlan")}
 								</p>
 							</div>
 						</div>
-						{activeSub ? (
+						{activeSub || onHeldPlan ? (
 							<Badge variant="secondary" className="gap-1.5">
 								{t("organizations.settings.billingCurrentPlan")}
 							</Badge>

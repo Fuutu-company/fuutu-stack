@@ -76,6 +76,25 @@ describe("getSeatPlan()", () => {
 		catalog.plans = rest;
 		expect(getSeatPlan()).toBeUndefined();
 	});
+
+	// QA B19: an assign-only seat plan (`audience.purchase: []`) was hidden
+	// from pricing, but its seat selector ("$19.00 × 1 seat") still showed.
+	it("for an owner kind, only a seat plan that owner may buy", () => {
+		catalog.plans = {
+			...APP_PLANS,
+			team: {
+				...APP_PLANS.team,
+				audience: { purchase: [], assign: ["organization"] },
+			},
+		};
+		expect(getSeatPlan("organization")).toBeUndefined();
+		catalog.plans = {
+			...APP_PLANS,
+			team: { ...APP_PLANS.team, audience: { purchase: ["organization"] } },
+		};
+		expect(getSeatPlan("organization")?.id).toBe("team");
+		expect(getSeatPlan("user")).toBeUndefined();
+	});
 });
 
 describe("getFreePlanId()", () => {

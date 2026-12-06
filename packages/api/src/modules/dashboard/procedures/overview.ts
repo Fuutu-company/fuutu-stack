@@ -1,25 +1,29 @@
 import { config } from "@fuutu/config";
-import { getCreditBalanceSummary } from "@fuutu/credits";
 import {
 	countApiKeys,
 	countOrgApiKeys,
 	countOrganizationMembers,
-	countOrganizationsForUser,
+	countOwnedOrganizationsForUser,
 	countWebhooks,
-	findAuditLogsByOrg,
 	getCreditEventsForOrganization,
 	getCreditEventsForUser,
 	listApiKeys,
 	listAuditLogDates,
 	listAuditLogs,
+	listAuditLogsPage,
+	listFilteredAuditLogDates,
 	listInvoicesByOrg,
 	listInvoicesByUser,
 	listOrgApiKeys,
 } from "@fuutu/db";
+import type { AuditLogDaysLimit } from "@fuutu/logs";
 import {
+	creditGrantValue,
 	getOrgEntitlement,
+	getPlanCreditBalanceSummary,
 	getPlanSubscription,
 	getUserEntitlement,
+	seatsOfSource,
 } from "@fuutu/payments";
 import {
 	CREDITS,
@@ -39,6 +43,11 @@ import {
 } from "@fuutu/rbac";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
+import {
+	orgAuditScopeForPlan,
+	toOrgAuditLogViews,
+} from "../../audit-logs/org-scope";
+import { type AuditLogPrivacy, toAuditLogView } from "../../audit-logs/shared";
 import {
 	type ActivityDay,
 	type ActivityEvent,
@@ -64,6 +73,8 @@ const orgAC = new OrgAccessControl(ORG_POLICY);
 /** Rows read per non-audit source for the 30-day series (newest first). */
 const SERIES_SOURCE_TAKE = 200;
 const AI_METER = "ai_tokens";
+/** The feed never shows IP or user agent. */
+const NO_CLIENT_DATA: AuditLogPrivacy = { showIp: false, showUserAgent: false };
 
 export type DashboardOverview = {
 	scope: "user" | "organization";
@@ -87,6 +98,47 @@ export type DashboardOverview = {
 	activity: { days: ActivityDay[] };
 	feed: FeedItem[];
 };
+
+/**
+ * The org's newest audit rows as its audit log page shows them — the
+ * plan's window and `auditConfig.privacy.org` (member sign-ins), via
+ * `orgAuditScopeForPlan` — without the generic `api.<procedure>` rows;
+ * `null` when the plan has no audit log.
+ */
+async function orgFeedAuditRows(
+	organizationId: string,
+	auditLogDays: AuditLogDaysLimit,
+) {
+	const scope = orgAuditScopeForPlan(organizationId, auditLogDays, {});
+	if (!scope) return null;
+	const page = await listAuditLogsPage({
+		...scope.filters,
+		withoutApiNet: true,
+		take: FEED_MAX,
+	});
+	return page.items;
+}
+
+/**
+ * The org's audit dates since `since` for the activity chart, read like
+ * the feed (`orgAuditScopeForPlan`: the plan's window when shorter,
+ * privacy, no `api.<procedure>` rows); `null` when the plan has no audit log.
+ */
+async function orgActivityAuditDates(
+	organizationId: string,
+	auditLogDays: AuditLogDaysLimit,
+	since: Date,
+) {
+	const scope = orgAuditScopeForPlan(organizationId, auditLogDays, {
+		from: since,
+	});
+	if (!scope) return null;
+	return listFilteredAuditLogDates({
+		...scope.filters,
+		organizationId,
+		withoutApiNet: true,
+	});
+}
 
 const overviewSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -130,6 +182,19 @@ export const dashboardOverviewProcedure = authProcedure({
 		const canApi = can(PERMISSIONS.API_KEY.VIEW);
 		const canWebhooks =
 			config.features.webhooks && Boolean(org) && can(PERMISSIONS.WEBHOOK.VIEW);
+		const entitlementPromise = org
+			? getOrgEntitlement(org.id)
+			: getUserEntitlement(user.id);
+		const ownAuditRows = async () =>
+			canOwnActivity
+				? listAuditLogs({
+						...ownAuditScope,
+						take: FEED_MAX,
+						withoutApiNet: true,
+					})
+				: [];
+		const ownAuditDates = async () =>
+			canOwnActivity ? listAuditLogDates({ ...ownAuditScope, since }) : [];
 
 		const [
 			entitlement,
@@ -144,32 +209,43 @@ export const dashboardOverviewProcedure = authProcedure({
 			apiKeys,
 			creditEvents,
 		] = await Promise.all([
-			org ? getOrgEntitlement(org.id) : getUserEntitlement(user.id),
+			entitlementPromise,
 			org
 				? countOrganizationMembers(org.id)
-				: countOrganizationsForUser(user.id),
+				: countOwnedOrganizationsForUser(user.id),
 			canBilling
 				? getPlanSubscription(
 						org ? { organizationId: org.id } : { userId: user.id },
 					)
 				: null,
-			canCredits ? getCreditBalanceSummary(owner) : null,
+			// Grants a due free/lifetime plan period first, so `remaining`
+			// matches `included`.
+			canCredits ? getPlanCreditBalanceSummary(owner) : null,
+			// Against the plan limit: expired keys keep no slot.
 			canApi
 				? org
-					? countOrgApiKeys(org.id)
-					: countApiKeys(user.id, { personalOnly: true })
+					? countOrgApiKeys(org.id, { live: true })
+					: countApiKeys(user.id, { personalOnly: true, live: true })
 				: null,
 			canWebhooks && org ? countWebhooks(org.id) : null,
+			// Not the generic `api.<procedure>` rows — no activity to tell.
 			canAuditOrg && org
-				? findAuditLogsByOrg(org.id, { take: FEED_MAX })
-				: canOwnActivity
-					? listAuditLogs({ ...ownAuditScope, take: FEED_MAX })
-					: [],
+				? entitlementPromise.then(
+						async ({ limits }) =>
+							(await orgFeedAuditRows(org.id, limits.auditLogDays)) ??
+							ownAuditRows(),
+					)
+				: ownAuditRows(),
 			canAuditOrg && org
-				? listAuditLogDates({ organizationId: org.id, since })
-				: canOwnActivity
-					? listAuditLogDates({ ...ownAuditScope, since })
-					: [],
+				? entitlementPromise.then(
+						async ({ limits }) =>
+							(await orgActivityAuditDates(
+								org.id,
+								limits.auditLogDays,
+								since,
+							)) ?? ownAuditDates(),
+					)
+				: ownAuditDates(),
 			canBilling
 				? org
 					? listInvoicesByOrg(org.id, { take: SERIES_SOURCE_TAKE })
@@ -195,6 +271,20 @@ export const dashboardOverviewProcedure = authProcedure({
 
 		const { planId, limits } = entitlement;
 		const consumption = creditEvents.filter(isCreditConsumption);
+		// Targets named like the audit log: inside an org a member's name or
+		// "former member"; personally only the user's own account.
+		const auditViews = org
+			? await toOrgAuditLogViews(org.id, auditRows, NO_CLIENT_DATA)
+			: auditRows.map((row) =>
+					toAuditLogView(
+						{
+							...row,
+							targetUser:
+								row.targetUser?.id === user.id ? row.targetUser : null,
+						},
+						NO_CLIENT_DATA,
+					),
+				);
 		const aiBalance = creditSummary?.find((s) => s.meterKey === AI_METER);
 
 		const events: ActivityEvent[] = [
@@ -236,7 +326,14 @@ export const dashboardOverviewProcedure = authProcedure({
 						granted:
 							(aiBalance?.recurring.granted ?? 0) +
 							(aiBalance?.topups.total ?? 0),
-						included: CREDITS[planId]?.[AI_METER] ?? 0,
+						// `{ perSeat }` grants resolve to the org's seats.
+						included: creditGrantValue(
+							CREDITS[planId]?.[AI_METER] ?? 0,
+							seatsOfSource(
+								{ planId, quantity: subscription?.quantity },
+								org ? userCount : null,
+							),
+						),
 					}
 				: null,
 			api:
@@ -250,7 +347,7 @@ export const dashboardOverviewProcedure = authProcedure({
 						},
 			activity: { days: buildActivitySeries(events, now) },
 			feed: mergeFeed([
-				auditRows.map(auditFeedItem),
+				auditViews.map(auditFeedItem),
 				invoices.flatMap((invoice) => invoiceFeedItem(invoice) ?? []),
 				apiKeys.slice(0, FEED_MAX).map(apiKeyFeedItem),
 				consumption.slice(0, FEED_MAX).map(creditFeedItem),

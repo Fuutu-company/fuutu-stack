@@ -51,7 +51,8 @@ function makeBalance(overrides: Record<string, unknown> = {}) {
 		meterKey: "ai_tokens",
 		recurringGranted: 100,
 		recurringConsumed: 0,
-		recurringPeriodEnd: new Date("2026-02-01"),
+		// A live period — an ended one is not spendable.
+		recurringPeriodEnd: new Date("2099-02-01"),
 		...overrides,
 	};
 }
@@ -76,6 +77,9 @@ function makeTx(overrides: {
 		creditPackage: {
 			findMany: vi.fn().mockResolvedValue(overrides.packages ?? []),
 			updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+			findUniqueOrThrow: vi
+				.fn()
+				.mockResolvedValue({ expiresAt: null, revokedAt: null }),
 		},
 		creditEvent: {
 			create: vi.fn().mockResolvedValue({ id: "evt-1" }),

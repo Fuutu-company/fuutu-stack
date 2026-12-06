@@ -3,8 +3,9 @@ import { getUserAccessState } from "@fuutu/db";
 import { toSystemRole } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { recordIdSchema } from "../../record-id";
 
-export const adminIdSchema = z.string().min(1).max(64);
+export const adminIdSchema = recordIdSchema;
 
 /** Why support takes a sensitive action — stored in the audit log. */
 export const reasonSchema = z.string().trim().min(3).max(500);

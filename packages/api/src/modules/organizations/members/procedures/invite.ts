@@ -4,8 +4,10 @@ import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
+import { toInvitationError } from "../../invitation-errors";
 import { toSeatLimitError } from "../../seat-limit-error";
 
 const log = createLogger({ scope: "api:organizations" });
@@ -34,6 +36,12 @@ export const inviteMember = authProcedure({
 			"Sends an invitation to join the organization. Admin role required. Can only invite at or below your own role level (owner can invite owner; admin can invite admin/member).",
 	})
 	.input(inviteMemberSchema)
+	.use(
+		audited.delegated(
+			"org.invitation.created",
+			"organizationHooks (@fuutu/auth)",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		const actorRole = context.orgRole ?? "member";
 		const targetRole = toOrgRole(input.role);
@@ -53,7 +61,7 @@ export const inviteMember = authProcedure({
 				headers: context.headers,
 			});
 		} catch (e) {
-			throw toSeatLimitError(e) ?? e;
+			throw toSeatLimitError(e) ?? toInvitationError(e) ?? e;
 		}
 		try {
 			await dispatchEvent({

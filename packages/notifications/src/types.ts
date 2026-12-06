@@ -71,4 +71,10 @@ export interface NotificationChannelHandler {
 
 export interface NotificationOptions {
 	id?: string;
+	/**
+	 * Limit this notification to these channels (intersected with the
+	 * configured ones) — e.g. `["in-app"]` for a notice that should never
+	 * be emailed. Default: every configured channel.
+	 */
+	channels?: readonly NotificationChannel[];
 }

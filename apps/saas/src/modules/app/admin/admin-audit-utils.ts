@@ -4,14 +4,23 @@ function metadataField(metadata: unknown, field: string): string | null {
 	return typeof value === "string" && value !== "" ? value : null;
 }
 
+/** An audit row as the admin views read it (`details`: the stored metadata without target label and changes). */
+type AuditRowTarget = {
+	details: unknown;
+	targetType?: string | null;
+	targetId?: string | null;
+};
+
 /** The support reason (`metadata.reason`) of an audit row, if it has one. */
 export const auditReason = (metadata: unknown) =>
 	metadataField(metadata, "reason");
 
-/** The user a support action targeted (`metadata.targetUserId`). */
-export const auditTargetUserId = (metadata: unknown) =>
-	metadataField(metadata, "targetUserId");
+/** The user an action targeted (`targetType: "user"`; older rows: `metadata.targetUserId`). */
+export const auditTargetUserId = (row: AuditRowTarget) =>
+	(row.targetType === "user" ? row.targetId : null) ??
+	metadataField(row.details, "targetUserId");
 
-/** The organization a support action targeted (`metadata.targetOrganizationId`). */
-export const auditTargetOrganizationId = (metadata: unknown) =>
-	metadataField(metadata, "targetOrganizationId");
+/** The organization an action targeted (`targetType: "organization"`; older rows: `metadata.targetOrganizationId`). */
+export const auditTargetOrganizationId = (row: AuditRowTarget) =>
+	(row.targetType === "organization" ? row.targetId : null) ??
+	metadataField(row.details, "targetOrganizationId");

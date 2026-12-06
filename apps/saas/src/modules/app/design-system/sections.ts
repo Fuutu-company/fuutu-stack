@@ -3,6 +3,7 @@ export const DESIGN_SECTIONS = [
 	{ id: "foundations", key: "foundations" },
 	{ id: "components", key: "components" },
 	{ id: "patterns", key: "patterns" },
+	{ id: "motion", key: "motion" },
 	{ id: "do-dont", key: "doDont" },
 	{ id: "example", key: "example" },
 ] as const;

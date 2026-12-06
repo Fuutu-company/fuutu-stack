@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { apiConfig } from "../../../config";
+import { audited } from "../../../orpc/middleware/audit";
 import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
@@ -22,8 +23,16 @@ const createApiKeySchema = z.object({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** `expiresAt` within `apiConfig.apiKeyMaxLifetimeDays` (defaulted to it when unset). */
+/**
+ * `expiresAt` in the future and within `apiConfig.apiKeyMaxLifetimeDays`
+ * (defaulted to it when unset).
+ */
 function resolveExpiresAt(requested: Date | undefined): Date | null {
+	if (requested && requested.getTime() <= Date.now()) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: "The expiry date must be in the future",
+		});
+	}
 	const maxDays = apiConfig.apiKeyMaxLifetimeDays;
 	if (maxDays === undefined) return requested ?? null;
 	const latest = new Date(Date.now() + maxDays * DAY_MS);
@@ -46,8 +55,12 @@ export const createApiKeyProcedure = authProcedure({
 	},
 	limit: {
 		key: "apiKeys",
+		// Expired keys keep no slot, nor do org keys the user created on the
+		// personal limit — like createApiKeyWithinLimit below.
 		count: async (ctx) =>
-			ctx.org ? countOrgApiKeys(ctx.org.id) : countApiKeys(ctx.user.id),
+			ctx.org
+				? countOrgApiKeys(ctx.org.id, { live: true })
+				: countApiKeys(ctx.user.id, { personalOnly: true, live: true }),
 	},
 })
 	.use(createRateLimitMiddleware({ endpoint: "apiKeyMutation" }))
@@ -60,6 +73,21 @@ export const createApiKeyProcedure = authProcedure({
 			"Creates a new API key. The plaintext key is returned only once.",
 	})
 	.input(createApiKeySchema)
+	.use(
+		audited<z.infer<typeof createApiKeySchema>, { id: string; prefix: string }>(
+			"api_key.created",
+			{
+				// Name and visible prefix — never the key itself.
+				target: ({ input, result }) => ({ id: result.id, label: input.name }),
+				details: ({ input, result }) => ({
+					name: input.name,
+					prefix: result.prefix,
+					scopes: input.scopes,
+					expiresAt: input.expiresAt,
+				}),
+			},
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertVerifiedEmail(context.user);
 		assertFreshSession(context.session?.session);

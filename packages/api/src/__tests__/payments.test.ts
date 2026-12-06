@@ -4,8 +4,10 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { paymentsRouter } from "../modules/payments/router";
+import { pinOrganizationsMode } from "./organizations-mode";
 
-vi.mock("@fuutu/payments/plans", () => ({
+vi.mock("@fuutu/payments/plans", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments/plans")>()),
 	buildPricingTiers: vi
 		.fn()
 		.mockReturnValue([
@@ -52,14 +54,23 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 		...actual,
 		PLANS: {
 			...actual.PLANS,
-			pro: new Proxy(actual.PLANS.pro, {
-				get(target, prop, receiver) {
-					if (typeof prop === "string" && prop in proPlanOverrides.current) {
-						return proPlanOverrides.current[prop];
-					}
-					return Reflect.get(target, prop, receiver);
+			// Open to both owner kinds: these tests exercise checkout
+			// mechanics for personal and org checkouts alike — the audience
+			// rule itself is covered in checkout-audience.test.ts.
+			pro: new Proxy(
+				{
+					...actual.PLANS.pro,
+					audience: { purchase: ["user", "organization"] },
 				},
-			}),
+				{
+					get(target, prop, receiver) {
+						if (typeof prop === "string" && prop in proPlanOverrides.current) {
+							return proPlanOverrides.current[prop];
+						}
+						return Reflect.get(target, prop, receiver);
+					},
+				},
+			),
 		},
 	};
 });
@@ -67,8 +78,16 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 vi.mock("@fuutu/payments", async () => {
 	const db = await import("@fuutu/db");
 	return {
+		planIdOfPurchase: () => null,
 		// Same lookup the kit does for a catalog without add-ons.
 		getPlanSubscription: (
+			owner: { userId: string } | { organizationId: string },
+		) =>
+			"organizationId" in owner
+				? db.getActiveSubscriptionForOrganization(owner.organizationId)
+				: db.getActiveSubscriptionForUser(owner.userId),
+		// No manual plans in these fixtures: the same lookup.
+		getProviderPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },
 		) =>
 			"organizationId" in owner
@@ -195,6 +214,9 @@ function mockOrgMembership() {
 		orgFixture as never,
 	);
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("payments.plans.list", () => {
 	beforeEach(() => {
@@ -373,6 +395,28 @@ describe("payments.checkout.create", () => {
 				{ context: authenticatedContext },
 			),
 		).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
+	});
+
+	it("rejects an org member without payment:create before any provider call", async () => {
+		const memberContext = makeSession<Context>(
+			makeUser({ id: "user-topup-member" }),
+		);
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			...orgFixture,
+			members: [
+				{ userId: "user-topup-member", role: "member", id: "member-t" },
+			],
+		} as never);
+		vi.mocked(resolvePaymentProvider).mockReturnValue(mockProvider as never);
+
+		await expect(
+			call(
+				paymentsRouter.topupCheckout.create,
+				{ topupId: "ai_tokens_100k", organizationId: orgFixture.id },
+				{ context: memberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
 	});
 
@@ -646,6 +690,19 @@ describe("payments.topupPackages.list", () => {
 			expect(pkg).not.toHaveProperty("priceId");
 			expect(pkg).not.toHaveProperty("priceIdEnvVar");
 		}
+	});
+
+	it("carries no setup hint for meters without a package — operator info stays in the log and admin status", async () => {
+		const result = await call(
+			paymentsRouter.topupPackages.list,
+			{},
+			{ context: authenticatedContext },
+		);
+
+		expect(Object.keys(result)).toEqual(["packages"]);
+		expect(JSON.stringify(result)).not.toMatch(
+			/documents|CREDIT_TOPUPS|price ID|hint/i,
+		);
 	});
 
 	it("omits packages whose price ID is not configured", async () => {

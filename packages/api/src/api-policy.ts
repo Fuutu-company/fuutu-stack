@@ -18,7 +18,9 @@ export type ProcedureGuard =
 	| "rateLimit"
 	| "denyImpersonation"
 	| "sessionOnly"
-	| "systemAdmin";
+	| "systemAdmin"
+	/** Its own audit event (`audited` / `audited.delegated`) — required under a sensitive prefix. */
+	| "audit";
 
 /**
  * Procedure path (`payments.portal.open`) → the guards it deliberately
@@ -60,11 +62,15 @@ export type RoutePolicy = {
 
 /**
  * Procedure path prefixes for money, credentials and org structure: their
- * mutations reject impersonation sessions AND API keys.
+ * mutations reject impersonation sessions AND API keys, and record their
+ * own audit event (`audited` / `audited.delegated`) instead of the generic
+ * `api.<procedure>` row.
  */
 const KIT_SENSITIVE_PROCEDURE_PREFIXES: readonly string[] = [
 	// money — checkouts, portal, cancel/resume
 	"payments.",
+	// money — member caps and shares of the org's credits
+	"credits.",
 	// credentials
 	"apiKeys.",
 	// org structure — members, roles, invitations, the org itself

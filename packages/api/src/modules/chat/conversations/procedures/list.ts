@@ -8,6 +8,8 @@ const listConversationsSchema = z.object({
 	organizationId: z.string().optional(),
 	page: z.coerce.number().int().min(1).default(1),
 	limit: z.coerce.number().int().min(1).max(100).default(50),
+	/** Only conversations whose title contains this text (case-insensitive). */
+	query: z.string().trim().max(100).optional(),
 });
 
 export const listConversationsProcedure = permissionProcedure(
@@ -19,7 +21,7 @@ export const listConversationsProcedure = permissionProcedure(
 		tags: ["Chat"],
 		summary: "List conversations",
 		description:
-			"Returns paginated chat conversations for the current user, optionally scoped to an organization.",
+			"Returns paginated chat conversations for the current user, optionally scoped to an organization and filtered by `query` (title contains, case-insensitive).",
 	})
 	.input(listConversationsSchema)
 	.handler(async ({ input, context }) => {
@@ -32,12 +34,16 @@ export const listConversationsProcedure = permissionProcedure(
 			);
 		}
 		const skip = (input.page - 1) * input.limit;
+		const query = input.query || undefined;
 		const [items, total] = await Promise.all([
 			listConversations(context.user.id, input.organizationId ?? null, {
 				take: input.limit,
 				skip,
+				query,
 			}),
-			countConversations(context.user.id, input.organizationId ?? null),
+			countConversations(context.user.id, input.organizationId ?? null, {
+				query,
+			}),
 		]);
 		return {
 			items,

@@ -3,10 +3,9 @@
 import { config } from "@fuutu/config";
 import { AreaBadge, BrandLogo, Button } from "@fuutu/ui";
 import { cn } from "@fuutu/utils/cn";
-import { LocaleSwitcher } from "@shared/components";
-import { ArrowRight, ChevronDown, Menu, Moon, Sun, X } from "lucide-react";
+import { LocaleSwitcher, ThemeToggle } from "@shared/components";
+import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
 import {
 	type MouseEvent,
 	memo,
@@ -17,6 +16,7 @@ import {
 	useState,
 } from "react";
 import { defaultLocale } from "@/i18n/config";
+import { useSignedInHint } from "@/lib/signed-in-hint";
 import {
 	HEADER_BRAND,
 	NAV_DROPDOWNS,
@@ -291,29 +291,10 @@ const NavLinks = memo(function NavLinks() {
 	);
 });
 
-function ThemeToggle() {
-	const t = useTranslations();
-	const { resolvedTheme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
-
-	useEffect(() => setMounted(true), []);
-
-	if (!mounted) return <span aria-hidden className="size-10" />;
-	return (
-		<Button
-			size="icon"
-			variant="ghost"
-			onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-			aria-label={t("nav.toggleTheme")}
-		>
-			{resolvedTheme === "dark" ? <Sun /> : <Moon />}
-		</Button>
-	);
-}
-
 function NavbarHeader() {
 	const t = useTranslations();
 	const pathname = usePathname();
+	const signedIn = useSignedInHint();
 	const [scrolled, setScrolled] = useState(false);
 	const [open, setOpen] = useState(false);
 
@@ -389,18 +370,27 @@ function NavbarHeader() {
 					<div className="hidden items-center gap-1 lg:flex">
 						<LocaleSwitcher />
 						<ThemeToggle />
-						<Button variant="ghost" asChild>
-							<a href={urls.auth.signIn}>{t("nav.signIn")}</a>
-						</Button>
+						{!signedIn && (
+							<Button variant="ghost" asChild>
+								<a href={urls.auth.signIn}>{t("nav.signIn")}</a>
+							</Button>
+						)}
 					</div>
 					<Button
 						className="hidden h-[2.625rem] px-5 font-bold shadow-md sm:inline-flex"
 						asChild
 					>
-						<a href={urls.auth.signUp}>
-							{t("nav.startFree")}
-							<ArrowRight />
-						</a>
+						{signedIn ? (
+							<a href={urls.dashboard}>
+								{t("nav.goToDashboard")}
+								<ArrowRight />
+							</a>
+						) : (
+							<a href={urls.auth.signUp}>
+								{t("nav.startFree")}
+								<ArrowRight />
+							</a>
+						)}
 					</Button>
 					<Button
 						size="icon"
@@ -465,14 +455,22 @@ function NavbarHeader() {
 						<LocaleSwitcher />
 						<ThemeToggle />
 					</div>
-					<div className="mt-3 grid gap-2 sm:grid-cols-2">
-						<Button variant="outline" asChild>
-							<a href={urls.auth.signIn}>{t("nav.signIn")}</a>
-						</Button>
-						<Button asChild>
-							<a href={urls.auth.signUp}>{t("nav.startFree")}</a>
-						</Button>
-					</div>
+					{signedIn ? (
+						<div className="mt-3 grid gap-2">
+							<Button asChild>
+								<a href={urls.dashboard}>{t("nav.goToDashboard")}</a>
+							</Button>
+						</div>
+					) : (
+						<div className="mt-3 grid gap-2 sm:grid-cols-2">
+							<Button variant="outline" asChild>
+								<a href={urls.auth.signIn}>{t("nav.signIn")}</a>
+							</Button>
+							<Button asChild>
+								<a href={urls.auth.signUp}>{t("nav.startFree")}</a>
+							</Button>
+						</div>
+					)}
 				</div>
 			</div>
 		</header>

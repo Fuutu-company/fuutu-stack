@@ -31,6 +31,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { planGateMessage } from "@/lib/api-error";
+import { WebhooksContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { useOrgRole } from "@/modules/app/organizations/use-org-role";
 import { orpc } from "@/utils/orpc";
@@ -126,11 +127,11 @@ export function WebhookList({ slug }: { slug: string }) {
 			/>
 
 			{!org || query.isLoading ? (
-				<p className="text-muted-foreground text-sm">{t("loading")}</p>
+				<WebhooksContentSkeleton />
 			) : query.isError ? (
-				<p className="text-destructive text-sm">{t("failed")}</p>
+				<p className="motion-reveal text-destructive text-sm">{t("failed")}</p>
 			) : items.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center">
 						<AreaIcon area="api">
 							<Webhook />
@@ -151,7 +152,7 @@ export function WebhookList({ slug }: { slug: string }) {
 					</CardContent>
 				</Card>
 			) : (
-				<div className="space-y-4">
+				<div className="motion-reveal space-y-4">
 					{items.map((webhook) => (
 						<Card key={webhook.id} className="py-0">
 							<CardContent className="space-y-3 p-6">
@@ -237,7 +238,7 @@ export function WebhookList({ slug }: { slug: string }) {
 						<AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
 						<AlertDialogAction
 							onClick={deleteWebhook}
-							disabled={deleting}
+							status={deleting ? "pending" : "idle"}
 							variant="destructive"
 						>
 							{t("deleteDialog.confirm")}

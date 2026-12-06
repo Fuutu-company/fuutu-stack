@@ -1,7 +1,7 @@
 import { devToolsMiddleware } from "@ai-sdk/devtools";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createLogger } from "@fuutu/logs";
-import type { ModelMessage } from "ai";
+import type { LanguageModel, ModelMessage } from "ai";
 import { generateText, streamText, wrapLanguageModel } from "ai";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../limits";
 import type {
@@ -33,7 +33,11 @@ export interface GoogleProviderOptions {
 export class GoogleProvider implements AIProvider {
 	readonly id = "google";
 
-	private readonly model: Parameters<typeof generateText>[0]["model"];
+	private readonly model: LanguageModel;
+
+	private readonly defaultModelId: string;
+
+	private readonly createModel: (modelId: string) => LanguageModel;
 
 	private readonly maxOutputTokens: number;
 
@@ -44,13 +48,24 @@ export class GoogleProvider implements AIProvider {
 		const google = createGoogleGenerativeAI(
 			options.apiKey ? { apiKey: options.apiKey } : {},
 		);
-		const baseModel = google(options.model ?? "gemini-2.0-flash");
-		this.model = options.devtools
-			? wrapLanguageModel({
-					model: baseModel,
-					middleware: devToolsMiddleware(),
-				})
-			: baseModel;
+		const devtools = options.devtools === true;
+		this.createModel = (modelId: string) => {
+			const baseModel = google(modelId);
+			return devtools
+				? wrapLanguageModel({
+						model: baseModel,
+						middleware: devToolsMiddleware(),
+					})
+				: baseModel;
+		};
+		this.defaultModelId = options.model ?? "gemini-2.0-flash";
+		this.model = this.createModel(this.defaultModelId);
+	}
+
+	languageModel(modelId?: string): LanguageModel {
+		return !modelId || modelId === this.defaultModelId
+			? this.model
+			: this.createModel(modelId);
 	}
 
 	async chat(

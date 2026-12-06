@@ -58,22 +58,49 @@ model Purchase {
   @@schema("app")
 }
 
+/// Append-only audit trail. Written by the @fuutu/logs audit writer
+/// (catalog: packages/logs/src/audit-catalog.ts); read through the query
+/// functions in prisma/queries/audit-log.ts.
 model AuditLog {
-  id             String        @id @default(cuid())
+  id             String    @id @default(cuid())
+  /// Catalog id, e.g. "org.member.removed" (column keeps its first name).
+  eventId        String    @map("action")
+  /// auditConfig category; NULL on rows written before the catalog.
+  category       String?
+  severity       String?
+  /// Who may read it: system | org | user. NULL on rows written before the catalog.
+  scope          String?
+  outcome        String    @default("success")
+  actorType      String?
+  /// Actor id that is not a user (API key, …) or a pseudonym (anonymize.actor).
+  actorId        String?
+  /// The acting user — SetNull on account deletion.
   userId         String?
-  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  impersonatorId String?
+  /// Plain id without a foreign key: rows outlive their organization, keep
+  /// their scope and expire by its retention.
   organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  action         String
+  targetType     String?
+  targetId       String?
+  source         String?
+  requestId      String?
   ip             String?
   userAgent      String?
   metadata       Json?
-  createdAt      DateTime      @default(now())
+  createdAt      DateTime  @default(now())
+  /// Set at write time when the retention is known without a lookup
+  /// (system/user/short rows); NULL = decided by the cleanup job (org plans).
+  expiresAt      DateTime?
 
-  @@index([userId])
-  @@index([organizationId])
-  @@index([action])
-  @@index([createdAt])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([actorId])
+  @@index([eventId])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([expiresAt])
   @@map("audit_log")
   @@schema("app")
 }
@@ -203,6 +230,8 @@ model ChatConversation {
   title          String        @default("New conversation")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+  /// Set while a reply is being written (one at a time per conversation); a lease older than the reply timeout counts as free.
+  replyStartedAt DateTime?
   messages       ChatMessage[]
 
   @@index([userId])
@@ -217,6 +246,10 @@ model ChatMessage {
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   role           String // "user", "assistant", "system"
   content        String
+  /// AI SDK `UIMessage.parts` (text, reasoning, files, tool calls). Null on rows from before the parts column.
+  parts          Json?
+  /// `{ model, totalTokens }` of an assistant reply.
+  metadata       Json?
   createdAt      DateTime         @default(now())
 
   @@index([conversationId])
@@ -244,6 +277,34 @@ model Contact {
 }
 
 // ─── Credits ──────────────────────────────────────────────────────────────────
+
+/// Per-member credit usage of an organization meter for one recurring period
+/// (`periodEnd` = the org balance's `recurringPeriodEnd`). Created lazily on
+/// a member's first consume; a new period resets `consumed` and `included`,
+/// `cap` stays. `included`: the member's share under "perMember" allocation
+/// (0 under "pool"); `cap`: an org admin's limit (null = none).
+model CreditMemberUsage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meterKey       String
+  periodEnd      DateTime
+  /// Extra share an org admin gave this member for the period ("give
+  /// more"), on top of the default share computed live at consume time.
+  extra          Int          @default(0) @map("included")
+  consumed       Int          @default(0)
+  cap            Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId, meterKey])
+  @@index([organizationId, meterKey])
+  @@index([userId])
+  @@map("credit_member_usage")
+  @@schema("app")
+}
 
 model CreditBalance {
   id             String        @id @default(cuid())
@@ -294,6 +355,14 @@ model CreditPackage {
   purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
   priority   Int       @default(10) // lower = consumed first; recurring has implicit priority 0
 
+  // Manual grants (support credits): why, for the history ("support",
+  // "goodwill", "refund", "promotion", "other"); null for purchased
+  // top-ups. `customerNote` is shown to the customer. `revokedAt`: an
+  // admin took the unused rest back (the package also expires then).
+  category     String?
+  customerNote String?
+  revokedAt    DateTime?
+
   events CreditEvent[]
 
   createdAt DateTime @default(now())
@@ -311,9 +380,14 @@ model CreditPackage {
 model CreditEvent {
   id             String         @id @default(cuid())
   userId         String?
-  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?          @relation("CreditEventOwner", fields: [userId], references: [id], onDelete: SetNull)
   organizationId String?
   organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  // Who triggered the event — the acting member on an org-owned event,
+  // the user on a personal one, null for system events (grants, resets).
+  // Independent of the owner XOR above.
+  actorUserId    String?
+  actorUser      User?          @relation("CreditEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   meterKey       String
   amount         Int // positive = consumption, negative = credit/refund
   source         String // "recurring" | "topup" | "overage" | "refund" | "admin_grant" | "reset"
@@ -333,6 +407,7 @@ model CreditEvent {
   @@index([meterKey])
   @@index([packageId])
   @@index([createdAt])
+  @@index([organizationId, actorUserId, createdAt])
   @@map("credit_event")
   @@schema("app")
 }

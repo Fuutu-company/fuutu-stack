@@ -47,7 +47,8 @@ export function AlertDialogCancel({
 }
 
 type AlertActionProps = React.ComponentProps<"button"> &
-	VariantProps<typeof buttonVariants>;
+	VariantProps<typeof buttonVariants> &
+	Pick<React.ComponentProps<typeof Button>, "status" | "pendingLabel">;
 
 export function AlertDialogAction({
 	className,

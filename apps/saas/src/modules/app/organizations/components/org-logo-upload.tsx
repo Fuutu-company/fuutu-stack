@@ -9,7 +9,6 @@ import {
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
-import type { StorageBucketAlias } from "@fuutu/storage";
 import { Button, Card, CardContent } from "@fuutu/ui";
 import { Building2, Trash2, Upload } from "lucide-react";
 import Image from "next/image";
@@ -17,13 +16,16 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
 import { orpc } from "@/utils/orpc";
-import { orgLogoKey } from "../org-logo-key";
+import {
+	ORG_LOGO_ACCEPT,
+	orgLogoErrorKey,
+	readOrgLogo,
+	uploadOrganizationLogo,
+} from "../upload-organization-logo";
 import {
 	useFullOrganization,
 	useInvalidateOrganization,
 } from "../use-full-organization";
-
-const MAX_LOGO_SIZE = 5 * 1024 * 1024;
 
 const log = createLogger({ scope: "org-logo-upload" });
 
@@ -71,38 +73,17 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 	async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
 		const file = e.target.files?.[0];
 		if (!canEdit || !file || !org || uploading) return;
-		if (file.size > MAX_LOGO_SIZE) {
-			setStatus(t("settings.logo.tooLarge"));
-			return;
-		}
 		setUploading(true);
 		setStatus(null);
 		try {
-			const key = orgLogoKey(file.name);
-			const bucket: StorageBucketAlias = "organization-logos";
-			const presigned = await orpc.storage.upload.createPresigned.call({
-				bucket,
-				key,
-				contentType: file.type,
-				contentLength: file.size,
-				organizationId: org.id,
-			});
-
-			const putRes = await fetch(presigned.url, {
-				method: "PUT",
-				body: file,
-				headers: presigned.headers,
-			});
-			if (!putRes.ok) {
-				throw new Error(`logo upload rejected: ${putRes.status}`);
+			// Checked before upload: too large, unreadable (online-only
+			// cloud file) or not a supported image gets its own message.
+			const read = await readOrgLogo(file);
+			if (!read.ok) {
+				setStatus(tRoot(orgLogoErrorKey(read.error)));
+				return;
 			}
-
-			const logoUrl = `/image-proxy/organization-logos/${org.id}/${key}`;
-			await orpc.organizations.update.call({
-				organizationId: org.id,
-				logo: logoUrl,
-			});
-
+			await uploadOrganizationLogo(org.id, read.logo);
 			setStatus(t("settings.logo.saved"));
 			await invalidateOrganization(slug);
 		} catch (e) {
@@ -156,6 +137,7 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 							<Image
 								src={org.logo}
 								alt={org.name}
+								data-testid="org-settings-logo"
 								fill
 								unoptimized
 								className="object-cover"
@@ -182,13 +164,12 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 									<Button
 										variant="ghost"
 										size="sm"
-										disabled={removing}
+										status={removing ? "pending" : "idle"}
+										pendingLabel={t("settings.logo.removing")}
 										onClick={handleRemove}
 									>
 										<Trash2 className="size-4" />
-										{removing
-											? t("settings.logo.removing")
-											: t("settings.logo.remove")}
+										{t("settings.logo.remove")}
 									</Button>
 								)}
 							</div>
@@ -198,13 +179,21 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 						</p>
 					</div>
 				</div>
-				{status && <p className="text-muted-foreground text-sm">{status}</p>}
+				{status && (
+					<p
+						data-testid="org-logo-status"
+						role="status"
+						className="text-muted-foreground text-sm"
+					>
+						{status}
+					</p>
+				)}
 				{canEdit && (
 					<input
 						id="org-logo-input"
 						ref={fileInputRef}
 						type="file"
-						accept="image/png,image/jpeg,image/webp"
+						accept={ORG_LOGO_ACCEPT}
 						className="sr-only"
 						onChange={handleUpload}
 					/>

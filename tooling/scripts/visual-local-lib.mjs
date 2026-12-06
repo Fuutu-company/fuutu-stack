@@ -157,3 +157,14 @@ export const prunableOrphans = (files, ctx) =>
 		const reason = isCiBaseline(file) ? orphanReason(file, ctx) : null;
 		return reason !== null && reason !== "unknown project";
 	});
+
+/**
+ * Whether this checkout is the kit repository, where specs tagged
+ * `@kit-demo` run. Like CI (`github.repository`): the git origin is
+ * Fuutu-company/fuutu-stack. FUUTU_KIT_SOURCE ("1" / "0") overrides it.
+ */
+export function isKitSource(env, originUrl) {
+	if (env.FUUTU_KIT_SOURCE === "1") return true;
+	if (env.FUUTU_KIT_SOURCE === "0") return false;
+	return /[/:]Fuutu-company\/fuutu-stack(\.git)?$/.test(originUrl ?? "");
+}

@@ -64,7 +64,7 @@ export function ImpersonationBannerView({
 			<Button
 				size="sm"
 				variant="outline"
-				disabled={stop.isPending}
+				status={stop.isPending ? "pending" : "idle"}
 				onClick={() => stop.mutate()}
 			>
 				{t("stop")}

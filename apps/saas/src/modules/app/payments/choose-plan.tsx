@@ -1,6 +1,5 @@
 "use client";
 
-import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
 	BILLING_CURRENCY,
@@ -8,7 +7,6 @@ import {
 	PLANS,
 	type Plan,
 	type PlanId,
-	paymentsConfig,
 } from "@fuutu/payments/config";
 import {
 	buildPricingTiers,
@@ -34,26 +32,16 @@ export function ChoosePlan() {
 	const [seatCount, setSeatCount] = useState(1);
 	// Checkout refuses impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
-	const { data: activeOrg, isPending: activeOrgPending } =
-		authClient.useActiveOrganization();
 
-	// Seat-based billing only makes sense on organization level.
-	// When billing is attached to "user", seat-based plans are billed as
-	// a single seat (the user themselves) — no selector needed.
-	// When billing is attached to "organization", the seat selector lives
-	// in the org billing settings page, not here.
-	const isOrgBilling = paymentsConfig.billingAttachedTo === "organization";
-	// The seat-priced plan (first `seatBased` plan) prices the selector.
-	const seatPlan = getSeatPlan()?.plan;
-	const showSeatSelector = !isOrgBilling && seatPlan !== undefined;
+	// Personal checkout only: with billing attached to organizations the
+	// `/choose-plan` page redirects to the org billing page of the org in
+	// the URL (`/organizations/<slug>/settings/billing`), never to the
+	// session's active org. The seat-priced plan (first `seatBased` plan a
+	// user may buy) prices the selector.
+	const seatPlan = getSeatPlan("user")?.plan;
+	const showSeatSelector = seatPlan !== undefined;
 
 	async function checkout(planId: PlanId, interval?: BillingInterval) {
-		// Organization billing: the purchase belongs to the active org — a
-		// personal checkout would never unlock the org's plan.
-		if (isOrgBilling && !activeOrg) {
-			setError(t("choosePlan.noOrganization"));
-			return;
-		}
 		setLoading(planId);
 		setError(null);
 		try {
@@ -62,7 +50,6 @@ export function ChoosePlan() {
 			const result = await orpc.payments.checkout.create.call({
 				planId,
 				interval,
-				...(isOrgBilling && activeOrg ? { organizationId: activeOrg.id } : {}),
 				successUrl: "/dashboard",
 				cancelUrl: "/choose-plan",
 				seats,
@@ -84,8 +71,7 @@ export function ChoosePlan() {
 		priceSuffix: t(`plans.${id}.priceSuffix`),
 		yearlyPriceSuffix: t(`plans.${id}.yearlyPriceSuffix`),
 		featureLabels: t.raw(`plans.${id}.featureLabels`) as Record<string, string>,
-		ctaLabel:
-			loading === id ? t("choosePlan.redirecting") : t(`plans.${id}.ctaLabel`),
+		ctaLabel: t(`plans.${id}.ctaLabel`),
 	});
 
 	const tiers = buildPricingTiers({
@@ -93,9 +79,8 @@ export function ChoosePlan() {
 		t: resolve,
 		onCtaClick: checkout,
 		loadingId: loading,
-		// Org billing needs the active org id — wait until it has loaded.
-		allDisabled:
-			loading !== null || impersonating || (isOrgBilling && activeOrgPending),
+		pendingLabel: t("choosePlan.redirecting"),
+		allDisabled: loading !== null || impersonating,
 		seatCountFor: (id) =>
 			(PLANS[id] as Plan).seatBased ? seatCount : undefined,
 	});
