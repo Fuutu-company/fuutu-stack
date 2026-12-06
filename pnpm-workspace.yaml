@@ -3,6 +3,13 @@ packages:
   - packages/*
   - tooling/*
 minimumReleaseAge: 14400 # 10 days
+# Security fixes skip the release-age wait — exact patched versions only,
+# never a bare package name. Remove each entry once it is older than 10 days.
+minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (cross-spawn, via cross-env)
+  - cross-spawn@7.1.2
+  # GHSA-3924-r96c-gp9w (minimatch, via shadcn > ts-morph)
+  - minimatch@11.0.10
 catalog:
   # Core
   typescript: ^7.0.2
@@ -145,3 +152,5 @@ overrides:
   "hono@<4.13.16": ^4.13.16
   "@hono/node-server@<1.19.18": ^1.19.18
   "ip-address@<10.7.4": ^10.7.4
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.2
+  "minimatch@>=11.0.6 <11.0.10": 11.0.10
