@@ -4,6 +4,7 @@
  * Docs: security
  */
 import {
+	getInvitationOrganizationId,
 	getOrganizationBySlug,
 	getOrganizationMemberRole,
 	revokeApiKeysForUser,
@@ -175,6 +176,24 @@ export const securityHooks = {
 					role: string;
 					organizationId: string;
 				}>({ model: "member", where: [{ field: "id", value: memberId }] }),
+			findMemberByEmail: async (organizationId, email) => {
+				const found = await ctx.context.internalAdapter.findUserByEmail(email);
+				if (!found) return null;
+				return ctx.context.adapter.findOne<{
+					userId: string;
+					role: string;
+					organizationId: string;
+				}>({
+					model: "member",
+					where: [
+						{ field: "organizationId", value: organizationId },
+						{ field: "userId", value: found.user.id },
+					],
+				});
+			},
+			invitationOrgId: async (invitationId) =>
+				(await getInvitationOrganizationId(invitationId))?.organizationId ??
+				null,
 		});
 		// Before Better Auth deletes sessions or credentials.
 		await assertUserDeletionRequest({

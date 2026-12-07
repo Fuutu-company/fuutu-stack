@@ -90,6 +90,13 @@ export function createOrgRoleResolver(appRoles: AppOrgRoles) {
 		);
 	}
 
+	/** Whether `actor` may remove a member holding `target`: never an owner; below owner only a lower rank whose app-role grants `actor` holds. */
+	function canRemove(actor: string, target: string): boolean {
+		if (rank(target) === "owner") return false;
+		if (rank(actor) === "owner") return true;
+		return !hasRoleAtLeast(rank(target), rank(actor)) && covers(actor, target);
+	}
+
 	/** Roles `actor` may assign: kit roles highest first, then app roles in declaration order. */
 	function assignable(actor: string, current: string | null = null): string[] {
 		const names = [
@@ -105,6 +112,7 @@ export function createOrgRoleResolver(appRoles: AppOrgRoles) {
 		isRoleName,
 		covers,
 		canAssign,
+		canRemove,
 		assignable,
 		/** App role names, for role pickers and input validation. */
 		roleNames: (): string[] => Object.keys(appRoles),

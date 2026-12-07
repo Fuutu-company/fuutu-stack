@@ -8,6 +8,7 @@ vi.mock("../../../rbac/src/app-org-roles", () => ({
 			base: "member",
 			grants: ["update:organization", "invite:member"],
 		},
+		remover: { base: "member", grants: ["remove:member"] },
 	},
 }));
 
@@ -16,6 +17,9 @@ const MEMBERS: Record<string, { userId: string; role: string }> = {
 	"m-admin": { userId: "admin-1", role: "admin" },
 	"m-manager": { userId: "manager-1", role: "manager" },
 	"m-member": { userId: "member-1", role: "member" },
+	"m-remover": { userId: "remover-1", role: "remover" },
+	"m-admin2": { userId: "admin-2", role: "admin" },
+	"m-owner2": { userId: "owner-2", role: "owner" },
 };
 const roleOfUser = (userId: string) =>
 	Object.values(MEMBERS).find((m) => m.userId === userId)?.role ?? null;
@@ -34,11 +38,23 @@ function check(path: string, body: unknown, userId: string | null) {
 			const member = MEMBERS[memberId];
 			return member ? { ...member, organizationId: "org-1" } : null;
 		},
+		findMemberByEmail: async (organizationId, email) => {
+			const member = Object.values(MEMBERS).find(
+				(m) => `${m.userId}@example.com` === email,
+			);
+			return member && organizationId === "org-1"
+				? { ...member, organizationId }
+				: null;
+		},
+		invitationOrgId: async (invitationId) =>
+			invitationId === "inv-1" ? "org-1" : null,
 	});
 }
 
 const UPDATE = "/organization/update-member-role";
 const INVITE = "/organization/invite-member";
+const REMOVE = "/organization/remove-member";
+const CANCEL = "/organization/cancel-invitation";
 
 describe("assertRoleAssignmentAllowed", () => {
 	it("refuses a member-ranked custom role that makes itself admin", async () => {
@@ -103,6 +119,49 @@ describe("assertRoleAssignmentAllowed", () => {
 		).resolves.toBeUndefined();
 		await expect(
 			check(UPDATE, { memberId: "m-member", role: "owner" }, "stranger"),
+		).resolves.toBeUndefined();
+	});
+
+	it("refuses removing an owner, an equal rank or a higher rank", async () => {
+		for (const [target, actor] of [
+			["m-owner2", "owner-1"],
+			["m-owner", "admin-1"],
+			["m-admin2", "admin-1"],
+			["m-admin", "remover-1"],
+		] as const) {
+			await expect(
+				check(REMOVE, { memberIdOrEmail: target }, actor),
+			).rejects.toMatchObject({ statusCode: 403 });
+		}
+		await expect(
+			check(REMOVE, { memberIdOrEmail: "admin-1@example.com" }, "remover-1"),
+		).rejects.toMatchObject({ statusCode: 403 });
+	});
+
+	it("refuses removal without REMOVE_MEMBER", async () => {
+		await expect(
+			check(REMOVE, { memberIdOrEmail: "m-member" }, "manager-1"),
+		).rejects.toMatchObject({ statusCode: 403 });
+	});
+
+	it("lets owners and admins remove lower ranks", async () => {
+		await expect(
+			check(REMOVE, { memberIdOrEmail: "m-admin" }, "owner-1"),
+		).resolves.toBeUndefined();
+		await expect(
+			check(REMOVE, { memberIdOrEmail: "member-1@example.com" }, "admin-1"),
+		).resolves.toBeUndefined();
+	});
+
+	it("cancelling an invitation needs REMOVE_MEMBER, not INVITE_MEMBER", async () => {
+		await expect(
+			check(CANCEL, { invitationId: "inv-1" }, "manager-1"),
+		).rejects.toMatchObject({ statusCode: 403 });
+		await expect(
+			check(CANCEL, { invitationId: "inv-1" }, "admin-1"),
+		).resolves.toBeUndefined();
+		await expect(
+			check(CANCEL, { invitationId: "unknown" }, "manager-1"),
 		).resolves.toBeUndefined();
 	});
 });
