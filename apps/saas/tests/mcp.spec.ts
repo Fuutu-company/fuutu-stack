@@ -139,6 +139,13 @@ async function registerPublicClient(
 	return (await res.json()) as { client_id: string; client_secret?: string };
 }
 
+let consentScreenClient: Promise<{ client_id: string }> | undefined;
+/** Tests that never approve share one client: registration is rate-limited per IP. */
+function consentScreenPublicClient(request: APIRequestContext) {
+	consentScreenClient ??= registerPublicClient(request);
+	return consentScreenClient;
+}
+
 test.describe("MCP OAuth — discovery", () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -319,7 +326,7 @@ test.describe("MCP OAuth — signed-out user", () => {
 		request,
 	}) => {
 		const meta = await authServerMetadata(request);
-		const { client_id } = await registerPublicClient(request);
+		const { client_id } = await consentScreenPublicClient(request);
 		const authorizeUrl = new URL(meta.authorization_endpoint);
 		authorizeUrl.search = new URLSearchParams({
 			response_type: "code",
@@ -354,7 +361,7 @@ test.describe("MCP OAuth — new account", () => {
 		request,
 	}) => {
 		const meta = await authServerMetadata(request);
-		const { client_id } = await registerPublicClient(request);
+		const { client_id } = await consentScreenPublicClient(request);
 		const authorizeUrl = new URL(meta.authorization_endpoint);
 		authorizeUrl.search = new URLSearchParams({
 			response_type: "code",
@@ -392,11 +399,9 @@ test.describe("MCP OAuth — new account", () => {
 				.fill("FreshPassword!2345");
 			await page.getByLabel("Confirm password").fill("FreshPassword!2345");
 			await page.getByRole("button", { name: "Sign up", exact: true }).click();
-			const response = await signUp;
-			const { callbackURL } = response.request().postDataJSON() as {
+			const { callbackURL } = (await signUp).request().postDataJSON() as {
 				callbackURL: string;
 			};
-			userId = ((await response.json()) as { user?: { id: string } }).user?.id;
 			// The verification link returns to this authorization request.
 			expect(callbackURL).toMatch(/^\/auth\/consent\?.*sig=/);
 
@@ -404,14 +409,18 @@ test.describe("MCP OAuth — new account", () => {
 			await page.waitForLoadState("networkidle");
 			await page.getByRole("button", { name: "Allow" }).click();
 			await expect(page.getByTestId("consent-verify-email")).toBeVisible();
+			const session = await context.request.get("/api/auth/get-session");
+			userId = ((await session.json()) as { user?: { id: string } } | null)
+				?.user?.id;
 			await expect(page.getByRole("button", { name: "Allow" })).toBeEnabled();
 		} finally {
 			await context.close();
 			if (userId) {
-				await request.delete(`/api/admin/users/${userId}`, {
+				const removed = await request.delete(`/api/admin/users/${userId}`, {
 					data: { reason: "E2E cleanup", confirmEmail: email },
 					headers: { origin: new URL(baseURL ?? "").origin },
 				});
+				expect(removed.ok(), await removed.text()).toBe(true);
 			}
 		}
 	});
