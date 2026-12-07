@@ -2,11 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The kit ships privacy-first defaults (review D3/D4). The values live in
- * app-editable config objects, so the check reads the kit's own source —
- * an app that opts in (shares the hint, shows IPs) stays green.
- */
+// Reads the kit's own source: an app that opts in (shares the hint, shows IPs) stays green.
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const read = (...p: string[]) => readFileSync(join(REPO_ROOT, ...p), "utf8");

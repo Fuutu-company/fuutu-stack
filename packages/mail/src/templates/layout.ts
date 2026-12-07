@@ -1,13 +1,4 @@
-/**
- * Minimal email HTML scaffold.
- *
- * A shared layout keeps every Fuutu transactional email visually consistent
- * and lets us tweak the frame (brand colour, footer, locale direction) in
- * one place instead of in every template file.
- *
- * Intentionally inline-styled: mail clients strip <style> tags aggressively.
- * No external CSS, no webfonts.
- */
+/** Inline styles only: mail clients strip <style> tags. */
 import { getDirection, isValidLocale } from "@fuutu/i18n";
 import { i18nConfig } from "@fuutu/i18n/config";
 import { appMail } from "../app-mail";
@@ -19,8 +10,7 @@ export interface LayoutOptions {
 }
 
 export function renderLayout(body: string, opts: LayoutOptions = {}): string {
-	// getDirection only knows configured locales — dormant/unknown tags
-	// (which sendEmail payloads may legitimately carry) default to ltr.
+	// Dormant/unknown locales default to ltr.
 	const locale = opts.locale ?? i18nConfig.defaultLocale;
 	const direction = isValidLocale(locale) ? getDirection(locale) : "ltr";
 	const preview = opts.previewText
@@ -76,20 +66,11 @@ export function withLegalFooterText(text: string, locale?: string): string {
 	return lines.length === 0 ? text : `${text}\n\n-- \n${lines.join("\n")}`;
 }
 
-/**
- * Inline-styled CTA button that renders reliably across Gmail, Outlook,
- * Apple Mail. Uses a table fallback-free approach — enough for dev.
- */
 export function renderButton(href: string, label: string): string {
 	return `<a href="${escapeAttr(safeHref(href))}" style="display:inline-block;padding:12px 20px;background:${MAIL_COLORS.button};color:${MAIL_COLORS.buttonText};border-radius:999px;text-decoration:none;font-weight:600;">${escapeHtml(label)}</a>`;
 }
 
-/**
- * Scheme allowlist for hrefs — javascript:/data:/vbscript: links are
- * clickable in mail clients and appUrl values can be caller-supplied.
- * Only http(s) is emitted: mailto: and relative URLs intentionally
- * collapse to "#".
- */
+/** Only http(s): javascript:/data: links are clickable in mail clients and appUrl can be caller-supplied. */
 export function safeHref(href: string): string {
 	return /^https?:\/\//i.test(href) ? href : "#";
 }

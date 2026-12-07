@@ -23,13 +23,12 @@ import { Mail } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 
-/** A fake request, long enough to see the pending state. */
 const FAKE_LATENCY_MS = 900;
 /** Faster than the skeleton delay: no skeleton, no animation. */
 const FAST_LATENCY_MS = 60;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Duration tokens as the browser resolves them right now (0 under reduced motion). */
+/** 0 under reduced motion. */
 export function MotionDurations() {
 	const t = useTranslations("designSystem.motion.tokens");
 	const format = useFormatter();
@@ -71,7 +70,6 @@ export function MotionDurations() {
 	);
 }
 
-/** Each curve moving a dot, slowed to one second so its shape is visible. */
 export function MotionCurves() {
 	const t = useTranslations("designSystem.motion.tokens");
 	const [played, setPlayed] = useState(false);
@@ -108,7 +106,6 @@ export function MotionCurves() {
 	);
 }
 
-/** Button status: pending (spinner) → success (check) → idle, same width. */
 export function ButtonStatusDemo() {
 	const t = useTranslations("designSystem.motion.demos");
 	const [pending, setPending] = useState(false);
@@ -186,12 +183,7 @@ export function TabsSwitchDemo() {
 	);
 }
 
-/**
- * Skeleton → content, as a route loads: the skeleton waits 150ms before it
- * shows (a fast load never flashes it), and content that replaces a
- * visible skeleton fades in briefly (`motion-reveal`). A fast load just
- * swaps.
- */
+/** The skeleton waits 150ms (a fast load never flashes it); content then fades in. */
 export function RevealDemo() {
 	const t = useTranslations("designSystem.motion.demos");
 	const [page, setPage] = useState(1);

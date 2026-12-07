@@ -15,8 +15,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"org credit allocation per member (integration)",
 	() => {
@@ -173,8 +172,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			);
 		});
 
-		// Regression: past the share with no top-ups, an overage-allowed
-		// consume was recorded as overage while the pool still had credits.
+		// With no top-ups, overage must not be recorded while the pool still has credits.
 		it("perMember + shared: overage only once the pool is used up", async () => {
 			expect((await consume(ada, 300, PER_MEMBER_SHARED)).ok).toBe(true);
 			const beyond = await consume(ada, 100, PER_MEMBER_SHARED, true);
@@ -225,8 +223,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			});
 		});
 
-		// Regression: the share was frozen at a member's first consume, so a
-		// member who started early kept a bigger share after seats joined.
+		// The share must follow the live default, not freeze at a member's first consume.
 		it("the share follows the live default: seats joining mid-period shrink it for everyone", async () => {
 			const twoSeats = { ...PER_MEMBER_BLOCK, included: 500 };
 			expect((await consume(ada, 100, twoSeats)).ok).toBe(true);
@@ -252,8 +249,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect((await consume(ada, 67, threeSeats)).ok).toBe(true);
 		});
 
-		// Regression: the allowance update wrote back the consumed value it
-		// read — a consume committing in between was lost (cap bypass).
+		// A consume committing during an allowance update must not be lost (cap bypass).
 		it("allowance updates never lose a concurrent consume", async () => {
 			await consume(ada, 1, POOL);
 			let okTotal = 1;

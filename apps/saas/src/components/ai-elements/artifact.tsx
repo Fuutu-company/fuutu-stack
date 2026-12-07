@@ -13,8 +13,7 @@ import type { ComponentProps, HTMLAttributes } from "react";
 
 /*
  * Adapted from AI Elements `artifact` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, translated labels from the caller
- * (close and action labels are required), Tactile radius.
+ * Kit changes: @fuutu/ui imports, translated labels from the caller.
  */
 
 export type ArtifactProps = HTMLAttributes<HTMLDivElement>;

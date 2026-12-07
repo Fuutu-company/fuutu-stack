@@ -3,26 +3,14 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: a `<form>` that carries a secret posts, never GETs.
- *
- * Until React hydrates, a `<form>` is plain HTML: submitting it (slow
- * network, a script error, JavaScript off, a quick Enter after the first
- * paint) runs the browser's native submit. Without `method="post"` that is
- * a GET, and every field lands in the URL — the password in the address
- * bar, the history, server and proxy logs and the `Referer` of the next
- * request (QA B02). `method="post"` keeps it in the request body; the
- * `onSubmit` handler still takes over once the page is hydrated.
- *
- * Checked: every `<form>` in a file with a password or one-time-code
- * field, and every `<form>` of the auth pages (they all carry an address
- * or a credential).
+ * A `<form>` that carries a secret posts, never GETs: before hydration a native submit
+ * would put the password in the URL (address bar, history, logs, `Referer`).
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const SAAS_SRC = join(REPO_ROOT, "apps/saas/src");
 const AUTH_COMPONENTS = join(SAAS_SRC, "modules/auth/components");
 
-/** A field whose value is a credential. */
 const SECRET_FIELD =
 	/type=["']password["']|autoComplete=["'](?:current-password|new-password|one-time-code)["']|<InputOTP\b/;
 
@@ -35,10 +23,7 @@ function sources(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/**
- * Opening `<form …>` tags. Attribute values in braces may contain `>`
- * (arrow functions), so the tag ends at the first `>` outside braces.
- */
+/** Attribute values in braces may contain `>` (arrow functions): the tag ends at the first `>` outside braces. */
 function formOpeningTags(source: string): string[] {
 	const tags: string[] = [];
 	const start = /<form\b/g;

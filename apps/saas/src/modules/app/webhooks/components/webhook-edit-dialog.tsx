@@ -48,8 +48,7 @@ export function WebhookEditDialog({
 	const tCommon = useTranslations("common");
 	const [open, setOpen] = useState(false);
 	const [url, setUrl] = useState(webhook.url);
-	// Stored rows may carry event names removed from the catalog — the API
-	// only accepts WEBHOOK_EVENTS values, so anything stale is dropped here.
+	// The API only accepts WEBHOOK_EVENTS: stale stored names are dropped.
 	const [events, setEvents] = useState<WebhookEventType[]>(
 		webhook.events.filter((e): e is WebhookEventType =>
 			(WEBHOOK_EVENTS as readonly string[]).includes(e),

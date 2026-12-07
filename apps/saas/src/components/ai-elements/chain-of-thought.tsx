@@ -12,9 +12,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 /*
  * Adapted from AI Elements `chain-of-thought` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, one Collapsible (no
- * @radix-ui/react-use-controllable-state), translated header from the
- * caller, reduced motion.
+ * Kit changes: @fuutu/ui imports, one Collapsible, translated header, reduced motion.
  */
 
 export type ChainOfThoughtProps = ComponentProps<typeof Collapsible>;

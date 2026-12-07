@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 /**
- * Container healthcheck without curl or wget (Railpack images ship only
- * node): GET http://127.0.0.1:$PORT<path>, exit 0 when the status is below
- * 500, else 1 — also on a timeout or a refused connection.
- *
- *   node /app/tooling/deploy/healthcheck.mjs              # marketing, docs: /
- *   node /app/tooling/deploy/healthcheck.mjs /api/version # saas
- *
- * Plain arguments only, so it fits Coolify's "cmd" healthcheck field.
+ * Container healthcheck without curl (Railpack images ship only node): exit 0 below status 500.
+ *   node /app/tooling/deploy/healthcheck.mjs [path]   # saas: /api/version
  */
 const TIMEOUT_MS = 5_000;
 

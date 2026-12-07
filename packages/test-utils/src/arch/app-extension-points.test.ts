@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: every app-owned extension file carries the app-owned header
- * and stays wired into the kit code that reads it. If a kit refactor
- * drops one of these imports, an app's customisation would silently stop
- * applying — this fails instead.
- */
+// If a kit refactor drops one of these imports, an app's customisation would silently stop applying.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -15,7 +10,6 @@ const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 const HEADER =
 	"App-owned — the kit never changes this file's content after release; fill it for your app.";
 
-/** Comment text with the `*` gutters and line breaks folded away. */
 const commentText = (source: string) =>
 	source
 		.replace(/^\s*\*\s?/gm, "")

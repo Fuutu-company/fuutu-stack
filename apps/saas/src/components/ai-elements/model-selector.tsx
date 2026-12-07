@@ -21,17 +21,14 @@ import {
 
 /*
  * Adapted from AI Elements `model-selector` (vercel/ai-elements, Apache-2.0).
- * Kit changes: Dialog from @fuutu/ui with the kit's command palette
- * (./command) instead of cmdk; provider logos are initials (no remote
- * images from models.dev); the caller passes translated labels.
+ * Kit changes: the kit command palette instead of cmdk; initials, not
+ * remote provider logos; translated labels.
  */
 
 export type ModelSelectorModel = {
 	id: string;
 	name: string;
-	/** Group heading, e.g. the provider ("OpenRouter", "Demo"). */
 	group: string;
-	/** Small badges after the name ("Reasoning", "Vision"). */
 	badges?: string[];
 	description?: string;
 };
@@ -74,7 +71,6 @@ export type ModelSelectorProps = {
 	children?: ReactNode;
 };
 
-/** A searchable model list in a dialog, grouped by provider. */
 export const ModelSelector = ({
 	open,
 	onOpenChange,

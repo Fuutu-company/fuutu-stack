@@ -134,11 +134,7 @@ describe("auditLogCleanupJob", () => {
 		});
 	});
 
-	/**
-	 * Regression: the job used the maximum retention across all plans and
-	 * deleted nothing at all as soon as one plan (Enterprise) was
-	 * "unlimited" — no org and no system row ever expired.
-	 */
+	// Regression: one "unlimited" plan stopped every deletion.
 	it("still deletes other orgs' and system rows when a plan is unlimited", async () => {
 		planOf.set("org-pro", 30);
 		planOf.set("org-ent", "unlimited");
@@ -154,11 +150,7 @@ describe("auditLogCleanupJob", () => {
 		expectDaysAgo(cutoffFor("org-ent"), 730);
 	});
 
-	/**
-	 * Regression: after a downgrade to Pro (30 days) or while past_due
-	 * (resolved to a plan without audit logs), the job deleted everything
-	 * older than 30 days — the org lost its history for good.
-	 */
+	// Regression: a downgrade or past_due deleted the org's older history for good.
 	it("keeps a downgraded or past_due org's history for systemDays", async () => {
 		planOf.set("org-downgraded", 30);
 		planOf.set("org-past-due", false);

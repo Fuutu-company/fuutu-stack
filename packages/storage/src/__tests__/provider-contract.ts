@@ -7,16 +7,12 @@ import type {
 } from "../types";
 
 export interface StorageProviderContractOptions {
-	/** Whether the provider methods resolve or throw. */
 	readonly behavior: "resolves" | "throws";
-	/** Substring expected in thrown error messages (skeletons). */
+	/** Expected substring of the skeleton error. */
 	readonly throwsContains?: string;
 }
 
-/**
- * Shared contract every StorageProvider must satisfy.
- * Called from one test file per provider so every swap candidate is covered.
- */
+/** Contract every StorageProvider must satisfy; one test file per provider. */
 export function testStorageProviderContract(
 	id: string,
 	createProvider: () => StorageProvider,

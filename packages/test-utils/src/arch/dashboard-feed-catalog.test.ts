@@ -5,15 +5,8 @@ import { importLocale } from "../../../i18n/lib/messages";
 import { allAuditEvents } from "../../../logs/src/audit-catalog";
 
 /**
- * QA B11 (and its lead pass): "Happening now" falls back to "… performed an
- * action" (`feed.kinds.auditOther`) only when an audit item carries no
- * `audit` or the catalog has no words for the event — the dashboard tells
- * `audit.sentence(…) ?? audit.label(eventId)` (happening-now.tsx). So every
- * catalogued event, the app's own included (`app-audit-events.ts`), must
- * reach the feed with its `audit` data and have an event name (the label)
- * and a sentence in every enabled locale — the app's words for its events
- * come from its overlay (`translations/<locale>/app/`), so the messages are
- * loaded as the app loads them.
+ * Every catalogued event, the app's included, reaches "Happening now" with its `audit` data and has a label
+ * and sentence in every enabled locale; otherwise the feed says "… performed an action".
  */
 
 type AuditMessages = {
@@ -24,15 +17,12 @@ type AuditMessages = {
 	};
 };
 
-/** The locale's saas messages as the app loads them: kit bundles + app overlay. */
 const auditMessages = async (locale: string): Promise<AuditMessages["audit"]> =>
 	((await importLocale(locale, "saas")) as unknown as AuditMessages).audit;
 
 const key = (id: string) => id.replaceAll(".", "_");
 
-// Prefix families (`admin.*`, `api.*`, `system.*`) are no single event: they
-// catch what has no entry of its own (`api.*`: an API mutation without its
-// own event) and are told generically on purpose.
+// Prefix families (`admin.*`, `api.*`) are told generically on purpose.
 const events = allAuditEvents()
 	.map((event) => event.id)
 	.filter((id) => !id.endsWith("*"));

@@ -2,16 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The client providers (`<Providers>`: theme, consent, TanStack Query) are
- * mounted once per route chain. A second `<Providers>` in a nested layout
- * creates a second QueryClient — two caches that do not share data, and two
- * devtools buttons in dev (QA B30).
- */
+// A second `<Providers>` in a nested layout creates a second QueryClient with its own cache.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 
-/** Every `layout.tsx` under an app's `src/app` that mounts `<Providers>`. */
 function providerLayouts(app: string): string[] {
 	const base = join(ROOT, "apps", app, "src/app");
 	const found: string[] = [];

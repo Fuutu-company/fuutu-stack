@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Better Auth trusts CORS_ORIGIN (callback URLs, its own origin check)
- * only with the explicit `CORS_CREDENTIALS` opt-in — the API's CSRF guard
- * follows the same rule.
- */
-
+// CORS_ORIGIN is trusted only with the explicit `CORS_CREDENTIALS` opt-in, like the API's CSRF guard.
 const env = vi.hoisted(() => ({
 	BETTER_AUTH_URL: "http://localhost:3000",
 	BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-12",

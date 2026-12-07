@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { AppPageMetadata } from "./extensions";
 import { languageAlternates, localeUrl } from "./locale-url";
 
-/** The object without its `undefined` fields — so a spread keeps the base value. */
+/** Drops `undefined` fields so a spread keeps the base value. */
 export function definedFields<T extends object>(value: T): Partial<T> {
 	return Object.fromEntries(
 		Object.entries(value).filter(([, v]) => v !== undefined),
@@ -12,27 +12,14 @@ export function definedFields<T extends object>(value: T): Partial<T> {
 
 const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630 };
 
-/** A page's own share image: a URL path with its locale prefix already applied. */
 export type PageOgImage = { url: string; alt?: string };
 
 /**
- * The kit's SEO metadata for a page: `title`, `description`, a canonical URL,
- * hreflang `alternates.languages` (only while i18n is enabled; one entry per
- * routable locale plus `x-default`) and an `openGraph` block with the
- * page URL, title, description, locale and the default share image
- * (a page's `openGraph` replaces the root layout's, so the image is
- * repeated here). A route with its own `opengraph-image` file passes
- * `ogImage: false` — an exported image would hide the file's; a route with
- * its own image URL passes `ogImage: { url, alt? }`, used for Open Graph and
- * Twitter alike (build the URL with `localeUrl` — a `/<default locale>/…`
- * path would redirect). `path` is the page path without locale prefix (`""` =
- * home, `"/pricing"`, `"/blog/my-post"`). URLs are relative —
- * `metadataBase` (`marketingBaseUrl()`) makes them absolute. The root
- * layout appends ` | <app name>` to `title`; `{ absolute }` skips that.
- *
- * Kit pages pass the result to `withAppMetadata`, so `appMarketing.metadata`
- * still wins; app pages call it the same way to get canonical + hreflang
- * without rebuilding them.
+ * Kit SEO metadata for a page: title, description, canonical, hreflang and
+ * Open Graph. A page-level `openGraph` replaces the layout's, so the share
+ * image is repeated here. Pass `ogImage: false` when the route has its own
+ * `opengraph-image` file; build own image URLs with `localeUrl` (a
+ * `/<default locale>/…` path would redirect).
  */
 export function pageMetadata({
 	locale,
@@ -45,10 +32,6 @@ export function pageMetadata({
 	path: string;
 	title: string | { absolute: string };
 	description?: string;
-	/**
-	 * `false`: no share image — the route's `opengraph-image` file applies.
-	 * `{ url, alt? }`: the page's own image, also as `twitter:image`.
-	 */
 	ogImage?: boolean | PageOgImage;
 }): Metadata {
 	const url = localeUrl("", locale, path) || "/";
@@ -87,12 +70,7 @@ export function pageMetadata({
 	};
 }
 
-/**
- * The kit page metadata with the app's override (`appMarketing.metadata`)
- * merged over it — see `AppPageMetadata`. `context` adds page values for
- * a function override (legal: `{ slug }`). Without an override the kit
- * object comes back unchanged.
- */
+/** Merges `appMarketing.metadata` over the kit page metadata. */
 export async function withAppMetadata<
 	Context extends { locale: string } = { locale: string },
 >(
@@ -116,8 +94,7 @@ export async function withAppMetadata<
 			...kit.openGraph,
 			...extra.openGraph,
 		} as Metadata["openGraph"];
-		// `images: []` drops the kit share image, so an `opengraph-image`
-		// file the app adds to a kit route folder applies.
+		// `images: []` drops the kit image so an app `opengraph-image` file applies.
 		const images = extra.openGraph.images;
 		if (Array.isArray(images) && images.length === 0 && merged.openGraph) {
 			const { images: _dropped, ...rest } = merged.openGraph;

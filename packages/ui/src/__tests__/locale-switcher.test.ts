@@ -34,7 +34,6 @@ type AnyElement = ReactElement<
 	{ children?: ReactNode } & Record<string, unknown>
 >;
 
-/** Depth-first search through the element tree LocaleSwitcher returns. */
 function find(
 	node: ReactNode,
 	match: (el: AnyElement) => boolean,

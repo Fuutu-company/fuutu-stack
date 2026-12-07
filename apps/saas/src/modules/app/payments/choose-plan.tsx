@@ -30,14 +30,9 @@ export function ChoosePlan() {
 	const [loading, setLoading] = useState<PlanId | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [seatCount, setSeatCount] = useState(1);
-	// Checkout refuses impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
-	// Personal checkout only: with billing attached to organizations the
-	// `/choose-plan` page redirects to the org billing page of the org in
-	// the URL (`/organizations/<slug>/settings/billing`), never to the
-	// session's active org. The seat-priced plan (first `seatBased` plan a
-	// user may buy) prices the selector.
+	// Personal checkout only: org billing redirects to the org in the URL, never the active org.
 	const seatPlan = getSeatPlan("user")?.plan;
 	const showSeatSelector = seatPlan !== undefined;
 

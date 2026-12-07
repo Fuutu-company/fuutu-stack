@@ -1,11 +1,9 @@
 type TextStreamHandlers = {
-	/** The text received so far. */
 	onText: (text: string) => void;
-	/** The full text — with the error if the stream failed. */
+	/** The full text, with the error if the stream failed. */
 	onDone: (text: string, error?: unknown) => void;
 };
 
-/** One read of a stream, shared by every subscriber to it. */
 type ReadSession = {
 	text: string;
 	finished: boolean;
@@ -45,14 +43,9 @@ function startSession(stream: ReadableStream<Uint8Array>): ReadSession {
 }
 
 /**
- * Reads a chat reply byte stream as text and returns `stop` for an effect
- * cleanup.
- *
- * StrictMode-safe: dev runs every effect, its cleanup and the effect again.
- * The stream is read once (shared per stream), a re-subscriber gets the
- * text so far, and the stream is cancelled one macrotask after the last
- * subscriber left — only on a real unmount, which also stops the server
- * generating.
+ * StrictMode-safe: read once per stream, a re-subscriber gets the text so far,
+ * and cancel one macrotask after the last subscriber left (a real unmount,
+ * which also stops server generation).
  */
 export function readTextStream(
 	stream: ReadableStream<Uint8Array>,

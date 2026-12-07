@@ -1,13 +1,6 @@
 #!/usr/bin/env node
-// Delete the committed visual baselines of one app that are orphaned by
-// their name alone: a disabled locale, a page no visual spec names, a
-// viewport on the wrong project class — the rules the guard test
-// packages/test-utils/src/arch/kit-source/visual-baselines.test.ts enforces.
-//
-// It never looks at what an update run rewrote: Playwright leaves a
-// render within tolerance untouched, and a run covers only some apps and
-// projects — "not rewritten" is not "orphaned".
-//
+// Deletes the committed baselines of one app that are orphaned by name alone (same rules as the
+// visual-baselines guard test). Never by what an update run rewrote: "not rewritten" is not "orphaned".
 //   node tooling/scripts/visual-prune.mjs --app <saas|marketing>
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -25,8 +18,7 @@ if (args.length !== 2 || !app || !APPS.includes(app)) {
 	process.exit(2);
 }
 
-// Anything unreadable deletes nothing — an empty spec source or locale list
-// would make every baseline look orphaned.
+// Anything unreadable deletes nothing: an empty spec source would make every baseline look orphaned.
 const fail = (message) => {
 	console.error(`visual-prune: ${message} — nothing pruned.`);
 	process.exit(1);

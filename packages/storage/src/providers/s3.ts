@@ -18,22 +18,10 @@ import type {
 	StorageStreamResult,
 } from "../types";
 
-/**
- * S3 storage provider — v1 active.
- *
- * Works against any S3-compatible endpoint (AWS S3, MinIO, R2, Backblaze).
- * MinIO is used for local development via `packages/db/docker-compose.yml`.
- *
- * We intentionally keep the client inside a module-level cache: creating
- * a new `S3Client` per request is expensive (credential resolution, TLS
- * handshakes) and the client is safe to share across concurrent requests.
- */
+// Any S3-compatible endpoint. One cached client: creating one per request is expensive.
 const log = createLogger({ scope: "storage:s3" });
 
-/**
- * Hard cap on list pagination — a misbehaving backend that keeps
- * returning a `NextContinuationToken` would otherwise loop forever.
- */
+/** Stops a backend that keeps returning a continuation token. */
 const MAX_LIST_PAGES = 100;
 
 let _client: S3Client | null = null;
@@ -45,10 +33,7 @@ function getClient(): S3Client {
 			"[storage:s3] S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required.",
 		);
 	}
-	// MinIO (and most local S3-compatibles) require path-style addressing.
-	// Auto-detect by endpoint host so a fresh clone works without the dev
-	// having to set `S3_FORCE_PATH_STYLE=true` — explicit env value still
-	// wins when provided.
+	// MinIO and most local S3-compatibles need path style; auto-detected, the env value wins.
 	const endpoint = env.S3_ENDPOINT;
 	const forcePathStyle =
 		typeof env.S3_FORCE_PATH_STYLE === "boolean"
@@ -86,10 +71,7 @@ export const s3StorageProvider: StorageProvider = {
 					"[storage:s3] maxSizeBytes must be positive when provided.",
 				);
 			}
-			// A presigned PUT can only pin an exact Content-Length, never a
-			// range — so `maxSizeBytes` is a validation cap, not something we
-			// can sign into the URL. Enforcing it therefore requires the
-			// declared `contentLength`.
+			// A presigned PUT pins an exact length only, so the cap needs the declared `contentLength`.
 			if (input.contentLength === undefined) {
 				throw new Error(
 					"[storage:s3] contentLength is required when maxSizeBytes is set.",
@@ -101,10 +83,7 @@ export const s3StorageProvider: StorageProvider = {
 				);
 			}
 		}
-		// Bake the declared Content-Length into the signature. The client
-		// must send that same length or S3 rejects the upload with
-		// SignatureDoesNotMatch — closing the "signed URL, unbounded
-		// upload" hole.
+		// Signed Content-Length: any other length fails with SignatureDoesNotMatch.
 		const signedContentLength = input.contentLength;
 		const command = new PutObjectCommand({
 			Bucket: input.bucket,
@@ -114,8 +93,7 @@ export const s3StorageProvider: StorageProvider = {
 		});
 		const url = await getSignedUrl(client, command, {
 			expiresIn,
-			// SDK v3 drops unsigned headers from the generated URL unless
-			// we force `content-length` into the signature.
+			// SDK v3 drops unsigned headers from the URL unless forced into the signature.
 			unhoistableHeaders: new Set(["content-length"]),
 		});
 		log.info("presigned upload", {
@@ -154,9 +132,7 @@ export const s3StorageProvider: StorageProvider = {
 
 	async listObjects(bucket: string, prefix?: string): Promise<StorageObject[]> {
 		const client = getClient();
-		// ListObjectsV2 returns at most 1000 objects per call — paginate on
-		// IsTruncated/NextContinuationToken so results are never silently
-		// truncated.
+		// ListObjectsV2 returns at most 1000 per call.
 		const objects: StorageObject[] = [];
 		let continuationToken: string | undefined;
 		let pages = 0;
@@ -199,8 +175,6 @@ export const s3StorageProvider: StorageProvider = {
 			const res = await client.send(
 				new GetObjectCommand({ Bucket: bucket, Key: key }),
 			);
-			// AWS SDK v3 returns a Node Readable with SdkStreamMixin in the
-			// Node runtime — transformToWebStream() yields a true web stream.
 			const body = res.Body?.transformToWebStream();
 			if (!body) return null;
 			return {

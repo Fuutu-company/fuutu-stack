@@ -5,16 +5,11 @@ import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
 
 /**
- * Forced organizations mode: a user without an organization lands on
- * /organizations, except in the account settings. The gate runs in the
- * `(app)/(org-required)` layout — not in the (app) layout that
- * /organizations shares, where a redirect cached on soft navigation fired
- * again on /organizations itself (QA B4-3, the class of QA B01). Runs only
- * where the app sets `organizationsMode: "forced"`.
+ * Forced organizations mode: a user without an organization lands on /organizations, except in the
+ * account settings. Runs only where the app sets `organizationsMode: "forced"`.
  */
 const FORCED = config.features.organizationsMode === "forced";
 
-/** Every `/organizations?_rsc=` request the page sends from now on. */
 function organizationsRsc(page: Page): string[] {
 	const requests: string[] = [];
 	page.on("request", (req) => {
@@ -26,12 +21,7 @@ function organizationsRsc(page: Page): string[] {
 	return requests;
 }
 
-/**
- * `path` answers an HTTP redirect to a URL matching `location` — a real
- * 307 sent before the page streams, not a 200 whose HTML redirects with
- * `<meta http-equiv="refresh">` after a second (axe `meta-refresh`). A
- * redirect thrown behind a `loading.tsx` boundary does the latter.
- */
+/** A real 307 sent before the page streams, not a meta refresh (a redirect behind `loading.tsx` does that). */
 async function expectHttpRedirect(
 	request: APIRequestContext,
 	path: string,
@@ -47,8 +37,6 @@ async function expectHttpRedirect(
 const noOrgTest = test.extend<{
 	noOrg: Awaited<ReturnType<typeof createFreshUser>>;
 }>({
-	// Onboarded with an organization, which they then deleted — the user
-	// forced mode sends to /organizations.
 	noOrg: async ({ browser, baseURL, request }, use) => {
 		const user = await createFreshUser({
 			browser,
@@ -101,8 +89,7 @@ test.describe("forced organizations — a user without an organization", () => {
 			await page.getByLabel("Password").fill("FreshPassword!2345");
 			await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-			// Regression (QA B4-3): an empty page while the client re-requested
-			// `/organizations?_rsc=…` hundreds of times a second.
+			// No redirect loop: the client once re-requested `/organizations?_rsc=…` hundreds of times a second.
 			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible({
 				timeout: 10_000,
@@ -123,16 +110,13 @@ test.describe("forced organizations — a user without an organization", () => {
 			const { page } = noOrg;
 			await page.goto("/settings");
 			await expect(page).toHaveURL(/\/settings$/);
-			// Regression (QA B4-3): the (app) layout is not re-rendered on soft
-			// navigation, so its pathname check let /dashboard through.
+			// The (app) layout is not re-rendered on soft navigation, so a pathname check there would let /dashboard through.
 			await page.locator('a[href="/dashboard"]').first().click();
 			await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		},
 	);
 
-	// Regression: the (org-required) gate ran behind `(app)/loading.tsx`,
-	// so its redirect came as a meta refresh after the skeleton.
 	noOrgTest(
 		"the organization gate answers an HTTP redirect to /organizations",
 		async ({ noOrg }) => {
@@ -146,8 +130,7 @@ test.describe("forced organizations — a user without an organization", () => {
 		},
 	);
 
-	// Regression (QA N6): the admin area sat in (org-required), so a system
-	// admin who belongs to no customer org was sent to /organizations.
+	// A system admin in no customer org must still reach the admin area.
 	noOrgTest(
 		"a system admin without an organization opens the admin area",
 		async ({ noOrg, request, baseURL }) => {
@@ -176,8 +159,7 @@ test.describe("forced organizations — a user without an organization", () => {
 					.click();
 				await expect(page).toHaveURL(/\/organizations$/, { timeout: 15_000 });
 
-				// A layout redirect streams behind loading.tsx and fires on the
-				// client: wait for the page, then check it stayed.
+				// A layout redirect streams behind loading.tsx and fires on the client: wait, then check it stayed.
 				await page.goto("/admin");
 				await page.waitForLoadState("networkidle");
 				await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -192,12 +174,7 @@ test.describe("forced organizations — a user without an organization", () => {
 	);
 });
 
-/**
- * Forced mode is org-only (QA N4): no personal workspace. The personal
- * landing (/dashboard — sign-in, onboarding, the logo) and the personal
- * AI chat redirect into the org; the account settings stay personal but
- * show no personal credits; the switcher never says "Personal Account".
- */
+// Forced mode has no personal workspace: personal landing and chat redirect into the org.
 const withOrgTest = test.extend<{
 	withOrg: Awaited<ReturnType<typeof createFreshUser>> & { slug: string };
 }>({
@@ -219,7 +196,6 @@ const withOrgTest = test.extend<{
 			await page.getByLabel(/full name/i).fill("Forced Org User");
 			await page.getByRole("button", { name: /continue/i }).click();
 			await page.getByRole("button", { name: /go to dashboard/i }).click();
-			// Onboarding ends on /dashboard, which goes on into the org.
 			await expect(page).toHaveURL(
 				new RegExp(`/organizations/${slug}/dashboard$`),
 				{ timeout: 15_000 },
@@ -250,10 +226,6 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 		await expect(page).toHaveURL(new RegExp(`/organizations/${slug}/chat$`));
 	});
 
-	// Regression: /dashboard and /chat redirected behind their loading.tsx
-	// boundaries — a 200 with a one-second meta refresh (axe meta-refresh).
-	// The redirects now run in each route's own layout, above the restored
-	// loading.tsx (route-skeletons.spec.ts).
 	withOrgTest(
 		"/dashboard, /chat, /crm and /choose-plan answer an HTTP redirect into the org",
 		async ({ withOrg }) => {
@@ -278,7 +250,6 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 					new RegExp(`${org}/crm$`),
 				);
 			}
-			// Forced mode bills organizations only.
 			await expectHttpRedirect(
 				context.request,
 				"/choose-plan",
@@ -287,7 +258,6 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 		},
 	);
 
-	// Old /notifications links open the bell on the dashboard — in the org.
 	withOrgTest(
 		"the old /notifications URL opens the bell in the org",
 		async ({ withOrg, isMobile }) => {
@@ -331,7 +301,6 @@ test.describe("forced organizations — org-only, no personal workspace", () => 
 			const { page } = withOrg;
 			await page.goto("/settings?tab=credits");
 			await expect(page).toHaveURL(/\/settings\?tab=credits$/);
-			// No Credits tab: the settings fall back to the profile.
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 				/profile/i,
 			);

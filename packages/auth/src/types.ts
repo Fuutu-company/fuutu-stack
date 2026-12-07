@@ -1,12 +1,4 @@
-/**
- * Shared auth types.
- *
- * The Better Auth `admin` plugin adds a `role` field to the user record
- * but does not widen the inferred `User` type across all entry points
- * (especially on the session returned from `getSession()`). We declare a
- * thin helper type and a narrow guard so call sites don't have to cast.
- */
-
+// The admin plugin's `role` is not on the inferred `User` type everywhere, so call sites use these helpers instead of casts.
 import {
 	type KnownPermission,
 	hasSystemPermission as rbacHasSystemPermission,
@@ -17,10 +9,7 @@ import {
 
 export type UserRole = "admin" | "user";
 
-/**
- * User with the admin-plugin role field narrowed.
- * The underlying value may be `null`/`undefined` for legacy rows.
- */
+/** User with the admin-plugin role; `null`/`undefined` on legacy rows. */
 export interface UserWithRole {
 	id: string;
 	email: string;
@@ -35,19 +24,12 @@ export interface UserWithRole {
 	banExpires?: Date | string | null;
 }
 
-/**
- * Returns the effective SYSTEM role for a user, defaulting to "user".
- * Normalizes Better-Auth comma-separated role strings (e.g. "admin,user")
- * to the canonical RBAC system role via `toSystemRole`.
- */
+/** Effective system role (normalized), defaulting to "user". */
 export function getUserRole(user: UserWithRole | null | undefined): SystemRole {
 	return toSystemRole(user?.role);
 }
 
-/**
- * Check if a user has a specific SYSTEM permission via SystemAccessControl.
- * Normalizes the user's system role first via `toSystemRole`.
- */
+/** Whether the user's normalized system role has `permission`. */
 export function userHasPermission(
 	ac: SystemAccessControl,
 	user: UserWithRole | null | undefined,
@@ -56,12 +38,7 @@ export function userHasPermission(
 	return rbacHasSystemPermission(ac, toSystemRole(user?.role), permission);
 }
 
-/**
- * True while a ban is in force: `banned` is set and `banExpires` is
- * unset or still in the future. An expired temporary ban no longer
- * blocks (Better Auth lifts it on the next sign-in). An unreadable
- * `banExpires` keeps the ban — fail closed.
- */
+/** `banned` and `banExpires` unset or in the future; an unreadable `banExpires` keeps the ban (fail closed). */
 export function isBanActive(
 	user: Pick<UserWithRole, "banned" | "banExpires"> | null | undefined,
 	now: number = Date.now(),

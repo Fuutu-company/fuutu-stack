@@ -26,7 +26,6 @@ const log = createLogger({ scope: "credit-balance-view" });
 type BalanceResult = Awaited<ReturnType<typeof orpc.credits.balance.call>>;
 type HistoryResult = Awaited<ReturnType<typeof orpc.credits.history.call>>;
 
-/** `showHeader={false}` when a parent page (the settings tabs) owns the title. */
 export function CreditBalanceView({
 	showHeader = true,
 }: {
@@ -40,7 +39,7 @@ export function CreditBalanceView({
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	// `silent`: refresh in place (after a top-up) without the skeleton.
+	// `silent`: refresh in place without the skeleton.
 	const load = useCallback(
 		async (silent = false) => {
 			if (!silent) setLoading(true);

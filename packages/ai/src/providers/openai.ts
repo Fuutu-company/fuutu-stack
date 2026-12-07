@@ -6,13 +6,7 @@ import type {
 	AIProvider,
 } from "../types";
 
-/**
- * OpenAI provider — skeleton (inactive in v1).
- *
- * Implements the `AIProvider` interface but throws on every call so a
- * misconfigured deploy fails loudly instead of silently no-op'ing. Wire it up
- * by porting the call logic from `OpenRouterProvider` and setting `AI_PROVIDER=openai`.
- */
+/** Skeleton that throws on every call; port the logic from `OpenRouterProvider` to activate. */
 export class OpenAIProvider implements AIProvider {
 	readonly id = "openai";
 

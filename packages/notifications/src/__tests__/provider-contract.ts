@@ -7,9 +7,6 @@ export interface NotificationProviderContractOptions {
 	readonly throwsContains?: string;
 }
 
-/**
- * Shared contract every NotificationProvider must satisfy.
- */
 export function testNotificationProviderContract(
 	name: string,
 	createProvider: () => NotificationProvider,

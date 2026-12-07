@@ -1,20 +1,9 @@
 #!/usr/bin/env node
 /**
- * Bundles what `prisma migrate deploy` needs into one self-contained
- * directory for a deploy image (Railpack ships only `.next/standalone`,
- * which has no Prisma CLI, schema or migrations):
- *
- *   <out>/prisma.config.ts, prisma/schema, prisma/migrations  (from packages/db)
- *   <out>/node_modules  the installed `prisma` + `dotenv` and their dependency
- *                       closure, copied from the pnpm store — the lockfile
- *                       versions, no network, no full monorepo node_modules
- *                       plus the schema engine for this platform, fetched at
- *                       build time so the container never downloads at start
- *
- *   node tooling/deploy/bundle-migrate.mjs apps/saas/.next/standalone/migrate
- *
- * Run it from the repo root after `pnpm install`. `start-with-migrate.mjs`
- * runs the bundle.
+ * Bundles what `prisma migrate deploy` needs into one directory for a deploy image
+ * (Railpack ships only `.next/standalone`, without Prisma CLI, schema or migrations).
+ * Usage: node tooling/deploy/bundle-migrate.mjs apps/saas/.next/standalone/migrate
+ * Docs: deployment/migrations
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -33,12 +22,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = process.cwd();
 const DB_DIR = join(ROOT, "packages/db");
-/** Packages the bundle's `prisma.config.ts` and CLI run need. */
 const ENTRY_PACKAGES = ["prisma", "dotenv"];
-/**
- * Optional peers pnpm links next to the CLI that `migrate deploy` never
- * loads (the type checker is the largest of them).
- */
+// Optional peers pnpm links next to the CLI that `migrate deploy` never loads.
 const SKIP = new Set(["typescript", "@types/react", "@types/react-dom"]);
 
 function fail(message) {
@@ -52,14 +37,12 @@ const OUT = resolve(ROOT, out);
 const STORE = join(ROOT, "node_modules/.pnpm");
 if (!existsSync(STORE)) fail("node_modules/.pnpm missing — run pnpm install");
 
-/** `.pnpm/<key>` directory that holds a package's real path. */
 function storeKeyDir(realPath) {
 	const rel = relative(STORE, realPath);
 	if (rel.startsWith("..")) fail(`${realPath} is not in the pnpm store`);
 	return join(STORE, rel.split(sep)[0]);
 }
 
-/** Entries of `.pnpm/<key>/node_modules` (scoped names flattened). */
 function linkedPackages(keyDir) {
 	const modules = join(keyDir, "node_modules");
 	const names = [];
@@ -75,8 +58,7 @@ function linkedPackages(keyDir) {
 	return names.map((name) => ({ name, path: join(modules, name) }));
 }
 
-// Dependency closure: every store entry reachable through the symlinks
-// pnpm laid out next to each package.
+// Dependency closure: every store entry reachable through pnpm's symlinks.
 const keyDirs = new Set();
 const queue = ENTRY_PACKAGES.map((name) => {
 	const link = join(DB_DIR, "node_modules", name);
@@ -98,8 +80,7 @@ rmSync(OUT, { recursive: true, force: true });
 const outStore = join(OUT, "node_modules/.pnpm");
 mkdirSync(outStore, { recursive: true });
 for (const keyDir of keyDirs) {
-	// verbatimSymlinks keeps pnpm's relative sibling links pointing inside
-	// the copy.
+	// verbatimSymlinks keeps pnpm's relative sibling links pointing inside the copy.
 	cpSync(keyDir, join(outStore, relative(STORE, keyDir)), {
 		recursive: true,
 		verbatimSymlinks: true,
@@ -125,9 +106,7 @@ writeFileSync(
 	`${JSON.stringify({ name: "fuutu-migrate", private: true, type: "module" }, null, "\t")}\n`,
 );
 
-// Fetch the schema engine now (pnpm skips @prisma/engines' postinstall): it
-// lands next to @prisma/engines, where the CLI looks first, so the container
-// never downloads at start.
+// pnpm skips @prisma/engines' postinstall: fetch the engine now, so the container never downloads at start.
 const enginesDir = realpathSync(
 	join(realpathSync(join(OUT, "node_modules/prisma")), "../@prisma/engines"),
 );

@@ -21,10 +21,6 @@ import {
 } from "../../prisma/queries/audit-log";
 import { listInvoicesByUser } from "../../prisma/queries/invoice";
 
-// Owner-scope options used by the dashboard: an org member's own rows in
-// one org (org + user), and personal-only rows (organizationId = null).
-// The defaults stay unchanged for the existing endpoints.
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.mocked(db.auditLog.findMany).mockResolvedValue([] as never);
@@ -55,7 +51,6 @@ describe("listAuditLogs", () => {
 		);
 	});
 
-	// Regression (QA B11): the dashboard feed showed `api.<procedure>` rows.
 	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
 		await listAuditLogs({ userId: "u1", withoutApiNet: true });
 
@@ -137,7 +132,6 @@ describe("personal-only owner filters", () => {
 		});
 	});
 
-	// Regression (QA B10): plan limits counted expired keys.
 	it("countApiKeys and countOrgApiKeys with live leave out expired keys", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const now = new Date("2026-12-05T12:00:00Z");
@@ -163,7 +157,6 @@ describe("personal-only owner filters", () => {
 	});
 });
 
-// Scope filter for the contextual key lists (e.g. only `mcp` keys).
 describe("API key scope filter", () => {
 	beforeEach(() => vi.clearAllMocks());
 

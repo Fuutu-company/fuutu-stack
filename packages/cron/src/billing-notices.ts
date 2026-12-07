@@ -1,13 +1,6 @@
 /**
- * Manual billing notices — the in-app messages an owner gets when a
- * system admin changes their billing by hand (`paymentsConfig.manualBilling`),
- * plus the reminder before a timed manual plan ends.
- *
- * Sent by the API layer after a successful admin mutation and by the
- * subscription reminder job. Channels: `manualBilling.notificationChannels`
- * (default in-app only). Recipients: the user, or the organization's
- * owners and admins. Never throws — a notice is not worth failing the
- * change it reports.
+ * In-app notices when a system admin changes billing by hand, plus the reminder
+ * before a timed manual plan ends. Never throws: a notice is not worth failing the change.
  */
 
 import {
@@ -37,7 +30,7 @@ type NoticeTexts = Record<
 	{ title: string; body: string } | string
 >;
 
-/** Replace `{name}` placeholders (simple ICU arguments, no plurals). */
+/** `{name}` placeholders only, no plurals. */
 function fill(template: string, params: Record<string, string>): string {
 	return template.replace(/\{(\w+)\}/g, (match, key: string) =>
 		key in params ? (params[key] ?? match) : match,
@@ -48,7 +41,6 @@ async function render(
 	notice: ManualBillingNotice,
 	locale: string,
 ): Promise<{ title: string; body: string }> {
-	// The SaaS bundle: common payments texts plus the meter names.
 	const messages = (await getMessagesForLocale(locale, "saas")) as unknown as {
 		payments: {
 			plans?: Record<string, { name?: string }>;
@@ -76,10 +68,7 @@ async function render(
 	return { title: fill(text.title, params), body: fill(text.body, params) };
 }
 
-/**
- * Notify the owner's recipients. `id` makes a notice idempotent per
- * recipient (`<id>-<userId>`): a repeat finds the row and is skipped.
- */
+/** `id` makes a notice idempotent per recipient (`<id>-<userId>`). */
 export async function sendManualBillingNotice(
 	owner: PurchaseOwner,
 	notice: ManualBillingNotice,
@@ -93,8 +82,7 @@ export async function sendManualBillingNotice(
 		for (const recipient of recipients) {
 			const locale = recipient.locale ?? i18nConfig.defaultLocale;
 			const id = options.id ? `${options.id}-${recipient.userId}` : undefined;
-			// Checked first: an email channel would otherwise repeat a notice
-			// whose in-app row already exists.
+			// Checked first, else an email channel would repeat an existing notice.
 			if (id && (await notificationExists(id))) continue;
 			try {
 				const { title, body } = await render(notice, locale);
@@ -112,7 +100,6 @@ export async function sendManualBillingNotice(
 				sent++;
 			} catch (err) {
 				const failures = err instanceof AggregateError ? err.errors : [err];
-				// A repeat of an idempotent notice: already delivered.
 				if (options.id && failures.every(isUniqueViolation)) continue;
 				errors.push(err instanceof Error ? err.message : String(err));
 			}

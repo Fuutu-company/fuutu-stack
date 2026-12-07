@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Plan roles the kit UI derives from the catalog instead of plan-id
- * literals: the seat-priced plan (seat selector) and the free fallback
- * plan (orgs without a subscription). Run against an app-shaped catalog
- * with none of the kit ids, so a renamed catalog keeps working.
- */
+// Runs against an app-shaped catalog without the kit ids.
 
 const APP_PLANS = {
 	starter: {
@@ -77,8 +72,7 @@ describe("getSeatPlan()", () => {
 		expect(getSeatPlan()).toBeUndefined();
 	});
 
-	// QA B19: an assign-only seat plan (`audience.purchase: []`) was hidden
-	// from pricing, but its seat selector ("$19.00 × 1 seat") still showed.
+	// An assign-only seat plan must not show a seat selector.
 	it("for an owner kind, only a seat plan that owner may buy", () => {
 		catalog.plans = {
 			...APP_PLANS,

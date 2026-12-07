@@ -5,19 +5,13 @@ import { createLogger } from "@fuutu/logs";
 
 const log = createLogger({ scope: "blog-og" });
 
-/** Formats the OG renderer embeds reliably; other covers keep the generated card. */
 const OG_MIME_TYPES: Record<string, string> = {
 	".png": "image/png",
 	".jpg": "image/jpeg",
 	".jpeg": "image/jpeg",
 };
 
-/**
- * A post cover as a `data:` URL for `ImageResponse`, read from the app's
- * `public/` folder (the cwd of `next dev` and of the standalone server).
- * `null` — unsupported format, a path outside `public/` or an unreadable
- * file — means: render the generated OG card instead.
- */
+/** `null` (unsupported format, path outside `public/`, unreadable file): render the generated card. */
 export async function loadPostCoverForOg(
 	cover: PostCover | undefined,
 ): Promise<string | null> {

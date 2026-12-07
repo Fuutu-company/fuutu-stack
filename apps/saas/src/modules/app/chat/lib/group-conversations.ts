@@ -15,7 +15,7 @@ export const CONVERSATION_GROUPS: readonly ConversationGroup[] = [
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The date group of a conversation, by its last activity (local time). */
+/** By last activity, local time. */
 export function groupOf(
 	updatedAt: string | Date,
 	now: Date,
@@ -31,7 +31,6 @@ export function groupOf(
 	return "older";
 }
 
-/** Items grouped by date, newest group first, empty groups left out. */
 export function groupConversations<T extends { updatedAt: string | Date }>(
 	items: T[],
 	now: Date = new Date(),

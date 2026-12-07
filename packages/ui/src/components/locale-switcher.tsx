@@ -12,38 +12,26 @@ import {
 } from "./dropdown-menu";
 
 export interface LocaleSwitcherOption {
-	/** Locale code, e.g. `de`; shown uppercase on the trigger. */
 	value: string;
-	/** Language name in its own language, e.g. `Deutsch`. */
+	/** In its own language, e.g. `Deutsch`. */
 	label: string;
-	/** Flag or other mark, from the app (`@fuutu/ui` ships no flag set). */
+	/** `@fuutu/ui` ships no flag set. */
 	icon?: ReactNode;
 }
 
 export interface LocaleSwitcherProps {
 	locales: readonly LocaleSwitcherOption[];
-	/** The active locale code. */
 	current: string;
-	/** Called with a different locale code; the app switches (cookie, URL, …). */
 	onSelect: (locale: string) => void;
 	labels: {
-		/** Accessible name of the trigger, from the app's translations. */
 		trigger: string;
 	};
-	/** True while the app switches: the trigger is disabled. */
 	pending?: boolean;
 	align?: "start" | "center" | "end";
 	className?: string;
 }
 
-/**
- * The language menu of every app (SaaS header and sidebar, marketing navbar,
- * docs shell), in the theme toggle's family: a ghost pill with the flag and
- * the uppercase code, opening a menu of languages with the active one
- * checked. Presentational only — each app keeps its own switching mechanism
- * (cookie + reload in SaaS, locale-prefixed URL in marketing and docs).
- * Renders nothing with fewer than two locales.
- */
+/** Presentational language menu; each app switches its own way. Renders nothing below two locales. */
 export function LocaleSwitcher({
 	locales,
 	current,

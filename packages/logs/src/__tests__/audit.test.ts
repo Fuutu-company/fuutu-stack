@@ -17,8 +17,7 @@ import type { AuditEvent, AuditSink } from "../types";
 
 const ORIGINAL_SINK_ENV = process.env.LOG_AUDIT_SINK;
 
-// Back to the unregistered default after every test — tests that swap the
-// sinks must not leak into each other.
+// Tests that swap the sinks must not leak into each other.
 afterEach(() => {
 	resetAuditSinks();
 	resetAuditWriterForTesting();
@@ -173,8 +172,6 @@ describe("createAuditLogger", () => {
 		};
 		await createAuditLogger({ scope: "auth" }).record(event);
 		await flushAuditLogs();
-		// Unknown legacy ids land in the `custom` category; metadata is
-		// redacted before any sink sees it (the reset token never arrives).
 		const stored = expect.objectContaining({
 			action: "auth.sign_in",
 			eventId: "auth.sign_in",
@@ -222,7 +219,6 @@ describe("createAuditLogger", () => {
 		).resolves.toBeUndefined();
 		await flushAuditLogs();
 
-		// Batched writes report under the writer's tag.
 		expect(errorSpy).toHaveBeenCalledWith(
 			"[audit] audit sink failure",
 			expect.objectContaining({ action: "test.action", error: "DB down" }),
@@ -280,10 +276,7 @@ describe("createAuditLogger", () => {
 	});
 });
 
-/**
- * Impersonation starts and irreversible support actions must not happen
- * without a persisted row — `recordStrict` rejects when a sink fails.
- */
+// Impersonation and irreversible support actions must not run without a persisted row.
 describe("createAuditLogger().recordStrict", () => {
 	it("persists via every active sink", async () => {
 		const sink = okSink();

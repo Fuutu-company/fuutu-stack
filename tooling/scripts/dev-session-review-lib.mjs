@@ -1,23 +1,6 @@
 /**
- * Review handover — pure helpers for `pnpm dev:session review` (no I/O).
- *
- * The manifest an agent writes at the end of a task:
- *
- *   {
- *     "title": "Audit log",            // names the review browsers
- *     "lang": "de",                     // check table language (en | de)
- *     "windows": [{
- *       "persona": "admin",             // admin | member | guest | { email, password?, label? }
- *       "tabs": [{
- *         "id": "1.2", "label": "Admin audit log",
- *         "url": "/admin/audit-logs",   // path on `app` (default saas) or a full slot URL
- *         "app": "saas",                // saas | marketing | docs | mailPreview
- *         "viewport": "mobile",         // optional: desktop (default) | mobile
- *         "click": { "role": "tab", "name": "Billing" },  // optional, once after load
- *         "check": "Filter by actor narrows the list."
- *       }]
- *     }]
- *   }
+ * Pure helpers for `pnpm dev:session review` (no I/O).
+ * Manifest format: Docs: coding-agents/review-handover
  */
 
 export const APPS = ["saas", "marketing", "docs", "mailPreview"];
@@ -185,7 +168,6 @@ function parseTab(raw, path, origins, seen, issues) {
 }
 
 /**
- * Validates a manifest (object or JSON text) against this slot.
  * @param {unknown} input
  * @param {{ origins: Record<string,string>, admin: {email:string,password:string}, member: {email:string,password:string} }} opts
  */
@@ -244,7 +226,6 @@ export function prefixTitle(title, tag) {
 	return rest ? `${tag} ${rest}` : tag;
 }
 
-/** Name of a persona's review browser — window name, macOS app and folder. */
 export function browserName(title, persona) {
 	const base = `Review · ${title}${persona.key === "admin" ? "" : ` · ${persona.label}`}`;
 	return [...base]
@@ -263,7 +244,6 @@ export const tagFromWindowName = (name) =>
 
 const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-/** Markdown check table: one row per tab. */
 export function checkTable(review) {
 	const t = TEXT[review.lang];
 	const rows = [
@@ -293,18 +273,10 @@ export function checkTable(review) {
 	return `${rows.join("\n")}\n${footer}`;
 }
 
-/** `FUUTU_BROWSER_FOREGROUND=1` brings back windows that take focus. */
 export const wantsForeground = (env = process.env) =>
 	env.FUUTU_BROWSER_FOREGROUND === "1";
 
-/**
- * How to start a headful browser without taking focus. macOS: Chrome
- * activates itself when it opens its first window, even under `open -g` —
- * so it starts through LaunchServices in the background (`open -g -n -a`)
- * with no startup window, and every window is created later over CDP with
- * `background: true` (see targetParams). Elsewhere, or with
- * FUUTU_BROWSER_FOREGROUND=1: the direct launch with a first window.
- */
+/** macOS Chrome activates itself on its first window even under `open -g`, so it starts windowless and windows come later over CDP. */
 export function launchCommand({ executable, args, platform, foreground }) {
 	const app = /^(.*?\.app)\/Contents\/MacOS\/[^/]+$/.exec(executable)?.[1];
 	if (platform === "darwin" && !foreground && app) {
@@ -321,22 +293,15 @@ export function launchCommand({ executable, args, platform, foreground }) {
 	};
 }
 
-/** `Target.createTarget` params — background unless foreground is asked for. */
 export function targetParams({ url, newWindow = false, foreground = false }) {
 	return { url, newWindow, background: !foreground };
 }
 
-/* ------------------------------------------------------------------ */
-/* Browser adapters                                                    */
-/* ------------------------------------------------------------------ */
-
-/** True when the command runs inside Orca (its terminals and chats set these). */
 export const isOrca = (env = process.env) =>
 	Boolean(env.ORCA_CLI_BIN_DIR || env.ORCA_APP_VERSION);
 
 const ADAPTER_NAME = /^[a-z][a-z0-9-]{0,30}$/;
 
-/** Throws when an adapter does not follow the BrowserAdapter contract. */
 export function checkAdapters(adapters) {
 	const issues = [];
 	const seen = new Set();
@@ -365,11 +330,7 @@ export function checkAdapters(adapters) {
 	return adapters;
 }
 
-/**
- * The browser the session and its reviews use. `FUUTU_BROWSER=<name>` picks
- * one adapter; `auto` (default) takes the first whose `detect(env)` is true —
- * app adapters first, then Orca (inside Orca), then Chromium (always).
- */
+/** `FUUTU_BROWSER=<name>` picks one adapter; `auto` takes the first whose `detect(env)` is true. */
 export function pickBrowser(adapters, env = process.env) {
 	const wanted = (env.FUUTU_BROWSER ?? "auto").trim().toLowerCase();
 	if (wanted !== "auto") {
@@ -386,7 +347,7 @@ export function pickBrowser(adapters, env = process.env) {
 
 const PROFILE_NAMES = { admin: "Admin", member: "Member", guest: "Guest" };
 
-/** Browser profile (own cookie jar) of a persona — shared by all slots, same name in every language. */
+/** Own cookie jar per persona, shared by all slots. */
 export const profileLabel = (persona) =>
 	`Review · ${PROFILE_NAMES[persona.key] ?? persona.label}`;
 
@@ -409,7 +370,6 @@ const CHECKLIST_TEXT = {
 	},
 };
 
-/** Markdown checklist the reviewer ticks — one item per review tab. */
 export function reviewChecklist(review) {
 	const t = CHECKLIST_TEXT[review.lang];
 	const lines = [`# ${t.head}: ${review.title}`, "", t.intro, ""];
@@ -430,7 +390,6 @@ export function reviewChecklist(review) {
 	return `${lines.join("\n")}\n`;
 }
 
-/** Reads a ticked checklist back: `{ id, done, note }` per item. */
 export function readChecklist(markdown) {
 	const items = [];
 	let current = null;

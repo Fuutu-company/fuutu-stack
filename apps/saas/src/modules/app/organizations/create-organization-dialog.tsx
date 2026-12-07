@@ -10,12 +10,7 @@ import {
 import { useTranslations } from "next-intl";
 import { CreateOrganizationForm } from "./create-organization-form";
 
-/**
- * The create-organization dialog every entry point opens (switcher "+",
- * `/organizations`, the personal home). Creating lands in the new org,
- * active and in the switcher. The form unmounts on close, so each open
- * starts empty.
- */
+/** The form unmounts on close, so each open starts empty. */
 export function CreateOrganizationDialog({
 	open,
 	onOpenChange,

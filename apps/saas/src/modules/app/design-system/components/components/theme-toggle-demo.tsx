@@ -5,7 +5,6 @@ import { ThemeToggle } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 
-/** The shared theme toggle, live: it switches this page like the header's. */
 export function ThemeToggleDemo() {
 	const t = useTranslations();
 	const { resolvedTheme, setTheme } = useTheme();

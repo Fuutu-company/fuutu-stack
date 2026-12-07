@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Manual billing (`../manual-billing`): admin-assigned plans as
- * `provider: "manual"` purchases — off by default, never a payment
- * provider, never superseded.
- */
-
 const mocks = vi.hoisted(() => ({
 	createPurchase: vi.fn(),
 	getPurchaseById: vi.fn(),
@@ -16,8 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@fuutu/db", () => ({
-	// The exclusive create (one live manual plan per owner); `null` = a
-	// parallel assign won.
+	// `null` = a parallel assign won.
 	createExclusiveSubscriptionPurchase: (input: unknown) =>
 		mocks.createPurchase(input),
 	getPurchaseById: mocks.getPurchaseById,
@@ -31,7 +24,6 @@ vi.mock("../extensions", () => ({
 }));
 vi.mock("../config.server", () => ({
 	getOneTimePlanPriceIds: () => [],
-	// Provider products: "prod-pro" maps to pro; nothing else maps.
 	getPlanIdForProductId: (id: string) =>
 		id === "prod-pro" ? "pro" : undefined,
 	getPlanForProductId: () => undefined,
@@ -218,7 +210,6 @@ describe("assignManualPlan", () => {
 
 	it.each([
 		["an unknown plan", { planId: "gold" }, "unknown_plan"],
-		// Every owner has the free plan already.
 		["the free plan", { planId: "free" }, "unknown_plan"],
 		[
 			"an end in the past",

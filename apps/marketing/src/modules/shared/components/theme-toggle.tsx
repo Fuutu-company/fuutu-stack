@@ -5,7 +5,6 @@ import { ThemeToggle as ThemeToggleButton } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 
-/** The shared `@fuutu/ui` theme toggle, wired to next-themes and `config.theme`. */
 export function ThemeToggle() {
 	const t = useTranslations("nav");
 	const { resolvedTheme, setTheme } = useTheme();

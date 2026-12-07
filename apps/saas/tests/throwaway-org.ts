@@ -1,17 +1,9 @@
 import { type APIRequestContext, type Browser, expect } from "@playwright/test";
 
 /**
- * A fresh organization for a test, created through the oRPC API like the
- * app does — Better Auth's own `/api/auth/organization/*` mutations are
- * closed over HTTP. A throwaway user creates it; with `joinAsOwner` the
- * seeded admin (`admin`, the test's signed-in request context) must own it
- * so the test's page can open it: the admin creates it itself when its
- * plan allows another organization, otherwise (the kit's free plan allows
- * one, Acme) the throwaway user's org invites it as owner — which needs a
- * second seat. Creating or joining switches the admin's session to the
- * org; `cleanup` switches it back to the org it had before (the session is
- * shared by every later test), then deletes the organization and the
- * throwaway user.
+ * Created through the oRPC API (Better Auth's organization mutations are closed over HTTP).
+ * With `joinAsOwner` the seeded admin must own it: it creates it itself when its plan allows,
+ * otherwise it is invited as owner. `cleanup` restores the admin's previous active org (shared session).
  */
 export async function createThrowawayOrg(input: {
 	browser: Browser;
@@ -49,8 +41,7 @@ export async function createThrowawayOrg(input: {
 				});
 			}
 			if (input.joinAsOwner && orgId) {
-				// Past the cookie cache: a cached session that still shows the
-				// earlier org makes set-active skip the write.
+				// Past the cookie cache: a cached session still showing the earlier org makes set-active skip the write.
 				const restored = await input.admin.post(
 					"/api/auth/organization/set-active?disableCookieCache=true",
 					{ data: { organizationId: adminActiveOrgId }, headers },

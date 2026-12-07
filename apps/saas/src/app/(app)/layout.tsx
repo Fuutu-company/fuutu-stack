@@ -11,11 +11,8 @@ import {
 import { isFeatureOffRoute, notFoundIfFeatureOff } from "@/lib/feature-routes";
 
 /**
- * A `notFound()` thrown below renders the root 404 page, but Next keeps
- * the metadata it resolved for the requested route — only a 404 from
- * metadata itself switches to the not-found metadata, and that re-runs
- * this function, so throwing here would drop the title altogether. The
- * same checks give the 404 its own title instead (QA B25).
+ * Next keeps the requested route's metadata for a layout `notFound()`, so
+ * the 404 gets its title here instead.
  */
 export async function generateMetadata(): Promise<Metadata> {
 	if (!(await isFeatureOffRoute()) && !(await isForeignOrgRoute())) return {};
@@ -24,16 +21,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AppLayout({ children }: PropsWithChildren) {
-	// Switched-off modules (config.features) 404 here, above every
-	// loading.tsx, so the status is a real 404.
+	// Above every loading.tsx, so the status is a real 404.
 	await notFoundIfFeatureOff();
-	// CRITICAL: Validate session with DB check + onboarding gate.
-	// `requireOnboarded` redirects unfinished users to `/onboarding`, which
-	// lives outside this group (`(onboarding)`) — no loop (QA B01).
+	// `/onboarding` lives outside this group, so no redirect loop.
 	await requireOnboarded();
-	// The forced-organizations gate runs in `(org-required)/layout.tsx`:
-	// this layout is shared with /organizations, where it redirects (QA B4-3).
-	// Another org's routes 404 here, before the shell renders.
+	// The forced-mode org gate is in `(org-required)/layout.tsx` (this layout is
+	// shared with /organizations). Other orgs' routes 404 here.
 	await notFoundUnlessOrgMember();
 
 	const locale = await getLocale();

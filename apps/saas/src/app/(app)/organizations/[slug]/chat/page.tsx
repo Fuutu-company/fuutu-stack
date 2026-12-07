@@ -14,7 +14,7 @@ export default async function OrgChatPage({ params }: Props) {
 	if (!config.features.aiChat) notFound();
 	const t = await getTranslations("chat");
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 
 	return (

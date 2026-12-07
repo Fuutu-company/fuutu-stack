@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("title"), description: t("description") };
 }
 
-/** An unknown docs page: its own title and text, inside the docs layout. */
 export default async function DocsNotFound() {
 	const t = await getTranslations("notFound");
 	return (

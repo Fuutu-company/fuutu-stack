@@ -3,10 +3,6 @@
 import { useTranslations } from "next-intl";
 import { AppShellPreview } from "./app-shell-preview";
 
-/**
- * The real app shell on the personal dashboard route: what every page of
- * the product sits in. Only the page area is a placeholder.
- */
 export function ExampleShell() {
 	const t = useTranslations("designSystem.example");
 

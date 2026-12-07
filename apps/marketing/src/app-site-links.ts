@@ -9,123 +9,43 @@ import type {
 } from "./lib/site-links";
 
 /**
- * App-owned — the kit never changes this file's content after release;
- * fill it for your app.
+ * App-owned: the kit never changes this file. Extra navbar items and footer
+ * columns, merged into the kit links by `lib/site-links.ts`. The navbar is a
+ * client component, so import only client-safe modules here.
  *
- * Extra navbar items and footer columns, merged into the kit links by
- * `lib/site-links.ts` (kit links stay) — add yours here instead of
- * editing that file. Read by the navbar (a client component): import
- * only client-safe modules here.
+ * - `appNavItems`: top-level links, `after` a kit key or appended.
+ * - `appFooterColumns`: columns appended after the kit columns.
  *
- * - `appNavItems`: top-level navbar links; `after` a kit key (`home`,
- *   `features`, `pricing`) or appended. Labels resolve `nav.<key>`; a
- *   key that already exists throws.
- * - `appFooterColumns`: columns appended after the kit columns (titles
- *   resolve `footer.<titleKey>`, links their full `labelKey`); a
- *   `titleKey` that already exists throws.
- *
- * Add every label key to all locales under
- * `packages/i18n/translations/<locale>/marketing/`.
- *
- * ```ts
- * export const appNavItems: AppNavItem[] = [
- *   { key: "showcase", href: "/showcase", after: "features" },
- * ];
- * ```
+ * Labels resolve under `nav.` / `footer.` in every marketing locale; an
+ * existing key throws.
+ * Docs: concepts/extend-without-forking
  */
 export const appNavItems: readonly AppNavItem[] = [];
 
 export const appFooterColumns: readonly FooterColumn[] = [];
 
-/**
- * Items in a kit navbar dropdown `group` (`resources`), `after` an item key
- * of that group (`blog`, `changelog`, `docs`) or appended. Labels resolve
- * `nav.<key>` + `nav.descriptions.<key>`; an unknown group or an existing
- * key throws.
- *
- * ```ts
- * export const appNavDropdownItems: AppNavDropdownItem[] = [
- *   { group: "resources", key: "guides", href: "/guides", icon: Compass, after: "blog" },
- * ];
- * ```
- */
+/** Items in a kit navbar dropdown `group` (`resources`), `after` an item key or appended. */
 export const appNavDropdownItems: readonly AppNavDropdownItem[] = [];
 
-/**
- * Navbar brand, inside the home link: `Brand` replaces the kit logo mark +
- * app name, `After` renders behind them (a badge). Client components.
- *
- * ```ts
- * export const appHeaderBrand: AppHeaderBrand = { After: BetaBadge };
- * ```
- */
+/** Navbar brand: `Brand` replaces the logo mark + app name, `After` renders behind them. */
 export const appHeaderBrand: AppHeaderBrand = {};
 
-/**
- * Top-level navbar dropdowns (a "Product" menu), `after` a nav item key
- * (`home`, `features`, `pricing`, or an app item) or dropdown key
- * (`resources`), appended when omitted. Labels resolve `nav.<key>`, items
- * `nav.<item>` + `nav.descriptions.<item>`; `appNavDropdownItems` can add
- * to them by `group`. A key that already exists throws.
- *
- * ```ts
- * export const appNavDropdowns: AppNavDropdown[] = [
- *   { key: "product", after: "features", items: [
- *     { key: "agents", href: "/agents", icon: Bot },
- *   ] },
- * ];
- * ```
- */
+/** Top-level navbar dropdowns, `after` a nav item or dropdown key, appended when omitted. */
 export const appNavDropdowns: readonly AppNavDropdown[] = [];
 
-/**
- * Kit navbar entries to hide, by key: top-level items (`home`,
- * `features`, `pricing`), dropdown groups (`resources`) or dropdown items
- * (`blog`, `changelog`, `docs`). Applied after the app additions; an
- * unknown key throws. Footer links are not affected.
- *
- * ```ts
- * export const appNavRemove: readonly string[] = ["home", "features"];
- * ```
- */
+/** Kit navbar entries to hide by key (items, dropdown groups or dropdown items); footer links stay. */
 export const appNavRemove: readonly string[] = [];
 
 /**
- * Footer overrides: `taglineKey` names an app-owned translation key for the
- * line under the logo, so kit translation values stay untouched.
- * `areaLine` changes the bottom-row "Four areas, one product." line and its
- * 4-dot area mark: `false` removes both, `textKey` names an app-owned key
- * for the text, `Mark` a client-safe component for the mark (`null` drops
- * the mark). Unset keeps the kit line.
- *
- * ```ts
- * export const appFooter: AppFooter = {
- *   taglineKey: "brand.footerTagline",
- *   areaLine: { textKey: "brand.footerLine", Mark: BrandDot },
- * };
- * ```
+ * Footer overrides: `taglineKey` for the line under the logo; `areaLine`
+ * changes the bottom-row line and its area mark (`false` removes both);
+ * `actions` adds footer buttons that open UI instead of navigating.
  */
 export const appFooter: AppFooter = {};
 
 /**
- * Kit pages to switch off, by key: `pricing`, `blog`, `changelog`,
- * `contact`. A page set to `false` answers 404 (every locale), and its
- * navbar and footer links, sitemap entries and (for `pricing`) the home
- * pricing section and (for `contact`) the home security-band button
- * disappear; links you add yourself (`appNavItems`, `notFoundLinks`) to
- * a disabled page are dropped too. `pricing` is also off while
- * `config.features.payments` is `false`. Legal pages and the home page
- * stay — control those through their own config and `appMarketing`.
- * The kit E2E specs read this too (`isKitRouteEnabled` in
- * `lib/kit-routes.ts`): they skip a switched-off page and assert it is gone,
- * so nothing needs excluding in `tests/app-excluded.ts`. Keep this file
- * importable from Node (Playwright imports it).
- *
- * ```ts
- * export const appKitRoutes: Partial<Record<KitRoute, false>> = {
- *   blog: false,
- *   changelog: false,
- * };
- * ```
+ * Kit pages to switch off (`pricing`, `blog`, `changelog`, `contact`): `false`
+ * answers 404 and drops their links, sitemap entries and home sections. The
+ * kit E2E specs read this too, so keep this file importable from Node.
  */
 export const appKitRoutes: Partial<Record<KitRoute, false>> = {};

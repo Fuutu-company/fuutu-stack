@@ -31,23 +31,17 @@ type EditMode = "cap" | "included";
 
 interface MemberUsageSectionProps {
 	organizationId?: string;
-	/** Meters with a counted (not unlimited) balance. */
 	meterKeys: string[];
 }
 
-/**
- * Credit usage per member of each org meter for the current period. Org
- * admins see every member and can cap a member or give more of a
- * per-member meter; members see their own row. Hidden when the app
- * turns member usage off (the API answers NOT_FOUND).
- */
+/** Hidden when the app turns member usage off (the API answers NOT_FOUND). */
 export function MemberUsageSection({
 	organizationId,
 	meterKeys,
 }: MemberUsageSectionProps) {
 	const t = useTranslations("credits");
 	const [usage, setUsage] = useState<MemberUsage[]>([]);
-	// A stable key: the parent passes a new array on every render.
+	// Stable key: the parent passes a new array every render.
 	const meterList = meterKeys.join(",");
 
 	const load = useCallback(async () => {
@@ -218,7 +212,6 @@ function MeterMembers({
 	);
 }
 
-/** `max` of the API's refusal of a share above the org's grant, else null. */
 function shareAboveGrantMax(err: unknown): number | null {
 	if (!(err instanceof ORPCError)) return null;
 	const data = err.data as { reason?: unknown; max?: unknown } | undefined;
@@ -240,7 +233,7 @@ function EditAllowanceDialog({
 	meterKey: string;
 	member: Member;
 	mode: EditMode;
-	/** The org's grant this period — the most a member's share may be. */
+	/** The most a member's share may be this period. */
 	maxIncluded: number | null;
 	onClose: () => void;
 	onSaved: () => Promise<void>;
@@ -254,7 +247,6 @@ function EditAllowanceDialog({
 	const notWhole = parsed !== null && (!Number.isInteger(parsed) || parsed < 0);
 	const tooLow =
 		mode === "included" && parsed !== null && parsed < (member.included ?? 0);
-	// The server refuses a share above the org's grant this period.
 	const tooHigh =
 		mode === "included" &&
 		parsed !== null &&

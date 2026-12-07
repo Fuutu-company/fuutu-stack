@@ -28,7 +28,6 @@ export function AcceptInvitation() {
 	const invitationId = searchParams.get("id");
 
 	const [session, setSession] = useState<boolean | null>(null);
-	/** The signed-in email while it is unverified — invitations need it verified. */
 	const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 	const [invitation, setInvitation] = useState<InvitationData | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -38,11 +37,7 @@ export function AcceptInvitation() {
 	const [sessionUnavailable, setSessionUnavailable] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 
-	/**
-	 * Only a successful answer without a session means "signed out". A failed
-	 * check (rate limit, 5xx, network) must not send a signed-in user to
-	 * sign-in — the server would bounce them straight back here, in a loop.
-	 */
+	/** A failed check must not send a signed-in user to sign-in: the server bounces them back in a loop. */
 	const checkSession = useCallback(async (): Promise<
 		"signed-in" | "unverified" | "signed-out" | "unavailable"
 	> => {
@@ -117,8 +112,7 @@ export function AcceptInvitation() {
 				}
 				return;
 			}
-			// Better Auth refuses invitation lookups for an unverified email;
-			// the page asks for verification instead.
+			// Better Auth refuses invitation lookups for an unverified email.
 			if (state === "unverified") {
 				setLoading(false);
 				return;

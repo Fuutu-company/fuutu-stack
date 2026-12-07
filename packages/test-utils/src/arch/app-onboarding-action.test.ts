@@ -2,10 +2,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `completeOnboardingAction` is a server action — callable directly,
- * skipping every client-only wizard step. The app-owned server hook
- * (`apps/saas/src/app-onboarding.server.ts`) is the place to enforce
- * required app steps; the action must consult it before flipping the flag.
+ * The server action is callable directly, skipping every client wizard step, so it must consult the
+ * app-owned server hook before flipping the flag.
  */
 
 const hook = vi.hoisted(() => ({
@@ -26,8 +24,7 @@ vi.mock("@/app-onboarding.server", () => ({
 	},
 }));
 
-// Through a variable: the action's `@/` imports only resolve inside the
-// saas app, so this package's type-check must not follow it.
+// Through a variable: the action's `@/` imports only resolve inside the saas app.
 const ACTIONS = join(
 	import.meta.dirname,
 	"../../../../apps/saas/src/modules/app/onboarding/actions.ts",

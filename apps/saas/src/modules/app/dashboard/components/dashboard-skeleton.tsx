@@ -1,10 +1,6 @@
 import { Skeleton } from "@fuutu/ui";
 
-/**
- * The KPI tiles, chart and cards — the dashboard's pending state and its
- * routes' loading.tsx. A server-safe file of its own, so a loading.tsx
- * does not pull the client dashboard (charts) into every route below it.
- */
+/** Own server-safe file, so a loading.tsx doesn't pull in the client dashboard. */
 export function DashboardSkeleton() {
 	return (
 		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">

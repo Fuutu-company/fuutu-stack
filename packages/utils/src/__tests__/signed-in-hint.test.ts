@@ -61,7 +61,6 @@ describe("sharedCookieDomain", () => {
 		expect(
 			sharedCookieDomain("https://example.com", "https://example.com/blog"),
 		).toBeUndefined();
-		// Different sites.
 		expect(
 			sharedCookieDomain("https://app.example.com", "https://example.org"),
 		).toBeUndefined();
@@ -99,7 +98,6 @@ describe("sharedCookieDomain", () => {
 		expect(
 			sharedCookieDomain("http://127.0.0.1:3000", "http://127.0.0.1:3001"),
 		).toBeUndefined();
-		// Missing or invalid URLs.
 		expect(
 			sharedCookieDomain(undefined, "https://example.com"),
 		).toBeUndefined();

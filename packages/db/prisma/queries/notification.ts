@@ -51,7 +51,7 @@ export const markRead = async (id: string, userId: string) => {
 	});
 };
 
-/** Clears `readAt` on the owner's row; false when missing or not owned. */
+/** False when missing or not owned. */
 export const markUnread = async (
 	id: string,
 	userId: string,
@@ -63,7 +63,7 @@ export const markUnread = async (
 	return result.count > 0;
 };
 
-/** Deletes the owner's row (dismiss); false when missing or not owned. */
+/** False when missing or not owned. */
 export const deleteNotification = async (
 	id: string,
 	userId: string,
@@ -78,11 +78,7 @@ export const markAllRead = (userId: string) =>
 		data: { readAt: new Date() },
 	});
 
-/**
- * Full-text search over a user's notifications.
- * `scope` is required — notifications are per-user rows and must never be
- * searched across tenants.
- */
+/** `scope` is required so search never crosses users. */
 export const searchNotifications = (
 	text: string,
 	scope: { userId: string },

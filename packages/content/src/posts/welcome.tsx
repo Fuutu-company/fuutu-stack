@@ -15,7 +15,7 @@ export const frontmatter: PostFrontmatter = {
 		},
 	},
 	cover: {
-		// Kit-made illustration (source: `welcome-cover.svg` next to it).
+		// Source: `welcome-cover.svg` next to it.
 		src: "/blog/welcome-cover.png",
 		alt: {
 			en: "Illustration: four stacked layers in blue, green, lilac and yellow — the building blocks of the Fuutu Stack.",

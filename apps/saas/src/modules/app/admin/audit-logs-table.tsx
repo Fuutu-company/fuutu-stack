@@ -75,7 +75,6 @@ function FilterField({
 	type?: "text" | "date";
 	debounce?: boolean;
 	onCommit: (value: string) => void;
-	/** The id of the message saying why the value is invalid; marks the field invalid. */
 	errorId?: string;
 }) {
 	const id = useId();
@@ -128,7 +127,6 @@ export function AuditLogsTable() {
 	const rangeInvalid = isDateRangeInvalid(filters.from, filters.to);
 
 	function update(patch: Record<string, string | undefined>) {
-		// New filters start from the newest entry again.
 		pager.reset();
 		const next = new URLSearchParams(params.toString());
 		for (const [key, value] of Object.entries(patch)) {

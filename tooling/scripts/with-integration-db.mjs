@@ -1,17 +1,7 @@
 #!/usr/bin/env node
 /**
- * Runs an integration suite (`test:integration`) on its own database:
- * `<db>-it-<suite>` of this project's port slot — never the dev session's
- * `<db>` (the rows the tests write would fill the app's admin lists).
- *
- *   node ../../tooling/scripts/with-integration-db.mjs db cross-env RUN_DB_TESTS=1 dotenv -c -e ../../.env -- vitest run …
- *
- * Fresh per run, like CI: drop, `prisma migrate deploy` (no seed — the tests
- * create their own rows), run the command, and drop it again when the suite
- * passed (a failed run keeps it for debugging; the next run drops it).
- * Only a local database is ever touched; with a remote DATABASE_URL the
- * suite refuses to run. In CI the command runs unchanged on its ephemeral
- * database.
+ * Runs an integration suite on its own fresh database `<db>-it-<suite>`, never the dev one.
+ * Dropped again when the suite passes (kept for debugging on failure). Local databases only.
  */
 import { spawnSync } from "node:child_process";
 import {

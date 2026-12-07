@@ -222,11 +222,7 @@ describe("isSensitiveAuditKey", () => {
 		expect(isSensitiveAuditKey(key)).toBe(false);
 	});
 
-	/**
-	 * Regression (security review #4): schemaless events (`custom.*`,
-	 * `system.*`) and nested json let `otp`, `signature`, `jwt` or
-	 * `*Key` fields through.
-	 */
+	// Regression: schemaless events and nested json let secret-looking keys through.
 	it("drops the wider set top-level and nested on schemaless events", () => {
 		const { metadata } = redactMetadata(
 			{
@@ -347,11 +343,7 @@ describe("applyIdentityMode", () => {
 		expect(await applyIdentityMode(event, "keep")).toEqual(event);
 	});
 
-	/**
-	 * Regression: the old anonymize switch only hashed the actor and
-	 * impersonator — metadata.impersonatedBy, a user targetId and the actor
-	 * of security.account.deleted stayed in clear.
-	 */
+	// Regression: anonymizing must cover metadata ids and user targets, not only the actor.
 	it("pseudonymize hashes every user-identifying field, stable per value", async () => {
 		const out = await applyIdentityMode(event, "pseudonymize");
 		const pseudonym = /^anon_[0-9a-f]{32}$/;

@@ -1,10 +1,6 @@
 import { redirect } from "next/navigation";
 
-/**
- * Notifications live in the bell dropdown; there is no notifications page.
- * Old links land on the dashboard with the bell opened
- * (`?notifications=open`, read by `NotificationBell`).
- */
+/** No notifications page: old links open the bell on the dashboard. */
 export default function NotificationsPage(): never {
 	redirect("/dashboard?notifications=open");
 }

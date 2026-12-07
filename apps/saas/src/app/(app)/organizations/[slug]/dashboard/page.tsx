@@ -9,7 +9,7 @@ export default async function OrgDashboardPage({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	const { session } = await requireOrgMembership(slug);
 	const firstName = session.user.name?.trim().split(/\s+/)[0] || null;
 

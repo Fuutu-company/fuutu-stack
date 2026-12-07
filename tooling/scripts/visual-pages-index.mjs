@@ -1,19 +1,7 @@
 #!/usr/bin/env node
-// Regenerate the Pages index tree after a visual-report deploy:
-//   <root>/index.html          — pinned develop/main rows ("latest"),
-//                                then pr-<N> rows, newest first
-//   <root>/<dir>/index.html    — per-dir landing page listing its app reports
-// A "report dir" (pr-<N>/, develop/, main/, …) holds one subdir per app,
-// each a self-contained visual-report (index.html + images/). Dirs without
-// any app report are skipped. Rerunning regenerates cleanly.
-// Usage: node tooling/scripts/visual-pages-index.mjs <site-dir> [--pr-meta <file>]
-//        node tooling/scripts/visual-pages-index.mjs <site-dir> --local
-// --local (visual-local.mjs): <site-dir>/<app>/ report dirs sit directly under the
-//            root; one row per app with its summary.json stats, file:// friendly links.
-// --pr-meta: JSON { "<N>": { "title": "…", "branch": "…", "updated": "<ISO>" } }
-//            CI fills it via `gh api` (title + head branch) and the site's
-//            pages-meta.json (last deploy time per dir), see ci-pages-site.mjs. Missing/partial entries
-//            fall back to "PR #N" with no timestamp.
+// Regenerates the Pages index tree after a visual-report deploy: a root index (develop/main pinned,
+// then pr-<N> newest first) and one landing page per report dir.
+// Usage: node tooling/scripts/visual-pages-index.mjs <site-dir> [--pr-meta <file> | --local]
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -33,7 +21,6 @@ if (!root || !existsSync(root)) {
 	process.exit(2);
 }
 
-// PR metadata keyed by PR number — best-effort, every field optional.
 let prMeta = {};
 if (prMetaPath && existsSync(prMetaPath)) {
 	try {
@@ -50,11 +37,9 @@ const esc = (s) =>
 		.replace(/>/g, "&gt;")
 		.replace(/"/g, "&quot;");
 
-// Repo slug for GitHub PR links; GITHUB_REPOSITORY in CI, kit repo otherwise.
 const repoSlug = process.env.GITHUB_REPOSITORY ?? "Fuutu-company/fuutu-stack";
 const prUrl = (n) => `https://github.com/${repoSlug}/pull/${n}`;
 
-// "Visual Reports — <repo>": GITHUB_REPOSITORY in CI, repo dir name locally.
 const repo =
 	process.env.GITHUB_REPOSITORY?.split("/").pop() ??
 	(() => {
@@ -72,7 +57,6 @@ const repo =
 const APP_NAMES = { saas: "SaaS", marketing: "Marketing" };
 const appName = (d) => APP_NAMES[d] ?? d;
 
-// "2026-10-30T13:02:11+00:00" → "2026-10-30 13:02 UTC"; null when unparseable.
 const fmtTime = (iso) => {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return null;
@@ -80,8 +64,6 @@ const fmtTime = (iso) => {
 	return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
 };
 
-// App subdirs = dirs that contain a report index.html. Anything else
-// (images/, stray files) is ignored.
 const appDirs = (dir) =>
 	existsSync(path.join(root, dir))
 		? readdirSync(path.join(root, dir), { withFileTypes: true })
@@ -98,7 +80,6 @@ const topDirs = readdirSync(root, { withFileTypes: true })
 	.filter((e) => e.isDirectory())
 	.map((e) => e.name);
 
-// Pinned branches always lead the index, in this order.
 const PINNED = ["develop", "main"];
 const pinned = PINNED.map((d) => ({ dir: d, apps: appDirs(d) })).filter(
 	(p) => p.apps.length > 0,
@@ -195,12 +176,9 @@ if (local) {
 	process.exit(0);
 }
 
-// App badges on the root index link straight into <dir>/<app>/.
 const appLinks = (dir, apps) =>
 	`<span class="apps">${apps.map((a) => `<a class="chip" href="${esc(dir)}/${esc(a)}/">${esc(appName(a))}</a>`).join("")}</span>`;
 
-// Per-dir landing page: one card per app report ("Choose app: …").
-// pr-<N> dirs get a GitHub PR link in the header (new tab).
 const writeLanding = (dir) => {
 	const apps = appDirs(dir);
 	if (apps.length === 0) return false;
@@ -225,13 +203,10 @@ const writeLanding = (dir) => {
 	return true;
 };
 
-// Landings for every dir that holds app reports — keeps the app reports'
-// "../" back-nav working even for dirs the root index doesn't list.
+// Landings for every dir with app reports keep the reports' "../" back-nav working.
 let landings = 0;
 for (const d of topDirs) if (writeLanding(d)) landings++;
 
-// Pinned rows lead the list ("latest"); PR rows carry title + head branch
-// from --pr-meta and link the PR number out to GitHub in a new tab.
 const pinnedRows = pinned
 	.map(
 		(p) => `<div class="row">

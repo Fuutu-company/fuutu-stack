@@ -200,7 +200,7 @@ describe("@fuutu/env/saas", () => {
 			await expect(import("../saas")).rejects.toThrow();
 		});
 
-		// Review P4: the demo image painter is as off-limits as the mock chat.
+		// The demo image painter is as off-limits as the mock chat.
 		it("rejects AI_IMAGE_PROVIDER=mock in production without the E2E flag", async () => {
 			setProductionEnv();
 			process.env.AI_IMAGE_PROVIDER = "mock";

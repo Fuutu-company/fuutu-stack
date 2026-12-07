@@ -12,8 +12,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"manual purchases (integration)",
 	() => {
@@ -124,8 +123,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(recipients[0]?.locale).toBe("de");
 		});
 
-		// Regression (security): two parallel assigns could both pass the
-		// "no active manual plan" check and create two manual plans.
+		// Two parallel assigns must not both pass the "no active manual plan" check.
 		it("parallel exclusive creates make exactly one live manual plan", async () => {
 			const results = await Promise.all(
 				Array.from({ length: 6 }, () =>

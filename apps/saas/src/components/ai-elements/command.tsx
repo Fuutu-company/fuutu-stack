@@ -13,10 +13,8 @@ import {
 } from "react";
 
 /*
- * A minimal command palette for the chat's model selector and chat
- * search — the kit's stand-in for shadcn `command` (cmdk is not a kit
- * dependency). Combobox pattern: focus stays in the input, ↑ ↓ PgUp PgDn
- * move the active option (aria-activedescendant), Enter picks it.
+ * Minimal command palette (cmdk is not a kit dependency): focus stays in the
+ * input, arrows move the active option (aria-activedescendant).
  */
 
 export type CommandNavigation = {
@@ -27,7 +25,6 @@ export type CommandNavigation = {
 	onInputKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 };
 
-/** Keyboard navigation over `count` options; Enter calls `onPick(index)`. */
 export function useCommandNavigation(
 	count: number,
 	onPick: (index: number) => void,
@@ -46,7 +43,6 @@ export function useCommandNavigation(
 		[listId],
 	);
 
-	// Keep the active option in view.
 	useEffect(() => {
 		document
 			.getElementById(optionId(activeIndex))
@@ -182,7 +178,6 @@ export const CommandItem = ({
 }: CommandItemProps) => {
 	const active = nav.activeIndex === index;
 	return (
-		// Combobox options: the input owns focus and the keyboard (↑ ↓ Enter).
 		// biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the combobox input
 		<div
 			aria-selected={selected ?? active}

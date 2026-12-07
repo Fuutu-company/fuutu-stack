@@ -5,13 +5,13 @@ import {
 	isUnverifiedOAuthClient,
 } from "@fuutu/db";
 
-/** What the consent page shows — read server-side, never from the client. */
+/** Read server-side, never from the client. */
 export type McpConsentRequest = {
-	/** Self-asserted for unverified clients — never the only signal shown. */
+	/** Self-asserted for unverified clients; never the only signal shown. */
 	clientName: string | null;
-	/** Host of the registered `client_uri` (http/https only). */
+	/** http/https only. */
 	clientHost: string | null;
-	/** Host of the signed `redirect_uri` the authorization code goes to. */
+	/** Where the authorization code goes. */
 	redirectHost: string;
 	unverified: boolean;
 	organizationName: string | null;
@@ -22,7 +22,6 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 const SIGNED_PARAM_NAMES = "ba_param";
 
-/** Mirrors the provider client's `buildSignedOAuthQuery`. */
 function toSignedQuery(params: SearchParams): URLSearchParams {
 	const all = new URLSearchParams();
 	for (const [key, value] of Object.entries(params)) {
@@ -52,12 +51,7 @@ function httpHost(uri: string | null): string | null {
 	}
 }
 
-/**
- * Resolves the consent page's signed authorization request: verifies the
- * provider's signature + expiry (so the shown `redirect_uri` is the one the
- * code will go to), then loads the client and active organization.
- * Returns `null` for anything invalid.
- */
+/** Verifies the signature and expiry, so the shown `redirect_uri` is where the code goes. `null` when invalid. */
 export async function resolveMcpConsentRequest(
 	params: SearchParams,
 	input: { activeOrganizationId: string | null | undefined; secret: string },
@@ -94,7 +88,6 @@ export async function resolveMcpConsentRequest(
 	};
 }
 
-/** `resolveMcpConsentRequest` with the auth secret the provider signs with. */
 export async function getMcpConsentRequest(
 	params: SearchParams,
 	activeOrganizationId: string | null | undefined,

@@ -3,11 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: proxies must detect the session cookie via
- * `hasSessionCookie` (@fuutu/auth/session-cookie). Reading
- * `better-auth.session_token` by name misses the `__Secure-` prefixed
- * cookie Better Auth sets over https — every signed-in user would be
- * bounced to sign-in in production.
+ * Proxies detect the session cookie via `hasSessionCookie`: reading it by name misses the `__Secure-`
+ * cookie over https, bouncing every signed-in user in production.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");

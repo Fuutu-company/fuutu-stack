@@ -1,21 +1,13 @@
 import { test as base, expect } from "@playwright/test";
 import { i18nConfig } from "../../../packages/i18n/config";
 
-/** Enabled locales — the single source is `i18nConfig.locales`. */
 export const LOCALES: readonly string[] = Object.keys(i18nConfig.locales);
 export const DEFAULT_LOCALE: string = i18nConfig.defaultLocale;
 
-/** URL prefix for a locale — the default locale is served unprefixed. */
 export const localePrefix = (locale: string): string =>
 	locale === DEFAULT_LOCALE ? "" : `/${locale}`;
 
-/**
- * `page` with the analytics consent pre-accepted (no banner over the
- * content) and `consoleErrors`: every console error and uncaught page
- * error of the test. Only the 404 of the navigated document itself is left
- * out (the 404 tests assert that status) — a 404 for a link prefetch or
- * an asset still counts.
- */
+/** Consent pre-accepted; `consoleErrors` collects every error except the navigated document's own 404. */
 export const test = base.extend<{ consoleErrors: string[] }>({
 	page: async ({ page }, use) => {
 		await page.addInitScript(() => {

@@ -1,20 +1,9 @@
 /**
- * Manual billing — optional module (`paymentsConfig.manualBilling`).
- *
- * A system admin assigns a plan to a user or an organization without a
- * payment provider: partners, internal accounts, sales deals. The plan is
- * an ordinary subscription `Purchase` with `provider: "manual"`:
- * - unlimited: `ACTIVE`, `currentPeriodEnd: null`;
- * - timed: `SCHEDULED_CANCEL`, `currentPeriodEnd` = the end — access ends
- *   by itself (no cron, no renewal event);
- * - removed: `CANCELED`, `currentPeriodEnd` = the removal time.
- * It merges with every other plan the owner holds (most generous value
- * per key, `./merge`); its credits are granted lazily on a rolling period
- * (`ensurePlanCredits`). It never supersedes or is superseded by a
- * provider purchase.
- *
- * Who did it and why lives in `Purchase.metadata.manual`; the change
- * history in the admin audit log (API layer). Server-only.
+ * Optional module (`paymentsConfig.manualBilling`): a system admin assigns a
+ * plan without a payment provider, stored as a `provider: "manual"` subscription
+ * (unlimited: ACTIVE; timed: SCHEDULED_CANCEL ending by itself; removed: CANCELED).
+ * It merges with other held plans and never supersedes or is superseded.
+ * Server-only. Docs: payments/manual-billing
  */
 
 import { randomUUID } from "node:crypto";
@@ -40,7 +29,6 @@ import { notifyPurchaseChanged } from "./extensions";
 import { isFreePlan } from "./merge";
 import { isPlanAssignableTo } from "./plans";
 
-/** Longest a timed manual plan may run from now (10 years). */
 const MAX_TERM_MS = 10 * 366 * 24 * 60 * 60 * 1000;
 
 export type ManualBillingErrorCode =
@@ -53,7 +41,7 @@ export type ManualBillingErrorCode =
 	| "not_found"
 	| "ended";
 
-/** A refused manual billing change — the API layer maps the code to a status. */
+/** The API layer maps the code to a status. */
 export class ManualBillingError extends Error {
 	constructor(
 		readonly code: ManualBillingErrorCode,
@@ -64,7 +52,7 @@ export class ManualBillingError extends Error {
 	}
 }
 
-/** Who assigned a manual plan and why — `Purchase.metadata.manual`. */
+/** Stored in `Purchase.metadata.manual`. */
 export type ManualPlanMetadata = {
 	assignedById: string;
 	assignedAt: string;
@@ -76,7 +64,6 @@ export type ManualPlanMetadata = {
 	lastReason?: string;
 };
 
-/** A manual plan as the API returns it. */
 export type ManualPlan = {
 	purchaseId: string;
 	owner: PurchaseOwner;
@@ -89,10 +76,7 @@ export type ManualPlan = {
 	metadata: ManualPlanMetadata | null;
 };
 
-/**
- * What a change did, as typed values for the audit log
- * (`admin.billing.plan_*`). `term` names the end-date change.
- */
+/** Typed audit values (`admin.billing.plan_*`); `term` names the end-date change. */
 export type ManualPlanChange = {
 	kind: "assign" | "change" | "remove";
 	/** null on the audit row written before an assignment creates it. */
@@ -151,10 +135,7 @@ function toManualPlan(row: PurchaseRow, now: Date): ManualPlan {
 	};
 }
 
-/**
- * The plans support can assign by hand to this owner: no add-ons (they
- * stack on a plan) and not the free plan (every owner has it already).
- */
+/** Assignable plans: no add-ons and not the free plan. */
 export function assignableManualPlans(owner: PurchaseOwner): PlanId[] {
 	return (Object.keys(PLANS) as PlanId[]).filter(
 		(planId) =>
@@ -209,10 +190,7 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 type PlanState = { planId: PlanId | null; endsAt: Date | null };
 
-/**
- * Pure: the typed audit values of a manual plan change — known before it
- * runs, so the audit row can be written first.
- */
+/** Pure, so the audit row can be written before the change runs. */
 export function describeManualPlanChange(input: {
 	kind: ManualPlanChange["kind"];
 	purchaseId: string | null;
@@ -263,7 +241,7 @@ async function emit(
 	}
 }
 
-/** The owner's manual plans (active and ended), newest first. */
+/** Active and ended, newest first. */
 export async function listManualPlans(
 	owner: PurchaseOwner,
 	now = new Date(),
@@ -274,7 +252,7 @@ export async function listManualPlans(
 		.map((row) => toManualPlan(row, now));
 }
 
-/** One manual plan by purchase id; null for any other purchase. */
+/** Null for any other purchase. */
 export async function getManualPlan(
 	purchaseId: string,
 	now = new Date(),
@@ -284,10 +262,7 @@ export async function getManualPlan(
 	return toManualPlan(row, now);
 }
 
-/**
- * Assign a plan to an owner. One active manual plan per owner — change
- * the existing one instead of stacking a second.
- */
+/** One active manual plan per owner: change it instead of stacking a second. */
 export async function assignManualPlan(input: {
 	owner: PurchaseOwner;
 	planId: string;
@@ -315,7 +290,7 @@ export async function assignManualPlan(input: {
 		reason: input.reason,
 		customerNote: input.customerNote ?? null,
 	};
-	// One manual plan per owner — also against a parallel assign.
+	// Exclusive also against a parallel assign.
 	const row = await createExclusiveSubscriptionPurchase(
 		{
 			type: "SUBSCRIPTION",
@@ -362,10 +337,7 @@ async function loadActive(purchaseId: string, now: Date) {
 	return row;
 }
 
-/**
- * Change an active manual plan: its plan, its end (extend, shorten,
- * limited ↔ unlimited) or the note shown to the customer.
- */
+/** Change an active manual plan's plan, end date or customer note. */
 export async function updateManualPlan(input: {
 	purchaseId: string;
 	planId?: string;
@@ -426,7 +398,6 @@ export async function updateManualPlan(input: {
 	};
 }
 
-/** End an active manual plan now. */
 export async function removeManualPlan(input: {
 	purchaseId: string;
 	removedById: string;

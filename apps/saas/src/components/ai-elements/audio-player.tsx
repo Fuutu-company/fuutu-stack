@@ -6,13 +6,11 @@ import type { ComponentProps } from "react";
 
 /*
  * Adapted from AI Elements `audio-player` (vercel/ai-elements, Apache-2.0).
- * Kit changes: no media-chrome — a compact player for speech synthesis
- * (read aloud): play / pause, stop and a progress bar, translated labels.
+ * Kit changes: no media-chrome; a compact read-aloud player.
  */
 
 export type AudioPlayerProps = Omit<ComponentProps<"section">, "children"> & {
 	paused: boolean;
-	/** 0–1. */
 	progress: number;
 	onPause: () => void;
 	onResume: () => void;

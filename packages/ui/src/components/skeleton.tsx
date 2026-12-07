@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef } from "react";
 import { createSkeletonPresence } from "../lib/skeleton-presence";
 import { cn } from "../lib/utils";
 
-/** One tracker per page (browser only): see `createSkeletonPresence`. */
 const presence =
 	typeof window === "undefined"
 		? null
@@ -21,13 +20,7 @@ const presence =
 					),
 			);
 
-/**
- * Loading placeholder. Shows only after `--skeleton-delay` (150ms) and
- * without an entrance animation, so a fast load never flashes it; shows at
- * once when it takes over from another skeleton (route `loading.tsx` → the
- * page's pending state). Content replacing a visible skeleton fades in
- * with `motion-reveal` (DESIGN.md §Motion).
- */
+/** Shows after `--skeleton-delay`, so a fast load never flashes it; at once when taking over from another skeleton. */
 function Skeleton({
 	className,
 	...props

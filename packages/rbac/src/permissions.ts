@@ -1,7 +1,6 @@
 export const CRUD_ACTIONS = ["view", "create", "update", "delete"] as const;
 export type CrudAction = (typeof CRUD_ACTIONS)[number];
 
-// ─── Custom permissions (non-CRUD) ─────────────────────────────
 // Flat or nested (e.g. `{ BILLING: { EXPORT: "export:billing" } }`).
 const CUSTOM_PERMISSIONS = {
 	USE_AI: "use:ai",
@@ -11,9 +10,7 @@ const CUSTOM_PERMISSIONS = {
 	IMPERSONATE_USER: "impersonate:user",
 } as const;
 
-// ─── CRUD resources ────────────────────────────────────────────
-// Add a resource here → all 4 CRUD permissions are automatically
-// generated in PERMISSIONS and valid for the type system.
+// Add a resource here to get its 4 CRUD permissions in PERMISSIONS.
 export const CRUD_RESOURCES = [
 	"api-key",
 	"webhook",
@@ -29,22 +26,16 @@ export const CRUD_RESOURCES = [
 	"payment",
 	"admin",
 	"admin-organization",
-	// Manual billing (paymentsConfig.manualBilling): assign plans and
-	// credits by hand — a separate resource so support access to accounts
-	// does not imply changing what they pay for.
+	// Separate from support access, so seeing an account does not imply changing what it pays.
 	"admin-billing",
 ] as const;
 
 export type CrudResource = (typeof CRUD_RESOURCES)[number];
 
-// ─── Type utilities ────────────────────────────────────────────
-// "api-key" → "API_KEY"  (for PERMISSIONS key naming)
 type ScreamingSnake<S extends string> = S extends `${infer A}-${infer B}`
 	? `${Uppercase<A>}_${ScreamingSnake<B>}`
 	: Uppercase<S>;
 
-// Auto-generated CRUD permission groups, nested by resource.
-// e.g. { API_KEY: { VIEW: "view:api-key", CREATE: "create:api-key", ... }, ... }
 type CrudPermissionMap = {
 	[R in CrudResource as ScreamingSnake<R>]: {
 		readonly VIEW: `view:${R}`;
@@ -54,14 +45,12 @@ type CrudPermissionMap = {
 	};
 };
 
-// Extract all permission string values from an object (handles nested groups).
 type DeepPermissionValues<T> = T extends string
 	? T
 	: T extends Record<string, unknown>
 		? DeepPermissionValues<T[keyof T]>
 		: never;
 
-// ─── Build CRUD permissions at runtime ─────────────────────────
 function toScreamingSnake(s: string): string {
 	return s.replace(/-/g, "_").toUpperCase();
 }
@@ -79,21 +68,14 @@ function buildCrudPermissions(): CrudPermissionMap {
 	return groups as CrudPermissionMap;
 }
 
-// ─── All permissions ───────────────────────────────────────────
-// Custom (flat) + CRUD (auto-generated, nested by resource).
-// Usage: PERMISSIONS.ORGANIZATION.VIEW, PERMISSIONS.USE_AI, etc.
-// Auto-complete: type PERMISSIONS. → shows all groups → .ORGANIZATION. → shows VIEW/CREATE/UPDATE/DELETE.
 export const PERMISSIONS = {
 	...CUSTOM_PERMISSIONS,
 	...buildCrudPermissions(),
 };
 
-// Union of every valid permission string — what permissionProcedure() accepts.
-// Derived from PERMISSIONS, so adding a CRUD resource or custom permission
-// automatically extends this union.
+// Every valid permission string; derived from PERMISSIONS.
 export type KnownPermission = DeepPermissionValues<typeof PERMISSIONS>;
 
-// ─── Policy helper ─────────────────────────────────────────────
 /** Returns all 4 CRUD permission strings for a resource. */
 export function crud(
 	resource: CrudResource,

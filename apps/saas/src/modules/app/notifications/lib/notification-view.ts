@@ -14,10 +14,9 @@ import {
 	Webhook,
 } from "lucide-react";
 
-/** Product area (`@fuutu/ui` `Area`); kept local so this module stays JSX-free. */
+/** Kept local so this module stays JSX-free. */
 export type NotificationArea = "users" | "billing" | "ai" | "api";
 
-/** The fields the bell renders; matches `notifications.list` items. */
 export type NotificationView = {
 	id: string;
 	type: string;
@@ -28,12 +27,7 @@ export type NotificationView = {
 	createdAt: Date;
 };
 
-/**
- * Where a notification leads, from `data.href` (set by the sender).
- * Only same-origin relative paths pass — an absolute, protocol-relative or
- * otherwise unsafe value yields `null`, so a crafted payload can never turn
- * the bell into an open redirect.
- */
+/** Only same-origin relative paths pass, so a crafted payload can't make an open redirect. */
 export function notificationHref(data: unknown): string | null {
 	if (data === null || typeof data !== "object" || Array.isArray(data)) {
 		return null;
@@ -45,12 +39,10 @@ export function notificationHref(data: unknown): string | null {
 }
 
 export type NotificationKind = {
-	/** Translation key under `notifications.kinds`. */
 	key: string;
 	icon: LucideIcon;
-	/** Product area the notification belongs to; `null` = neutral ink. */
+	/** `null` = neutral ink. */
 	area: NotificationArea | null;
-	/** Text role for neutral kinds (no area). */
 	tone: "muted" | "primary" | "destructive";
 };
 
@@ -86,14 +78,13 @@ const FALLBACK_KIND: NotificationKind = {
 	tone: "muted",
 };
 
-/** Icon, area colour and label key for a notification `type`. */
 export function notificationKind(type: string): NotificationKind {
 	return Object.hasOwn(KINDS, type)
 		? (KINDS[type] ?? FALLBACK_KIND)
 		: FALLBACK_KIND;
 }
 
-/** Splits a newest-first list into today (local calendar day) and earlier. */
+/** Today by local calendar day. */
 export function groupByDay<T extends { createdAt: Date }>(
 	items: T[],
 	now: Date = new Date(),
@@ -108,13 +99,11 @@ export function groupByDay<T extends { createdAt: Date }>(
 	return { today, earlier };
 }
 
-/** Infinite-query cache shape of `notifications.list`. */
 export type NotificationPages<T> = {
 	pages: { items: T[] }[];
 	pageParams: unknown[];
 };
 
-/** Applies `patch` to the item with `id` across every loaded page. */
 export function patchNotification<T extends { id: string }>(
 	data: NotificationPages<T> | undefined,
 	id: string,
@@ -132,7 +121,6 @@ export function patchNotification<T extends { id: string }>(
 	};
 }
 
-/** Marks every loaded item read (optimistic "mark all as read"). */
 export function markAllLoadedRead<T extends { readAt: Date | null }>(
 	data: NotificationPages<T> | undefined,
 	readAt: Date,
@@ -149,7 +137,6 @@ export function markAllLoadedRead<T extends { readAt: Date | null }>(
 	};
 }
 
-/** Removes the item with `id` from every loaded page (optimistic dismiss). */
 export function removeNotification<T extends { id: string }>(
 	data: NotificationPages<T> | undefined,
 	id: string,
@@ -164,7 +151,7 @@ export function removeNotification<T extends { id: string }>(
 	};
 }
 
-/** Flattens loaded pages, dropping duplicates that shift across page edges. */
+/** Drops duplicates that shift across page edges. */
 export function flattenNotifications<T extends { id: string }>(
 	data: NotificationPages<T> | undefined,
 ): T[] {

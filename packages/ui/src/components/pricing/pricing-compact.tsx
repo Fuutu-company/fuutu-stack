@@ -10,17 +10,7 @@ import { PRICE_CLASS, tierSurfaceClass } from "./surface";
 import type { PricingCompactProps, PricingTier } from "./types";
 import { resolveTierDisplay, safeHref } from "./utils";
 
-/**
- * Home-page pricing variant.
- *
- * Layout:
- *   - Billing period toggle (monthly / yearly) above the grid.
- *   - Regular plans side-by-side in a grid.
- *   - Enterprise tier rendered as a full-width banner below.
- *
- * The compact feature list is curated by the caller via `tier.features` (first 4 shown).
- * Below the list: "…and X more. See all →" link to pricingHref.
- */
+/** Home-page pricing: plan grid, enterprise banner, first 4 features per plan. */
 export function PricingCompact({
 	tiers,
 	className,
@@ -85,8 +75,6 @@ export function PricingCompact({
 		</div>
 	);
 }
-
-// ─── Regular Plan Card ────────────────────────────────────────────────────────
 
 function RegularCard({
 	tier,
@@ -195,8 +183,6 @@ function RegularCard({
 	);
 }
 
-// ─── Enterprise Banner ────────────────────────────────────────────────────────
-
 function EnterpriseBanner({
 	tier,
 	highlights,
@@ -277,8 +263,6 @@ function EnterpriseBanner({
 		</div>
 	);
 }
-
-// ─── "See all" link ───────────────────────────────────────────────────────────
 
 function SeeAllLink({
 	remaining,

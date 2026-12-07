@@ -4,7 +4,6 @@ import { Badge } from "@fuutu/ui";
 import { CircleSlash, CircleX } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-/** `failure` / `denied` as a labelled badge; nothing for a success. */
 export function AuditOutcome({ outcome }: { outcome: string }) {
 	const t = useTranslations("audit.outcomes");
 	if (outcome === "failure") {
@@ -31,10 +30,9 @@ type Actor = {
 	user: { id: string; email: string; name: string | null } | null;
 };
 
-/** The user (name, email) or, for other actors, what kind of actor it was. */
 export function AuditActor({ row }: { row: Actor }) {
 	const t = useTranslations("audit");
-	// Rows from before the catalog have no actor type: a user, if any.
+	// Rows from before the catalog have no actor type.
 	const type = row.actorType ?? (row.user ? "user" : "system");
 	const typeLabel = t.has(`actorTypes.${type}`)
 		? t(`actorTypes.${type}`)

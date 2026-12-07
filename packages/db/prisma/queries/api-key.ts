@@ -3,33 +3,27 @@ import { sha256 } from "@fuutu/utils/hash";
 import { db } from "../client";
 import { withSerializationRetry } from "./transaction";
 
-/** Prefix of every org API key (`futu_sk_…`). */
 export const API_KEY_PREFIX = "futu_sk_";
 const PREFIX_VISIBLE_LEN = 12;
 
-/** Generate a random API key: `futu_sk_<random>`. */
 function generateKey(): string {
 	const random = randomBytes(24).toString("base64url");
 	return `${API_KEY_PREFIX}${random}`;
 }
 
-/** Build the visible prefix shown in the UI (e.g. `futu_sk_abc...`). */
 function buildPrefix(key: string): string {
 	const visible = key.slice(0, PREFIX_VISIBLE_LEN);
 	return `${visible}...`;
 }
 
-/**
- * Keys that have not expired — with `revokedAt: null`, the keys that still
- * work. Plan limits count only these, so an expired key never blocks a new one.
- */
+// Plan limits count only unexpired keys, so an expired key never blocks a new one.
 const unexpired = () => ({
 	OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 });
 
 export type CreatedApiKey = {
 	id: string;
-	/** Plaintext key — only returned once at creation time. */
+	/** Plaintext key, returned only once at creation. */
 	key: string;
 	prefix: string;
 };
@@ -58,13 +52,8 @@ export const createApiKey = async (
 };
 
 /**
- * Create an API key while enforcing a plan limit atomically — the count
- * check and the insert run inside one Serializable transaction so two
- * concurrent requests cannot both pass the check (TOCTOU). The limit
- * counts org keys for org-scoped creates and the user's personal keys
- * otherwise (never org keys they created) — live ones only (not revoked,
- * not expired) — matching the `limit` pre-check in the authorize
- * middleware. Returns `null` when the limit is already reached.
+ * Count check and insert in one Serializable transaction (no TOCTOU), matching the authorize
+ * middleware's `limit` pre-check. Returns `null` when the limit is reached.
  */
 export const createApiKeyWithinLimit = (params: {
 	userId: string;
@@ -108,7 +97,6 @@ export const createApiKeyWithinLimit = (params: {
 	);
 };
 
-/** Only keys whose `scopes` list this scope (unset → no filter). */
 const scopeFilter = (scope?: string) =>
 	scope ? { scopes: { has: scope } } : {};
 
@@ -119,7 +107,6 @@ export const listApiKeys = (
 		skip?: number;
 		/** Exclude org keys the user created. */
 		personalOnly?: boolean;
-		/** Only keys carrying this scope. */
 		scope?: string;
 	} = {},
 ) => {
@@ -143,7 +130,7 @@ export const countApiKeys = (
 	opts: {
 		personalOnly?: boolean;
 		scope?: string;
-		/** Leave out expired keys — what a plan limit counts. */
+		/** Leave out expired keys (what a plan limit counts). */
 		live?: boolean;
 	} = {},
 ) =>
@@ -175,7 +162,7 @@ export const countOrgApiKeys = (
 	organizationId: string,
 	opts: {
 		scope?: string;
-		/** Leave out expired keys — what a plan limit counts. */
+		/** Leave out expired keys (what a plan limit counts). */
 		live?: boolean;
 	} = {},
 ) =>
@@ -188,15 +175,9 @@ export const countOrgApiKeys = (
 		},
 	});
 
-/** `lastUsedAt` is written at most this often per key — not on every request. */
 const LAST_USED_WRITE_INTERVAL_MS = 60 * 1000;
 
-/**
- * Verify a plaintext API key. Hashes the key internally with sha256 (matching
- * `createApiKey`) before looking it up. Returns the record when valid (not
- * revoked, not expired) and updates `lastUsedAt` (at most once a minute).
- * Returns `null` otherwise.
- */
+/** Returns the record of a valid (not revoked, not expired) key, else `null`; throttles `lastUsedAt` writes. */
 export const verifyApiKey = async (plaintextKey: string) => {
 	const hashedKey = await sha256(plaintextKey);
 	const record = await db.apiKey.findUnique({ where: { key: hashedKey } });
@@ -217,11 +198,7 @@ export const verifyApiKey = async (plaintextKey: string) => {
 	return record;
 };
 
-/**
- * Verify a plaintext API key AND resolve its owning user in one call.
- * Used by the oRPC context to authenticate `x-api-key` requests —
- * the key acts with the owner's permissions (optionally org-scoped).
- */
+/** Verifies a key and resolves its owner, whose permissions the key acts with. */
 export const verifyApiKeyWithOwner = async (plaintextKey: string) => {
 	const apiKey = await verifyApiKey(plaintextKey);
 	if (!apiKey) return null;
@@ -250,11 +227,7 @@ export const deleteApiKey = async (id: string, owner: ApiKeyOwner) => {
 	return db.apiKey.delete({ where: { id } });
 };
 
-/**
- * Revoke every live key a user holds for an organization — run when the
- * user stops being a member, so the keys cannot come back on a rejoin.
- * Returns the number of keys revoked.
- */
+/** Revokes a user's org keys when they leave, so the keys cannot come back on a rejoin. */
 export const revokeOrgApiKeysForUser = async (
 	organizationId: string,
 	userId: string,
@@ -266,12 +239,7 @@ export const revokeOrgApiKeysForUser = async (
 	return count;
 };
 
-/**
- * Revoke every live key a user holds, personal and org — run on account
- * recovery (password reset, the mailbox owner taking over an unverified
- * account), so a key minted with a stolen or squatted session dies too.
- * Returns the number of keys revoked.
- */
+/** Revokes all of a user's keys on account recovery, so a key minted with a stolen session dies too. */
 export const revokeApiKeysForUser = async (userId: string) => {
 	const { count } = await db.apiKey.updateMany({
 		where: { userId, revokedAt: null },

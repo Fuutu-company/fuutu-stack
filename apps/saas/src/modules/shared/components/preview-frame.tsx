@@ -11,16 +11,11 @@ import {
 
 const PreviewContext = createContext(false);
 
-/**
- * True inside a `PreviewFrame`: the component is a demo of itself (the
- * `/design` page). Components skip their side effects — sign-in, sign-out,
- * switching org, locale or theme — when this is set.
- */
+/** True inside a `PreviewFrame`: components skip side effects. */
 export function useIsPreview(): boolean {
 	return useContext(PreviewContext);
 }
 
-/** Link clicks inside a preview never navigate (portalled menus included). */
 export function blockPreviewNavigation(event: MouseEvent<HTMLElement>): void {
 	const target = event.target;
 	if (target instanceof Element && target.closest("a[href]")) {
@@ -28,18 +23,12 @@ export function blockPreviewNavigation(event: MouseEvent<HTMLElement>): void {
 	}
 }
 
-/** Forms inside a preview never submit, and their submit handlers never run. */
 export function blockPreviewSubmit(event: SyntheticEvent<HTMLElement>): void {
 	event.preventDefault();
 	event.stopPropagation();
 }
 
-/**
- * Renders real app components as an inert demo: links do not navigate,
- * forms do not submit and `useIsPreview()` turns off the remaining actions.
- * React events bubble through portals, so menus opened from inside the frame
- * are covered too.
- */
+/** An inert demo of real components; React events bubble through portals, so menus are covered. */
 export function PreviewFrame({
 	className,
 	children,

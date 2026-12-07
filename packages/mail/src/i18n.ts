@@ -1,15 +1,4 @@
-/**
- * Mail-package-internal translations.
- *
- * Kept local to the package on purpose:
- *   - templates ship with the mail code and must be usable from any runtime
- *     (Node, edge workers, scripts) without loading app-level JSON bundles;
- *   - the mail surface is tiny and stable, so duplication cost is minimal;
- *   - adding a new locale here does not force a rebuild of every UI string
- *     bundle (and vice versa).
- *
- * To extend: add the locale key, keep the shape identical across all locales.
- */
+/** Package-local strings, so templates work in any runtime without app bundles. Same shape in every locale. */
 
 import { getFallbackChain, type Locale } from "@fuutu/i18n";
 import { i18nConfig } from "@fuutu/i18n/config";
@@ -72,9 +61,7 @@ export interface MailStrings {
 	};
 }
 
-// The "Fuutu" brand in signatures/subjects below is intentional — this is
-// the kit's own demo branding, not a leaked product name. Rebrand by
-// editing these bundles (same commit for every locale).
+// "Fuutu" below is the kit's demo branding; rebrand every locale in one change.
 const en: MailStrings = {
 	signature: "— The Fuutu team",
 	greeting: (name) => (name ? `Hi ${name},` : "Hi there,"),
@@ -216,19 +203,11 @@ const de: MailStrings = {
 	},
 };
 
-// `Record<Locale, …>` keeps a bundle mandatory for every enabled locale; the
-// `Partial` intersection lets dormant bundles (e.g. `de` after it is removed
-// from i18nConfig.locales) stay wired so re-enabling is config-only.
+// `Partial` keeps dormant bundles wired, so re-enabling a locale is config-only.
 const bundles: Record<Locale, MailStrings> &
 	Partial<Record<string, MailStrings>> = { en, de };
 
-/**
- * Resolve the mail string bundle for a given locale via the shared i18n
- * fallback chain — exact match, then its configured `fallbackLocale`
- * (or the nearest configured BCP-47 parent when none is configured,
- * e.g. de-AT → de), then the default locale — returning the first
- * locale that has a mail bundle.
- */
+/** First bundle along the shared i18n fallback chain (e.g. de-AT → de → default). */
 export function getMailStrings(locale?: string): MailStrings {
 	for (const loc of getFallbackChain(locale ?? i18nConfig.defaultLocale)) {
 		const bundle = Object.hasOwn(bundles, loc) ? bundles[loc] : undefined;

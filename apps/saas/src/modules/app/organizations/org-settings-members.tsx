@@ -78,7 +78,6 @@ type FullOrg = {
 	invitations?: Invitation[];
 };
 
-/** The destructive action waiting for its confirm dialog. */
 type PendingConfirm =
 	| { kind: "removeMember"; memberId: string; name: string }
 	| { kind: "cancelInvite"; invitationId: string; email: string };
@@ -87,7 +86,6 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const t = useTranslations();
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const loading = orgQuery.isPending;
 	const invalidateOrganization = useInvalidateOrganization();
@@ -97,15 +95,12 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const [inviting, setInviting] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
-	// Set from the server's PAYMENT_REQUIRED answer — seats are never
-	// pre-counted here; the auth seat hook is the single source of truth.
-	// Once known, Invite waits for a freed seat (QA N12): removing a member
-	// or cancelling an invitation clears it.
+	// From the server's PAYMENT_REQUIRED answer: seats are never pre-counted here.
+	// Removing a member or cancelling an invitation clears it.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
 	const seatLimitHintId = useId();
 	const [busy, setBusy] = useState<string | null>(null);
-	// Removing a member and cancelling an invitation ask first. The action
-	// outlives `confirmOpen` so the dialog keeps its text while it closes.
+	// Outlives `confirmOpen`, so the dialog keeps its text while it closes.
 	const [confirm, setConfirmState] = useState<PendingConfirm | null>(null);
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const setConfirm = (next: PendingConfirm) => {
@@ -129,12 +124,11 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			)
 		: false;
 	const actorRole = toOrgRole(currentUserRole);
-	// Same permission the updateRole procedure checks server-side.
+	// Same permission the updateRole procedure checks.
 	const canChangeRoles = currentUserRole
 		? hasOrgPermission(ac, actorRole, PERMISSIONS.ORGANIZATION.UPDATE)
 		: false;
-	// The API returns members in storage order, which is not stable — sort so
-	// the list never reshuffles between loads: highest role first, then email.
+	// Storage order isn't stable: sort so the list never reshuffles.
 	const members = org?.members
 		? [...org.members].sort(
 				(a, b) =>
@@ -149,7 +143,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	function roleOptionsFor(m: Member): OrgRole[] {
 		const current = toOrgRole(m.role);
 		if (!canChangeRoles || m.userId === currentUserId) return [];
-		// The last owner keeps the role — an org always needs one.
+		// The last owner keeps the role: an org always needs one.
 		if (current === "owner" && ownerCount <= 1) return [];
 		const options = assignableOrgRoles(actorRole).filter((role) =>
 			canChangeMemberRole(actorRole, current, role),
@@ -185,7 +179,6 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			const limit = seatLimitFromError(e);
 			if (limit) {
 				setSeatLimit(limit);
-				// Every refusal says so, not only the banner (QA N12).
 				toast.error(
 					t("organizations.settings.seatLimitReached", {
 						seats: limit.seatsTotal,

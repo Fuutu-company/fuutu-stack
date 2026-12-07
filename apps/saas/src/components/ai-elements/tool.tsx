@@ -21,7 +21,6 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement, lazy, Suspense } from "react";
 
-/** Shiki is heavy: the highlighter loads with the first tool card. */
 const LazyCodeBlock = lazy(() =>
 	import("./code-block").then((m) => ({ default: m.CodeBlock })),
 );
@@ -40,9 +39,8 @@ function CodeBlock({ code, language }: { code: string; language: "json" }) {
 
 /*
  * Adapted from AI Elements `tool` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, translated labels (chat.tool.*),
- * semantic tokens instead of palette colors, reduced motion, the code
- * highlighter loaded lazily.
+ * Kit changes: @fuutu/ui imports, translated labels, semantic tokens,
+ * lazily loaded highlighter.
  */
 
 export type ToolProps = ComponentProps<typeof Collapsible>;

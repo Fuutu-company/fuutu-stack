@@ -76,10 +76,9 @@ import type { ChatCapabilities, ChatSettings } from "./chat-types";
 const ChatArtifactPanel = lazy(() => import("./chat-artifact-panel"));
 
 const MODEL_STORAGE_KEY = "fuutu.chat.model";
-/** The capabilities of the last message sent — a new chat starts with them. */
+/** Capabilities of the last message sent; a new chat starts with them. */
 const CAPABILITIES_STORAGE_KEY = "fuutu.chat.capabilities";
 
-/** Empty-state suggestions; some switch a capability on for the message. */
 const SUGGESTIONS: ReadonlyArray<{
 	key: string;
 	capabilities?: ChatCapabilities;
@@ -102,7 +101,6 @@ function subscribeReducedMotion(onChange: () => void) {
 	return () => query.removeEventListener("change", onChange);
 }
 
-/** `prefers-reduced-motion: reduce` — false on the server. */
 function useReducedMotion(): boolean {
 	return useSyncExternalStore(
 		subscribeReducedMotion,
@@ -121,7 +119,7 @@ function readStoredModel(models: ChatSettings["models"]): string {
 	}
 }
 
-/** Known capability fields only (stored data and metadata are untrusted). */
+/** Known fields only: stored data and metadata are untrusted. */
 function parseCapabilities(value: unknown): ChatCapabilities {
 	if (!value || typeof value !== "object") return {};
 	const raw = value as Record<string, unknown>;
@@ -135,10 +133,6 @@ function parseCapabilities(value: unknown): ChatCapabilities {
 	};
 }
 
-/**
- * The capabilities a conversation continues with: those of its last reply;
- * a new chat starts with the last choice (this browser), else none.
- */
 function initialCapabilities(messages: UIMessage[]): ChatCapabilities {
 	const last = messages.findLast((m) => m.role === "assistant");
 	if (last) return parseCapabilities(metadataOf(last).capabilities);
@@ -164,23 +158,18 @@ function DemoBadge({ label }: { label: string }) {
 }
 
 type ChatThreadProps = {
-	/** The conversation, or null for a new chat (created on first send). */
 	conversationId: string | null;
 	initialMessages: UIMessage[];
-	/** A first message to send right away (a new chat was just created). */
 	pending?: (PromptInputMessage & { capabilities?: ChatCapabilities }) | null;
 	onStartConversation: (
 		message: PromptInputMessage & { capabilities?: ChatCapabilities },
 	) => void;
-	/** A reply finished — the title or order of conversations may change. */
 	onReplyFinished: () => void;
 	starting?: boolean;
 	settings: ChatSettings;
-	/** The user may buy credits for this chat's owner (org: PAYMENT.CREATE). */
 	canTopUp?: boolean;
 };
 
-/** One conversation: messages, streaming, tools, approvals and the composer. */
 export function ChatThread({
 	conversationId,
 	initialMessages,
@@ -205,11 +194,9 @@ export function ChatThread({
 		null,
 	);
 	const [artifact, setArtifact] = useState<HtmlArtifact | null>(null);
-	/** Thumbs up / down per message — demo: kept in this tab only. */
+	/** Demo: kept in this tab only. */
 	const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({});
-	/** Earlier replies to a user message (regenerate), oldest first. */
 	const [branches, setBranches] = useState<Record<string, UIMessage[]>>({});
-	/** Which earlier reply is shown instead of the latest, per user message. */
 	const [shownBranch, setShownBranch] = useState<Record<string, number>>({});
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -217,7 +204,6 @@ export function ChatThread({
 		setModel(readStoredModel(settings.models));
 	}, [settings.models]);
 
-	// After mount (storage is browser-only): the conversation's capabilities.
 	const restored = useRef(false);
 	useEffect(() => {
 		if (restored.current || pending) return;
@@ -225,11 +211,7 @@ export function ChatThread({
 		setCapabilities(initialCapabilities(initialMessages));
 	}, [initialMessages, pending]);
 
-	/**
-	 * The last edit until its reply has finished. The server keeps the old
-	 * tail until an edit produced a reply, so a retry re-sends the edit — a
-	 * plain regenerate would answer the old message.
-	 */
+	/** The server keeps the old tail until an edit got a reply, so a retry re-sends the edit. */
 	const lastEdit = useRef<{
 		id: string;
 		text: string;
@@ -258,7 +240,6 @@ export function ChatThread({
 
 	const currentModel =
 		settings.models.find((m) => m.id === model) ?? settings.models[0];
-	/** What is switched on, limited to what is offered and the model can do. */
 	const effective = useMemo<ChatCapabilities>(() => {
 		const next: ChatCapabilities = {};
 		for (const option of settings.capabilities) {
@@ -283,13 +264,11 @@ export function ChatThread({
 				JSON.stringify(next),
 			);
 		} catch {
-			// Storage unavailable (private mode) — the choice lasts this visit.
+			// Storage unavailable (private mode): the choice lasts this visit.
 		}
 	}, []);
 
-	// Send the first message of a chat that was created for it — once.
-	// Deferred a task: StrictMode's simulated unmount stops the chat, which
-	// would abort a request started in the first effect run.
+	// Deferred a task: StrictMode's simulated unmount would abort a request started in the first run.
 	const pendingSent = useRef(false);
 	useEffect(() => {
 		if (!pending || !conversationId || pendingSent.current) return;
@@ -339,7 +318,7 @@ export function ChatThread({
 		try {
 			window.localStorage.setItem(MODEL_STORAGE_KEY, next);
 		} catch {
-			// Storage unavailable (private mode) — the choice lasts this visit.
+			// Storage unavailable (private mode): the choice lasts this visit.
 		}
 	}, []);
 
@@ -390,7 +369,6 @@ export function ChatThread({
 		void regenerate({ body });
 	}, [clearError, regenerate, sendMessage, body]);
 
-	/** The user message a reply answers (its branch key). */
 	const branchKeyOf = useCallback(
 		(assistantId: string) => {
 			const index = messages.findIndex((m) => m.id === assistantId);
@@ -399,7 +377,6 @@ export function ChatThread({
 		[messages],
 	);
 
-	/** Regenerate the last reply; the old one stays reachable as a branch. */
 	const regenerateReply = useCallback(
 		(message: UIMessage) => {
 			const key = branchKeyOf(message.id);
@@ -447,8 +424,7 @@ export function ChatThread({
 		error instanceof ORPCError && error.code === "CONFLICT"
 			? (error.data as { reason?: string } | undefined)?.reason
 			: undefined;
-	// Another reply is still running (another tab, a quick stop → edit):
-	// retryable. Any other conflict ends the conversation.
+	// Another reply still running is retryable; any other conflict ends the conversation.
 	const busyConflict = conflictReason === "reply-in-progress";
 	const conflict =
 		error instanceof ORPCError && error.code === "CONFLICT" && !busyConflict;

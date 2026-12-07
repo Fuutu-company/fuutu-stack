@@ -65,7 +65,7 @@ describe("renderTemplate", () => {
 				expect(rendered.text).toBeTruthy();
 				expect(rendered.html).toContain("<!doctype html>");
 				expect(rendered.html).toContain(`lang="${locale}"`);
-				// guard against missing interpolation leaking into output
+				// Missing interpolation must not leak into the output.
 				expect(rendered.html).not.toContain("undefined");
 				expect(rendered.text).not.toContain("undefined");
 			}

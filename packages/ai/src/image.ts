@@ -14,10 +14,7 @@ export {
 
 const log = createLogger({ scope: "ai:image" });
 
-/**
- * The image key: `AI_IMAGE_API_KEY`, else the chat key — but only when the
- * image provider is the chat provider. A key never goes to another vendor.
- */
+/** `AI_IMAGE_API_KEY`, else the chat key only for the same vendor: a key never goes to another vendor. */
 function imageApiKey(provider: ImageProviderId): string | undefined {
 	if (env.AI_IMAGE_API_KEY) return env.AI_IMAGE_API_KEY;
 	if (env.AI_PROVIDER !== provider) return undefined;
@@ -37,7 +34,6 @@ function requireKey(provider: ImageProviderId): string {
 	return apiKey;
 }
 
-/** The demo painter as an AI SDK image model: an SVG scene from the prompt. */
 function mockImageModel(modelId: string): ImageModel {
 	return {
 		specificationVersion: "v4",
@@ -52,11 +48,7 @@ function mockImageModel(modelId: string): ImageModel {
 	};
 }
 
-/**
- * The configured image model, or null when image generation is off.
- * Throws on a misconfiguration (missing key, the demo painter in
- * production) — like the chat provider resolver.
- */
+/** Null when off; throws on a misconfiguration (missing key, demo painter in production). */
 export function resolveImageModel(): ImageModel | null {
 	const config = imageConfig();
 	if (!config) return null;

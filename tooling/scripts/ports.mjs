@@ -1,31 +1,9 @@
 #!/usr/bin/env node
 /**
- * pnpm ports                 this project's slot + every project on this machine
- * pnpm ports ensure          assign a slot if missing (runs before every `pnpm dev`)
- * pnpm ports set <slot>      move this project to a specific slot
- * pnpm ports reassign        move this project to the next free slot
- * pnpm ports release [path]  free a project's slot (default: this project)
- * pnpm ports prune           list registered projects whose folder is gone or
- *                            no longer a project/worktree, and slots still
- *                            holding kept data (dry run); --yes drops them
- *
- *   release / prune --yes then offer to drop the slot's local database and
- *   buckets: asked interactively, kept without a terminal. --keep-data never
- *   asks, --drop-data drops without asking. Never released: running slots,
- *   and while their folder exists main checkouts, slot 0 and pinned slots —
- *   only git worktrees are temporary. A slot whose data was kept is handed out last.
- *   prune --yes also handles slots whose data was kept earlier (auto-pruned
- *   folder): same rules, and the record is cleared once the drop succeeded —
- *   or at once when no database or bucket of the slot exists any more.
- *   Unknown flags are rejected, never read as a path.
- *   Postgres and MinIO settings come from .env — in a worktree without one,
- *   from the main checkout's .env.
- * pnpm ports pin [slot]      make a slot the team's preferred slot (default: the
- *                            current one) — written to package.json, commit it
- * pnpm ports unpin           remove the preferred slot
- *
- * Writes .fuutu/project.json (per project) and ~/.fuutu/projects.json (per
- * machine). Both are generated — change them only through these commands.
+ * `pnpm ports [ensure | set <slot> | reassign | release [path] | prune | pin [slot] | unpin]`.
+ * release / prune --yes ask before dropping a slot's local data (--keep-data / --drop-data skip the question).
+ * Running slots, main checkouts, slot 0 and pinned slots are never released while their folder exists.
+ * Docs: getting-started/port-slots
  */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -68,7 +46,6 @@ try {
 const { command, arg, flags } = parsed;
 const mainRoot = mainCheckoutRoot(root);
 
-/** Postgres client for a local DATABASE_URL, via @fuutu/db's `pg`. */
 async function withPostgres(fn) {
 	const { env, source } = serviceEnv(root, "DATABASE_URL", { mainRoot });
 	const url = env.DATABASE_URL;
@@ -120,7 +97,7 @@ const CREDENTIAL_ERRORS = new Set([
 	"AccessDenied",
 ]);
 
-/** Local MinIO client: `{ s3sdk, s3 }`, or a reason string when none applies. */
+/** `{ s3sdk, s3 }`, or a reason string when none applies. */
 function minioClient() {
 	const { env, source } = serviceEnv(root, "S3_ENDPOINT", { mainRoot });
 	if (!env.S3_ENDPOINT || !isLocal(env.S3_ENDPOINT)) {
@@ -141,7 +118,7 @@ function minioClient() {
 	return { s3sdk, s3, credentials, source };
 }
 
-/** Names of all local buckets, undefined when MinIO is not reachable. */
+/** Undefined when MinIO is not reachable. */
 async function listBuckets() {
 	try {
 		const client = minioClient();
@@ -155,7 +132,6 @@ async function listBuckets() {
 	}
 }
 
-/** Empties and deletes the local MinIO buckets with the slot's prefix. */
 async function dropBuckets(prefix) {
 	let credentials;
 	let source;
@@ -212,14 +188,13 @@ async function confirm(question) {
 	}
 }
 
-/** Data of a released slot: asked on a terminal, kept otherwise. */
+/** Asked on a terminal, kept otherwise. */
 async function handleData(released) {
 	const data = slotData(released);
 	if (!data) return;
 	let { databases } = data;
 	if (!databases.length) {
-		// Registered before the database name was recorded: every local
-		// `<name>-sN(-e2e)` no registered project uses.
+		// Registered before the database name was recorded.
 		databases = legacySlotDatabases(
 			released.slot,
 			(await listDatabases()) ?? [],
@@ -250,11 +225,7 @@ async function handleData(released) {
 	if (dbOk && bucketsOk) await clearKeptData(released.slot);
 }
 
-/**
- * Data of a slot whose registry entry is already gone (`keptData`): dropped
- * on --drop-data or after confirmation, left alone with --keep-data. A slot
- * with nothing left is cleared without asking.
- */
+/** Registry entry already gone (`keptData`); a slot with nothing left is cleared without asking. */
 async function handleKept({ slot, path, database }) {
 	const plan = planKeptDrop(
 		{ slot, database },

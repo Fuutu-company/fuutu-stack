@@ -3,22 +3,9 @@ import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test (QA N10): every org page checks the membership itself.
- *
- * The `[slug]` layout's `requireOrgMembership` is shared by all org pages.
- * On a soft navigation between them Next renders only the segments that
- * change — the layout stays cached on the client and does not run again —
- * so a member removed while inside the org kept getting org pages (RSC 200)
- * until a reload. A page always renders for its own navigation, so each
- * org page calls `requireOrgMembership(slug)`: a removed member is sent
- * home with the notice (`/dashboard?error=org-access-lost`), a stranger
- * gets the 404. Pages that only redirect call it too (it is cached per
- * request).
- *
- * The layouts, templates and defaults below `[slug]` re-render on a soft
- * navigation without a check of their own, and a guard there would run
- * inside `[slug]/loading.tsx` (a meta refresh instead of a 307). So they
- * stay plain wrappers: not async, no `params` — no org data.
+ * Every org page checks the membership itself: on a soft navigation the shared `[slug]` layout stays
+ * cached and does not run again. Layouts below `[slug]` stay plain wrappers (a guard there would run
+ * inside `[slug]/loading.tsx`, a meta refresh instead of a 307).
  */
 
 const ORG = join(
@@ -48,7 +35,7 @@ const wrappers = filesNamed([
 	"default.tsx",
 ]).filter((file) => file !== join(ORG, "layout.tsx"));
 
-describe("every org page checks the membership on its own render (QA N10)", () => {
+describe("every org page checks the membership on its own render", () => {
 	it("finds the org pages", () => {
 		expect(pages.length).toBeGreaterThan(5);
 	});

@@ -1,9 +1,4 @@
-/**
- * Shared fixtures for the account-deletion integration tests (QA K1):
- * users written straight to the database, so sign-up side effects (welcome
- * mail, payment customer) never reach a provider; every row id starts with
- * `idPrefix` and `cleanup` removes them.
- */
+// Users written straight to the database so sign-up side effects reach no provider; ids start with `idPrefix`.
 import { db } from "@fuutu/db/internal/client";
 import { expect } from "vitest";
 
@@ -142,7 +137,6 @@ export function createDeletionFixtures(getAuth: () => Auth, idPrefix: string) {
 	};
 }
 
-/** The error a refused call rejected with; fails when the call succeeded. */
 export function rejection(promise: Promise<unknown>): Promise<unknown> {
 	return promise.then(
 		() => {

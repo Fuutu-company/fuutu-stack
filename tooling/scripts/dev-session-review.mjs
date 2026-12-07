@@ -1,21 +1,8 @@
 /**
- * `pnpm dev:session review <manifest.json>` — the review handover at the end
- * of an agent task: one browser per persona (admin, member, guest, any seeded
- * email), one tab per reviewable item titled `[id label] …`, and a check
- * table. `pnpm dev:session review --close` closes them again.
- *
- * Why separate browser processes instead of contexts in the session browser:
- * a review must outlive the command (no node process may linger), and a
- * context created over CDP either dies with the connection or — with
- * `disposeOnDetach: false` — survives but cannot run extensions, so tab
- * labels would vanish on the first click. A persistent profile per persona
- * (`.fuutu/browser/review-<persona>`) keeps its login between reviews, runs
- * the label extension (`dev-session-review-extension/`) and shows up as its
- * own app. On macOS each persona browser is an APFS clone of the browser app
- * (copy-on-write: ~0 bytes, ~0.2 s) with its own name and a badged icon, so
- * the Dock and ⌘-Tab show "Review · <title> · Member" before anyone clicks.
- * Anything that fails there falls back to the plain browser binary;
- * `FUUTU_BROWSER_APP=0` turns the clone off.
+ * `pnpm dev:session review <manifest.json>`: one browser per persona, one `[id label]` tab per item, a check table.
+ * Separate browser processes, not CDP contexts: a review must outlive the command, and CDP contexts
+ * either die with the connection or cannot run the tab-label extension.
+ * Docs: coding-agents/review-handover
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -60,17 +47,12 @@ const alive = (pid) => {
 	}
 };
 
-/* ------------------------------------------------------------------ */
-/* Named browser apps (macOS)                                          */
-/* ------------------------------------------------------------------ */
-
 const appsDir = (root) => join(root, ".fuutu/browser/apps");
 const LSREGISTER =
 	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
 /**
- * Executable of a copy of the browser app named `name` (Dock, ⌘-Tab) —
- * macOS only; returns `executable` unchanged everywhere else or on failure.
+ * macOS only; returns `executable` unchanged elsewhere or on failure.
  * @param {{ root: string, executable: string, name: string, id: string, icon?: string|null, log: (m: string) => void }} o
  */
 export function namedBrowser({ root, executable, name, id, icon = null, log }) {
@@ -87,7 +69,6 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 	const app = join(dir, `${name}.app`);
 	try {
 		mkdirSync(dir, { recursive: true });
-		// Keep Spotlight / Launchpad from listing the clones.
 		writeFileSync(join(dir, ".metadata_never_index"), "");
 		const stamp = `v2\n${source}\n${statSync(join(source, "Contents/Info.plist")).mtimeMs}\n${icon ?? ""}`;
 		const stampFile = join(app, "Contents/.fuutu-source");
@@ -95,14 +76,13 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 			existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp;
 		if (!fresh) {
 			rmSync(app, { recursive: true, force: true });
-			// -c: APFS clone (copy-on-write) — no extra disk space, a fraction of a second.
+			// -c: APFS clone (copy-on-write) — no extra disk space.
 			if (spawnSync("cp", ["-cR", source, app]).status !== 0)
 				throw new Error("cp -c failed (not APFS?)");
 			const withIcon = Boolean(icon && existsSync(icon));
 			const infoPlist = join(app, "Contents/Info.plist");
 			for (const edit of bundlePlistEdits({ name, id, icon: withIcon })) {
 				const r = spawnSync("plutil", [...edit, infoPlist]);
-				// -remove of a key the browser does not have is fine.
 				if (r.status !== 0 && edit[0] !== "-remove")
 					throw new Error("could not rename the app");
 			}
@@ -129,7 +109,6 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 			// Info.plist is sealed by the signature — re-sign the outer app ad hoc.
 			if (spawnSync("codesign", ["--force", "--sign", "-", app]).status !== 0)
 				throw new Error("codesign failed");
-			// Register the new name and icon so the Dock / ⌘-Tab pick them up.
 			spawnSync(LSREGISTER, ["-f", app]);
 			spawnSync("touch", [app]);
 			writeFileSync(stampFile, stamp);
@@ -144,10 +123,7 @@ export function namedBrowser({ root, executable, name, id, icon = null, log }) {
 	}
 }
 
-/**
- * Badged icons (persona letter on the browser's own icon), rendered with
- * the headless browser in one go. Best effort — returns {} on failure.
- */
+/** Best effort — returns {} on failure. */
 async function badgeIcons({ root, executable, chromium, badges, log }) {
 	const match = /^(.*?\.app)\/Contents\/MacOS\/[^/]+$/.exec(executable);
 	if (
@@ -222,13 +198,8 @@ async function badgeIcons({ root, executable, chromium, badges, log }) {
 	return out;
 }
 
-/* ------------------------------------------------------------------ */
-/* Never take focus                                                    */
-/* ------------------------------------------------------------------ */
-
 /**
- * Starts a headful browser detached — on macOS in the background with no
- * window (launchCommand), so the developer's frontmost app keeps focus.
+ * On macOS starts in the background with no window, so the developer's frontmost app keeps focus.
  * @returns {boolean} true when the browser starts without a window
  */
 export function spawnBrowser(executable, args) {
@@ -238,8 +209,7 @@ export function spawnBrowser(executable, args) {
 		platform: process.platform,
 		foreground: wantsForeground(),
 	});
-	// No agent-host tree tag: the browser must outlive the agent (`open`
-	// hands this environment to the app).
+	// No agent-host tree tag: the browser must outlive the agent.
 	spawn(cmd.command, cmd.args, {
 		detached: true,
 		stdio: "ignore",
@@ -248,10 +218,7 @@ export function spawnBrowser(executable, args) {
 	return cmd.background;
 }
 
-/**
- * A new tab (or window) created over CDP in the background, unselected —
- * Playwright's newPage selects the tab; never bring a page to the front.
- */
+/** Playwright's newPage selects the tab; this never brings a page to the front. */
 export async function openPage(
 	context,
 	cdp,
@@ -276,7 +243,6 @@ export async function openPage(
 	return page;
 }
 
-/** macOS notification — shows a banner, never changes focus. */
 export function notify(title, message) {
 	if (process.platform !== "darwin") return;
 	const q = (s) => JSON.stringify(String(s));
@@ -285,10 +251,6 @@ export function notify(title, message) {
 		`display notification ${q(message)} with title ${q(title)}`,
 	]);
 }
-
-/* ------------------------------------------------------------------ */
-/* Review browsers                                                     */
-/* ------------------------------------------------------------------ */
 
 const stateFile = (root) => join(root, ".fuutu/session/review-state.json");
 
@@ -302,8 +264,7 @@ async function launch({ root, executable, name, key }) {
 		`--user-data-dir=${profile}`,
 		"--remote-debugging-port=0",
 		`--load-extension=${EXTENSION_DIR}`,
-		// The clone has its own bundle id: keep cookies out of the login keychain
-		// so macOS never prompts for "Safe Storage" access.
+		// Own bundle id: keep cookies out of the login keychain, so macOS never prompts for "Safe Storage".
 		"--use-mock-keychain",
 		"--password-store=basic",
 		"--disable-infobars",
@@ -325,7 +286,6 @@ async function launch({ root, executable, name, key }) {
 	throw new Error(`review browser "${name}" did not start`);
 }
 
-/** Signs the persona in through Better Auth (locale-independent), or out for a guest. */
 async function authenticate(page, saasUrl, persona, seed) {
 	await page.goto(`${saasUrl}/api/auth/get-session`, {
 		waitUntil: "domcontentloaded",
@@ -370,8 +330,6 @@ async function openTab(page, tab, log) {
 	await page
 		.goto(tab.url, { waitUntil: "domcontentloaded", timeout: 90_000 })
 		.catch((err) => log(`  ${tab.tag} ${err.message.split("\n")[0]}`));
-	// Mark the tab (the extension keeps the prefix on later navigations) and
-	// label the current document right away.
 	await page
 		.evaluate(
 			([name, tag]) => {
@@ -400,10 +358,6 @@ async function openTab(page, tab, log) {
 	}
 }
 
-/**
- * Persona browser: sign in (or out), then open its windows' tabs —
- * desktop tabs in the main window, each mobile tab in its own narrow window.
- */
 async function fillBrowser({ chromium, entry, windows, saasUrl, seed, log }) {
 	const browser = await chromium.connectOverCDP(
 		`http://127.0.0.1:${entry.port}`,
@@ -414,8 +368,7 @@ async function fillBrowser({ chromium, entry, windows, saasUrl, seed, log }) {
 		const info = await cdp.send("SystemInfo.getProcessInfo").catch(() => null);
 		entry.pid =
 			info?.processInfo?.find((p) => p.type === "browser")?.id ?? null;
-		// Started without a window (macOS background launch): create the main
-		// window over CDP, in the background.
+		// Started without a window (macOS background launch): create the main window over CDP.
 		const first =
 			context.pages()[0] ??
 			(await openPage(context, cdp, {
@@ -456,15 +409,12 @@ async function fillBrowser({ chromium, entry, windows, saasUrl, seed, log }) {
 	}
 }
 
-/** Closes the review browsers of the last `review` run and removes their apps. */
 export async function closeReview({ root, chromium, log }) {
 	const file = stateFile(root);
 	if (!existsSync(file)) return false;
 	const state = JSON.parse(readFileSync(file, "utf8"));
 	for (const entry of state.browsers ?? []) {
-		// The stored port and pid may belong to someone else by now (random
-		// CDP port, macOS reuses PIDs): only touch a browser running with
-		// this review's profile.
+		// The stored port and pid may belong to someone else by now: only touch a browser with this review's profile.
 		let closed = false;
 		try {
 			const browser = await chromium.connectOverCDP(
@@ -491,7 +441,6 @@ export async function closeReview({ root, chromium, log }) {
 		for (let i = 0; i < 50 && closed && entry.pid && alive(entry.pid); i++)
 			await sleep(100);
 	}
-	// Remove the apps the closed review created (the session browser's stays).
 	const dir = appsDir(root);
 	if (existsSync(dir)) {
 		for (const name of readdirSync(dir)) {
@@ -508,13 +457,11 @@ export async function closeReview({ root, chromium, log }) {
 }
 
 /**
- * Chromium review: one named browser per persona.
  * @param {import("./dev-session-review-lib.d.mts").Review} review
  * @param {{ root: string, project: any, chromium: any, executable: string, seed: () => void, log: (m: string) => void }} ctx
  */
 export async function runReview(review, ctx) {
 	const { root, project, chromium, executable, log } = ctx;
-	// One browser per persona; a persona listed twice gets a second window.
 	const groups = new Map();
 	for (const w of review.windows) {
 		if (!groups.has(w.persona.key)) groups.set(w.persona.key, []);
@@ -560,7 +507,6 @@ export async function runReview(review, ctx) {
 			log,
 		});
 	}
-	// Now with the browser pids (read over CDP) for `--close`.
 	writeFileSync(
 		stateFile(root),
 		JSON.stringify({ title: review.title, browsers: entries }, null, "\t"),

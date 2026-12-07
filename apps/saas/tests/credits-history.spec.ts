@@ -1,12 +1,7 @@
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 
-/**
- * The credits usage history: usage counts down and reads as usage, grants
- * count up with their own label. Regression (QA B08): every row showed
- * "+<amount>" and usage was labelled "Monthly" — the seeded Acme usage too
- * (seeded while Acme is on the demo plan, as in CI).
- */
+// Usage counts down and reads as usage; grants count up with their own label.
 test.describe("credits usage history", () => {
 	test.skip(...featureOff("credits"));
 
@@ -23,10 +18,8 @@ test.describe("credits usage history", () => {
 		for (const amount of await usage
 			.getByTestId("credit-event-amount")
 			.allTextContents()) {
-			// Formatted for the locale (en: 1,234) — QA N3.
 			expect(amount).toMatch(/^−\d{1,3}(,\d{3})*$/);
 		}
-		// Usage never borrows a grant's label.
 		await expect(
 			page
 				.getByTestId("credit-event")

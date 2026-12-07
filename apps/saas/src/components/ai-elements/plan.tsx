@@ -13,8 +13,7 @@ import { Shimmer } from "./shimmer";
 
 /*
  * Adapted from AI Elements `plan` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui (Card without its sub-slots — the
- * header is a plain row), translated trigger label from the caller.
+ * Kit changes: @fuutu/ui imports, translated trigger label.
  */
 
 export type PlanProps = ComponentProps<typeof Collapsible>;
@@ -31,7 +30,6 @@ export type PlanHeaderProps = ComponentProps<"div"> & {
 	title: string;
 	description?: ReactNode;
 	isStreaming?: boolean;
-	/** Accessible name of the expand / collapse button. */
 	toggleLabel: string;
 };
 

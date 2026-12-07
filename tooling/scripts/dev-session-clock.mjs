@@ -1,17 +1,7 @@
 /**
- * When the dev servers of a session are stale and need a restart
- * (dev-session.mjs). Pure functions; dev-session.mjs reads the inputs.
- *
- * - `slept`: the machine slept or woke after the servers started. A dev
- *   server that ran across a sleep sends React a Flight time origin that no
- *   longer matches the browser's clock (the wall clock is resynced on wake);
- *   every route that throws `notFound()` / `redirect()` then logs "Failed to
- *   execute 'measure' on 'Performance': … cannot have a negative time stamp"
- *   (vercel/next.js#86060, owner review K13). A restart clears it.
- * - `head-changed`: the checkout moved on since the start (merge, pull) — the
- *   servers may still run old `packages/*` code.
- * - `unrecorded`: the start was never recorded (apps started outside
- *   dev:session, or by an older version of it).
+ * When a session's dev servers need a restart. Pure; dev-session.mjs reads the inputs.
+ * `slept`: a server that ran across a sleep logs negative time stamps from React (vercel/next.js#86060).
+ * `head-changed`: may run old `packages/*` code. `unrecorded`: started outside dev:session.
  */
 
 /** `{ sec = 1796551015, usec = 509914 } …` (sysctl kern.sleeptime/waketime) → epoch ms. */
@@ -24,10 +14,6 @@ export function parseSysctlTime(value) {
 	return ms > 0 ? ms : null;
 }
 
-/**
- * Why servers started at `stamp` ({ startedAt: epoch ms, head }) are stale
- * now: `[]` when they are not.
- */
 export function staleReasons(stamp, { head, lastSleep, lastWake }) {
 	if (!stamp || !Number.isFinite(stamp.startedAt)) return ["unrecorded"];
 	const reasons = [];

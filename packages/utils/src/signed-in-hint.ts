@@ -1,38 +1,25 @@
 /**
- * "Signed-in hint" cookie — shared by `@fuutu/auth` (sets and clears it next
- * to the session cookie) and the public apps (read it client-side to show
- * "Go to dashboard" instead of "Sign in").
- *
- * The cookie holds only `1`: no token, no user data. It is not httpOnly so
- * the marketing site can read it, and it is purely cosmetic — the app still
- * verifies the session on every request.
+ * Signed-in hint cookie: holds only `1`, not httpOnly so public apps can read it.
+ * Purely cosmetic; the app still verifies the session on every request.
  */
 
-/** Better Auth's default cookie prefix (no `FUUTU_AUTH_COOKIE_PREFIX`). */
 export const DEFAULT_AUTH_COOKIE_PREFIX = "better-auth";
 
 export const SIGNED_IN_HINT_VALUE = "1";
 
-/**
- * `<prefix>.signed_in` — follows the auth cookie prefix, so parallel
- * projects on localhost (port slots, `better-auth-s<N>`) never see each
- * other's sign-in.
- */
+/** Follows the auth cookie prefix so parallel localhost projects stay apart. */
 export function signedInHintCookieName(prefix?: string): string {
 	return `${prefix || DEFAULT_AUTH_COOKIE_PREFIX}.signed_in`;
 }
 
-/** Whether a `document.cookie` / `Cookie` header string carries the hint. */
 export function hasSignedInHint(cookieString: string, name: string): boolean {
 	return cookieString
 		.split(";")
 		.some((part) => part.trim() === `${name}=${SIGNED_IN_HINT_VALUE}`);
 }
 
-// Multi-label public suffixes (second level under a country code) and
-// shared hosting suffixes a browser refuses as a cookie `Domain`. Not the
-// full Public Suffix List — set `authConfig.signedInHint.cookieDomain`
-// explicitly for anything unusual.
+// Suffixes a browser refuses as cookie `Domain`. Not the full Public Suffix
+// List: set `authConfig.signedInHint.cookieDomain` for anything unusual.
 const SECOND_LEVEL_LABELS = new Set([
 	"ac",
 	"co",
@@ -80,17 +67,10 @@ function isPublicSuffix(domain: string): boolean {
 	const labels = domain.split(".");
 	if (labels.length < 2) return true;
 	if (SHARED_HOSTING_SUFFIXES.has(domain)) return true;
-	// e.g. co.uk, com.au
 	return labels.length === 2 && SECOND_LEVEL_LABELS.has(labels[0] ?? "");
 }
 
-/**
- * The parent domain two app URLs share (e.g. `app.example.com` +
- * `www.example.com` → `example.com`), for a cookie both can read.
- * `undefined` → set the cookie host-only: same host, unrelated sites,
- * a public suffix, localhost or an IP address (cookies ignore ports, so
- * localhost works across port-slot ports without a Domain).
- */
+/** Parent domain two app URLs share, or `undefined` for a host-only cookie. */
 export function sharedCookieDomain(
 	urlA: string | undefined,
 	urlB: string | undefined,

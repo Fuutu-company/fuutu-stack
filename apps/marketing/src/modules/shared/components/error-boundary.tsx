@@ -10,7 +10,6 @@ type ErrorBoundaryProps = {
 
 export function ErrorBoundary({ reset }: ErrorBoundaryProps) {
 	const t = useTranslations("common.errors");
-	// Error is caught by Next.js error boundary mechanism; no client-side logging needed.
 
 	return (
 		<div className="flex flex-col items-center justify-center gap-4 p-12 text-center">

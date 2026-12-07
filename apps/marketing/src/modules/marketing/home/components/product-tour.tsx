@@ -16,7 +16,6 @@ const TOUR: { tab: TourTab; screen: ScreenId }[] = [
 	{ tab: "dark", screen: "dashboardDark" },
 ];
 
-/** "See it before you sign up": accessible tabs (Radix) switching product screenshots. */
 export function ProductTour() {
 	const t = useTranslations("home.tour");
 	const appName = config.app.name;
@@ -51,8 +50,7 @@ export function ProductTour() {
 							className="data-[state=active]:fade-in-0 mt-6 rounded-[1.75rem] focus-visible:ring-offset-4 data-[state=active]:animate-in motion-reduce:data-[state=active]:animate-none md:mt-7"
 						>
 							<ScreenWindow>
-								{/* Eager: only the active panel is mounted, and the dashboard
-								    shots share their file with the hero (already loaded). */}
+								{/* Eager: only the active panel is mounted. */}
 								<Screen eager id={screen} alt={t(`alt.${tab}`, { appName })} />
 							</ScreenWindow>
 						</TabsContent>

@@ -1,11 +1,5 @@
 import { expect, test } from "./fixtures";
 
-/**
- * Motion system (DESIGN.md §Motion): the tokens and their off switch, the
- * button pending → success states, the sliding tab indicator, and route
- * skeletons that never show a second "Loading…" state.
- */
-
 const durationBase = () =>
 	getComputedStyle(document.documentElement)
 		.getPropertyValue("--duration-base")
@@ -98,7 +92,6 @@ test.describe("motion system", () => {
 	test("members page shows one skeleton while loading, never a Loading… text", async ({
 		page,
 	}) => {
-		// Slow the organization request: the page's own pending state shows.
 		await page.route(
 			"**/api/auth/organization/get-full-organization*",
 			async (route) => {
@@ -115,9 +108,7 @@ test.describe("motion system", () => {
 		await expect(page.locator("main [aria-busy='true']")).toHaveCount(0);
 	});
 
-	// Regression: while the org was still loading, these pages showed their
-	// empty state ("No invoices yet", "No credit balances configured.") —
-	// even for an org that has invoices — and then swapped to the skeleton.
+	// While the org loads, these pages must show the skeleton, never their empty state.
 	for (const { path, empty } of [
 		{ path: "/organizations/acme/invoices", empty: "No invoices yet" },
 		{
@@ -143,21 +134,17 @@ test.describe("motion system", () => {
 			await expect(page.locator("main .animate-pulse").first()).toBeVisible({
 				timeout: 10_000,
 			});
-			// Give the client component time to render its pending branch.
 			await page.waitForTimeout(500);
 			await expect(page.getByText(empty, { exact: true })).toHaveCount(0);
 			await expect(page.locator("main .animate-pulse").first()).toBeVisible();
 			release();
-			// Then the page settles on its real content.
 			await expect(page.locator("main .animate-pulse")).toHaveCount(0, {
 				timeout: 10_000,
 			});
 		});
 	}
 
-	// Owner feedback (round 2): route transition + skeleton + reveal stacked
-	// up. Navigations must not start a View Transition (it snapshots and
-	// crossfades the whole page, shell included).
+	// A View Transition snapshots and crossfades the whole page, shell included.
 	test("a sidebar navigation swaps the page without a View Transition", async ({
 		page,
 	}) => {
@@ -178,9 +165,6 @@ test.describe("motion system", () => {
 		await expect(page.locator("main h1").first()).toBeVisible({
 			timeout: 10_000,
 		});
-		// The dashboard used to opt into a route transition: leaving it
-		// started one.
-		// AI Chat: Notifications moved from the sidebar into the bell.
 		await page.locator("[data-sidebar='sidebar'] a[href='/chat']").click();
 		await page.waitForURL(/\/chat/);
 		await expect(page.locator("main h1").first()).toBeVisible();
@@ -197,10 +181,8 @@ test.describe("motion system", () => {
 		const fast = section.getByRole("button", { name: "Fast load" });
 		await expect(fast).toBeVisible({ timeout: 10_000 });
 		await fast.scrollIntoViewIfNeeded();
-		// Let the page's own loading skeletons settle: a skeleton mounting
-		// right after a visible one left (a handoff) shows at once by design.
+		// A skeleton mounting right after a visible one left shows at once by design.
 		await page.waitForTimeout(500);
-		// Watch every skeleton the demo mounts, every frame, until it settles.
 		const seen = await fast.evaluate(async (button: HTMLElement) => {
 			const box = button.closest("div.space-y-3");
 			let mounted = 0;
@@ -224,7 +206,6 @@ test.describe("motion system", () => {
 		expect(seen.mounted).toBeGreaterThan(0);
 		expect(seen.shown).toBe(0);
 
-		// A slow load shows the skeleton after the delay.
 		await section.getByRole("button", { name: "Next page (slow)" }).click();
 		await expect(
 			section.locator("[data-slot='skeleton']").first(),

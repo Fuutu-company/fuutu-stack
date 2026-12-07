@@ -11,11 +11,7 @@ export type TopupPackage = Awaited<
 	ReturnType<typeof orpc.payments.topupPackages.list.call>
 >["packages"][number];
 
-/**
- * The purchasable top-up packages (price configured), loaded once per page.
- * `null` while loading — a card must not flash "not configured" before the
- * list arrives. A failed load counts as "none purchasable".
- */
+/** `null` while loading, so a card doesn't flash "not configured"; a failed load is "none". */
 export function useTopupPackages(): TopupPackage[] | null {
 	const [packages, setPackages] = useState<TopupPackage[] | null>(null);
 

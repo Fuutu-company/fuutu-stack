@@ -16,7 +16,6 @@ const lib = await import("../../../../tooling/ports/index.mjs");
 const idle = async () => false;
 let sandbox: string;
 
-/** Marks a project as a live git worktree (`.git` file → existing gitdir). */
 function asWorktree(root: string) {
 	const gitdir = join(sandbox, "repo/.git/worktrees", basename(root));
 	mkdirSync(gitdir, { recursive: true });
@@ -80,7 +79,6 @@ describe("slot assignment", () => {
 		const b = await lib.ensureSlot(project("b"), { busy: idle });
 		expect(a.slot).toBe(0);
 		expect(b.slot).toBe(1);
-		// Nothing is running, yet a third project never reuses 0 or 1.
 		expect((await lib.ensureSlot(project("c"), { busy: idle })).slot).toBe(2);
 	});
 

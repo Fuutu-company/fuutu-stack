@@ -35,7 +35,6 @@ import {
 	MembersSection,
 } from "./org-sections";
 
-/** Statuses of a subscription that currently gates the organization's access. */
 const GATING_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE", "SCHEDULED_CANCEL"];
 
 export function AdminOrganizationDetail({

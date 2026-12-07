@@ -5,18 +5,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { orpc } from "@/utils/orpc";
 
-/** Cache key of the slug-addressed full organization (members, invitations). */
 export function fullOrganizationQueryKey(slug: string) {
 	return ["auth", "organization", "full", slug] as const;
 }
 
 /**
- * The full organization behind `slug`, shared through one TanStack Query
- * cache entry — the sidebar, the settings pages and their sub-components
- * all read the same request instead of each fetching
- * `get-full-organization` on mount. Membership and roles gate UI, so the
- * entry is refetched on every mount, never retried, and a 403/404 (no
- * access, removed from the org) resolves to `null` without an error toast.
+ * One shared cache entry per slug. Membership gates UI, so it refetches on
+ * every mount, never retries, and 403/404 resolves to `null` silently.
  */
 export function useFullOrganization(slug: string | null | undefined) {
 	return useQuery({
@@ -39,13 +34,7 @@ export function useFullOrganization(slug: string | null | undefined) {
 	});
 }
 
-/**
- * Call after any organization mutation (rename, logo, members, billing).
- * Refreshes the full-org entry, the org switcher's plan badges and the
- * organization list. `{ remove: true }` drops the entry instead (org deleted
- * or left); `{ plansOnly: true }` refreshes just the plan badges (billing
- * state changed, membership did not).
- */
+/** Call after any org mutation; `remove` drops the entry, `plansOnly` refreshes plan badges. */
 export function useInvalidateOrganization() {
 	const queryClient = useQueryClient();
 	return useCallback(

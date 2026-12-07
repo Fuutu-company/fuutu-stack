@@ -6,7 +6,6 @@ type PlanSubscription = {
 	status: string;
 } | null;
 
-/** Plan name with the subscription status; muted text without a subscription. */
 export function OrgPlan({
 	subscription,
 	statusLabel,

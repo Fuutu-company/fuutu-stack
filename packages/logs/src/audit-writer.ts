@@ -1,10 +1,6 @@
 /**
- * The audit writer: catalog lookup → enabled check → redaction →
- * anonymization → sinks. `record()` only enqueues — the request never
- * waits for the database (`auditConfig.write.mode: "batched"`); the queue
- * is flushed in bulk every `flushMs` or `batchSize` events, bounded by
- * `maxQueue` (beyond it events are dropped and counted). `recordStrict()`
- * writes before it resolves and rejects when a sink fails.
+ * Audit writer: catalog → enabled check → redaction → identity mode → sinks.
+ * Docs: observability/logging/audit-logs
  */
 import { log as evlogLog } from "evlog";
 import { getAuditSinks } from "./audit";
@@ -35,28 +31,22 @@ import type {
 	LoggerOptions,
 } from "./types";
 
-/** What a call site passes — everything but the id is optional. */
 export type AuditRecordInput = {
-	/** The acting user. */
 	userId?: string | null;
 	organizationId?: string | null;
 	targetType?: string | null;
 	targetId?: string | null;
-	/**
-	 * What the log shows for the target: the API key's name, the invitee's
-	 * email, the webhook's host. Not stored for `user` targets — the log
-	 * reads the user's name at display time.
-	 */
+	/** Display name of the target; not stored for `user` targets. */
 	targetLabel?: string | null;
-	/** What happened — only the fields the catalog event's `details` allows. */
+	/** Only fields the catalog event's `details` allows. */
 	details?: Record<string, unknown>;
-	/** Before/after of changed fields the catalog event's `changes` allows. */
+	/** Only fields the catalog event's `changes` allows. */
 	changes?: Record<string, AuditChange>;
 	/** @deprecated Use `details` — merged into it (`details` wins). */
 	metadata?: Record<string, unknown>;
 	outcome?: AuditOutcome;
 	actorType?: AuditActorType;
-	/** The actor when it is not a user (API key id, …). */
+	/** The actor when it is not a user (API key id). */
 	actorId?: string | null;
 	impersonatorId?: string | null;
 	ip?: string | null;
@@ -65,31 +55,19 @@ export type AuditRecordInput = {
 	requestId?: string | null;
 };
 
-/**
- * Request context (actor, IP, user agent, request id) a server runtime
- * provides for every event recorded inside a request — set by
- * `@fuutu/logs/server`; explicit input fields always win.
- */
+/** Request context for events recorded inside a request; explicit input wins. */
 export type AuditContextProvider = () => Partial<AuditRecordInput> | undefined;
 
-/**
- * Told synchronously, inside the caller's async context, about every
- * `record()` / `recordStrict()` call — recorded or disabled by config.
- * `@fuutu/logs/server` uses it to know whether a request wrote its own
- * event (`trackAuditEvents`).
- */
+/** Called synchronously in the caller's async context for every record call. */
 export type AuditRecordObserver = (eventId: string) => void;
 
 export type AuditStats = {
-	/** Events waiting in the queue. */
 	queued: number;
-	/** Events every sink accepted. */
 	written: number;
-	/** Events dropped because the queue was full. */
+	/** Dropped because the queue was full. */
 	dropped: number;
-	/** Events a sink rejected. */
 	failed: number;
-	/** Events not recorded because auditConfig disables them. */
+	/** Not recorded because auditConfig disables them. */
 	disabled: number;
 };
 
@@ -108,7 +86,7 @@ type WriterState = {
 
 const STATE_KEY = Symbol.for("fuutu.audit.writer");
 
-/** On `globalThis` — one queue per process, shared by every Next.js bundle. */
+/** On `globalThis`: one queue per process, shared by every Next.js bundle. */
 function state(): WriterState {
 	const scope = globalThis as typeof globalThis & { [STATE_KEY]?: WriterState };
 	scope[STATE_KEY] ??= {
@@ -129,7 +107,6 @@ function state(): WriterState {
 let configOverride: AuditConfig | null = null;
 const config = () => configOverride ?? auditConfig;
 
-/** The config the writer uses — `auditConfig`, or a test override. */
 export function getActiveAuditConfig(): AuditConfig {
 	return config();
 }
@@ -139,14 +116,12 @@ export function setAuditConfigForTesting(next: AuditConfig | null): void {
 	configOverride = next;
 }
 
-/** Registers the record observer (`@fuutu/logs/server`). */
 export function setAuditRecordObserver(
 	observer: AuditRecordObserver | null,
 ): void {
 	state().recordObserver = observer;
 }
 
-/** Registers the request-context provider (`@fuutu/logs/server`). */
 export function setAuditContextProvider(
 	provider: AuditContextProvider | null,
 ): void {
@@ -154,17 +129,16 @@ export function setAuditContextProvider(
 }
 
 function report(tag: string, message: string, data: Record<string, unknown>) {
-	// Through evlog so failures reach configured drains; console.error stays
-	// as fallback. Each call is guarded — reporting must never throw.
+	// Through evlog so failures reach drains; reporting must never throw.
 	try {
 		evlogLog.error({ tag, message, ...data });
 	} catch {
-		// evlog itself is broken — fall through to console.
+		// fall through to console
 	}
 	try {
 		console.error(`[${tag}] ${message}`, data);
 	} catch {
-		// Nothing left to report to.
+		// ignore
 	}
 }
 
@@ -187,11 +161,11 @@ async function prepare(
 ): Promise<AuditEvent | null> {
 	const cfg = config();
 	const eventId = canonicalAuditEventId(requestedId);
-	// Synchronous, before any await: still in the caller's async context.
+	// Before any await: still in the caller's async context.
 	try {
 		state().recordObserver?.(eventId);
 	} catch {
-		// An observer must never break recording.
+		// ignore
 	}
 	if (!isAuditEventEnabled(eventId, cfg)) {
 		state().stats.disabled += 1;
@@ -220,8 +194,7 @@ async function prepare(
 					? { ...merged.metadata, ...merged.details }
 					: undefined,
 			changes: merged.changes,
-			// User targets are labelled from the user table when read — no
-			// names or emails of accounts are copied into the log.
+			// Account names and emails are never copied into the log.
 			targetLabel: targetType === "user" ? null : merged.targetLabel,
 		},
 		definition,
@@ -278,7 +251,7 @@ async function prepare(
 	return applyIdentityMode(event, mode, personalFieldsOf(definition));
 }
 
-/** Events that must never be dropped: `critical` severity or `required`. */
+/** `critical` or `required` events are never dropped. */
 function isPriority(eventId: string): boolean {
 	const definition = resolveAuditEvent(eventId);
 	return definition.severity === "critical" || definition.required === true;
@@ -321,7 +294,6 @@ function installExitHook() {
 	if (s.exitHook) return;
 	s.exitHook = true;
 	if (typeof process !== "undefined" && typeof process.once === "function") {
-		// `beforeExit` fires when the event loop drains — flush what is left.
 		process.once("beforeExit", () => {
 			void flushAuditLogs();
 		});
@@ -347,8 +319,7 @@ function enqueue(event: AuditEvent) {
 	const cfg = config();
 	if (s.queue.length >= cfg.write.maxQueue) {
 		if (isPriority(event.eventId ?? event.action)) {
-			// Full queue: write a critical/required event straight through
-			// instead of dropping it — a flood must never hide it.
+			// A flood must never hide a priority event: write it directly.
 			track(writeBatch(getAuditSinks(), [event], "audit"));
 			return;
 		}
@@ -387,7 +358,7 @@ async function flushQueue(): Promise<void> {
 	return s.flushing;
 }
 
-/** Writes everything queued (and still being prepared) now. */
+/** Writes everything queued or still being prepared. */
 export async function flushAuditLogs(): Promise<void> {
 	const s = state();
 	while (s.pending.size > 0 || s.queue.length > 0 || s.flushing) {
@@ -400,7 +371,6 @@ export async function flushAuditLogs(): Promise<void> {
 	}
 }
 
-/** Writer counters — `dropped > 0` means the queue bound was hit. */
 export function getAuditStats(): AuditStats {
 	const s = state();
 	return { queued: s.queue.length, ...s.stats };
@@ -463,26 +433,14 @@ async function recordEventStrict(
 
 /**
  * Typed audit API.
- *
- * ```ts
- * audit.record("org.member.role_changed", {
- *   organizationId,
- *   targetId: memberUserId,
- *   changes: { role: { from: "member", to: "admin" } },
- * });
- * audit.record("api_key.created", {
- *   targetId: key.id,
- *   targetLabel: key.name,
- *   details: { name: key.name, prefix: key.prefix },
- * });
- * ```
+ * Docs: observability/logging/audit-events
  */
 export const audit = {
 	/** Queued; resolves at once (batched mode) and never throws. */
 	record(eventId: AuditEventIdInput, input: AuditRecordInput = {}) {
 		return recordEvent(eventId, input, "audit");
 	},
-	/** Written before it resolves; rejects when a sink fails. Disabled events resolve without a row. */
+	/** Written before it resolves; rejects when a sink fails. */
 	recordStrict(eventId: AuditEventIdInput, input: AuditRecordInput = {}) {
 		return recordEventStrict(eventId, input, "audit");
 	},
@@ -511,12 +469,7 @@ function toInput(event: AuditEvent): AuditRecordInput {
 	};
 }
 
-/**
- * @deprecated Use `audit.record(eventId, input)`. Kept so existing
- * `createAuditLogger().record({ action, … })` calls keep working: legacy
- * ids are rewritten to their catalog id, unknown ids are recorded under
- * the `custom` category. Same queue, config and redaction as `audit`.
- */
+/** @deprecated Use `audit.record(eventId, input)`. */
 export function createAuditLogger(options: LoggerOptions = {}): AuditLogger {
 	const tag = options.scope ?? "audit";
 	return {

@@ -8,16 +8,7 @@ import {
 	test,
 } from "./fixtures";
 
-/**
- * Smoke tests for the docs site: home, the docs layout (sidebar + table of
- * contents), unknown pages and console errors. Assertions check structure,
- * not wording, so they survive replacing the demo content.
- */
-
-/**
- * The docs sidebar: the desktop column, or on phones the drawer behind the
- * sidebar toggle (fumadocs renders `#nd-sidebar-mobile` once it opens).
- */
+/** On phones the sidebar is a drawer behind the toggle. */
 async function openSidebar(page: Page, isMobile: boolean) {
 	if (!isMobile) return page.locator("#nd-sidebar");
 	await page
@@ -27,7 +18,7 @@ async function openSidebar(page: Page, isMobile: boolean) {
 	return page.locator("#nd-sidebar-mobile");
 }
 
-/** Opens the first nested docs page through the sidebar (folders start collapsed). */
+/** Folders start collapsed. */
 async function openNestedPageFromSidebar(page: Page, isMobile: boolean) {
 	const sidebar = await openSidebar(page, isMobile);
 	await expect(sidebar.locator('a[href*="/docs"]').first()).toBeVisible();
@@ -176,13 +167,12 @@ test.describe("not found", () => {
 			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 			titles.push(title);
 		}
-		// One title per language.
 		expect(new Set(titles).size).toBe(LOCALES.length);
 	});
 });
 
 test.describe("search index", () => {
-	test("results show page text, never raw component props (QA B23)", async ({
+	test("results show page text, never raw component props", async ({
 		request,
 	}) => {
 		for (const query of ["Getting", "Card", "start", "guide", "api"]) {
@@ -213,18 +203,12 @@ test.describe("console", () => {
 	});
 });
 
-/**
- * The top bar of the docs home and of every docs page: the same controls
- * in the same order — search, theme toggle, GitHub, language. On phones the
- * bar keeps the search and a menu button; the menu (the home's panel, the
- * docs pages' sidebar drawer) holds theme, GitHub and language in that order.
- */
+/** Same top-bar controls in the same order on home and docs pages; on phones theme, GitHub and language move into the menu. */
 const TOP_BAR_PAGES = ["/", "/docs/getting-started/introduction"];
 const THEME = /toggle theme|farbschema/i;
 const GITHUB = /github/i;
 const LANGUAGE = /switch language|sprache wechseln/i;
 
-/** Opens the phone menu of the page and returns it. */
 async function openPhoneMenu(page: Page, path: string) {
 	if (path === "/") {
 		await page

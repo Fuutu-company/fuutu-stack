@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-// Build a self-contained visual-diff HTML report from .fuutu/visual-baselines/<app>/.
-// "expected" = baseline committed in HEAD (git show), "actual" = the PNG on disk.
+// Self-contained visual-diff HTML report: baseline in HEAD vs the PNG on disk.
 // Usage: node tooling/scripts/visual-report.mjs --app <saas|marketing> [--out <dir>] [--threshold 0.005]
-// Local mode (visual-local.mjs): --expected <dir> --actual <dir> compares two
-// PNG directories instead of git HEAD vs the working tree; --label <text> adds a
-// banner; --local links back with file:// friendly hrefs (…/index.html).
+// Local mode: --expected <dir> --actual <dir> [--label <text>] [--local].
 
 import { execFileSync } from "node:child_process";
 import {
@@ -32,7 +29,6 @@ if (!app) {
 	process.exit(2);
 }
 const threshold = Number.parseFloat(arg("threshold", "0.005"));
-// Repo slug for GitHub PR links — GITHUB_REPOSITORY is set in CI.
 const repoSlug = process.env.GITHUB_REPOSITORY ?? "Fuutu-company/fuutu-stack";
 const outDir = arg("out", `apps/${app}/visual-report`);
 const expectedDirArg = arg("expected");
@@ -69,7 +65,6 @@ const gitShow = (file) => {
 	}
 };
 
-// --- working-tree status: which baselines the test run rewrote ----------------
 const statusByFile = new Map();
 for (const line of dirMode
 	? []
@@ -78,8 +73,7 @@ for (const line of dirMode
 	statusByFile.set(line.slice(3).trim(), line.slice(0, 2));
 }
 
-// Known Playwright projects/viewports/locales — filename parsing is best-effort;
-// the raw filename is always shown, so a parse miss only loses the pretty title.
+// Filename parsing is best-effort; a miss only loses the pretty title.
 const PROJECTS = new Set([
 	"mobile-safari",
 	"mobile-chrome",
@@ -119,12 +113,10 @@ function parseFilename(file) {
 			meta.locale = tokens.pop();
 	}
 	if (tokens.length) meta.page = tokens.join("-");
-	// Snapshot names are `category--slug` — the category drives report
-	// grouping and the category filter. Unprefixed names land in "other".
+	// Snapshot names are `category--slug`; unprefixed names land in "other".
 	if (meta.page.includes("--"))
 		meta.category = meta.page.split("--")[0] || "other";
-	// SaaS filenames carry no viewport token — derive the device class
-	// from the project so the Device filter works there too.
+	// SaaS filenames carry no viewport token: derive the device class from the project.
 	if (!meta.viewport && meta.project)
 		meta.viewport = meta.project.startsWith("mobile-") ? "mobile" : "desktop";
 	return meta;
@@ -215,7 +207,6 @@ for (const file of [...files].sort()) {
 			entry.dimensionMismatch = "PNG decode failed";
 		}
 	} else {
-		// Unchanged — still emit both for side-by-side display.
 		entry.expectedImg = writeImg("expected", expected);
 		entry.actualImg = writeImg("actual", actual);
 	}
@@ -270,12 +261,7 @@ const BADGES = {
 };
 const order = { changed: 0, added: 1, removed: 2, unchanged: 3 };
 
-// Within-category ordering: group variants of the same logical page
-// (meta.page already excludes viewport/locale/project tokens), groups
-// alphabetically with any group containing a changed/added variant floated
-// above unchanged groups. Within a group: locale en → de first, then
-// viewport desktop → tablet → mobile, then project in the matrix order
-// below — so a page reads EN-desktop, EN-tablet, EN-mobile, DE-desktop, …
+// Groups with a changed/added variant float up; within a group: locale, viewport, then project order.
 const VIEWPORT_RANK = { desktop: 0, tablet: 1, mobile: 2 };
 const LOCALE_RANK = { en: 0, de: 1 };
 const PROJECT_RANK = {
@@ -308,18 +294,14 @@ const sortEntries = (entries) => {
 	);
 };
 
-// Every card renders the same expected | actual | diff grid — a missing
-// image becomes a labelled placeholder cell so card layouts never shift.
+// A missing image becomes a placeholder cell, so card layouts never shift.
 const cell = (src, label, placeholder) =>
 	src
 		? `<figure><figcaption>${label}</figcaption><img src="${esc(src)}" alt="${label}" loading="lazy"></figure>`
 		: `<figure><figcaption>${label}</figcaption><div class="ph">${esc(placeholder)}</div></figure>`;
 
-// Locale flags — same countries as the in-app locale switcher
-// (iconify circle-flags gb/de), rendered as emoji for a self-contained file.
 const FLAGS = { en: "🇬🇧", de: "🇩🇪" };
 
-// Filter dimensions, built from whatever the filenames actually encode.
 const projects = [
 	...new Set(results.map((r) => r.project).filter(Boolean)),
 ].sort();
@@ -371,8 +353,6 @@ const renderCard = (r) => {
 </section>`;
 };
 
-// Group cards by category — each section gets a heading with the
-// section's changed-count so regressions are scannable per domain.
 const sections = categories
 	.map((cat) => {
 		const entries = sortEntries(results.filter((r) => r.category === cat));

@@ -13,15 +13,13 @@ import { useEffect, useTransition } from "react";
 import { setUserLocale } from "@/modules/shared/actions/locale";
 import { usePathname, useRouter } from "@/navigation";
 
-// `Record<Locale, …>` forces a flag for every enabled locale; the `Partial`
-// intersection keeps flags of dormant locales so re-enabling is config-only.
+// `Partial` keeps flags of dormant locales so re-enabling is config-only.
 const FLAG_ICONS: Record<Locale, IconifyIcon> &
 	Partial<Record<string, IconifyIcon>> = {
 	en: gbFlag,
 	de: deFlag,
 };
 
-/** Enabled locales with their own-language label and flag. */
 const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 	(value) => ({
 		value,
@@ -31,12 +29,8 @@ const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 );
 
 /**
- * Fumadocs `slots.languageSelect.root`: the shared `@fuutu/ui` locale menu
- * instead of Fumadocs' popover. Switching persists the locale cookie and
- * keeps the current path under the new locale prefix (the built-in
- * `router.push` would be reverted by locale detection because it never sets
- * the cookie). The slot's `variant` and `children` (the language name) are
- * ignored so the trigger looks like the SaaS and marketing ones.
+ * Replaces the fumadocs popover: its `router.push` never sets the locale
+ * cookie, so locale detection would revert the switch.
  */
 export function LanguageSelect({ className }: LanguageSelectProps) {
 	const locale = useLocale() as Locale;

@@ -22,7 +22,6 @@ import { Blob } from "./section-heading";
 
 type FloatKey = "joined" | "upgraded" | "assistant" | "webhook";
 
-/** Activity cards around the product window; only `upgraded` stays on small screens. */
 const FLOATS: {
 	key: FloatKey;
 	area: Area;
@@ -62,7 +61,6 @@ const FLOATS: {
 	},
 ];
 
-/** Area-colored marker behind the highlighted headline words (`.hero-marker`, globals.css). */
 function highlight(chunks: ReactNode) {
 	return <mark className="hero-marker">{chunks}</mark>;
 }

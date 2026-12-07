@@ -25,8 +25,7 @@ import { useShellContext } from "./use-shell-context";
 function useBreadcrumbs(): BreadcrumbSegment[] {
 	const pathname = useShellPathname();
 	const tab = useShellTab();
-	// The name from the user's own organizations (or the shell preview's) —
-	// never a request for a slug the user is not in (owner review K13).
+	// From the user's own orgs: never a request for a slug the user is not in.
 	const { active } = useShellContext();
 	return buildBreadcrumbs(pathname, tab, active?.name);
 }
@@ -42,7 +41,7 @@ function BreadcrumbLabel({
 }
 
 export interface AppHeaderProps {
-	/** `appSlots.headerActions`, rendered by the server layout — before the bell. */
+	/** `appSlots.headerActions`, rendered before the bell. */
 	actions?: React.ReactNode;
 }
 
@@ -62,8 +61,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
 					/>
 				</>
 			)}
-			{/* One line at any width (QA N13): the crumbs shrink and truncate,
-			    the current page keeps its full name. */}
+			{/* The crumbs truncate; the current page keeps its full name. */}
 			<Breadcrumb label={t("breadcrumb.ariaLabel")} className="min-w-0 flex-1">
 				<BreadcrumbList className="flex-nowrap font-semibold text-sm">
 					{crumbs.map((crumb, index) => {

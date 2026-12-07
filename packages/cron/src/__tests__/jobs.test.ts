@@ -240,8 +240,7 @@ describe("subscriptionReminderJob", () => {
 	});
 
 	it("notifies only members whose comma-separated roles exactly include 'owner'", async () => {
-		// member.role is a comma-separated Better-Auth role string —
-		// a substring match would wrongly include "co-owner".
+		// A substring match would wrongly include "co-owner".
 		vi.mocked(getTrialingSubscriptions).mockResolvedValue([
 			{
 				id: "p1",
@@ -316,9 +315,7 @@ describe("subscriptionReminderJob", () => {
 				organization: null,
 			},
 		] as never);
-		// Concurrent runner won: its row landed between our pre-check and
-		// our send, so our in-app insert hits a unique violation on the
-		// deterministic ID (surfaced through the provider's AggregateError).
+		// Lost race: the deterministic id already exists (unique violation via AggregateError).
 		const uniqueViolation = Object.assign(
 			new Error("Unique constraint failed on the fields: (`id`)"),
 			{ code: "P2002" },
@@ -344,17 +341,13 @@ describe("subscriptionReminderJob", () => {
 				user: { locale: "en" },
 			},
 		] as never);
-		// Our provider created the in-app row, then the email channel
-		// rejected. A post-failure existence check sees OUR row, so the
-		// job must distinguish on the error, not on row existence.
+		// Our own in-app row exists after a failed email channel: decide on the error, not the row.
 		mockNotify.mockRejectedValue(
 			new AggregateError(
 				[new Error("plunk api error")],
 				"notification delivery failed on channel(s): email",
 			),
 		);
-		// Pre-check: nothing sent yet. After our failed send the in-app
-		// row WE created exists — must not be mistaken for a lost race.
 		vi.mocked(notificationExists)
 			.mockResolvedValueOnce(false)
 			.mockResolvedValue(true);

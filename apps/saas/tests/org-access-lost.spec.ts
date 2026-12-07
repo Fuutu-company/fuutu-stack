@@ -5,18 +5,8 @@ import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
 
 /**
- * A member removed from an organization while they are inside it.
- *
- * QA N10: a soft navigation to another org page (sidebar click) kept
- * rendering it — the `[slug]` layout that checks the membership is shared
- * by every org page and stays cached on the client, so the server rendered
- * only the new page, which did not check. Every org page now checks the
- * membership itself, on every render.
- *
- * QA N11: a hard reload answered 200 with a meta refresh — the
- * `/organizations` skeleton (`loading.tsx`) sat above the `[slug]` layout,
- * so its redirect ran inside a stream that had already begun. It answers a
- * real 307 now.
+ * A member removed from an organization while inside it: soft navigations keep the `[slug]` layout
+ * cached, so every org page checks the membership itself; a hard reload answers a real 307.
  */
 
 const MEMBER = "member@fuutu.local";
@@ -27,7 +17,6 @@ interface RemovedMember {
 	ownerEmail: string;
 	member: Page;
 	memberContext: BrowserContext;
-	/** Removes the member while their page stays open. */
 	remove: () => Promise<void>;
 	cleanup: () => Promise<void>;
 }
@@ -107,7 +96,6 @@ async function memberOfFreshOrg(input: {
 	}
 }
 
-/** Bodies of the org's RSC responses the page receives from now on. */
 function orgRscBodies(page: Page, slug: string): Promise<string>[] {
 	const bodies: Promise<string>[] = [];
 	page.on("response", (response: Response) => {
@@ -135,7 +123,7 @@ test.describe("removed from an organization while inside it", () => {
 	);
 
 	for (const target of SOFT_TARGETS) {
-		test(`a soft navigation to ${target.path} sends them home with a notice and no org data (QA N10)`, async ({
+		test(`a soft navigation to ${target.path} sends them home with a notice and no org data`, async ({
 			browser,
 			baseURL,
 			request,
@@ -181,7 +169,7 @@ test.describe("removed from an organization while inside it", () => {
 		});
 	}
 
-	test("a hard reload answers a real 307 home with the notice, not a meta refresh (QA N11)", async ({
+	test("a hard reload answers a real 307 home with the notice, not a meta refresh", async ({
 		browser,
 		baseURL,
 		request,

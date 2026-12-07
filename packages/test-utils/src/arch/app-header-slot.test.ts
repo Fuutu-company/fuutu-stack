@@ -3,13 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * `appSlots.headerActions` — app UI in the desktop top bar, right before
- * the notification bell. `AppHeader` is a client component, so the server
- * `DashboardLayout` renders the slot and hands the element down as the
- * `actions` prop — only when the app set it, so an unset slot leaves the
- * header markup and its RSC props exactly as before.
- */
+// An unset slot must leave the header markup and its RSC props exactly as before.
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const COMPONENTS = join(SAAS, "src/modules/app/components");

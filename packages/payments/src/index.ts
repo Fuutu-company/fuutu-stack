@@ -1,12 +1,6 @@
 /**
- * @fuutu/payments — server-side barrel.
- *
- * Importing this entry pulls env validation, the DB client, and provider
- * SDKs — it is for server code only (API procedures, auth hooks, webhook
- * routes). Client components must import from the leaf subpaths instead:
- *   `@fuutu/payments/config`  — paymentsConfig, PLANS, LIMITS, CREDITS
- *   `@fuutu/payments/plans`   — buildPricingTiers()
- *   `@fuutu/payments/features`— feature/limit helpers
+ * Server-only barrel (pulls env, DB and provider SDKs). Client code imports
+ * `@fuutu/payments/config`, `/plans` or `/features` instead.
  */
 
 export {

@@ -40,13 +40,8 @@ const buttonVariants = cva(
 );
 
 /**
- * Async feedback for a button that starts work. `pending` swaps the label
- * for a spinner and `success` for a drawn check; the label stays in the
- * layout (invisible), so the button never changes width. A pending button
- * keeps focus (aria-disabled, not disabled) and ignores clicks;
- * `pendingLabel` ("Saving…") is read to screen readers while it works.
- * Leave `status` unset for a plain button: the markup is then unchanged.
- * `useButtonStatus` derives the status from a pending flag.
+ * Async feedback: the label stays in the layout so the width never changes; a
+ * pending button keeps focus (aria-disabled, not disabled) and ignores clicks.
  */
 type ButtonStatus = "idle" | "pending" | "success";
 
@@ -64,14 +59,12 @@ function Button({
 	VariantProps<typeof buttonVariants> & {
 		asChild?: boolean;
 		status?: ButtonStatus;
-		/** Read to screen readers while `status` is "pending". */
 		pendingLabel?: string;
 	}) {
 	const Comp = asChild ? Slot : "button";
 	const withStatus = status !== undefined && !asChild;
 	const busy = withStatus && status !== "idle";
-	// Only set what is defined: an `undefined` prop would reach an asChild
-	// child through Slot and overwrite the child's own handler or state.
+	// An `undefined` prop would overwrite an asChild child's own handler via Slot.
 	const statusProps = withStatus
 		? {
 				"data-status": status,

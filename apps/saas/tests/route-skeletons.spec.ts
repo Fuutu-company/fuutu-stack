@@ -4,19 +4,11 @@ import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 
 /**
- * Soft navigation shows the target route's skeleton at once — its
- * `loading.tsx` is prefetched with the link — not after the server has
- * answered. The redirects of forced organizations mode sit in each route's
- * own `layout.tsx`, above that `loading.tsx`, so they still answer a real
- * 307 (organizations-forced.spec.ts); a `loading.tsx` above a redirect
- * would stream a 200 plus a meta refresh instead.
- *
- * The navigation's RSC request is held until the skeleton was seen, so the
- * skeleton can only come from the prefetch.
+ * Soft navigation shows the target's prefetched `loading.tsx` at once. The navigation's RSC request is held
+ * until the skeleton was seen, so it can only come from the prefetch.
  */
 const FORCED = config.features.organizationsMode === "forced";
 
-/** Holds the navigation (not prefetch) RSC request for `pathname`. */
 async function holdNavigation(
 	page: Page,
 	pathname: string,

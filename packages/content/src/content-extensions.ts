@@ -3,35 +3,19 @@ import { legalDocumentFrontmatterSchema } from "./legal-frontmatter";
 import { missingCoverAltLocales } from "./post-cover";
 import { postFrontmatterSchema } from "./post-frontmatter";
 
-/** What an app changes about the kit's content collections (`./app-content.ts`). */
 export interface AppContent {
-	/**
-	 * Kit posts to leave out everywhere (listing, post pages, static
-	 * params, sitemap): slugs, or a predicate. A hidden slug is free for
-	 * an `extraPosts` entry.
-	 */
+	/** Kit posts to leave out everywhere; a hidden slug is free for `extraPosts`. */
 	hidePosts?: readonly string[] | ((post: PostEntry) => boolean);
-	/**
-	 * Your own posts, same shape as the kit's (`.tsx` bodies per locale).
-	 * Frontmatter is validated; a slug that is already taken throws.
-	 */
+	/** A taken slug throws. */
 	extraPosts?: readonly PostEntry[];
-	/**
-	 * Your legal documents (`{ slug, locale, frontmatter, body }`, like
-	 * `legal/privacy.en.tsx`). An entry replaces the kit document with the
-	 * same slug and locale; a new slug publishes a new `/legal/<slug>`
-	 * page. Frontmatter is validated; slugs are lowercase URL segments;
-	 * two entries for one slug and locale throw.
-	 */
+	/** Replaces the kit document with the same slug and locale; a new slug adds `/legal/<slug>`. */
 	legal?: readonly LegalDocument[];
 }
 
-/** Legal documents per slug, then locale. */
 export type LegalRegistry = Record<string, Record<string, LegalDocument>>;
 
 const LEGAL_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Kit legal documents + `appContent.legal` → the published registry. */
 export function applyAppLegal(
 	kit: LegalRegistry,
 	appLegal: readonly LegalDocument[] | undefined,
@@ -84,7 +68,6 @@ function assertCoverAltPerLocale(post: PostEntry): void {
 	}
 }
 
-/** Kit posts + app content → the published collection, newest first. */
 export function applyAppContent(
 	kitPosts: readonly PostEntry[],
 	appContent: AppContent,

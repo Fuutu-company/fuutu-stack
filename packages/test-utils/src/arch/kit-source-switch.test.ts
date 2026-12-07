@@ -5,13 +5,8 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Two classes of architecture guards:
- * - `src/arch/*.test.ts` — kit invariants. They hold in any app built on
- *   the kit and run in every `pnpm test`, the buyer's included.
- * - `src/arch/kit-source/*.test.ts` — guards on the kit's own demo source
- *   and kit-repo files. A buyer who rewrites the UI breaks them, so
- *   `pnpm test` leaves them out; `pnpm -F @fuutu/test-utils test:kit-source`
- *   runs them, and the kit's CI does so in the kit repository only.
+ * `src/arch/*.test.ts` are kit invariants and run in every `pnpm test`; `src/arch/kit-source/*` guard the
+ * kit's own demo source, so only `test:kit-source` (kit CI) runs them.
  */
 
 const PKG = join(import.meta.dirname, "../..");
@@ -23,7 +18,6 @@ const VITEST_BIN = join(
 	"vitest.mjs",
 );
 
-/** Test files a vitest config collects, relative to the package. */
 function listFiles(config: string): string[] {
 	const env = { ...process.env };
 	for (const key of Object.keys(env)) {

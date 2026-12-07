@@ -19,13 +19,8 @@ const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf-8");
 const ci = read(".github/workflows/ci.yml");
 
 /**
- * Credentials stay out of reach of dependency code: the E2E job runs
- * `pnpm install`, `next build` and Playwright — code from node_modules can
- * plant hooks, `$GITHUB_ENV` entries or edit scripts for later steps of the
- * same job. So the E2E job holds no push token at all and only reads the
- * repo; it uploads the regenerated baselines as an artifact, and the
- * `visual-baselines` job — which runs no dependency code — pushes them from
- * a fresh checkout.
+ * The E2E job runs dependency code, which can plant hooks for later steps, so it holds no push token;
+ * the `visual-baselines` job pushes from a fresh checkout.
  */
 describe("workflow credential guard", () => {
 	const e2e = job(ci, "e2e");
@@ -34,7 +29,6 @@ describe("workflow credential guard", () => {
 		e2e.indexOf("\n    env:\n"),
 		e2e.indexOf("\n    steps:\n"),
 	);
-	/** A job's `permissions:` block. */
 	const permissions = (block: string) => {
 		const start = block.indexOf("\n    permissions:\n");
 		if (start === -1) return "";
@@ -126,13 +120,7 @@ describe("maintenance workflow guard", () => {
 	});
 });
 
-/**
- * The artifact comes from the E2E job, whose dependency code controls it:
- * an empty or gutted artifact must not become a commit that deletes the
- * baselines. Runs the push job's replace step as GitHub would (bash -e,
- * pipefail). Small drops (orphans pruned by visual-prune.mjs) still pass;
- * a large deliberate prune is committed by hand.
- */
+/** The artifact comes from dependency code: an empty or gutted one must not become a commit deleting the baselines. */
 describe("visual-baselines replace step", () => {
 	const step = (() => {
 		const push = job(ci, "visual-baselines");

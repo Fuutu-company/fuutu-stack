@@ -3,11 +3,8 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: the code patterns of AGENTS.md §6 that a scan can prove.
- * Scans app and package source (`apps/<app>/src`, `packages/<pkg>/src`,
- * the source-less `packages/config`, the DB query layer), never tests,
- * scripts or `*.config.ts`. Each rule's message carries the fix; an exception
- * goes into the rule's `allow` list with a reason.
+ * The AGENTS.md §6 code patterns a scan can prove, over app and package source (never tests or scripts).
+ * An exception goes into the rule's `allow` list with a reason.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -15,9 +12,8 @@ const REPO_ROOT = join(import.meta.dirname, "../../../../");
 type Rule = {
 	id: string;
 	pattern: RegExp;
-	/** Repo-relative path prefixes the rule applies to (all source if unset). */
 	only?: string[];
-	/** Repo-relative path prefixes (or `*\/name` file names) that may break it, with the reason. */
+	/** Path prefixes (or `*\/name` file names) that may break it, with the reason. */
 	allow: Record<string, string>;
 	fix: string;
 };
@@ -27,9 +23,7 @@ const RULES: Rule[] = [
 		id: "no-console",
 		pattern: /\bconsole\.\w+\s*\(/,
 		allow: {
-			// The logger and the audit writer cannot log through themselves —
-			// one entry per file, so a new console call in @fuutu/logs needs
-			// its own reason (review P5).
+			// The logger and the audit writer cannot log through themselves; one entry per file.
 			"packages/logs/src/audit.ts":
 				"the console audit sink — it is the console mirror of the trail",
 			"packages/logs/src/audit-writer.ts":
@@ -50,8 +44,7 @@ const RULES: Rule[] = [
 		pattern: /\bprocess\.env\b/,
 		allow: {
 			"packages/env/": "the validated env schemas",
-			// @fuutu/env imports @fuutu/logs, so logs reads its few settings
-			// directly — one entry per file (review P5).
+			// @fuutu/env imports @fuutu/logs, so logs reads its few settings directly.
 			"packages/logs/src/config.ts":
 				"LOG_* settings, read before @fuutu/env (env imports logs)",
 			"packages/logs/src/server.ts":
@@ -139,7 +132,6 @@ function allowed(rule: Rule, path: string): boolean {
 	);
 }
 
-/** Lines that only hold a comment are documentation, not code. */
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
 
 function findViolations(
@@ -176,7 +168,6 @@ describe("code patterns guard", () => {
 		],
 		["packages/ui/src/x.tsx", 'import "next/font";', "ui-framework-agnostic"],
 		["packages/config/index.ts", "console.table(rows);", "no-console"],
-		// @fuutu/logs is allowed per file, not as a whole package.
 		["packages/logs/src/new-file.ts", 'console.info("x");', "no-console"],
 		["packages/logs/src/new-file.ts", "process.env.X", "env-via-fuutu-env"],
 		[

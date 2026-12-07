@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Regression: in production builds Better Auth's default `/api/auth/error`
- * redirects to `/?error=…` — the app root then sends signed-in users to the
- * dashboard, so every auth/OAuth error (failed social sign-in, rejected
- * MCP authorize) vanished without a message. Errors must land on the app's
- * own error page.
- */
-
+// Better Auth's default error redirect (`/?error=…`) lost every auth error behind the dashboard redirect.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",

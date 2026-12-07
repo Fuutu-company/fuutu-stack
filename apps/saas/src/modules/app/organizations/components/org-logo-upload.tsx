@@ -51,7 +51,6 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
 	const invalidateOrganization = useInvalidateOrganization();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const [uploading, setUploading] = useState(false);
 	const [removing, setRemoving] = useState(false);
@@ -76,8 +75,7 @@ export function OrgLogoUpload({ slug }: { slug: string }) {
 		setUploading(true);
 		setStatus(null);
 		try {
-			// Checked before upload: too large, unreadable (online-only
-			// cloud file) or not a supported image gets its own message.
+			// Checked before upload, so each refusal gets its own message.
 			const read = await readOrgLogo(file);
 			if (!read.ok) {
 				setStatus(tRoot(orgLogoErrorKey(read.error)));

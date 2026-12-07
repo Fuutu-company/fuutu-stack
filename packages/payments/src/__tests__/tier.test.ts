@@ -1,11 +1,9 @@
 import { fixturePlanId, fixtureTier } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-// The tier is declared on the plan and the order is one exported
-// TIER_ORDER — swap both in the config and every helper must follow.
-// "pro" is re-declared as the top tier and "enterprise" demoted below it.
+// Swapping the tier order in config must carry through every helper:
+// "pro" is re-declared above "enterprise".
 vi.mock("../config", async (importOriginal) => {
-	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 	const actual = {
 		...(await importOriginal<typeof import("../config")>()),
 		...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -57,7 +55,6 @@ describe("tier on the plan", () => {
 		const enterpriseIds = getFeaturesForTier(fixtureTier("enterprise")).map(
 			(f) => f.id,
 		);
-		// "auth_passkeys" is a pro-tier feature — pro now ranks above enterprise.
 		expect(enterpriseIds).toContain("auth_sso");
 		expect(enterpriseIds).not.toContain("auth_passkeys");
 	});

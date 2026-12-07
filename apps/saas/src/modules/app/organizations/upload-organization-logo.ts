@@ -8,13 +8,12 @@ import {
 import { orpc } from "@/utils/orpc";
 import { orgLogoKey } from "./org-logo-key";
 
-/** Largest logo the upload accepts (the bucket enforces it too). */
+/** The bucket enforces it too. */
 export const MAX_ORG_LOGO_SIZE = 5 * 1024 * 1024;
 
-/** File types the logo picker offers — PNG, JPEG, WebP, GIF, AVIF (no SVG). */
+/** No SVG. */
 export const ORG_LOGO_ACCEPT = imageAccept(IMAGE_UPLOAD_TYPES);
 
-/** Message key (`organizations.settings.logo.<error>`) for a refused file. */
 export function orgLogoErrorKey(
 	error: ImageUploadError,
 ):
@@ -24,12 +23,7 @@ export function orgLogoErrorKey(
 	return `organizations.settings.logo.${error}`;
 }
 
-/**
- * Reads a picked logo into memory and checks size and type by its bytes.
- * Pick-time check: a file the browser cannot read (an online-only
- * OneDrive/iCloud file) is refused here instead of failing after the org
- * was created. Use the returned in-memory `logo` for the preview and the upload.
- */
+/** Checks size and type by bytes at pick time, so an unreadable file fails before the org exists. */
 export async function readOrgLogo(
 	file: File,
 ): Promise<{ ok: true; logo: File } | { ok: false; error: ImageUploadError }> {
@@ -41,13 +35,7 @@ export async function readOrgLogo(
 	};
 }
 
-/**
- * Uploads `logo` (from `readOrgLogo`) as the organization's logo
- * (presigned PUT into the `organization-logos` bucket) and stores the
- * proxied URL on the org. The org must exist first — the presign is
- * scoped to its id. Throws on any failure; callers decide whether that
- * blocks anything.
- */
+/** The org must exist first (the presign is scoped to its id). Throws on failure. */
 export async function uploadOrganizationLogo(
 	organizationId: string,
 	logo: File,

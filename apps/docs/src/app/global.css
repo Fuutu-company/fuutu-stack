@@ -1,10 +1,3 @@
-/**
- * Fuutu Stack - Global Styles
- *
- * All theme configuration is in: packages/config/theme.css
- * Config settings: packages/config/index.ts
- */
-
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fuutu/config/theme.css";
@@ -20,8 +13,7 @@
 	--color-fd-error: var(--destructive);
 }
 
-/* Exclude build artifacts from class scanning — binary Turbopack SST
- * caches under .next/ inject corrupted candidates that break prod builds. */
+/* Turbopack caches under .next/ inject corrupted class candidates that break prod builds. */
 @source not "../../.next";
 @source not "../../.turbo";
 @source not "../../.source";

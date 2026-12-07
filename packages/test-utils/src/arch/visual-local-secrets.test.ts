@@ -11,11 +11,7 @@ describe("visual-local: container never receives host secrets", () => {
 		(m) => m[2] ?? m[3] ?? "",
 	);
 
-	/**
-	 * GNU tar (the container's) matches an unanchored `--exclude` pattern
-	 * without a slash against every path component; `./x` only matches the
-	 * archive root.
-	 */
+	/** GNU tar matches an unanchored `--exclude` without a slash against every path component. */
 	const globToRegExp = (glob: string) =>
 		new RegExp(
 			`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`,
@@ -65,14 +61,12 @@ describe("visual-local: container never receives host secrets", () => {
 			"DATABASE_URL",
 			"BETTER_AUTH_URL",
 			"EMAIL_PROVIDER",
-			// Scripted chat replies, like the CI e2e job — no provider key.
 			"AI_PROVIDER",
 			"FUUTU_E2E_MOCK_AI",
 			"NEXT_PUBLIC_ANALYTICS_PROVIDER",
 			"NEXT_PUBLIC_MARKETING_URL",
 			"PAYMENTS_PRO_PRICE_ID",
 			"FUUTU_TELEMETRY_DISABLED",
-			// Required by the production build / server, like in CI.
 			"TRUST_PROXY_HEADERS",
 			// The seed refuses the compose host `postgres` without it.
 			"FUUTU_ALLOW_SEED",
@@ -81,9 +75,7 @@ describe("visual-local: container never receives host secrets", () => {
 		expect(body?.match(/\$\{?\w+/g)).toEqual(["${DATABASE_URL"]);
 	});
 
-	// Regression: the audit stack refuses to start a production server
-	// without AUDIT_HASH_SECRET, so the saas visual run timed out. Like CI,
-	// the container generates a throwaway one — never a host value.
+	// Production servers refuse to start without AUDIT_HASH_SECRET; the container generates a throwaway one.
 	it("generates the production-only secrets for the saas server", () => {
 		const saas = script.match(
 			/if \[ "\$APP" = "saas" \]; then\n {2}\{([\s\S]*?)\} >> \.env/,

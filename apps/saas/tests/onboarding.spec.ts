@@ -8,14 +8,9 @@ import {
 } from "./fresh-user";
 
 const ORGS_MODE = config.features.organizationsMode;
-/** Progress badge of step `n` ("Step 2 of 3"). */
 const stepBadge = (n: number) => new RegExp(`^step ${n} of \\d+$`, "i");
 
-/**
- * `/onboarding` is for users who have not finished it: a fresh sign-up,
- * no organization. Onboarded users are sent to the dashboard, and an org
- * membership completes the org step — the seeded admin has both.
- */
+// Onboarded users are sent to the dashboard and an org membership completes the org step, so this needs a fresh sign-up.
 const freshTest = test.extend<{
 	fresh: Awaited<ReturnType<typeof createFreshUser>>;
 }>({
@@ -63,12 +58,10 @@ test.describe("onboarding flow", () => {
 			await page.goto("/onboarding");
 			await expect(page).not.toHaveURL(/\/auth\/sign-in/);
 
-			// Profile step: full name input labeled "Full name"
 			await expect(page.getByLabel(/full name/i)).toBeVisible({
 				timeout: 10_000,
 			});
 
-			// Continue button to proceed to org step
 			await expect(
 				page.getByRole("button", { name: /continue/i }),
 			).toBeVisible();
@@ -82,15 +75,12 @@ test.describe("onboarding flow", () => {
 			await page.goto("/onboarding");
 			await expect(page).not.toHaveURL(/\/auth\/sign-in/);
 
-			// Fill in the name field
 			const nameInput = page.getByLabel(/full name/i);
 			await expect(nameInput).toBeVisible({ timeout: 10_000 });
 			await nameInput.fill("Test Onboarding User");
 
-			// Click continue — calls authClient.updateUser, then advances to org step
 			await page.getByRole("button", { name: /continue/i }).click();
 
-			// Org step renders "Skip for now" and "Create organization" buttons
 			await expect(
 				page.getByRole("button", { name: /skip for now/i }),
 			).toBeVisible({ timeout: 10_000 });
@@ -107,19 +97,16 @@ test.describe("onboarding flow", () => {
 			await page.goto("/onboarding");
 			await expect(page).not.toHaveURL(/\/auth\/sign-in/);
 
-			// Profile step — fill name and continue
 			const nameInput = page.getByLabel(/full name/i);
 			await expect(nameInput).toBeVisible({ timeout: 10_000 });
 			await nameInput.fill("Test Onboarding User");
 			await page.getByRole("button", { name: /continue/i }).click();
 
-			// Org step — skip
 			await expect(
 				page.getByRole("button", { name: /skip for now/i }),
 			).toBeVisible({ timeout: 10_000 });
 			await page.getByRole("button", { name: /skip for now/i }).click();
 
-			// Done step — "Go to dashboard" button appears
 			await expect(
 				page.getByRole("button", { name: /go to dashboard/i }),
 			).toBeVisible({ timeout: 10_000 });
@@ -180,7 +167,7 @@ test.describe("onboarding flow", () => {
 				ORGS_MODE !== "on",
 				'Only organizationsMode "on" offers the org step to an org member',
 			);
-			// The create call answers like the API (seeded plans may cap orgs).
+			// Seeded plans may cap orgs.
 			await page.route("**/api/rpc/organizations/create", (route) =>
 				route.fulfill({
 					status: 200,
@@ -245,7 +232,6 @@ test.describe("onboarding — once it is finished", () => {
 	test("an onboarded user who opens /onboarding lands on the dashboard", async ({
 		page,
 	}) => {
-		// The seeded admin finished onboarding (QA B13: the wizard restarted).
 		await page.goto("/onboarding");
 		await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 		await expect(page.getByLabel(/full name/i)).toHaveCount(0);
@@ -282,8 +268,7 @@ test.describe("onboarding — signing in before it is finished", () => {
 			await page.getByLabel("Password").fill("FreshPassword!2345");
 			await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-			// Regression (QA B01): an empty page while the client re-requested
-			// `/onboarding?_rsc=…` about 15 times a second.
+			// No redirect loop: the client once re-requested `/onboarding?_rsc=…` 15 times a second.
 			await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
 			await expect(page.getByLabel(/full name/i)).toBeVisible({
 				timeout: 10_000,
@@ -326,7 +311,7 @@ test.describe("onboarding — resuming in a new tab", () => {
 			await expect(
 				page.getByRole("button", { name: /go to dashboard/i }),
 			).toBeVisible({ timeout: 10_000 });
-			// The tab is closed; its sessionStorage progress is gone (QA B12).
+			// The tab is closed; its sessionStorage progress is gone.
 			await page.close();
 
 			const tab = await context.newPage();
@@ -370,18 +355,15 @@ test.describe("onboarding — creating the first organization", () => {
 				name: /go to dashboard/i,
 			});
 			await expect(goToDashboard).toBeVisible({ timeout: 10_000 });
-			// Onboarding has no sidebar (focused route); the switcher is
-			// checked once the shell is back, below.
+			// Onboarding has no sidebar (focused route).
 			await expect(page.locator('[data-sidebar="sidebar"]')).toHaveCount(0);
 
 			await goToDashboard.click();
-			// Regression: finishing went to the personal /dashboard although
-			// the new org was already the session's active org.
+			// The new org is already the session's active org.
 			await expect(page).toHaveURL(
 				new RegExp(`/organizations/${slug}/dashboard$`),
 				{ timeout: 15_000 },
 			);
-			// Regression: the switcher kept the zero-org link after creating.
 			await expect(
 				page.locator('[data-sidebar="header"]').getByRole("link", {
 					name: /^organizations$/i,
@@ -416,7 +398,6 @@ test.describe("onboarding — a focused flow without the sidebar", () => {
 				onboarding.getByTestId("focused-sign-out").locator("visible=true"),
 			).toHaveCount(1);
 
-			// An onboarded user (the seeded admin) gets the full shell.
 			await page.goto("/dashboard");
 			await expect(page.getByTestId("focused-sign-out")).toHaveCount(0);
 			if (isMobile) {

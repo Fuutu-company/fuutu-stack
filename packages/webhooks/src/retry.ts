@@ -1,17 +1,8 @@
 import { webhooksConfig } from "./config";
 
 /**
- * Calculate the next retry timestamp using exponential backoff with
- * equal jitter.
- *
- * Base delay = `2^attempt * retryBaseDelayMs`, capped at
- * `webhooksConfig.maxRetryDelayMs`. Jitter spreads retries into
- * `[base/2, base]` so a wave of deliveries that failed together doesn't
- * retry together (thundering herd).
- *
- * Keep in sync with the SQL backoff inside `recoverStaleDeliveries`
- * (@fuutu/db) — that query applies this same formula per row when
- * recovering crashed deliveries.
+ * Exponential backoff with equal jitter (spreads retries of a failed wave).
+ * Keep in sync with the SQL backoff in `recoverStaleDeliveries` (@fuutu/db).
  */
 export function calculateNextRetry(attempt: number): Date {
 	const base = Math.min(

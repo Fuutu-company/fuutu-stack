@@ -10,7 +10,6 @@ import type { MDXComponents } from "mdx/types";
 import { type ComponentProps, createElement, type ReactNode } from "react";
 import { appDocs } from "./app-docs";
 
-/** `icon="book-open"` in MDX → the Lucide icon `BookOpen`. */
 function resolveIcon(icon: ReactNode): ReactNode {
 	if (typeof icon !== "string") return icon;
 	const name = icon.replace(/(^|-)([a-z0-9])/g, (_, __, c: string) =>

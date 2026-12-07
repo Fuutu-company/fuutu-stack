@@ -3,15 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Forced organizations mode is org-only: the kit's personal landing
- * (`/dashboard` — sign-in, onboarding and the sidebar logo go there) and
- * the personal AI chat (`/chat`, billed to the user) redirect into an org
- * (QA N4); `/crm` always and `/choose-plan` with org billing do too. Each
- * redirect runs in the route's OWN layout — above the route's
- * `loading.tsx`, so it is a real 307 and soft navigation still shows the
- * skeleton at once. Never in a shared layout: a redirect cached there
- * fires again on its target (QA B01 / B4-3). The generic rules are
- * ../org-redirect-status-guard.test.ts and ../app-org-gate.test.ts.
+ * Forced mode is org-only: personal landing, chat, `/crm` and `/choose-plan` redirect into an org,
+ * each from the route's own layout (a real 307, never a shared layout).
  */
 const GATED = join(
 	import.meta.dirname,

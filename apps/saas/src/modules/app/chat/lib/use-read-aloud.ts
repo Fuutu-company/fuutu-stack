@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ReadAloud = {
-	/** The browser can speak (speechSynthesis); otherwise read aloud is a demo. */
+	/** Without speechSynthesis read aloud is a demo. */
 	supported: boolean;
-	/** The message being read, or null. */
 	speakingId: string | null;
 	paused: boolean;
-	/** 0–1 of the text read so far. */
 	progress: number;
 	speak: (id: string, text: string, lang: string) => void;
 	pause: () => void;
@@ -16,7 +14,6 @@ export type ReadAloud = {
 	stop: () => void;
 };
 
-/** Words per second of the demo "player" when the browser cannot speak. */
 const DEMO_WORDS_PER_SECOND = 3;
 
 function synthesis(): SpeechSynthesis | null {
@@ -25,7 +22,6 @@ function synthesis(): SpeechSynthesis | null {
 		: null;
 }
 
-/** Strips markdown so the voice does not read symbols and code. */
 function speakable(markdown: string): string {
 	return markdown
 		.replace(/```[\s\S]*?```/g, " ")
@@ -36,10 +32,7 @@ function speakable(markdown: string): string {
 		.trim();
 }
 
-/**
- * Reads a reply aloud with the browser's speech synthesis (no server,
- * no cost). Without it, a demo timer plays the same controls silently.
- */
+/** Browser speech synthesis (no server, no cost); otherwise a silent demo timer. */
 export function useReadAloud(): ReadAloud {
 	const [supported, setSupported] = useState(true);
 	const [speakingId, setSpeakingId] = useState<string | null>(null);

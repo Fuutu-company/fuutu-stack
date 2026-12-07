@@ -4,11 +4,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { enCopy, orgSettingsCopy } from "./kit-catalog";
 
-// Toasts (AppToaster in the root layout): top right, just below the header,
-// on every width. No spot of the screen is free of page controls on every
-// page, so a toast lets the pointer through to the page under it: only its
-// buttons (close, action, cancel) take clicks, and the toast pauses only
-// while the pointer is on one of them or it has keyboard focus.
+// Toasts let the pointer through to the page: only their buttons take clicks, and they pause
+// only while the pointer is on a button or the toast has keyboard focus.
 
 const ORGS_ON = config.features.organizationsMode !== "off";
 const MEMBERS = "/organizations/acme/settings/members";
@@ -31,7 +28,6 @@ const intersects = (a: Box, b: Box) =>
 const CONTROLS =
 	"button, a, input, textarea, [role='combobox'], [role='button']";
 
-/** Visible controls matched by `scope` whose box intersects `box`. */
 async function controlsUnder(scope: Locator, box: Box): Promise<string[]> {
 	return scope.evaluateAll(
 		(nodes, b) =>
@@ -52,18 +48,11 @@ async function controlsUnder(scope: Locator, box: Box): Promise<string[]> {
 	);
 }
 
-/**
- * The app's top bar: the desktop header or the mobile one, whichever is
- * shown. Pages may have headers of their own further down (the chat's
- * toolbar); those are page content.
- */
+// Page-level headers further down (the chat toolbar) are page content.
 const topBarControls = (page: Page) =>
 	page.locator("header").filter({ visible: true }).first().locator(CONTROLS);
 
-/**
- * Fails the unread-count poll (every signed-in page has the bell), so the
- * query provider shows its error toast with a Retry action.
- */
+// Every signed-in page polls the unread count, so failing it shows the error toast with Retry.
 async function failUnreadCount(page: Page) {
 	const state = { failing: true, requests: 0 };
 	await page.route("**/api/rpc/notifications/unreadCount", async (route) => {
@@ -106,7 +95,6 @@ for (const viewport of WIDTHS) {
 			page,
 		}) => {
 			test.setTimeout(90_000);
-			// Show the consent banner: drop the fixture's consent cookie.
 			await page.addInitScript(() => {
 				// biome-ignore lint/suspicious/noDocumentCookie: runs before the app, Cookie Store API unavailable
 				document.cookie = "fuutu.consent.v1=; Max-Age=0; path=/";
@@ -134,7 +122,6 @@ for (const viewport of WIDTHS) {
 			if (!box) throw new Error("toast has no box");
 
 			expect(await controlsUnder(topBarControls(page), box)).toEqual([]);
-			// The banner shows wherever the analytics config turns it on.
 			if (consentBannerVisible()) {
 				const banner = page.getByRole("dialog", { name: /analytics/i });
 				await expect(banner).toBeVisible();
@@ -146,7 +133,6 @@ for (const viewport of WIDTHS) {
 				expect(await controlsUnder(form.locator(CONTROLS), box)).toEqual([]);
 			}
 
-			// The action button takes the click (the toast's body does not).
 			const before = state.requests;
 			recover();
 			await toast
@@ -181,11 +167,10 @@ for (const viewport of WIDTHS) {
 			const inputBox = await emailInput.boundingBox();
 			if (!box || !inviteBox || !inputBox) throw new Error("no box");
 
-			// The toast sits on the invite form at every width (on Invite from
-			// 768 px, on the email field on phones), and the click goes through.
+			// The toast sits on the invite form at every width, and the click goes through.
 			const target = intersects(box, inviteBox) ? inviteBox : inputBox;
 			expect(intersects(box, target)).toBe(true);
-			// The middle of the overlap (a pill's corner is not part of it).
+			// A pill's corner is not part of the overlap.
 			const left = Math.max(box.x, target.x);
 			const top = Math.max(box.y, target.y);
 			const x =
@@ -236,7 +221,7 @@ test("the keyboard reaches a toast's close and action buttons, and focus pauses 
 	const toast = errorToast(page);
 	await expect(toast).toBeVisible({ timeout: 30_000 });
 
-	// Sonner's hotkey (Alt+T) moves focus to the toasts; Tab walks them.
+	// Sonner's hotkey (Alt+T) moves focus to the toasts.
 	await page.keyboard.press("Alt+KeyT");
 	const retryLabel = enCopy("common/common.json", "common.errors.retry");
 	const reached: string[] = [];
@@ -254,7 +239,6 @@ test("the keyboard reaches a toast's close and action buttons, and focus pauses 
 	// Focus inside the toast pauses it past its 4 s lifetime.
 	await page.waitForTimeout(5_000);
 	await expect(toast).toBeVisible();
-	// Enter on the focused Retry runs the action.
 	recover();
 	await page.keyboard.press("Enter");
 	await expect(toast).toBeHidden({ timeout: 10_000 });

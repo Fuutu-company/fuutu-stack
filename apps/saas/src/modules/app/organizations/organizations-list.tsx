@@ -44,9 +44,7 @@ export function OrganizationsList({
 }: {
 	pendingInvitations: PendingInvitation[];
 	canCreateOrg: boolean;
-	/** Set when the user owns as many orgs as their plan allows. */
 	orgLimit?: { owned: number };
-	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	userEmail: string;
 }) {

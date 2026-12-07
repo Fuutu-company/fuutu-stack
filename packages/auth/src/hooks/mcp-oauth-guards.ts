@@ -1,14 +1,7 @@
 /**
- * Guards around the MCP OAuth provider (`@better-auth/mcp`) for clients
- * registered through open dynamic client registration (RFC 7591).
- *
- * Anyone can register a client with any name and redirect URI, so:
- *  - registration bodies are size-capped (storage flooding);
- *  - such unverified clients never get a redirect back to their
- *    `redirect_uri` without the user interacting first. `prompt=none` and
- *    authorize errors would otherwise turn `/api/auth/oauth2/authorize`
- *    into an open redirect to an attacker-registered URI — they land on the
- *    app's own error page instead.
+ * Anyone can register an MCP OAuth client (RFC 7591) with any redirect URI, so registration bodies are
+ * size-capped and unverified clients never get a redirect without user interaction: `prompt=none`
+ * and authorize errors would otherwise make `/oauth2/authorize` an open redirect.
  */
 import { getOAuthClientSummary, isUnverifiedOAuthClient } from "@fuutu/db";
 import { APIError, isAPIError } from "better-auth/api";
@@ -24,10 +17,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const registrationError = (error: string, description: string) =>
 	new APIError("BAD_REQUEST", { error, error_description: description });
 
-/**
- * Throws a 400 when a `/oauth2/register` body exceeds the caps. Shape and
- * semantics stay with the provider's own schema; only sizes are checked.
- */
+/** Throws a 400 when a `/oauth2/register` body exceeds the size caps; the provider validates the shape. */
 export function assertRegistrationWithinLimits(
 	body: unknown,
 	contentLength: string | null | undefined,
@@ -77,11 +67,7 @@ export function assertRegistrationWithinLimits(
 	}
 }
 
-/**
- * Authorization request parameters: the query (GET, and authorize resumed
- * after sign-in/consent, where the body is the sign-in body) or a
- * form-POSTed authorize body.
- */
+/** The query (GET, or authorize resumed after sign-in/consent) or a form-POSTed authorize body. */
 export function getAuthorizeParams(
 	query: unknown,
 	body: unknown,
@@ -108,11 +94,7 @@ async function isUnverifiedClientId(clientId: unknown): Promise<boolean> {
 	return client !== null && isUnverifiedOAuthClient(client);
 }
 
-/**
- * `prompt=none` asks for a redirect back to the client without any user
- * interaction — refused for unverified clients. Returns the app error page
- * URL to send the browser to, or `null` to let the provider continue.
- */
+/** Refuses `prompt=none` for unverified clients: returns the app error page URL, or `null` to continue. */
 export async function getPromptNoneBlockUrl(
 	params: Record<string, unknown>,
 	errorPageUrl: string,
@@ -129,14 +111,9 @@ export async function getPromptNoneBlockUrl(
 
 type RedirectResult = { url: string; mode: "redirect" | "json" };
 
-/**
- * Where an authorize result sends the browser: a thrown `ctx.redirect`
- * (302 `APIError` with `location`) or the `{ redirect, url }` JSON the
- * provider returns to fetch callers.
- */
+/** A thrown `ctx.redirect` (302 `APIError`) or the `{ redirect, url }` JSON for fetch callers. */
 function readRedirect(returned: unknown): RedirectResult | null {
-	// `isAPIError`, not `instanceof`: `ctx.redirect()` throws better-call's
-	// base class, which better-auth's `APIError` only extends.
+	// `isAPIError`, not `instanceof`: `ctx.redirect()` throws better-call's base class.
 	if (isAPIError(returned)) {
 		if (returned.statusCode < 300 || returned.statusCode >= 400) return null;
 		const location = new Headers(returned.headers).get("location");
@@ -152,11 +129,7 @@ function readRedirect(returned: unknown): RedirectResult | null {
 	return null;
 }
 
-/**
- * An authorize error redirect to an unverified client's `redirect_uri`
- * (any off-origin target carrying `error`, in query or fragment) is
- * replaced by the app error page. Returns the replacement or `null`.
- */
+/** Replaces an error redirect to an unverified client's `redirect_uri` with the app error page. */
 export async function getUnverifiedErrorRedirect(input: {
 	returned: unknown;
 	params: Record<string, unknown>;

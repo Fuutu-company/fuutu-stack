@@ -35,7 +35,6 @@ type DateFilter = "all" | "last30" | "last90";
 export function InvoiceList({ slug }: { slug?: string }) {
 	const t = useTranslations("invoices");
 	const locale = useLocale();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const orgQuery = useFullOrganization(slug);
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const [dateFilter, setDateFilter] = useState<DateFilter>("all");
@@ -51,11 +50,10 @@ export function InvoiceList({ slug }: { slug?: string }) {
 		}),
 	);
 
-	// While the org is still loading the invoice query is disabled (not
-	// "loading"): keep the skeleton, not the empty state.
+	// The disabled query isn't "loading" while the org loads: keep the skeleton.
 	const loading = query.isLoading || (Boolean(slug) && orgQuery.isPending);
 
-	// oRPC infers the Prisma Invoice type (amount is Decimal, serialized as string over JSON).
+	// Prisma Decimal amounts arrive as strings over JSON.
 	const allInvoices = query.data?.items ?? [];
 
 	const filteredInvoices = useMemo(() => {

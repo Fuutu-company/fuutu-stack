@@ -18,30 +18,26 @@ import {
 
 const log = createLogger({ scope: "ai:chat-stream" });
 
-/** Capabilities a reply ran with — stored so a conversation keeps them. */
+/** Stored so a conversation keeps the capabilities a reply ran with. */
 export type ChatMessageCapabilities = {
 	reasoning?: "low" | "medium" | "high";
 	search?: boolean;
 	image?: boolean;
 };
 
-/** Metadata the server attaches to every assistant message. */
 export type ChatMessageMetadata = {
-	/** Model id that produced the reply. */
 	model?: string;
-	/** Total tokens of the reply as reported by the provider (all steps). */
+	/** Provider-reported, all steps. */
 	totalTokens?: number;
-	/** Prompt tokens of the reply (all steps) — the context in use. */
+	/** All steps; the context in use. */
 	inputTokens?: number;
-	/** Generated tokens of the reply (all steps). */
 	outputTokens?: number;
-	/** The reply is (partly) scripted demo output (a demo capability). */
+	/** Partly scripted demo output. */
 	demo?: boolean;
-	/** The capabilities the reply ran with (restored when the chat opens). */
+	/** Restored when the chat opens. */
 	capabilities?: ChatMessageCapabilities;
 };
 
-/** A chat UI message — text, reasoning, files and tool parts. */
 export type ChatUIMessage = UIMessage<ChatMessageMetadata>;
 
 /** Token usage of one reply; `reported` is false when the provider sent none. */
@@ -52,51 +48,39 @@ export type ChatUsage = {
 };
 
 export type ChatStreamEnd = {
-	/** The assistant message as sent to the client (a continued one included). */
 	responseMessage: ChatUIMessage;
-	/** True when the reply continued the last original assistant message. */
 	isContinuation: boolean;
-	/** completed · failed · aborted (stop or disconnect) · unknown. */
+	/** "aborted" = stop or disconnect. */
 	outcome: UIMessageStreamOutcome["status"];
-	/**
-	 * Provider-reported usage of all steps — for a stopped or failed reply
-	 * the sum of the steps that finished; null when none did.
-	 */
+	/** For a stopped or failed reply: the finished steps; null when none finished. */
 	usage: ChatUsage | null;
-	/** Model requests that finished (steps) — e.g. one web search each. */
+	/** Finished model requests, e.g. one web search each. */
 	steps: number;
 };
 
 export type CreateChatStreamOptions = {
 	model: LanguageModel;
-	/** Full history (oldest first) ending with the message to answer. */
+	/** Oldest first, ending with the message to answer. */
 	messages: ChatUIMessage[];
-	/** Server-owned system instructions. */
 	instructions: string;
 	tools?: ToolSet;
-	/**
-	 * Tools the model may call in this reply (default: all). The others
-	 * stay in `tools` so stored calls of them still validate.
-	 */
+	/** Default: all. The others stay in `tools` so stored calls still validate. */
 	activeTools?: string[];
 	toolApproval?: ToolApprovalConfiguration<ToolSet, never>;
-	/** HMAC secret binding approval requests to this server. */
+	/** Binds approval requests to this server. */
 	approvalSecret?: string;
 	maxSteps: number;
-	/** The reply is scripted demo output — marked in the message metadata. */
 	demo?: boolean;
-	/** Reasoning effort for the provider (`reasoning` call option); undefined = provider default. */
+	/** Undefined = provider default. */
 	reasoning?: "low" | "medium" | "high";
-	/** Stored in the message metadata (see `ChatMessageMetadata.capabilities`). */
 	capabilities?: ChatMessageCapabilities;
 	maxOutputTokens?: number;
 	abortSignal?: AbortSignal;
 	generateMessageId: IdGenerator;
-	/** Called once with the final message — persist and bill here. */
+	/** Called once with the final message: persist and bill here. */
 	onEnd: (event: ChatStreamEnd) => Promise<void> | void;
 };
 
-/** Thrown when the stored or sent history does not match the tool set. */
 export class InvalidChatHistoryError extends Error {
 	constructor(cause: unknown) {
 		super("Invalid chat history", { cause });
@@ -125,10 +109,7 @@ function addUsage(sum: ChatUsage | null, step: ChatUsage | null) {
 	};
 }
 
-/**
- * Files an assistant generated (images) stay in the history for the UI
- * but are not sent back to the model — models accept files from users only.
- */
+/** Models accept files from users only, so generated images are not sent back. */
 function withoutGeneratedFiles(messages: ChatUIMessage[]): ChatUIMessage[] {
 	return messages.map((message) =>
 		message.role === "assistant" &&
@@ -138,11 +119,7 @@ function withoutGeneratedFiles(messages: ChatUIMessage[]): ChatUIMessage[] {
 	);
 }
 
-/**
- * Checks a history against the tool set without calling a model — run it
- * before anything is written, so an invalid history changes nothing.
- * Throws `InvalidChatHistoryError`.
- */
+/** Run before anything is written, so an invalid history changes nothing. */
 export async function validateChatHistory(
 	messages: ChatUIMessage[],
 	tools?: ToolSet,
@@ -158,11 +135,8 @@ export async function validateChatHistory(
 }
 
 /**
- * Streams one assistant reply as AI SDK UI message chunks — the only place
- * in the kit that calls `streamText`. The caller loads the history from
- * the database, applies approvals, and persists + bills in `onEnd`, which
- * also runs for a failed, stopped or disconnected stream (with what was
- * generated so far).
+ * The only `streamText` call in the kit. `onEnd` also runs for failed, stopped
+ * or disconnected streams, with what was generated so far. Docs: ai/chat
  */
 export async function createChatStream(
 	options: CreateChatStreamOptions,
@@ -190,9 +164,7 @@ export async function createChatStream(
 		abortSignal: options.abortSignal,
 	});
 
-	// The `finish` part carries the usage of all steps. A stopped or failed
-	// stream never sees it — it is billed with the steps that finished
-	// (`finish-step`), or on the estimate when not even one step did.
+	// A stopped or failed stream never sees `finish`: bill the finished steps, else the estimate.
 	let usage: LanguageModelUsage | undefined;
 	let stepUsage: ChatUsage | null = null;
 	let steps = 0;

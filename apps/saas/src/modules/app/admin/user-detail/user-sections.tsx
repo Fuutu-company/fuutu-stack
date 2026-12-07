@@ -278,7 +278,6 @@ export function OrganizationsSection({ user }: { user: AdminUserDetailData }) {
 
 type Purchase = AdminUserDetailData["purchases"][number];
 
-/** Purchases with their plan; `className` frames the scrolling table. */
 function PurchaseTable({
 	purchases,
 	className,
@@ -354,7 +353,6 @@ function PurchaseTable({
 
 export function BillingSection({ user }: { user: AdminUserDetailData }) {
 	const t = useTranslations("admin.userDetail.billing");
-	// Same wording as the organization's credit table (QA N2).
 	const tCredits = useTranslations("admin.organizationDetail.billing");
 	const tRole = useTranslations("admin.users.roleValue");
 	const format = useFormatter();

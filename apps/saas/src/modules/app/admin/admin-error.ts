@@ -9,10 +9,7 @@ export type AdminErrorKey =
 	| "paymentProvider"
 	| "generic";
 
-/**
- * Maps an API error to a `admin.errors.*` translation key. Server messages
- * are English and technical — the UI shows its own localized, generic text.
- */
+/** Server messages are English and technical; the UI shows its own generic text. */
 export function adminErrorKey(err: unknown): AdminErrorKey {
 	if (!(err instanceof ORPCError)) return "generic";
 	switch (err.code) {
@@ -34,11 +31,7 @@ export function adminErrorKey(err: unknown): AdminErrorKey {
 	}
 }
 
-/**
- * The organizations a user owns alone, from the CONFLICT the user delete
- * answers for a sole owner (`data.organizations`) — null for any other
- * error. The dialog names them instead of the generic conflict (QA N8).
- */
+/** Orgs a sole owner blocks the user delete with, else null. */
 export function soleOwnedOrganizationNames(err: unknown): string[] | null {
 	if (!(err instanceof ORPCError) || err.code !== "CONFLICT") return null;
 	const organizations = (err.data as { organizations?: unknown } | undefined)

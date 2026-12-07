@@ -62,7 +62,6 @@ export function NavUser() {
 	const { data: session, isPending: sessionPending } = authClient.useSession();
 	const [isSigningOut, setIsSigningOut] = useState(false);
 
-	// Better Auth client returns untyped session data — cast to our typed UserWithRole
 	const user = preview
 		? preview.user
 		: (session?.user as UserWithRole | undefined);
@@ -75,7 +74,7 @@ export function NavUser() {
 			? orgBillingHref(orgSlug)
 			: null
 		: "/choose-plan";
-	// Org billing: upgrade the org in the URL, not the session's active org.
+	// Org billing: the org in the URL, not the session's active org.
 	const upgradeHref =
 		orgSlug && paymentsConfig.billingAttachedTo === "organization"
 			? orgBillingHref(orgSlug)

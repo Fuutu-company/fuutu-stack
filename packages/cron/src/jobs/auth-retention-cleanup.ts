@@ -12,17 +12,13 @@ const log = createLogger({ scope: "cron:auth-retention-cleanup" });
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Sessions are kept this long after they expired. */
 const SESSION_GRACE_DAYS = 7;
-/** Rate-limit counters older than this carry no information (windows are seconds). */
+/** Hours; rate-limit windows are seconds. */
 const RATE_LIMIT_MAX_AGE_HOURS = 24;
 
 /**
- * Retention for Better Auth housekeeping data: sessions expired more than
- * 7 days ago (they hold IP address and user agent), verification rows
- * (email / reset / magic-link tokens) past their `expiresAt`, and
- * database-backed rate-limit counters older than 24 hours (keyed by
- * client IP). Better Auth never deletes these itself.
+ * Better Auth never deletes these: expired sessions (IP, user agent),
+ * expired verification tokens and IP-keyed rate-limit counters.
  */
 export const authRetentionCleanupJob: CronJob = {
 	name: "auth-retention-cleanup",

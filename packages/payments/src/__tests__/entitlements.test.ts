@@ -1,20 +1,16 @@
 import { planCatalogFixture } from "@fuutu/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
 }));
 
-// Mock @fuutu/db — entitlement resolution reads purchases, nothing else.
-// The stub surface must cover every named import in ../sync (transitively
-// pulled in via ../plan-resolver), same as sync.test.ts.
+// The stub must cover every named import in ../sync (via ../plan-resolver).
 const mockGetActiveSubscriptionForUser = vi.fn();
 const mockGetActiveSubscriptionForOrganization = vi.fn();
-// Every access-gating subscription of the owner — only read once the
-// owner has one (the newest comes from the single-row queries above).
+// Read only once the owner has a subscription.
 const mockGetActiveSubscriptionsForOwner = vi.fn(async () => [] as unknown[]);
 
 vi.mock("@fuutu/db", () => ({
@@ -52,8 +48,7 @@ vi.mock("@fuutu/logs", () => ({
 	}),
 }));
 
-// product → plan mapping is env-backed (config.server.ts) — stub the price
-// IDs the same way sync.test.ts does so "test-pro-price" resolves to "pro".
+// Stub the price ids so "test-pro-price" resolves to "pro".
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		PAYMENTS_PROVIDER: "polar",
@@ -67,8 +62,6 @@ const { getOrgEntitlement, getUserEntitlement, hasFeature } = await import(
 	"../entitlements"
 );
 const { registerEntitlementResolver } = await import("../extensions");
-// The mocked config exposes the fixture objects; typed via the fixture so
-// the plan keys type-check under any app catalog.
 const { LIMITS } = planCatalogFixture;
 
 const PRO_PURCHASE = {
@@ -391,7 +384,6 @@ describe("several plans at once — most generous value per key", () => {
 		id: "purchase_manual",
 		provider: "manual",
 		status: "ACTIVE",
-		// Manual purchases carry their plan as `manual:<planId>`.
 		productId: null,
 		priceId: "manual:pro",
 	};
@@ -414,8 +406,6 @@ describe("several plans at once — most generous value per key", () => {
 		}
 	});
 
-	// Regression: switching the module off left existing manual plans
-	// granting their limits, features and credits.
 	it("a manual plan grants nothing while manualBilling is off (the default)", async () => {
 		const { paymentsConfig } = await import("../config");
 		expect(paymentsConfig.manualBilling.enabled).toBe(false);

@@ -65,7 +65,6 @@ export const CAPABILITY_ICONS: Record<ChatCapabilityId, LucideIcon> = {
 
 const EFFORTS: ReasoningEffort[] = ["low", "medium", "high"];
 
-/** Whether `model` can do `capability` (toggles are gated on this). */
 export function modelSupports(
 	model: ChatModelOption | undefined,
 	capability: ChatCapabilityId,
@@ -76,7 +75,6 @@ export function modelSupports(
 	return model.imageGeneration !== false;
 }
 
-/** Whether `capability` is switched on in `capabilities`. */
 export function isOn(
 	capabilities: ChatCapabilities,
 	capability: ChatCapabilityId,
@@ -86,7 +84,6 @@ export function isOn(
 		: capabilities[capability] === true;
 }
 
-/** `capabilities` with `capability` switched on or off. */
 export function withCapability(
 	capabilities: ChatCapabilities,
 	capability: ChatCapabilityId,
@@ -101,7 +98,6 @@ export function withCapability(
 	return next;
 }
 
-/** Tokens of the conversation so far, for the context ring. */
 export type ChatUsage = {
 	used: number;
 	inputTokens: number;
@@ -121,14 +117,13 @@ export type ChatComposerProps = {
 	status: ChatStatus;
 	onSubmit: (message: PromptInputMessage) => void;
 	onStop: () => void;
-	/** ↑ in an empty composer — edit the last message. */
+	/** ↑ in an empty composer edits the last message. */
 	onEditLast?: () => void;
 	models: ChatModelOption[];
 	model: string;
 	onModelChange: (model: string) => void;
-	/** Capabilities the server offers (toggles). */
 	capabilityOptions: ChatCapabilityOption[];
-	/** The capabilities switched on (already limited to what the model can). */
+	/** Already limited to what the model can do. */
 	capabilities: ChatCapabilities;
 	onCapabilitiesChange: (capabilities: ChatCapabilities) => void;
 	usage: ChatUsage | null;
@@ -201,11 +196,6 @@ function DemoBadge({ label }: { label: string }) {
 	);
 }
 
-/**
- * The capability toggles (reasoning with its effort, web search, image
- * generation) — combinable, gated on the model, demo ones marked — and a
- * chip per active one.
- */
 function CapabilityMenu({
 	options,
 	capabilities,
@@ -344,7 +334,6 @@ function CapabilityMenu({
 	);
 }
 
-/** The model button and its searchable dialog (shown from two models on). */
 function ModelPicker({
 	models,
 	model,
@@ -407,7 +396,6 @@ function ModelPicker({
 	);
 }
 
-/** The centred composer: text, attachments, capabilities, model, voice and send / stop. */
 export function ChatComposer({
 	value,
 	onValueChange,

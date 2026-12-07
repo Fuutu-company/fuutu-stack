@@ -1,11 +1,6 @@
 import { insertAfter } from "@fuutu/utils/insert-after";
 import type { AppHomeSections, HomeSection } from "../../../lib/extensions";
 
-/**
- * Apply the app's home-section changes (`appMarketing.homeSections`) to
- * the kit list: insert → replace → remove. Without app changes the kit
- * list comes back as is.
- */
 export function composeHomeSections(
 	kit: readonly HomeSection[],
 	app: AppHomeSections | undefined,

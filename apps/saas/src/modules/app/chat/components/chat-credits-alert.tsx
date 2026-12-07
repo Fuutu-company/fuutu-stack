@@ -6,12 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { AiCreditsRefusal } from "@/lib/api-error";
 
-/**
- * Why the chat was refused AI credits, and what helps: an org admin's cap
- * on the member (ask an admin — buying does not raise it), a request that
- * needs more than is left, or nothing left. "Top up" only for those who may
- * buy; org members who may not are told to ask an admin.
- */
+/** An admin's member cap can't be raised by buying; "Top up" only for those who may buy. */
 export function ChatCreditsAlert({
 	refusal,
 	creditsHref,

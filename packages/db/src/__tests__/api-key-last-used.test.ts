@@ -21,8 +21,7 @@ function key(lastUsedAt: Date | null) {
 	};
 }
 
-// One UPDATE per authenticated request turned every API call into a
-// write; `lastUsedAt` is shown to the minute, so once a minute is enough.
+// `lastUsedAt` is shown to the minute, so one write per minute replaces one per request.
 describe("verifyApiKey lastUsedAt", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

@@ -3,15 +3,8 @@ import { resolve } from "node:path";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-/**
- * Signed-in hint: the app sets `<prefix>.signed_in=1` next to its session
- * cookie (`authConfig.signedInHint`, covered by apps/saas
- * tests/signed-in-hint.spec.ts); the marketing site then offers "Go to
- * dashboard" instead of "Sign in" / "Start free". Here the cookie is set the
- * way the app sets it — host-only on the shared host.
- */
+// The cookie is set the way the app sets it: host-only on the shared host.
 
-/** The prefix the E2E server runs with: the port slot's locally, the default in CI. */
 function authCookiePrefix(): string {
 	const file = resolve(__dirname, "../../../.fuutu/project.json");
 	if (process.env.CI || !existsSync(file)) return "better-auth";
@@ -70,7 +63,6 @@ test.describe("signed-in hint", () => {
 			}),
 		).toHaveCount(0);
 
-		// Signed out in the app (cookie cleared) → back on the next visit.
 		await context.clearCookies({ name: `${authCookiePrefix()}.signed_in` });
 		await page.reload();
 		if (isMobile) {
@@ -86,8 +78,7 @@ test.describe("signed-in hint", () => {
 		).toHaveCount(0);
 	});
 
-	// The kit demo landing's hero and closing call to action follow the
-	// hint too — an app with its own home page has its own CTAs.
+	// An app with its own home page has its own CTAs.
 	test("the demo landing's hero and closing CTA link to the dashboard", {
 		tag: "@kit-demo",
 	}, async ({ page, context, baseURL }) => {

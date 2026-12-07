@@ -90,9 +90,7 @@ describe("readImageUpload", () => {
 		expect(result).toEqual({ ok: false, error: "unsupported" });
 	});
 
-	// Regression: an online-only cloud file (OneDrive/iCloud placeholder)
-	// was accepted by the picker, showed "Remove" without a preview, and
-	// its upload failed after the org was created.
+	// Regression: an online-only cloud file (OneDrive/iCloud) passed the picker and failed on upload.
 	it("reports a file the browser cannot read as unreadable", async () => {
 		const placeholder = file(PNG);
 		vi.spyOn(placeholder, "arrayBuffer").mockRejectedValue(

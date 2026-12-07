@@ -3,12 +3,7 @@ import { isKitRouteEnabled } from "../src/lib/kit-routes";
 import { expect, test } from "./fixtures";
 import { LOCALES, localePrefix } from "./locales";
 
-/**
- * A post's title and description follow the page locale (QA B25: the DE
- * post showed the English title and intro above its German body). Runs on
- * whatever posts the app publishes; a post without `translations` for a
- * locale shows its canonical text there.
- */
+// A post without `translations` for a locale shows its canonical text there.
 
 const published = posts.filter((post) => !post.frontmatter.draft);
 

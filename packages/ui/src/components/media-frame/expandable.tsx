@@ -7,11 +7,7 @@ import { cn } from "../../lib/utils";
 type ExpandableWrapperProps = {
 	children: React.ReactNode;
 	ariaLabel?: string;
-	/**
-	 * Content renders interactive elements (video controls, iframe, custom
-	 * children). Interactive content cannot be nested inside a <button> —
-	 * use a dedicated corner control instead of a full-area trigger.
-	 */
+	/** Interactive content can't sit inside a <button>: use a corner control. */
 	interactive?: boolean;
 };
 
@@ -24,7 +20,6 @@ export function ExpandableWrapper({
 	const toggle = useCallback(() => setExpanded((v) => !v), []);
 	const close = useCallback(() => setExpanded(false), []);
 
-	// Escape closes the expanded frame (listener only while expanded)
 	useEffect(() => {
 		if (!expanded) return;
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -34,12 +29,8 @@ export function ExpandableWrapper({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [expanded, close]);
 
-	// Centering: left:50% + translate:-50% keeps overflow symmetric — auto
-	// margins clamp to 0 once the frame exceeds its container, pushing all
-	// overflow to one side. Width (not transform:scale) drives expansion.
-	// z-index flips instantly on expand but is delayed until after the
-	// shrink transition on collapse, so the frame doesn't pop under
-	// siblings mid-animation.
+	// left:50% + translate keeps overflow symmetric (auto margins clamp to 0).
+	// z-index drops only after the collapse transition, so the frame doesn't pop under siblings.
 	const frameStyle: React.CSSProperties = {
 		position: "relative",
 		left: "50%",
@@ -51,7 +42,7 @@ export function ExpandableWrapper({
 
 	return (
 		<div className="relative">
-			{/* Backdrop — dark scrim is theme-independent by design */}
+			{/* Dark scrim is theme-independent by design. */}
 			<div
 				aria-hidden="true"
 				onClick={close}
@@ -69,8 +60,7 @@ export function ExpandableWrapper({
 			{interactive ? (
 				<div style={frameStyle}>
 					{children}
-					{/* Dedicated expand control — the frame content is interactive
-					    (video/iframe/custom), so it can't be wrapped in a button */}
+					{/* Interactive content can't be wrapped in a button. */}
 					<button
 						type="button"
 						aria-label={ariaLabel}
@@ -86,8 +76,7 @@ export function ExpandableWrapper({
 					</button>
 				</div>
 			) : (
-				/* Frame button — expands via width, not transform:scale(); frame
-				   internals re-scale automatically through cqi units */
+				/* Width, not scale: internals re-scale through cqi units. */
 				<button
 					type="button"
 					aria-label={ariaLabel}

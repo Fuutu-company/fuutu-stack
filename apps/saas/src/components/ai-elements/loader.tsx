@@ -3,12 +3,10 @@ import type { HTMLAttributes } from "react";
 
 /*
  * Adapted from AI Elements `loader` (vercel/ai-elements, Apache-2.0).
- * Kit changes: three pulsing dots (CSS only) instead of the spinner SVG,
- * still under reduced motion.
+ * Kit changes: three CSS-pulsing dots instead of the spinner SVG.
  */
 
 export type LoaderProps = HTMLAttributes<HTMLDivElement> & {
-	/** Accessible status text. */
 	label: string;
 };
 

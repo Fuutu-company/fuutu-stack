@@ -14,13 +14,10 @@ export function PricingCTA({
 	tier: PricingTier;
 	LinkComponent?: LinkComponent;
 	size?: "default" | "sm";
-	/** Ink (`default`) for the highlighted tier, `outline` for the rest. */
 	variant?: "default" | "outline";
-	/** Whether the billing toggle is on yearly — forwarded to onCtaClick as the interval. */
 	isYearly?: boolean;
 }) {
-	// Emit "year" only when this tier actually has a yearly price — a
-	// yearly toggle must not sell a yearly interval for a monthly-only tier.
+	// A yearly toggle must not sell a yearly interval for a monthly-only tier.
 	const interval = isYearly && tier.yearlyPrice ? "year" : "month";
 
 	if (tier.onCtaClick) {

@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest";
 
 const lib = await import("../../../../tooling/scripts/dev-session-clock.mjs");
 
-/**
- * Owner review K13: a dev server that ran across a machine sleep sends React
- * a Flight time origin that no longer matches the browser's clock, and every
- * route that throws notFound() / redirect() logs "Failed to execute 'measure'
- * on 'Performance': … cannot have a negative time stamp" (vercel/next.js#86060).
- * dev:session restarts such servers; `review` also restarts servers that run
- * an older checkout (stale packages after a merge).
- */
+// A dev server that ran across a sleep logs negative time stamps from React (vercel/next.js#86060).
 const STARTED = Date.parse("2026-12-06T09:00:00Z");
 const HEAD = "06df9ec5";
 

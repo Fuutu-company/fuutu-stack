@@ -1,12 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Owner invariant on polymorphic tables (purchase, credit_balance,
- * credit_package): exactly one of userId / organizationId. Prisma has no
- * CHECK constraints, so the query functions — the only write path (see the
- * db-access architecture guard) — reject a bad owner before touching the DB.
- */
-
+// Prisma has no CHECK constraints, so the query functions reject a bad owner before touching the DB.
 vi.mock("../../prisma/client", () => ({
 	db: {
 		$transaction: vi.fn(),

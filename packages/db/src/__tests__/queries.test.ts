@@ -542,9 +542,7 @@ describe("DB query functions - smoke tests", () => {
 		});
 
 		it("getActiveSubscriptionFor* return the newest access-gating subscription", async () => {
-			// Two active subscriptions (an upgrade whose old-sub cancel failed,
-			// or a base plan plus an add-on) — the newest one must win, not
-			// whichever row Postgres happens to return first.
+			// With two active subscriptions the newest must win, not whichever row Postgres returns first.
 			vi.mocked(db.purchase.findFirst).mockResolvedValue(null as never);
 
 			await purchaseQueries.getActiveSubscriptionForUser("user_1");
@@ -660,8 +658,7 @@ describe("DB query functions - smoke tests", () => {
 
 			await invoiceQueries.upsertInvoiceByProviderId(invoiceInput);
 
-			// Atomic upsert — a read-then-write would race concurrent invoice
-			// events and duplicate rows under the unique constraint.
+			// Atomic upsert: a read-then-write would race concurrent invoice events.
 			expect(db.invoice.upsert).toHaveBeenCalledWith(
 				expect.objectContaining({
 					where: { providerInvoiceId: "stripe:in_1" },
@@ -770,8 +767,7 @@ describe("DB query functions - smoke tests", () => {
 				...number[],
 			];
 			const sql = strings.join(" ");
-			// Staleness for recoverStaleDeliveries is measured from the claim —
-			// without this stamp a still-in-flight row could be recycled early.
+			// Staleness is measured from the claim, so an in-flight row is not recycled early.
 			expect(sql).toContain('"attemptedAt" = NOW()');
 			expect(sql).toContain("status = 'processing'");
 			expect(values).toEqual([10]);
@@ -799,8 +795,7 @@ describe("DB query functions - smoke tests", () => {
 			expect(sql).toContain('"attempt" = "attempt" + 1');
 			// Rows past maxRetries go terminal instead of looping forever.
 			expect(sql).toContain("'failed'");
-			// Recovered rows get a backoff nextRetryAt (same exponential +
-			// jitter formula as retry.ts), not an immediate re-claim.
+			// Backoff like retry.ts, not an immediate re-claim.
 			expect(sql).toContain('POWER(2, "attempt" + 1)');
 			expect(sql).toContain("INTERVAL '1 millisecond'");
 			expect(values).toEqual([5, 5, 1000, 3_600_000, 5, 60_000]);

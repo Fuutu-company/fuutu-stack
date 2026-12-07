@@ -1,11 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Storage is not part of the E2E stack. This stands in for it on one
- * page: the presign answers with a local PUT URL, the PUT keeps the bytes
- * the app sent, and `/image-proxy/organization-logos/...` serves them back
- * with the content type the app presigned. Create and logo update stay
- * real, so the org's stored `logo` URL is what the UI renders.
+ * Storage is not part of the E2E stack: this fakes presign, PUT and `/image-proxy` on one page.
+ * Create and logo update stay real.
  */
 export async function fakeLogoStorage(page: Page, baseURL: string) {
 	const objects = new Map<string, { type: string; body: Buffer }>();
@@ -50,7 +47,6 @@ export async function fakeLogoStorage(page: Page, baseURL: string) {
 	return { presigns, objects };
 }
 
-/** A real 16×16 image of `type`, drawn by the browser. */
 export async function makeImage(
 	page: Page,
 	type: "image/png" | "image/jpeg",
@@ -69,7 +65,7 @@ export async function makeImage(
 	return Buffer.from(dataUrl.split(",")[1] ?? "", "base64");
 }
 
-/** The image has loaded and decoded (a broken image has no width). */
+/** A broken image has no width. */
 export async function expectImageLoaded(img: Locator): Promise<void> {
 	await expect(img).toBeVisible();
 	await expect

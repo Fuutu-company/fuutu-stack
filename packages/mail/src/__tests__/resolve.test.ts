@@ -89,10 +89,7 @@ describe("resolveProvider", () => {
 		expect(warnSpy).not.toHaveBeenCalled();
 	});
 
-	// env.NODE_ENV is a zod enum, so an out-of-band value can only appear if
-	// the schema gains one (e.g. "staging") — the resolver must fail closed
-	// for anything that is not an explicit dev/test context. Object.assign
-	// bypasses the enum type to simulate that future value.
+	// Simulates a future NODE_ENV value (e.g. "staging"): the resolver must fail closed.
 	it.each(["plunk", "resend"] as const)(
 		"throws instead of downgrading when %s key is missing and NODE_ENV is not dev/test",
 		(provider) => {

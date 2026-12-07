@@ -20,7 +20,6 @@ export function AuthForgotPassword({
 	titleAs,
 	...props
 }: React.ComponentProps<"div"> & {
-	/** Heading level of the card title — lower inside a page that has its h1. */
 	titleAs?: AuthCardProps["titleAs"];
 }) {
 	const t = useTranslations("auth");

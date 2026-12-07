@@ -1,24 +1,7 @@
 /**
- * Audit events of authentication, account security and organizations —
- * catalog ids from `@fuutu/logs` (`audit-catalog.ts`).
- *
- * - `databaseHooks` (index.ts): sign-up, every new session, account
- *   deletion.
- * - `hooks.before` / `hooks.after` (security/index.ts): the Better Auth
- *   endpoints in `AUTH_PATH_EVENTS` — sign-out, failed sign-ins, password,
- *   2FA, passkeys, session revocation, leaving an organization.
- * - `organizationHooks` (index.ts, `organizationAuditHooks`): the
- *   organization, its members and invitations.
- *
- * Writes only enqueue (`audit.record`) — no auth flow waits for, or fails
- * on, the audit log. Inside an API request the actor, IP and user agent
- * come from the request's audit context (`@fuutu/logs/server`).
- *
- * PII of accounts stays on the erasable `User` row: user targets carry
- * their id only (the log reads the name when shown); a failed sign-in
- * keeps at most a keyed hash of the identifier. An invitation's label is
- * the invitee's email — personal data the catalog marks as such, so
- * `auditConfig.privacy.identity` pseudonymizes or removes it.
+ * Audit events of authentication, account security and organizations. Writes only enqueue:
+ * no auth flow waits for or fails on the audit log. User targets carry their id only.
+ * Docs: observability/logging/audit-events
  */
 import { eraseAuditPersonalData, getOrganizationById } from "@fuutu/db";
 import {
@@ -42,15 +25,11 @@ export type AuditableSession = {
 	activeOrganizationId?: string | null;
 	ipAddress?: string | null;
 	userAgent?: string | null;
-	/** Set on sessions started by `admin.users.impersonate` (admin user id). */
+	/** Admin user id on sessions started by impersonation. */
 	impersonatedBy?: string | null;
 };
 
-/**
- * Records a sign-up. PII (email, name, …) is intentionally NOT persisted —
- * the audit log is outside the delete-user flow; subject data stays on the
- * `User` row and is joined at read time via `userId`.
- */
+/** Records a sign-up without PII; subject data stays on the erasable `User` row. */
 export async function logSignUp(user: AuditableUser): Promise<void> {
 	await audit.record("auth.sign_up", {
 		userId: user.id,
@@ -61,11 +40,8 @@ export async function logSignUp(user: AuditableUser): Promise<void> {
 }
 
 /**
- * Recorded by Better Auth's `session.create.after` hook. Each row is one
- * new session — interactive sign-in, multi-session logins and
- * impersonation starts. Refreshes update the row and record nothing.
- * An impersonation start stays out of the customer's organization log
- * and carries no IP/user agent — those belong to support staff.
+ * One row per new session (refreshes record nothing). An impersonation start stays out of the
+ * customer's organization log and carries no IP/user agent: those belong to support staff.
  */
 export async function logSessionCreated(
 	session: AuditableSession,
@@ -91,15 +67,9 @@ export async function logSessionCreated(
 	});
 }
 
-/** Why account recovery revoked a user's API keys. */
 export type ApiKeyRevocationReason = "password_reset" | "mailbox_proof";
 
-/**
- * Account recovery (password reset, a mailbox proof taking over an
- * unverified account) revokes every live key of the user, org keys
- * included — CI and server integrations stop. Recorded so it is not
- * silent; only the count, never key ids or material.
- */
+/** Account recovery revoked all of a user's keys; records only the count, never key ids. */
 export async function logApiKeysRevoked(input: {
 	userId: string;
 	count: number;
@@ -114,7 +84,7 @@ export async function logApiKeysRevoked(input: {
 	});
 }
 
-/** A password reset by mail link (no session — the user is known from the token). */
+/** A password reset by mail link (no session; user known from the token). */
 export async function logPasswordReset(userId: string): Promise<void> {
 	await audit.record("security.password.reset", {
 		userId,
@@ -124,7 +94,7 @@ export async function logPasswordReset(userId: string): Promise<void> {
 	});
 }
 
-/** A verified email change — neither address is stored. */
+/** A verified email change; neither address is stored. */
 export async function logEmailChanged(userId: string): Promise<void> {
 	await audit.record("security.email.changed", {
 		userId,
@@ -134,13 +104,7 @@ export async function logEmailChanged(userId: string): Promise<void> {
 	});
 }
 
-/**
- * Account deletion: the person's email and account id leave every audit
- * row's label, details and changes (`eraseAuditPersonalData`) — e.g. their
- * email as the invitee of an organization's invitation. Queued rows are
- * written first so none escapes. Never throws: a failure is logged and the
- * deletion goes on.
- */
+/** Erases the account from audit rows after flushing queued rows; never throws so deletion goes on. */
 export async function eraseAccountFromAuditLog(user: {
 	id: string;
 	email?: string | null;
@@ -156,7 +120,7 @@ export async function eraseAccountFromAuditLog(user: {
 	}
 }
 
-/** The account is gone — the row keeps the id only (`userId` would dangle). */
+/** The account is gone, so the row keeps the id only (`userId` would dangle). */
 export async function logAccountDeleted(userId: string): Promise<void> {
 	await audit.record("security.account.deleted", {
 		userId: null,
@@ -168,11 +132,7 @@ export async function logAccountDeleted(userId: string): Promise<void> {
 	});
 }
 
-/**
- * A sign-out — recorded before Better Auth clears the session. Ending an
- * impersonation session names the admin and, like its start, keeps the
- * support agent's IP and user agent and the customer's org log out.
- */
+/** Recorded before Better Auth clears the session; impersonation ends keep support's IP and the org log out. */
 export async function logSignOut(session: {
 	userId: string;
 	impersonatedBy?: string | null;
@@ -198,9 +158,8 @@ export async function logSignOut(session: {
 type AuthRequest = {
 	path: string | undefined;
 	body: unknown;
-	/** `ctx.context.returned` — the response, or Better Auth's `APIError`. */
+	/** `ctx.context.returned`: the response or Better Auth's `APIError`. */
 	returned: unknown;
-	/** The signed-in user, when the endpoint resolved a session. */
 	user: { id: string; twoFactorEnabled?: boolean | null } | null | undefined;
 };
 
@@ -213,15 +172,11 @@ const field = (body: unknown, key: string): string | undefined => {
 	return typeof value === "string" ? value : undefined;
 };
 
-/**
- * Successful Better Auth endpoints → their audit event. Sign-in success
- * is the new session (`logSessionCreated`), sign-up the new user.
- */
+/** Successful Better Auth endpoints → their audit event. Sign-in success is logged by `logSessionCreated`. */
 export const AUTH_PATH_EVENTS: Readonly<Record<string, PathEvent>> = {
 	"/change-password": () => ({ id: "security.password.changed" }),
 	"/two-factor/disable": () => ({ id: "security.two_factor.disabled" }),
-	// Enabling completes with the first verified code of a signed-in user
-	// who has no 2FA yet; a sign-in's 2FA step has no session.
+	// Enabling completes with a signed-in user's first verified code; a sign-in's 2FA step has no session.
 	"/two-factor/verify-totp": ({ user }) =>
 		user && user.twoFactorEnabled === false
 			? { id: "security.two_factor.enabled" }
@@ -257,25 +212,19 @@ export const AUTH_PATH_EVENTS: Readonly<Record<string, PathEvent>> = {
 	}),
 };
 
-/** Sign-in endpoints whose failures are recorded (`auth.sign_in.failed`). */
 const SIGN_IN_PATHS: Readonly<Record<string, { method: string; key: string }>> =
 	{
 		"/sign-in/email": { method: "email", key: "email" },
 		"/sign-in/username": { method: "username", key: "username" },
 	};
 
-/** Better Auth's `APIError` (or any error response) — duck-typed. */
 function errorStatus(returned: unknown): number | null {
 	if (!returned || typeof returned !== "object") return null;
 	const status = (returned as { statusCode?: unknown }).statusCode;
 	return typeof status === "number" && status >= 400 ? status : null;
 }
 
-/**
- * `hooks.after`: records the audit event of a Better Auth request — a
- * successful endpoint from `AUTH_PATH_EVENTS`, or a failed sign-in.
- * Never throws.
- */
+/** `hooks.after`: records the audit event of a Better Auth request. Never throws. */
 export async function recordAuthRequest(request: AuthRequest): Promise<void> {
 	const path = request.path;
 	if (!path) return;
@@ -356,10 +305,7 @@ const orgEvent = (
 		targetLabel?: string | null;
 		details?: Record<string, unknown>;
 		changes?: Record<string, AuditChange>;
-		/**
-		 * The actor is not (yet) a member — keep their IP and user agent out:
-		 * org admins only ever see their own members' client data.
-		 */
+		/** Not (yet) a member: org admins only ever see their own members' IP and user agent. */
 		actorOutsideOrg?: true;
 	},
 ) =>
@@ -381,22 +327,17 @@ const orgEvent = (
 const invitationTarget = (invitation: InvitationRef) => ({
 	organizationId: invitation.organizationId,
 	targetId: invitation.id,
-	// The invitee's email — personal data (catalog), follows privacy.identity.
+	// Personal data: follows `privacy.identity`.
 	targetLabel: invitation.email ?? null,
 	details: { role: invitation.role ?? undefined },
 });
 
-/** Before-values of an organization update, from `beforeUpdateOrganization` to `afterUpdateOrganization`. */
 const orgSnapshots = new Map<string, { org: OrgRef; at: number }>();
 const SNAPSHOT_TTL_MS = 60_000;
 const snapshotKey = (organizationId: string, userId: string) =>
 	`${organizationId}:${userId}`;
 
-/**
- * `beforeUpdateOrganization`: remembers name, slug and logo before the
- * update so `org.updated` can store them as `{ from, to }` — one read on
- * a rare action. Never throws.
- */
+/** Remembers name, slug and logo before an update so `org.updated` can store `{ from, to }`. Never throws. */
 export async function snapshotOrganizationBeforeUpdate(data: {
 	user: OrgUser;
 	member: { organizationId: string };
@@ -427,19 +368,15 @@ function organizationChanges(before: OrgRef | undefined, after: OrgRef) {
 		changes: {
 			name: { from: before.name, to: after.name },
 			slug: { from: before.slug, to: after.slug },
-			// A logo is a URL — only whether one is set.
+			// Only whether a logo is set.
 			logo: { from: !!before.logo, to: !!after.logo },
 		},
 	};
 }
 
 /**
- * Audit part of the organization plugin's `organizationHooks` — runs for
- * member actions only (support actions write `admin.*` rows instead,
- * admin-support.ts). Where Better Auth passes the affected user rather
- * than the actor (remove, role change), the actor comes from the
- * request's audit context. Every value comes from the hook's arguments —
- * no extra read, except the before-values of an organization update.
+ * Audit part of `organizationHooks`, for member actions only (support writes `admin.*` rows).
+ * Where Better Auth passes the affected user instead of the actor, the actor comes from the audit context.
  */
 export const organizationAuditHooks = {
 	afterCreateOrganization: ({

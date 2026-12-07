@@ -3,12 +3,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * The security policies reach the real `auth` instance through
- * `security/index.ts`: every request guard runs, in its order, and the
- * organization plugin keeps the last-owner and API-key revocation hooks.
- */
-
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",

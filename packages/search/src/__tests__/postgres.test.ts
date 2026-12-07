@@ -82,8 +82,7 @@ describe("PostgresProvider", () => {
 			expect.objectContaining({ take: 20, skip: 0 }),
 		);
 		expect(results).toHaveLength(2);
-		// Sorted by score desc — the audit-log hit (1) outranks the
-		// body-only notification match (0.5).
+		// A title hit (1) outranks a body-only match (0.5).
 		expect(results[0]?.collection).toBe("audit-logs");
 		expect(results[1]?.collection).toBe("notifications");
 	});
@@ -178,8 +177,7 @@ describe("PostgresProvider", () => {
 	});
 
 	it("paginates globally — an offset past a full page surfaces later hits", async () => {
-		// 20 title-matching notifications fill page 1 entirely; the single
-		// audit-log hit must land on page 2 instead of being re-skipped.
+		// The audit-log hit must land on page 2, not be skipped.
 		const notifications = Array.from({ length: 20 }, (_, i) => ({
 			...notificationRow,
 			id: `n${i + 1}`,

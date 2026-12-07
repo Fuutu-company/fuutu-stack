@@ -238,7 +238,6 @@ function RemoveDialog({ organizationId, member, onClose }: MemberDialogProps) {
 	);
 }
 
-/** Sends a pending invitation again — no dialog, nothing destructive. */
 export function useResendInvitation(organizationId: string) {
 	return useAdminAction({
 		mutationFn: (invitationId: string) =>

@@ -11,8 +11,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 /*
  * Adapted from AI Elements `task` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, an icon slot on the trigger,
- * reduced motion.
+ * Kit changes: @fuutu/ui imports, an icon slot on the trigger, reduced motion.
  */
 
 export type TaskItemFileProps = ComponentProps<"span">;

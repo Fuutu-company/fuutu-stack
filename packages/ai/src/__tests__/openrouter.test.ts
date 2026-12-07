@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * OpenRouter's stable API is Chat Completions. `@ai-sdk/openai`'s default
- * model (`openai(id)`) talks to the OpenAI Responses API, which OpenRouter
- * only offers as a beta — the provider must use `openai.chat(id)`.
- */
+// OpenRouter offers the Responses API only as a beta: the provider must use `openai.chat(id)`.
 
 const chat = vi.fn((model: string) => ({ modelId: model, api: "chat" }));
 const responses = vi.fn((model: string) => ({

@@ -14,12 +14,8 @@ import { WEBHOOK_EVENTS, type WebhookEventType } from "./events";
 const log = createLogger({ scope: "webhooks:dispatch" });
 
 /**
- * True when `value` survives `JSON.stringify` (throws on BigInt / circular
- * references — both would otherwise crash the Prisma Json write) and its
- * serialized form fits the configured size cap. Size is measured in UTF-8
- * bytes, not code units — multi-byte characters count more than once.
- * Note that `JSON.stringify` silently drops unserializable members
- * (functions, `undefined`, symbols) rather than failing.
+ * BigInt or circular values would crash the Prisma Json write; the size cap is
+ * measured in UTF-8 bytes.
  */
 function isSerializablePayload(value: unknown): boolean {
 	try {
@@ -54,33 +50,14 @@ export type DispatchEventInput = {
 };
 
 /**
- * Fan out an event to all active webhooks that subscribe to the event type.
- * Creates a `"pending"` delivery record for each matching webhook — the
- * delivery worker (`processPendingDeliveries`) picks them up and performs
- * the actual HTTP POST.
- *
- * Targeting: webhooks are org-scoped. Pass `organizationId` for org events
- * (`organization.*`, `member.*`, `subscription.*`, `invoice.*`); pass
- * `userId` for user events (`user.*`) — the user's organizations are
- * resolved automatically.
- *
- * Call this from API procedures or server actions after a mutation that
- * customers might want to react to, e.g.:
- *
- * ```ts
- * import { dispatchEvent } from "@fuutu/webhooks";
- * await dispatchEvent({
- *   event: "organization.updated",
- *   organizationId: org.id,
- *   payload: { organizationId: org.id },
- * });
- * ```
+ * Enqueue a pending delivery for every active webhook subscribed to the event.
+ * Pass `organizationId` for org events, `userId` for `user.*` events (their
+ * organizations are resolved). Docs: webhooks
  */
 export async function dispatchEvent(
 	rawInput: DispatchEventInput,
 ): Promise<{ enqueued: number }> {
 	const input = dispatchEventInput.parse(rawInput);
-	// Module off (`config.features.webhooks`): no endpoint lookup, no deliveries.
 	if (!isWebhooksEnabled()) return { enqueued: 0 };
 
 	const organizationIds = input.organizationId

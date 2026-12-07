@@ -17,16 +17,8 @@ import { isKitPathEnabled } from "./kit-routes";
 import { urls } from "./urls";
 
 /**
- * Marketing navigation + footer links — edit this file to change them;
- * the navbar and footer components only render it.
- *
- * Labels are i18n keys: nav items resolve `nav.<key>` (dropdown items also
- * `nav.descriptions.<key>`), footer links the full `labelKey`. Add new keys
- * to every enabled locale under `packages/i18n/translations/<locale>/marketing/`.
- * `href`: in-app path (locale-prefixed automatically), `#hash` link with
- * `hash: true`, or an absolute URL with `external: true`.
- * App-only links go in `src/app-site-links.ts` (merged at the end of this
- * file).
+ * Marketing navigation + footer links. Labels are i18n keys in every enabled
+ * marketing locale; app-only links go in `src/app-site-links.ts`.
  */
 
 export type NavItem = {
@@ -51,85 +43,49 @@ export type FooterLink = { href: string; labelKey: string; external?: boolean };
 
 export type FooterColumn = { titleKey: string; links: FooterLink[] };
 
-/** App navbar item (`app-site-links.ts`): `after` a nav key, or appended. */
 export type AppNavItem = NavItem & { after?: string };
 
-/**
- * App dropdown item (`app-site-links.ts`): into the kit dropdown `group`
- * (`resources`), `after` an item key of that group, or appended.
- */
 export type AppNavDropdownItem = NavDropdownItem & {
 	group: string;
 	after?: string;
 };
 
-/**
- * Navbar brand (`app-site-links.ts`), inside the home link: `Brand`
- * replaces the kit logo mark + app name, `After` renders behind them (a
- * badge, a second mark). Client components; unset keeps the kit brand.
- */
 export type AppHeaderBrand = {
 	Brand?: ComponentType;
 	After?: ComponentType;
 };
 
-/**
- * App dropdown group (`app-site-links.ts`): a top-level navbar dropdown,
- * `after` a nav item or dropdown key, or appended after the kit dropdowns.
- */
 export type AppNavDropdown = NavDropdown & { after?: string };
 
-/** Top-level navbar entry: a link (`NAV_ITEMS`) or a dropdown (`NAV_DROPDOWNS`). */
 export type NavEntry = { kind: "item" | "dropdown"; key: string };
 
-/**
- * Footer overrides (`app-site-links.ts`): `taglineKey` = full translation
- * key of the line under the logo (an app-owned key; unset: `footer.tagline`).
- * `areaLine` = the bottom-row line next to the 4-dot area mark: `false`
- * removes it, `textKey` replaces its text (unset: `footer.areas`), `Mark`
- * replaces the mark (a client-safe component) or `null` drops it.
- */
 export type AppFooter = {
 	taglineKey?: string;
 	areaLine?: false | { textKey?: string; Mark?: ComponentType | null };
-	/** Footer entries that open UI (a dialog) instead of navigating. */
 	actions?: readonly AppFooterAction[];
 };
 
-/**
- * A footer button in a column, after its links. The kit renders the
- * trigger — a `<button type="button">` styled like the footer links,
- * labelled `t(labelKey)` — and hands it to `Component`, a client
- * component that wires it up, e.g.
- * `<Dialog><DialogTrigger asChild>{trigger}</DialogTrigger>…</Dialog>`.
- */
+/** A footer button after a column's links: the kit renders the trigger and hands it to `Component`. */
 export type AppFooterAction = {
-	/** Unique among the actions (React key). */
 	key: string;
-	/** Column `titleKey` — a kit column (`product`, `resources`, `companyAndLegal`) or an app column. */
 	column: string;
-	/** Full translation key of the button label. */
 	labelKey: string;
 	Component: ComponentType<{ trigger: ReactElement }>;
 };
 
-/** Footer area line: `Mark` undefined = the kit area mark, `null` = none. */
 export type FooterAreaLine = {
 	textKey: string;
 	Mark: ComponentType | null | undefined;
 };
 
-/** Navbar brand: the app's parts (`appHeaderBrand`), else the kit logo + name. */
 export const HEADER_BRAND: AppHeaderBrand = appHeaderBrand;
 
-/** Top-level navbar links, left to right. */
 export const NAV_ITEMS: NavItem[] = [
 	{ key: "home", href: "/" },
 	{ key: "features", href: "/#features", hash: true },
 	{ key: "pricing", href: "/pricing" },
 ];
 
-/** Navbar dropdown menus, rendered after `NAV_ITEMS`. */
 export const NAV_DROPDOWNS: NavDropdown[] = [
 	{
 		key: "resources",
@@ -141,17 +97,10 @@ export const NAV_DROPDOWNS: NavDropdown[] = [
 	},
 ];
 
-/**
- * Desktop navbar top level, left to right: `NAV_ITEMS`, then
- * `NAV_DROPDOWNS` — app dropdowns may sit between items. The mobile menu
- * lists the links first, then every dropdown group.
- */
 export const NAV_ORDER: NavEntry[] = [];
 
-/** Translation key of the footer tagline. */
 export const FOOTER_TAGLINE_KEY = appFooter.taglineKey ?? "footer.tagline";
 
-/** Footer bottom-row area line; `null` when the app removed it. */
 export const FOOTER_AREA_LINE: FooterAreaLine | null =
 	appFooter.areaLine === false
 		? null
@@ -160,7 +109,6 @@ export const FOOTER_AREA_LINE: FooterAreaLine | null =
 				Mark: appFooter.areaLine?.Mark,
 			};
 
-/** Footer link columns (titles resolve `footer.<titleKey>`). */
 export const FOOTER_COLUMNS: FooterColumn[] = [
 	{
 		titleKey: "product",
@@ -188,7 +136,6 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
 	},
 ];
 
-// ─── App links (`src/app-site-links.ts`) — merged in place, kit links stay ───
 NAV_ITEMS.splice(
 	0,
 	NAV_ITEMS.length,
@@ -268,8 +215,6 @@ if (appNavRemove.length > 0) {
 	keep(NAV_DROPDOWNS);
 	keep(NAV_ORDER);
 }
-// Links to switched-off kit pages (`appKitRoutes`, payments off) go away;
-// a dropdown left without items goes with them.
 const navLinkEnabled = (link: { href: string; external?: boolean }) =>
 	link.external || isKitPathEnabled(link.href);
 NAV_ITEMS.splice(0, NAV_ITEMS.length, ...NAV_ITEMS.filter(navLinkEnabled));
@@ -299,11 +244,6 @@ for (const column of appFooterColumns) {
 	FOOTER_COLUMNS.push(column);
 }
 
-/**
- * Footer buttons, rendered after their column's links: the kit's "Privacy
- * settings" (reopens the consent banner; only while the banner is on),
- * then the app's (`appFooter.actions`).
- */
 export const FOOTER_ACTIONS: AppFooterAction[] = consentBannerVisible()
 	? [
 			{
@@ -328,8 +268,7 @@ for (const action of appFooter.actions ?? []) {
 	FOOTER_ACTIONS.push(action);
 }
 
-// Footer links to switched-off kit pages go away; so do columns left empty
-// (unless a footer action sits in them).
+// Columns left empty go away unless a footer action sits in them.
 for (const column of FOOTER_COLUMNS) {
 	column.links = column.links.filter(navLinkEnabled);
 }

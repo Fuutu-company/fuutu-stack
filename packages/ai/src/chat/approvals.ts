@@ -1,19 +1,13 @@
 import { isToolUIPart } from "ai";
 import type { ChatUIMessage } from "./create-chat-stream";
 
-/** A user's decision on one pending tool approval. */
 export type ChatToolApprovalDecision = {
 	approvalId: string;
 	approved: boolean;
 	reason?: string;
 };
 
-/**
- * Applies the user's decisions to the `approval-requested` tool parts of a
- * stored assistant message. Only pending approvals of that message can be
- * answered: the result lists every decision that matched none, so the
- * caller can reject a forged or stale request.
- */
+/** Returns decisions that matched no pending approval, so the caller can reject forged or stale requests. */
 export function applyToolApprovals(
 	message: ChatUIMessage,
 	decisions: ChatToolApprovalDecision[],
@@ -42,7 +36,7 @@ export function applyToolApprovals(
 	};
 }
 
-/** Plain text of a message's text parts — stored in `ChatMessage.content`. */
+/** Stored in `ChatMessage.content`. */
 export function messageText(message: Pick<ChatUIMessage, "parts">): string {
 	return message.parts
 		.map((part) => (part.type === "text" ? part.text : ""))
@@ -51,11 +45,9 @@ export function messageText(message: Pick<ChatUIMessage, "parts">): string {
 }
 
 /**
- * Stored tool calls that were approved (or denied) but never finished —
- * the server stopped before the reply was saved. The AI SDK would run an
- * approved call again on the next request, so an approved one becomes an
- * error ("interrupted") and a denied one a denial. Apply to every history
- * loaded from the database before new approvals are added.
+ * Approved/denied calls that never finished: the AI SDK would rerun an approved
+ * one, so it becomes an "interrupted" error. Apply to every loaded history
+ * before adding new approvals.
  */
 export function settleInterruptedApprovals(
 	messages: ChatUIMessage[],
@@ -90,7 +82,7 @@ export function settleInterruptedApprovals(
 	});
 }
 
-/** Whether a reply produced anything beyond its step markers. */
+/** Anything beyond step markers. */
 export function hasReplyContent(
 	message: Pick<ChatUIMessage, "parts">,
 ): boolean {

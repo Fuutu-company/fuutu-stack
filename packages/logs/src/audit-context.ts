@@ -1,11 +1,4 @@
-/**
- * Request context for audit events — server-only (`node:async_hooks`),
- * exported from `@fuutu/logs/server`. Inside `runWithAuditContext()` every
- * `audit.record()` picks up the request's IP, user agent, source, request
- * id and — once the API has authenticated the caller — the actor, so call
- * sites deep in a request (Better Auth hooks, domain code) pass only what
- * the event is about. Explicit input fields always win.
- */
+/** Server-only request context that every `audit.record()` inside a request picks up. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
 	type AuditRecordInput,
@@ -13,7 +6,6 @@ import {
 	setAuditRecordObserver,
 } from "./audit-writer";
 
-/** What a request contributes to each event recorded inside it. */
 export type AuditRequestContext = Pick<
 	AuditRecordInput,
 	| "userId"
@@ -28,7 +20,7 @@ export type AuditRequestContext = Pick<
 
 const STORE_KEY = Symbol.for("fuutu.audit.context");
 
-/** One store per process, shared by every Next.js bundle (like the writer queue). */
+/** One store per process, shared by every Next.js bundle. */
 function storage(): AsyncLocalStorage<AuditRequestContext> {
 	const scope = globalThis as typeof globalThis & {
 		[STORE_KEY]?: AsyncLocalStorage<AuditRequestContext>;
@@ -39,7 +31,6 @@ function storage(): AsyncLocalStorage<AuditRequestContext> {
 
 const provide = () => storage().getStore();
 
-/** Runs `fn` with `context` as the audit context of everything it calls. */
 export function runWithAuditContext<T>(
 	context: AuditRequestContext,
 	fn: () => T,
@@ -49,23 +40,18 @@ export function runWithAuditContext<T>(
 	return storage().run({ ...context }, fn);
 }
 
-/**
- * Adds to the current request's audit context (e.g. the actor once the
- * caller is authenticated). Outside `runWithAuditContext` it does nothing.
- */
+/** No-op outside `runWithAuditContext`. */
 export function setAuditContext(patch: AuditRequestContext): void {
 	const store = storage().getStore();
 	if (store) Object.assign(store, patch);
 }
 
-/** The current request's audit context, if any. */
 export function getAuditContext(): AuditRequestContext | undefined {
 	return storage().getStore();
 }
 
-/** Events recorded inside one `trackAuditEvents` scope (and its nested ones). */
 export type AuditEventTracker = {
-	/** Calls to `audit.record()` / `recordStrict()`, including ones the config disables. */
+	/** Includes events the config disables. */
 	recorded: number;
 	readonly parent: AuditEventTracker | undefined;
 };
@@ -85,12 +71,7 @@ function observe() {
 	for (let t = trackers().getStore(); t; t = t.parent) t.recorded += 1;
 }
 
-/**
- * Runs `fn` with a fresh tracker and hands it over, so the caller can see
- * afterwards whether anything inside recorded an audit event — e.g. the
- * API's generic net writes `api.<path>` only when the procedure did not
- * record its own event, whatever markers it carries.
- */
+/** Lets the caller see whether `fn` recorded an audit event (the generic `api.*` net relies on it). */
 export function trackAuditEvents<T>(
 	fn: (tracker: AuditEventTracker) => Promise<T>,
 ): Promise<T> {

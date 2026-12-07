@@ -72,7 +72,6 @@ export async function Controls() {
 	const badgeRows: MatrixRow[] = BADGE_VARIANTS.map((variant) => ({
 		id: variant,
 		label: variant,
-		// A badge is not interactive: hover, active and disabled do not apply.
 		cell: (state) =>
 			state === "default" || state === "focus" || state === "invalid" ? (
 				<Badge variant={variant} {...previewProps(state)}>
@@ -161,7 +160,7 @@ export async function Controls() {
 		{
 			id: "slider",
 			label: "Slider",
-			// The thumb is its own focus target, so only the real states apply.
+			// The thumb is its own focus target.
 			cell: (state) =>
 				state === "default" || state === "disabled" ? (
 					<Slider
@@ -215,7 +214,6 @@ export async function Controls() {
 		{
 			id: "spinner",
 			label: "Spinner",
-			// No interactive states: it is a status indicator.
 			cell: (state) =>
 				state === "default" ? <Spinner aria-label={t("spinner.aria")} /> : null,
 		},

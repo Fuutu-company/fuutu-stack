@@ -23,7 +23,7 @@ import type { ApiKeyOrgOption } from "./api-key-create-dialog";
 import { ApiKeyRevokeDialog } from "./api-key-revoke-dialog";
 import { CreateApiKeyButton } from "./create-api-key-button";
 
-/** Rows per request — the API maximum (`apiKeys.list` `limit`). */
+/** The API maximum. */
 const PAGE_SIZE = 100;
 
 type ApiKey = {
@@ -36,7 +36,6 @@ type ApiKey = {
 	createdAt: Date;
 	revokedAt: Date | null;
 	expiresAt: Date | null;
-	/** Whether the viewer may revoke it (server-computed). */
 	canRevoke: boolean;
 };
 
@@ -54,7 +53,6 @@ function getKeyStatus(key: Pick<ApiKey, "revokedAt" | "expiresAt">): KeyStatus {
 	return "active";
 }
 
-/** Key status badge — shared by every key list (API keys, app keys). */
 export function ApiKeyStatusBadge({ status }: { status: KeyStatus }) {
 	const t = useTranslations("apiKeys");
 	return (
@@ -79,34 +77,24 @@ export function ApiKeyList({
 }: {
 	slug?: string;
 	organizationId?: string;
-	/** User settings: orgs the user may create keys for (org picker). */
 	orgs?: readonly ApiKeyOrgOption[];
 	isSystemAdmin?: boolean;
-	/**
-	 * `page` (default): the settings page with its compact page header.
-	 * `section`: an h2 region for embedding in another page (`title`,
-	 * `description`, `id` for anchors).
-	 */
+	/** `section`: an h2 region for embedding in another page. */
 	variant?: "page" | "section";
 	id?: string;
-	/** Section heading (caller-translated). Default: `apiKeys.title`. */
 	title?: ReactNode;
 	description?: ReactNode;
 	/** Only keys carrying this scope; new keys are preset to it. */
 	scope?: ApiKeyScope;
-	/** Renders an "All keys" link, e.g. to the org's key settings. */
 	manageHref?: string;
-	/** Next step under a revealed key, e.g. where to store it. */
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
 }) {
 	const t = useTranslations("apiKeys");
 	const locale = useLocale();
 	const titleId = useId();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (useFullOrganization(slug).data ?? null) as FullOrg | null;
 
 	const effectiveOrgId = organizationId ?? org?.id;
-	// Creating a key is closed while impersonating (denyImpersonation).
 	const impersonating = useImpersonating();
 
 	const query = useInfiniteQuery(

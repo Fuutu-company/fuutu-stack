@@ -11,13 +11,11 @@ export default async function OrganizationsPage() {
 		orgCreation === "all" ||
 		(orgCreation === "admin" &&
 			(session.user as { role?: string }).role === "admin");
-	// Owned orgs vs the personal plan cap — shown before submit; the
-	// create procedure stays the source of truth.
+	// Shown before submit; the create procedure stays the source of truth.
 	const quota = canCreateOrg
 		? await getOrganizationQuota(session.user.id)
 		: null;
-	// Unverified: no invitations (anyone can sign up with an invited
-	// address) — the page asks the user to verify the email instead.
+	// Unverified: no invitations (anyone can sign up with an invited address).
 	const emailVerified = session.user.emailVerified === true;
 	const pendingInvitations = emailVerified
 		? (

@@ -5,15 +5,11 @@ import type { CronJob, CronJobResult } from "../types";
 
 const log = createLogger({ scope: "cron:oauth-client-cleanup" });
 
-/** Unused registrations older than this are removed. */
 const STALE_AFTER_DAYS = 7;
 
 /**
- * Delete MCP OAuth clients from open dynamic client registration (no
- * owning user/org, not admin-trusted) that are older than 7 days and never
- * got a consent or a token. Registration is unauthenticated by design
- * (MCP clients register themselves), so abandoned or flooded registrations
- * would otherwise accumulate forever.
+ * Dynamic MCP client registration is unauthenticated by design, so unowned,
+ * untrusted clients without consent or token are removed after 7 days.
  */
 export const oauthClientCleanupJob: CronJob = {
 	name: "oauth-client-cleanup",

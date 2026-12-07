@@ -1,9 +1,6 @@
 /**
- * OAuth token revocation tied to account security events. MCP refresh
- * tokens outlive browser sessions (30 days), so ending sessions or changing
- * the password must end them too; deleting a consent through the provider's
- * own `/oauth2/delete-consent` must not leave its tokens usable either.
- * Password resets revoke via `emailAndPassword.onPasswordReset`.
+ * MCP refresh tokens outlive browser sessions, so ending sessions, changing the password or deleting a
+ * consent must end them too. Password resets revoke via `onPasswordReset`.
  */
 import { getOAuthConsentOwner, revokeOAuthTokensForUser } from "@fuutu/db";
 
@@ -13,7 +10,7 @@ const REVOKE_ALL_TOKENS_AFTER: ReadonlySet<string> = new Set([
 	"/revoke-other-sessions",
 ]);
 
-/** `hooks.after`: revoke once the endpoint succeeded (not on an APIError). */
+/** `hooks.after`: only once the endpoint succeeded. */
 export async function revokeOAuthTokensAfterAccountChange(input: {
 	path: string | undefined;
 	returned: unknown;
@@ -24,7 +21,7 @@ export async function revokeOAuthTokensAfterAccountChange(input: {
 	await revokeOAuthTokensForUser(input.userId);
 }
 
-/** `hooks.before` on `/oauth2/delete-consent` (the provider only deletes the row). */
+/** The provider only deletes the consent row. */
 export async function revokeOAuthTokensBeforeConsentDelete(input: {
 	path: string | undefined;
 	body: unknown;

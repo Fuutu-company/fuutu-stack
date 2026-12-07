@@ -5,13 +5,9 @@ import { expect, test } from "./fixtures";
 test.skip(...featureOff("aiChat"));
 
 /**
- * The AI chat against the real API and database with the scripted `mock`
- * provider (E2E servers run with AI_PROVIDER=mock): replies stream as AI
- * SDK UI message chunks, are saved with their parts and billed to the
- * seeded Acme organization. The mock answers by keyword — "time" calls a
- * tool, "rename" asks for approval, "slow" streams slowly, "error" fails,
- * "plan" shows plan steps, "html" an artifact — and by capability (web
- * search → sources, image generation → the image tool, reasoning → steps).
+ * The AI chat against the real API with the scripted `mock` provider (AI_PROVIDER=mock).
+ * The mock answers by keyword: "time" calls a tool, "rename" asks for approval, "slow" streams slowly,
+ * "error" fails, "plan" shows plan steps, "html" an artifact.
  */
 
 const ORG_CHAT = "/organizations/acme/chat";
@@ -20,7 +16,6 @@ function composer(page: Page) {
 	return page.getByRole("textbox", { name: /message the assistant/i });
 }
 
-/** Opens a new org chat and sends `text`; resolves once the URL has the id. */
 async function startChat(page: Page, text: string) {
 	await page.goto(ORG_CHAT);
 	await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
@@ -31,11 +26,7 @@ async function startChat(page: Page, text: string) {
 
 const log = (page: Page) => page.getByRole("log");
 
-/** The conversation's title in the chat header. */
-/**
- * The open conversation's stored title — the header shows none. Read
- * through the API with the page's session.
- */
+/** The header shows no title, so it is read through the API. */
 async function storedTitle(page: Page): Promise<string | undefined> {
 	const id = new URL(page.url()).searchParams.get("c");
 	if (!id) return undefined;
@@ -56,10 +47,9 @@ async function storedTitle(page: Page): Promise<string | undefined> {
 	}, id);
 }
 
-/** Unique per call, also across parallel workers (Date.now() can collide). */
+/** Unique also across parallel workers (Date.now() can collide). */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-/** The reply finished (its actions are shown). */
 async function replyDone(page: Page) {
 	await expect(
 		page.getByRole("button", { name: /^regenerate$/i }).last(),
@@ -71,7 +61,6 @@ const searchButton = (page: Page) =>
 const newChatButton = (page: Page) =>
 	page.getByRole("button", { name: /^new chat$/i });
 
-/** Switches capabilities on in the composer's Tools menu. */
 async function enableTools(page: Page, ...names: RegExp[]) {
 	await page.getByRole("button", { name: /^tools$/i }).click();
 	for (const name of names) {
@@ -94,7 +83,6 @@ test.describe("AI chat", () => {
 		await expect(
 			page.getByRole("navigation", { name: /^chats$/i }),
 		).toHaveCount(0);
-		// No card around the chat: it fills the content column.
 		const box = await composer(page).boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(400);
 	});
@@ -116,7 +104,6 @@ test.describe("AI chat", () => {
 		await expect(log(page).getByText("greet(name: string)")).toBeVisible();
 		await expect(log(page).getByText(/thought for/i)).toBeVisible();
 
-		// The first message titles the conversation.
 		await expect.poll(() => storedTitle(page)).toBe(text);
 
 		await page.reload();
@@ -161,7 +148,6 @@ test.describe("AI chat", () => {
 		});
 		await expect.poll(() => storedTitle(page)).toBe(title);
 
-		// The decision and the result are stored.
 		await page.reload();
 		await expect(log(page).getByText(/you approved this action/i)).toBeVisible({
 			timeout: 15_000,
@@ -262,7 +248,6 @@ test.describe("AI chat", () => {
 			page.getByText(/something went wrong while answering/i),
 		).toBeVisible({ timeout: 15_000 });
 
-		// Nothing of the conversation was lost.
 		await page.reload();
 		await expect(log(page).getByText(`You said: ${original}`)).toBeVisible({
 			timeout: 15_000,
@@ -283,7 +268,6 @@ test.describe("AI chat", () => {
 		await expect(
 			page.getByRole("button", { name: /send message/i }),
 		).toBeVisible({ timeout: 15_000 });
-		// One reply replaced, not a second one appended.
 		await expect(log(page).getByText(/^You said:/)).toHaveCount(1);
 		await page.reload();
 		await expect(log(page).getByText(/^You said:/)).toHaveCount(1, {
@@ -354,9 +338,7 @@ test.describe("AI chat", () => {
 	test("an exhausted AI credit balance shows a top-up link", async ({
 		page,
 	}) => {
-		// Wire shape of the API's credit gate (chat-send.test.ts: 402 before
-		// anything is saved) — the personal balance of the seed user may
-		// differ per environment, so the answer is fixed here.
+		// Wire shape of the API's 402 credit gate; the seed user's balance differs per environment.
 		await page.route("**/api/rpc/chat/messages/send", async (route) => {
 			await route.fulfill({
 				status: 402,
@@ -385,7 +367,6 @@ test.describe("AI chat", () => {
 		).toHaveAttribute("href", "/settings/credits");
 	});
 
-	/** The API's 402 credit gate with the given data (wire shape above). */
 	async function refuseCredits(page: Page, data: Record<string, unknown>) {
 		await page.route("**/api/rpc/chat/messages/send", async (route) => {
 			await route.fulfill({
@@ -404,8 +385,7 @@ test.describe("AI chat", () => {
 		});
 	}
 
-	// QA B09: an admin's cap on the member showed "out of AI credits" with
-	// "Top up credits" — buying does not lift a cap, and the org had credits.
+	// Buying does not lift an admin's cap, so no top-up link.
 	test("a member cap set by an admin says so, without a top-up link", async ({
 		page,
 	}) => {
@@ -429,8 +409,7 @@ test.describe("AI chat", () => {
 		).toHaveCount(0);
 	});
 
-	// QA B09: "used up" while 1,243 credits were left — the request reserved
-	// more (history estimate plus web search and image).
+	// The request reserves more than the history estimate (web search, image).
 	test("a request that needs more than is left says how much", async ({
 		page,
 	}) => {
@@ -455,9 +434,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 	test("+ → New chat leaves a conversation, also after collapsing the app sidebar", async ({
 		page,
 	}) => {
-		// Regression: the old history panel collapsed to width 0 but its
-		// content stayed on screen and covered the header buttons, so
-		// "new chat" did nothing. Playwright clicks only the topmost element.
+		// Playwright clicks only the topmost element: a collapsed panel must not cover the header buttons.
 		const text = `Leave me ${uid()}`;
 		await startChat(page, text);
 		await replyDone(page);
@@ -484,7 +461,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			.first()
 			.click();
 
-		// ⌘/Ctrl + Shift + O does the same from a conversation.
 		await page.goBack();
 		await expect(log(page).getByText(text).first()).toBeVisible({
 			timeout: 15_000,
@@ -507,7 +483,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await newChatButton(page).click();
 		await expect(page).not.toHaveURL(/[?&]c=/);
 
-		// Open with ⌘/Ctrl + K, filter by title, pick with Enter.
 		await page.keyboard.press("ControlOrMeta+k");
 		const dialog = page.getByRole("dialog", { name: /search chats/i });
 		await expect(dialog).toBeVisible();
@@ -522,14 +497,12 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page).toHaveURL(url);
 		await expect(log(page).getByText(unique).first()).toBeVisible();
-		// Regression: coming back to a new chat must not send its first
-		// message again — the stored conversation is shown as it is.
+		// Coming back to a new chat must not send its first message again.
 		await replyDone(page);
 		await page.waitForLoadState("networkidle");
 		await expect(log(page).locator(".is-user")).toHaveCount(1);
 		expect(sends).toBe(1);
 
-		// Rename inline with F2.
 		const renamed = `${unique} renamed`;
 		await searchButton(page).click();
 		await search.fill(unique);
@@ -549,7 +522,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await page.keyboard.press("Escape");
 		await expect.poll(() => storedTitle(page)).toBe(renamed);
 
-		// Delete the open chat with its button: back to a new chat.
 		await page.keyboard.press("ControlOrMeta+k");
 		await search.fill(renamed);
 		const option = dialog.getByRole("option", { name: renamed });
@@ -564,7 +536,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(page).not.toHaveURL(/[?&]c=/);
 	});
 
-	test("deleting the open chat from the search starts a new chat, never a load error (QA B14)", async ({
+	test("deleting the open chat from the search starts a new chat, never a load error", async ({
 		page,
 	}) => {
 		const failedLoads: number[] = [];
@@ -589,7 +561,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		});
 		await expect(dialog.getByRole("option")).toHaveCount(2);
 		await search.press("ArrowDown");
-		// ⌘/Ctrl + ⌫ asks to delete the highlighted chat.
 		await search.press("ControlOrMeta+Backspace");
 		await dialog.getByRole("button", { name: /^delete$/i }).click();
 		await expect(page.getByText(/chat deleted/i)).toBeVisible();
@@ -606,7 +577,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		expect(failedLoads).toEqual([]);
 	});
 
-	test("an unknown or deleted ?c= id shows a new chat, not a load error (QA B14)", async ({
+	test("an unknown or deleted ?c= id shows a new chat, not a load error", async ({
 		page,
 	}) => {
 		await page.goto(`${ORG_CHAT}?c=does-not-exist-0000`);
@@ -616,19 +587,15 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(
 			page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
 		).toHaveCount(0);
-		// The stale id leaves the address bar; the composer is ready.
 		await expect(page).not.toHaveURL(/[?&]c=/);
 		await expect(composer(page)).toBeEnabled();
 	});
 
-	test("chat times in the search are never in the future (QA B15)", async ({
-		page,
-	}) => {
+	test("chat times in the search are never in the future", async ({ page }) => {
 		const unique = `Clock skew ${uid()}`;
 		await startChat(page, unique);
 		await replyDone(page);
-		// The browser clock runs behind the server's: the chat was "updated"
-		// minutes ahead from the page's point of view.
+		// The browser clock runs behind the server's.
 		await page.clock.setFixedTime(new Date(Date.now() - 10 * 60_000));
 		await page.keyboard.press("ControlOrMeta+k");
 		const dialog = page.getByRole("dialog", { name: /search chats/i });
@@ -636,7 +603,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await search.fill(unique);
 		const option = dialog.getByRole("option", { name: new RegExp(unique) });
 		await expect(option).toBeVisible({ timeout: 15_000 });
-		// Never "in 2 seconds": the title and the time share no space in the text.
 		await expect(option).not.toContainText(
 			/in (\d+|an?) (second|minute|hour)/i,
 		);
@@ -660,12 +626,10 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await composer(page).press("Enter");
 		const body = JSON.parse((await sent).postData() ?? "{}").json;
 		expect(body).toMatchObject({ model: "mock-reasoning", capabilities: {} });
-		// The reasoning model thinks in steps: a chain of thought.
 		await expect(
 			log(page).getByRole("button", { name: /reasoned in 5 steps/i }),
 		).toBeVisible({ timeout: 15_000 });
 
-		// A text-only model hides the attachment button.
 		await page.getByRole("button", { name: /^model: mock reasoning/i }).click();
 		await dialog.getByRole("option", { name: /mock mini/i }).click();
 		await expect(
@@ -679,7 +643,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await page.goto(ORG_CHAT);
 		await expect(composer(page)).toBeEnabled({ timeout: 15_000 });
 
-		// Dropped anywhere on the page, a file becomes an attachment.
 		await page.evaluate(() => {
 			const transfer = new DataTransfer();
 			transfer.items.add(
@@ -697,7 +660,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		});
 		await page.getByRole("button", { name: /remove notes\.pdf/i }).click();
 
-		// A 1×1 PNG, attached through the file input (the paperclip opens it).
 		const png = Buffer.from(
 			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 			"base64",
@@ -777,7 +739,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		expect(JSON.parse((await sent).postData() ?? "{}").json).toMatchObject({
 			capabilities: { reasoning: "medium", image: true },
 		});
-		// The image tool painted it (inline data, no network); reasoning ran.
 		const image = log(page).getByRole("img", { name: /generated image/i });
 		await expect(image).toBeVisible({ timeout: 15_000 });
 		await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
@@ -785,13 +746,11 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			log(page).getByRole("button", { name: /reasoned in 5 steps/i }),
 		).toBeVisible();
 
-		// The conversation keeps its capabilities after a reload.
 		await page.reload();
 		await expect(
 			page.getByRole("button", { name: /turn off image generation/i }),
 		).toBeVisible({ timeout: 15_000 });
 
-		// A text-only model cannot use them: the toggles are disabled.
 		await page.getByRole("button", { name: /^model: mock fast/i }).click();
 		await page
 			.getByRole("dialog", { name: /choose a model/i })
@@ -806,7 +765,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		).toHaveAttribute("data-disabled", "");
 		await page.keyboard.press("Escape");
 
-		// A new chat starts with the last choice.
 		await newChatButton(page).click();
 		await page.getByRole("button", { name: /^model: mock mini/i }).click();
 		await page
@@ -832,7 +790,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await expect(
 			page.getByRole("alert").filter({ hasText: /could not be loaded/i }),
 		).toBeVisible({ timeout: 15_000 });
-		// No global error toast on top of it.
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 		await page.unroute("**/api/rpc/chat/messages/list");
 		await page.getByRole("button", { name: /try again/i }).click();
@@ -881,7 +838,7 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			timeout: 15_000,
 		});
 		await replyDone(page);
-		// Wait past the moment an error used to appear.
+		// Wait past the moment an error would appear.
 		await page.waitForTimeout(2_000);
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 		await expect(
@@ -918,7 +875,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 
 		await panel.getByRole("button", { name: /^preview$/i }).click();
 		const frame = panel.locator("iframe");
-		// Static preview: no scripts, and the page's meta refresh is gone.
 		await expect(frame).toHaveAttribute("sandbox", "");
 		const srcdoc = (await frame.getAttribute("srcdoc")) ?? "";
 		expect(srcdoc).toContain("Content-Security-Policy");
@@ -932,7 +888,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 			frame.contentFrame().getByRole("button", { name: /clicked 0 times/i }),
 		).toBeVisible();
 
-		// Scripts run only after the explicit, warned action.
 		await expect(
 			panel.getByText(/can send data to other websites/i),
 		).toBeVisible();
@@ -948,7 +903,6 @@ test.describe("AI chat: + menu, search and the AI Elements showcase", () => {
 		await panel.getByRole("button", { name: /close preview/i }).click();
 		await expect(panel).toBeHidden();
 
-		// Not remembered: opening it again starts in the code view, scripts off.
 		await log(page)
 			.getByRole("button", { name: /open artifact/i })
 			.click();

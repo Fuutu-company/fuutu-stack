@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * Pure view logic of the notification bell
- * (`apps/saas/src/modules/app/notifications/lib/notification-view.ts`):
- * link safety, kind → area/icon, today/earlier grouping and the optimistic
- * cache patches behind mark read/unread, mark all and dismiss.
- */
 const view = await import(
 	"../../../../apps/saas/src/modules/app/notifications/lib/notification-view"
 );

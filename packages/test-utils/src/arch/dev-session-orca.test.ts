@@ -3,11 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-/**
- * Orca browser adapter (tooling/scripts/dev-session-orca.mjs), against a
- * stubbed `orca` CLI: which commands a review sends, with which profile and
- * worktree, and how it closes again.
- */
 const orcaLib = await import(
 	"../../../../tooling/scripts/dev-session-orca.mjs"
 );
@@ -26,11 +21,7 @@ const LOGIN = { email: "admin@fuutu.local", password: "DevPassword!2345" };
 
 type Call = string[];
 
-/**
- * A fake Orca: profiles, tabs with URLs, and the calls it received. With
- * `opened: false` the worktree was never shown in Orca's window: its tabs
- * stay unloaded and page commands fail until `worktree activate`.
- */
+/** With `opened: false` its tabs stay unloaded and page commands fail until `worktree activate`. */
 function fakeOrca({ opened = true } = {}) {
 	let active = opened;
 	const calls: Call[] = [];
@@ -178,7 +169,6 @@ describe("Orca adapter", () => {
 		for (const c of creates) {
 			expect(c[c.indexOf("--worktree") + 1]).toBe(`path:${root}`);
 		}
-		// Member's two tabs share one profile; the guest is never signed in.
 		const profileOf = (c: Call) => c[c.indexOf("--profile") + 1];
 		expect(profileOf(creates[1] ?? [])).toBe(profileOf(creates[2] ?? []));
 		const signIns = fake.calls
@@ -215,7 +205,6 @@ describe("Orca adapter", () => {
 		expect(plan.checklist).toBe("left");
 		expect(plan.tabs.map((s) => s.tab.id)).toEqual(["1", "2", "3", "4"]);
 		expect(new Set(plan.tabs.map((s) => s.split))).toEqual(new Set(["right"]));
-		// Sign in once per persona — on its first tab only.
 		expect(plan.tabs.map((s) => s.signIn)).toEqual([true, true, false, true]);
 	});
 
@@ -289,7 +278,6 @@ describe("Orca adapter", () => {
 			tabs,
 			known: { SaaS: "s2" },
 		});
-		// The remembered tab wins; otherwise the first one on the app's origin.
 		expect(plan.keep).toEqual({ Marketing: "m1", Docs: "d1", SaaS: "s2" });
 		expect(plan.close.sort()).toEqual(["d2", "s1"]);
 	});
@@ -310,7 +298,6 @@ describe("Orca adapter", () => {
 			reviewPages: ["r1", "r2"],
 		});
 		expect(plan).toEqual({ keep: known, close: [] });
-		// Nothing open yet: open all three.
 		expect(orcaLib.planSessionTabs({ apps: APPS, tabs: [] }).keep).toEqual({
 			Marketing: null,
 			Docs: null,
@@ -319,8 +306,7 @@ describe("Orca adapter", () => {
 	});
 
 	it("takes only tabs of the session profile: another persona's tab is neither adopted nor closed", () => {
-		// A Member tab on the SaaS origin that is not (yet) in the review state
-		// and not labelled — opened by hand, or left by an aborted review.
+		// Opened by hand, or left by an aborted review.
 		const tabs = [
 			{ browserPageId: "m1", url: `${ORIGINS.marketing}/de`, profileId: "pA" },
 			{ browserPageId: "d1", url: `${ORIGINS.docs}/docs`, profileId: "pA" },
@@ -332,7 +318,6 @@ describe("Orca adapter", () => {
 			keep: { Marketing: "m1", Docs: "d1", SaaS: "s1" },
 			close: [],
 		});
-		// Only the Member tab on the origin: open a new admin tab, keep it.
 		expect(
 			orcaLib.planSessionTabs({
 				apps: APPS,

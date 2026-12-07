@@ -3,12 +3,7 @@ import type { EmailProvider } from "../types";
 
 const log = createLogger({ scope: "mail:console" });
 
-/**
- * Console provider — logs emails to stdout in a readable box format.
- *
- * Intended for local development so you can see password-reset links,
- * verification tokens etc. without configuring a real SMTP service.
- */
+/** Local development: shows reset links and tokens in the terminal. */
 export const consoleProvider: EmailProvider = {
 	name: "console",
 	async send(message) {

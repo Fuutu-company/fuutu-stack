@@ -26,10 +26,8 @@ const ac = new OrgAccessControl(ORG_POLICY);
 type Member = { userId: string; role: string };
 
 export interface DashboardOverviewProps {
-	/** First name for the greeting; null falls back to a plain welcome. */
 	firstName: string | null;
 	userId: string;
-	/** Set on the organization dashboard; null for the personal one. */
 	orgSlug: string | null;
 }
 
@@ -76,8 +74,7 @@ export function DashboardOverview({
 				description={
 					description ??
 					(overview.isError ? null : (
-						// Inline (inside the header's <p>), so not a <Skeleton> div —
-						// same delayed appearance via `motion-skeleton`.
+						// Inline (inside a <p>), so a span with `motion-skeleton`, not a <Skeleton> div.
 						<span
 							aria-hidden="true"
 							className="motion-skeleton inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle motion-reduce:animate-none"

@@ -2,8 +2,7 @@ import { expect, test } from "./fixtures";
 import { planCtaLabel, upgradePlanId } from "./kit-catalog";
 import { createThrowawayOrg } from "./throwaway-org";
 
-// The upgrade target and its CTA come from PLANS + translations, not the
-// kit demo literals ("pro" / "Upgrade to Pro").
+// Derived from PLANS + translations, not the kit demo literals.
 const upgradeCta = planCtaLabel(upgradePlanId);
 
 test.describe("billing & checkout flows", () => {
@@ -49,9 +48,7 @@ test.describe("billing & checkout flows", () => {
 		isMobile,
 	}) => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
-		// Kit default: billing attached to organizations → `/choose-plan`
-		// redirects to the last-used org's billing page (which org: unit
-		// tests, org-route-scope.test.ts — the E2E session is shared).
+		// Kit default: org billing → `/choose-plan` redirects to the last-used org's billing page.
 		await page.goto("/dashboard");
 		const footer = page.locator("[data-sidebar='footer']");
 		await expect(footer.getByText(/@/)).toBeVisible({ timeout: 10_000 });
@@ -95,7 +92,6 @@ test.describe("billing & checkout flows", () => {
 		browser,
 		baseURL,
 	}) => {
-		// Kit default: organizationsMode "on" → billing attached to the org.
 		const origin = new URL(baseURL ?? page.url()).origin;
 		const slug = `e2e-checkout-${Date.now()}`;
 		const org = await createThrowawayOrg({
@@ -131,8 +127,6 @@ test.describe("billing & checkout flows", () => {
 				organizationId: org.id,
 			});
 
-			// `/choose-plan` has no org of its own: it opens an org's billing
-			// page with that org in the URL (the last-used one — unit tests).
 			await page.goto("/choose-plan");
 			await expect(page).toHaveURL(
 				/\/organizations\/[^/]+\/settings\/billing$/,
@@ -147,8 +141,7 @@ test.describe("billing & checkout flows", () => {
 		browser,
 		baseURL,
 	}) => {
-		// Acme is seeded with an active subscription (no upgrade CTA), so use a
-		// fresh organization without one.
+		// Acme is seeded with an active subscription (no upgrade CTA).
 		const slug = `e2e-billing-${Date.now()}`;
 		const org = await createThrowawayOrg({
 			browser,
@@ -160,8 +153,7 @@ test.describe("billing & checkout flows", () => {
 		});
 
 		try {
-			// Replay the API's typed answer for a missing provider key
-			// (packages/api payments.test.ts pins the mapping).
+			// Replays the API's typed answer for a missing provider key (pinned in packages/api payments.test.ts).
 			await page.route("**/api/rpc/payments/checkout/create", (route) =>
 				route.fulfill({
 					status: 503,

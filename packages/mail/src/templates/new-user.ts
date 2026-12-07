@@ -10,13 +10,7 @@ import {
 	withLegalFooterText,
 } from "./layout";
 
-/**
- * Welcome email sent once a user's account is verified/created.
- *
- * Sent from the Better-Auth `user.create` after-hook. Keeps
- * the surface small on purpose — onboarding content belongs in the app
- * shell, not in the inbox.
- */
+/** Small on purpose: onboarding content belongs in the app, not the inbox. */
 export const newUserTemplate: TemplateRenderer<"new-user"> = ({
 	name,
 	appUrl,

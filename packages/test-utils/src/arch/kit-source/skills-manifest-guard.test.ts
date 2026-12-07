@@ -3,13 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: `fuutu.skills.json` and `.claude/skills/` stay consistent.
- *
- * - source "repo": a full skill ships in the repo.
- * - source "mcp":  a stub ships in the repo so agents discover the skill
- *   by its description; the stub must delegate to `skills_get` and keep a
- *   no-MCP fallback, so the kit stays usable without a subscription.
- * - `.agents/skills` mirrors `.claude/skills` for non-Claude agents.
+ * `fuutu.skills.json` and `.claude/skills/` stay consistent; an "mcp" stub delegates to `skills_get` and
+ * keeps a no-MCP fallback; `.agents/skills` mirrors `.claude/skills`.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");

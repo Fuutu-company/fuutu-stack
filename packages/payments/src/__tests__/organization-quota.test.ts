@@ -4,8 +4,7 @@ vi.mock("@fuutu/db", () => ({
 	countOwnedOrganizationsForUser: vi.fn(),
 }));
 
-// The quota needs plan-resolver's checkLimit only; its import graph reads
-// env at load time.
+// Its import graph reads env at load time.
 vi.mock("../plan-resolver", () => ({
 	checkLimit: (limit: number | "unlimited" | false, count: number) => ({
 		ok: limit === "unlimited" || (limit !== false && count < limit),
@@ -52,7 +51,6 @@ describe("getOrganizationQuota", () => {
 		expect((await getOrganizationQuota("u1")).canCreate).toBe(false);
 	});
 
-	// A resolver can hand a user a bigger personal plan (e.g. admin-assigned).
 	it("follows whatever the user entitlement resolves", async () => {
 		personalPlan(100);
 		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValue(40);

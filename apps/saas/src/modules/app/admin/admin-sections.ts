@@ -1,24 +1,21 @@
 import type { ComponentType } from "react";
 
-/** Extra tab on `/admin/users/[id]` — see `apps/saas/src/app-admin.tsx`. */
+/** Extra tab on `/admin/users/[id]` — see `app-admin.tsx`. */
 export interface AppAdminUserSection {
-	/** Unique tab key; must not reuse a kit tab key. */
 	key: string;
-	/** Tab label, i18n key under `admin.sections.*` (add it in every locale). */
+	/** i18n key under `admin.sections.*`. */
 	titleKey: string;
 	Component: ComponentType<{ userId: string }>;
 }
 
-/** Extra tab on `/admin/organizations/[id]` — see `apps/saas/src/app-admin.tsx`. */
+/** Extra tab on `/admin/organizations/[id]` — see `app-admin.tsx`. */
 export interface AppAdminOrganizationSection {
-	/** Unique tab key; must not reuse a kit tab key. */
 	key: string;
-	/** Tab label, i18n key under `admin.sections.*` (add it in every locale). */
+	/** i18n key under `admin.sections.*`. */
 	titleKey: string;
 	Component: ComponentType<{ organizationId: string }>;
 }
 
-/** Kit tab keys of the user detail — an app section may not reuse them. */
 export const KIT_USER_TAB_KEYS = [
 	"overview",
 	"sessions",
@@ -28,7 +25,6 @@ export const KIT_USER_TAB_KEYS = [
 	"activity",
 ] as const;
 
-/** Kit tab keys of the organization detail. */
 export const KIT_ORGANIZATION_TAB_KEYS = [
 	"members",
 	"invitations",
@@ -37,10 +33,7 @@ export const KIT_ORGANIZATION_TAB_KEYS = [
 	"activity",
 ] as const;
 
-/**
- * App sections for a detail page. Throws on a duplicate or kit-colliding
- * key — loud on purpose: dropping the tab would hide it silently.
- */
+/** Throws on a duplicate or kit key: dropping the tab would hide it silently. */
 export function resolveAdminSections<T extends { key: string }>(
 	kitKeys: readonly string[],
 	appSections: readonly T[],

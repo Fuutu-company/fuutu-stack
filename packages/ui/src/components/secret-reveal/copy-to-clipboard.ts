@@ -1,8 +1,4 @@
-/**
- * Writes `text` to the clipboard. Resolves `false` instead of throwing
- * when there is no clipboard (insecure origin) or the write is rejected
- * (permission denied), so callers can show a fallback.
- */
+/** Resolves `false` instead of throwing (insecure origin, permission denied). */
 export async function copyToClipboard(
 	text: string,
 	clipboard: Pick<Clipboard, "writeText"> | undefined = globalThis.navigator

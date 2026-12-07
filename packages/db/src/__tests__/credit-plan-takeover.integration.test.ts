@@ -11,8 +11,7 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"subscription takes over a running plan grant (integration)",
 	() => {
@@ -55,8 +54,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				allowOverage: false,
 			});
 
-		// Regression: a year-long lazy grant (e.g. an ended bigger plan's
-		// successor) kept the balance until its own period ended.
 		it("replaces a running plan grant now, keeping what was spent", async () => {
 			expect(await lazyGrant(1_000)).toBe("granted");
 			expect((await spend(100)).ok).toBe(true);

@@ -3,16 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: apps add public (no login redirect) route prefixes only in
- * `apps/saas/src/proxy-public.ts`, never by editing proxy.ts — and every
- * entry carries a `// reason:` comment saying how the route authenticates
- * itself (signature, API key, shared secret, public by design).
+ * Apps add public prefixes only in `proxy-public.ts`, and every entry has a `// reason:` comment saying
+ * how the route authenticates itself.
  */
 
 const SAAS_SRC = join(import.meta.dirname, "../../../../apps/saas/src");
 const read = (file: string) => readFileSync(join(SAAS_SRC, file), "utf8");
 
-/** Body of `export const APP_PUBLIC_PREFIXES … = [ … ]`. */
 function prefixListBody(source: string): string {
 	const match = source.match(
 		// Anchored at line start so the doc-comment example is skipped.
@@ -22,7 +19,6 @@ function prefixListBody(source: string): string {
 	return match[1] ?? "";
 }
 
-/** Each string entry together with the comment lines directly above it. */
 function entriesWithComments(
 	body: string,
 ): { value: string; comment: string }[] {

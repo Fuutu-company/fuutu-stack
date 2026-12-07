@@ -3,12 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 // Re-imports modules after vi.resetModules(): slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-// Regression: checkout guards are registered at server start
-// (`server-init.ts`, the instrumentation bundle) and run inside the API
-// route bundle — Next.js evaluates `@fuutu/payments` once per bundle, so
-// the guard throws another module instance's CheckoutRejectedError. The
-// procedure's `instanceof` must still recognise it, or a refusal reaches
-// the client as a 500 instead of PRECONDITION_FAILED with its reason.
+// Guards are registered in one Next.js bundle and run in another: `instanceof`
+// must still recognise the error, or a refusal reaches the client as a 500.
 
 describe("CheckoutRejectedError across module instances", () => {
 	it("an error from another bundle's copy of the module is an instance", async () => {

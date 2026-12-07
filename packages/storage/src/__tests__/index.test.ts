@@ -231,8 +231,7 @@ describe("guarded provider wrapper", () => {
 				contentType: "image/webp",
 				contentLength: 1024,
 			};
-			// Reaches the noop provider (which rejects) — the point is that
-			// the caller's object is untouched afterwards.
+			// The point: the caller's object is untouched afterwards.
 			await expect(provider.getSignedUploadUrl(input)).rejects.toThrow(
 				"not implemented",
 			);
@@ -253,8 +252,7 @@ describe("guarded provider wrapper", () => {
 			.mockReturnValue("noop");
 		try {
 			const provider = resolveStorageProvider();
-			// The noop skeleton rejects with "not implemented" — reaching it
-			// proves the guards passed and the call was delegated.
+			// Reaching the noop rejection proves the guards passed.
 			await expect(
 				provider.getSignedUploadUrl({
 					bucket: "avatars",

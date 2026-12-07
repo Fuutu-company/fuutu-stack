@@ -8,14 +8,9 @@ type CreditEvent = Awaited<
 	ReturnType<typeof orpc.credits.history.call>
 >["events"][number];
 
-/** Reason of a manual revoke (`MANUAL_REVOKE_REASON` in `@fuutu/credits`). */
+/** `MANUAL_REVOKE_REASON` in `@fuutu/credits`. */
 const MANUAL_REVOKE_REASON = "manual_revoke";
 
-/**
- * What a credit history row is (`event.kind`): usage, the plan's monthly
- * allowance, a top-up, or for credits support granted by hand
- * (`manualBilling`) the category and the note support left.
- */
 export function CreditEventLabel({ event }: { event: CreditEvent }) {
 	const t = useTranslations("credits");
 	const manual = event.manualGrant;
@@ -53,7 +48,6 @@ export function CreditEventLabel({ event }: { event: CreditEvent }) {
 	);
 }
 
-/** The row's amount: negative for usage and removals, positive for grants. */
 export function CreditEventAmount({ event }: { event: CreditEvent }) {
 	const format = useFormatter();
 	const debit = event.signedAmount < 0;

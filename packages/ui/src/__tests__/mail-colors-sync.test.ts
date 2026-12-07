@@ -9,11 +9,8 @@ import {
 	resolveToken,
 } from "./helpers/brand-css";
 
-/**
- * Emails cannot read CSS variables or oklch, so `MAIL_COLORS`
- * (packages/mail/src/templates/colors.ts) holds the light brand tokens as hex.
- * Read as text: packages/ui does not depend on packages/mail.
- */
+// Emails can't read CSS variables, so MAIL_COLORS holds the light tokens as hex.
+// Read as text: packages/ui does not depend on packages/mail.
 
 const MAIL_COLORS_TS = resolve(
 	dirname(fileURLToPath(import.meta.url)),
@@ -42,7 +39,6 @@ const toHex = (rgb: Vec3) =>
 		.map((b) => b.toString(16).padStart(2, "0"))
 		.join("")}`;
 
-/** `key: "#rrggbb"` pairs of the `MAIL_COLORS` object literal. */
 function parseMailColors(colorsTs: string): Record<string, string> {
 	const body = /MAIL_COLORS\s*=\s*\{([^}]*)\}/.exec(colorsTs)?.[1] ?? "";
 	return Object.fromEntries(
@@ -50,7 +46,6 @@ function parseMailColors(colorsTs: string): Record<string, string> {
 	);
 }
 
-/** One line per MAIL_COLORS key whose hex is not its light token. */
 function mailPaletteProblems(colorsTs: string, brandCss: string): string[] {
 	const mail = parseMailColors(colorsTs);
 	const blocks = parseThemeBlocks(brandCss);

@@ -34,11 +34,6 @@ const log = createLogger({ scope: "admin-audit-erase" });
 
 const EMPTY_DRAFT: ErasureDraft = { email: "", userId: "", reason: "" };
 
-/**
- * "Erase personal data" on the admin audit-log page: an erasure request
- * in two steps — whom and why, then how many audit entries change —
- * before `admin.auditLogs.erase` runs.
- */
 export function EraseAuditDataButton() {
 	const t = useTranslations("admin.auditLogs.erase");
 	const [open, setOpen] = useState(false);
@@ -65,7 +60,6 @@ function EraseAuditDataDialog({ onClose }: { onClose: () => void }) {
 	const tCommon = useTranslations("common");
 	const queryClient = useQueryClient();
 	const [draft, setDraft] = useState<ErasureDraft>(EMPTY_DRAFT);
-	// Set after the preview: the confirm step for exactly this subject.
 	const [preview, setPreview] = useState<{
 		subject: ErasureSubject;
 		rows: number;
@@ -171,7 +165,6 @@ function EraseAuditDataDialog({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** Step 1: whom (email and/or user id) and why. */
 export function ErasureForm({
 	draft,
 	onChange,
@@ -229,7 +222,6 @@ export function ErasureForm({
 	);
 }
 
-/** Step 2: how many audit entries the erasure changes. */
 export function ErasurePreview({ rows }: { rows: number }) {
 	const t = useTranslations("admin.auditLogs.erase");
 	return (

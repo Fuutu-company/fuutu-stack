@@ -1,14 +1,6 @@
 /**
- * Regression (QA K1): a delete that the account-deletion guards refuse
- * must leave the user fully intact. Better Auth's
- * `internalAdapter.deleteUser` deletes the sessions and the credential
- * accounts before the user row, so a guard that only runs in
- * `databaseHooks.user.delete.before` answered 409 / 502 after the user had
- * already lost the password and every session — locked out.
- *
- * Real Better Auth against the slot database (`pnpm -F @fuutu/auth
- * test:integration`); users are written straight to the database so sign-up
- * side effects (welcome mail, payment customer) never reach a provider.
+ * A delete the guards refuse must leave the user intact: Better Auth deletes sessions and credentials
+ * before the user row. Users are written straight to the DB so sign-up side effects reach no provider.
  */
 import { randomUUID } from "node:crypto";
 import { db } from "@fuutu/db/internal/client";
@@ -19,8 +11,7 @@ import {
 	rejection,
 } from "./deletion-fixtures";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule (as in packages/db).
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"account deletion guards (integration)",
 	() => {

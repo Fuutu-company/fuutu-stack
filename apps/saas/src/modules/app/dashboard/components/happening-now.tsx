@@ -49,8 +49,6 @@ export function HappeningNow({ feed }: { feed: DashboardFeedItem[] }) {
 	}
 
 	function sentence(item: DashboardFeedItem): ReactNode {
-		// Audit events in the audit log's words; the kinds below are for
-		// the other sources and events the catalog has no words for.
 		const told =
 			item.audit &&
 			(audit.sentence({ ...item.audit, actorName: item.actor }) ??

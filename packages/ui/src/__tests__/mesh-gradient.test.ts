@@ -53,7 +53,7 @@ describe("parseColorToVec3", () => {
 	});
 
 	it("converts oklch() to sRGB", () => {
-		// oklch(0.45 0.22 270) ≈ rgb(46, 58, 204) — a saturated indigo like the light-mode --primary
+		// oklch(0.45 0.22 270) ≈ rgb(46, 58, 204)
 		const [r, g, b] = parseColorToVec3("oklch(0.45 0.22 270)", FALLBACK);
 		expect(r).toBeCloseTo(0.18, 1);
 		expect(g).toBeCloseTo(0.23, 1);

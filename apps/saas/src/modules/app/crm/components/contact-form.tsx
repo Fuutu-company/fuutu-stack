@@ -51,9 +51,7 @@ const EMPTY_VALUES: ContactFormValues = {
 	notes: "",
 };
 
-// Mirrors createContactSchema in @fuutu/api (packages/api/src/modules/crm).
-// Every rule's error message is a key in the `crm` translation namespace —
-// `t(issue.message)` below resolves it, so no default Zod message may leak.
+// Mirrors createContactSchema in @fuutu/api. Messages are `crm` keys, so no Zod default leaks.
 const contactFormSchema = z.object({
 	name: z.string().min(1, "nameRequired").max(200, "fieldTooLong"),
 	email: z.string().email("emailInvalid"),

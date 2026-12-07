@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 /**
- * Playwright MCP for this project — connects to the project's visible session
- * browser (`pnpm dev:session`) on its port-slot CDP port, so agents of several
- * projects or worktrees never drive each other's browser. `.mcp.json` runs
- * this instead of `@playwright/mcp` directly (it cannot read the slot).
- * Without a Chromium session (Orca, app browser adapters) it runs headless.
+ * Playwright MCP attached to this project's session browser on its port-slot CDP port, so agents of
+ * several worktrees never drive each other's browser. Without a Chromium session it runs headless.
  */
 import { spawn } from "node:child_process";
 import { join } from "node:path";
@@ -14,9 +11,6 @@ import { isOrca } from "./dev-session-review-lib.mjs";
 
 const root = findRoot();
 const project = readProject(root) ?? (await ensureSlot(root, { touch: false }));
-// Only the Chromium session has a CDP browser to attach to. With another
-// session browser (Orca, an app adapter) agents use that browser's own tools;
-// this MCP then runs its own invisible browser.
 const wanted = (process.env.FUUTU_BROWSER ?? "auto").trim().toLowerCase();
 const chromiumSession =
 	wanted === "chromium" ||

@@ -1,11 +1,4 @@
-/**
- * Server-only extensions to the payments config.
- *
- * This file imports `@fuutu/env/saas` and must NEVER be imported from a
- * client component. It contains functions that need env-var fallbacks for
- * webhook sync and checkout creation. Client-safe config lives in
- * `./config` — only server-only code imports from `./config.server`.
- */
+// Server-only (imports `@fuutu/env/saas`) — never import from a client component.
 import { env } from "@fuutu/env/saas";
 import {
 	CREDIT_TOPUPS,
@@ -16,29 +9,17 @@ import {
 	type PlanId,
 } from "./config";
 
-// PLANS is `as const` — per-plan literal shapes only carry the keys they
-// declare, so `priceIdEnvVars` lookups need the widened Record view.
+// Widened view: the `as const` catalog only carries the keys each plan declares.
 const plans: Record<PlanId, Plan> = PLANS;
 
 const isEnvKey = (key: string): key is keyof typeof env => key in env;
 
-/**
- * Reverse lookup: given a provider-side product/price ID, find the plan ID.
- * Used by webhook sync to map active subscriptions back to plans.
- *
- * Reads the validated env vars via @fuutu/env/saas — sandbox and
- * production carry different price IDs, so they never live in code.
- * The env var names are declared per plan in `PLANS[].priceIdEnvVars`.
- */
+/** The plan a provider product/price id belongs to (ids come from `PLANS[].priceIdEnvVars` env vars). */
 export function getPlanIdForProductId(productId: string): PlanId | undefined {
 	return getPlanForProductId(productId)?.planId;
 }
 
-/**
- * Plan and billing interval of a provider-side product/price ID — normal
- * and no-trial products (`noTrialPriceIdEnvVars`) alike. Billing UIs get
- * this from the server instead of matching price IDs on the client.
- */
+/** Plan and interval of a product id, incl. no-trial products. */
 export function getPlanForProductId(
 	productId: string,
 ): { planId: PlanId; interval: "month" | "year" } | undefined {
@@ -62,10 +43,7 @@ function envValue(key: string | undefined): string | undefined {
 	return typeof value === "string" && value ? value : undefined;
 }
 
-/**
- * The plan's product WITHOUT a trial for `interval`
- * (`PLANS[].noTrialPriceIdEnvVars`), `undefined` when none is configured.
- */
+/** The plan's no-trial product for `interval`, if configured. */
 export function getPlanNoTrialPriceId(
 	planId: PlanId,
 	interval: "month" | "year",
@@ -74,19 +52,14 @@ export function getPlanNoTrialPriceId(
 }
 
 /**
- * Resolve the provider-side price/product ID for a plan + billing interval.
- * The env var names are declared per plan in `PLANS[].priceIdEnvVars`
- * (same pattern as `CREDIT_TOPUPS[].priceIdEnvVar`). Returns undefined when
- * the plan has no mapping for the interval or the env var is unset —
- * callers fail closed. `{ trial: false }` prefers the plan's no-trial
- * product (`getPlanNoTrialPriceId`) and falls back to the normal one.
+ * Provider price id for a plan and interval; undefined when unmapped (callers
+ * fail closed). `{ trial: false }` prefers the no-trial product.
  */
 export function getPlanPriceId(
 	planId: PlanId,
 	interval: "month" | "year",
 	opts?: { trial?: boolean },
 ): string | undefined {
-	// No trial: the no-trial product when one is configured.
 	if (opts?.trial === false) {
 		const noTrial = getPlanNoTrialPriceId(planId, interval);
 		if (noTrial) return noTrial;
@@ -97,14 +70,9 @@ export function getPlanPriceId(
 	return typeof value === "string" ? value : undefined;
 }
 
-/** Provider-side price IDs of a plan, keyed by billing interval. */
 export type PlanPriceIds = { monthly?: string; yearly?: string };
 
-/**
- * Price IDs of every plan that has at least one configured (env-set) ID —
- * what the billing pages pass to their client components. Plans come from
- * `PLANS[].priceIdEnvVars`, so a new plan needs no page change.
- */
+/** Price ids of every plan with at least one configured id, for billing pages. */
 export function getPlanPriceIds(): Partial<Record<PlanId, PlanPriceIds>> {
 	const result: Partial<Record<PlanId, PlanPriceIds>> = {};
 	for (const planId of PLAN_IDS) {
@@ -115,17 +83,12 @@ export function getPlanPriceIds(): Partial<Record<PlanId, PlanPriceIds>> {
 	return result;
 }
 
-/**
- * Provider-side price/product IDs of every `billingType: "one_time"` plan
- * (all intervals, unset env vars skipped; add-ons excluded). An active
- * one-time purchase of one of these grants its plan for life — see
- * `getActivePlanId`.
- */
+/** Price ids of `one_time` plans (add-ons excluded); an active purchase grants the plan for life. */
 export function getOneTimePlanPriceIds(): string[] {
 	const ids: string[] = [];
 	for (const planId of PLAN_IDS) {
 		const plan = plans[planId];
-		// An add-on (`addonOf`) never stands for a plan — not even for life.
+		// An add-on never stands for a plan, not even for life.
 		if (plan.billingType !== "one_time" || plan.addonOf) continue;
 		for (const key of Object.values(plan.priceIdEnvVars ?? {})) {
 			if (!isEnvKey(key)) continue;
@@ -136,11 +99,7 @@ export function getOneTimePlanPriceIds(): string[] {
 	return ids;
 }
 
-/**
- * Resolve the provider-side price ID for a credit top-up package.
- * The env var name is declared per package in `CREDIT_TOPUPS[].priceIdEnvVar`
- * and read from the validated env object — only callable server-side.
- */
+/** Provider price id of a credit top-up package (`CREDIT_TOPUPS[].priceIdEnvVar`). */
 export function getCreditTopupPriceId(topupId: string): string | undefined {
 	const topup = CREDIT_TOPUPS.find((t) => t.id === topupId);
 	if (!topup) return undefined;

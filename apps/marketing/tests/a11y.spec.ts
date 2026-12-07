@@ -6,19 +6,11 @@ import { expect, scrollThroughPage, test } from "./fixtures";
 import { DEFAULT_LOCALE } from "./locales";
 import { FIRST_POST_SLUG, NO_PUBLISHED_POST } from "./posts";
 
-/**
- * Accessibility: every marketing page type is scanned for WCAG 2.0 A/AA
- * violations with axe-core, in light and in dark mode. The theme is forced
- * through next-themes' storage key before the first paint.
- */
-
-/** First legal document shipped in `@fuutu/content` (`<slug>.<locale>.tsx`). */
 const LEGAL_SLUG =
 	readdirSync(resolve(__dirname, "../../../packages/content/src/legal"))
 		.sort()[0]
 		?.split(".")[0] ?? "privacy";
 
-/** `path: null` — the app serves no such page; the scan is skipped. */
 const KIT_ROUTES_SCANNED: readonly { path: string | null; name: string }[] = [
 	{ path: "/", name: "landing" },
 	{ path: "/pricing", name: "pricing" },
@@ -34,7 +26,6 @@ const KIT_ROUTES_SCANNED: readonly { path: string | null; name: string }[] = [
 	{ path: "/blog/this-post-does-not-exist", name: "unknown blog post (404)" },
 ];
 
-/** Pages of a kit route the app switched off (`appKitRoutes`) are not scanned. */
 const ROUTES = KIT_ROUTES_SCANNED.filter(
 	({ path }) => path === null || isKitPathEnabled(path),
 );

@@ -5,12 +5,7 @@ import { getDirection } from "@fuutu/i18n/locale-utils";
 import { useLocale } from "next-intl";
 import { useEffect } from "react";
 
-/**
- * Keeps `<html lang>` and `dir` on the active locale. The root layout sets
- * them on the server only; a client-side locale switch (the locale switcher
- * replaces the route under the new prefix) keeps the root layout, so without
- * this the document announced the previous language until a full reload.
- */
+/** The root layout sets `<html lang>` on the server only and survives client-side locale switches. */
 export function HtmlLocaleSync() {
 	const locale = useLocale() as Locale;
 

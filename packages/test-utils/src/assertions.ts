@@ -6,10 +6,7 @@ export function expectNonEmptyString(value: unknown): asserts value is string {
 	expect((value as string).length).toBeGreaterThan(0);
 }
 
-/**
- * Asserts the promise resolves (does not reject).
- * Awaits the promise directly: a rejection propagates and fails the test.
- */
+/** Asserts the promise resolves (does not reject). */
 export async function expectResolves(
 	promise: Promise<unknown> | (() => Promise<unknown>),
 ): Promise<void> {
@@ -26,8 +23,7 @@ export async function expectRejects(
 	if (messageContains) {
 		await expect(fn()).rejects.toThrow(messageContains);
 	} else {
-		// Any rejection counts — including reject(undefined) where
-		// `rejects.toBeDefined()` would false-negative.
+		// `rejects.toBeDefined()` would miss reject(undefined).
 		let didReject = false;
 		await fn().then(
 			() => {},

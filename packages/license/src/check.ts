@@ -8,46 +8,22 @@ const log = createLogger({ scope: "license" });
 
 const DEFAULT_ENDPOINT = "https://app.fuutustack.com/api/license/validate";
 const DEFAULT_TIMEOUT_MS = 5_000;
-/** In-memory cache TTL — long enough that hot paths don't re-hit the
- *  validator, short enough that a freshly-purchased key starts working
- *  on the next process restart. */
+/** A freshly purchased key starts working on the next restart. */
 const CACHE_TTL_MS = 60 * 60 * 1_000;
-/** Failures get a short TTL — a transient boot blip must not pin
- *  `mode: "oss"` for the full hour, while still damping a dead validator. */
+/** Short, so a boot blip does not pin `mode: "oss"` for an hour. */
 const FAILURE_TTL_MS = 5 * 60 * 1_000;
 
 let cached: { at: number; status: LicenseStatus; ttlMs: number } | null = null;
-/**
- * Last paid status the endpoint confirmed. A validator outage (429, 5xx,
- * network) keeps it for the same key instead of downgrading to `oss`;
- * only a definitive answer (401/403, invalid body) ends it.
- */
+/** Last paid status: a validator outage keeps it; only 401/403 or an invalid body ends it. */
 let lastValidated: LicenseStatus | null = null;
 
 /**
- * Validate the configured Fuutu license key against the Fuutu license
- * endpoint.
+ * Validate the configured key against the Fuutu license endpoint. Fails soft:
+ * never throws, falls back to `mode: "oss"`. The cache is global, not keyed on
+ * key or endpoint. Docs: licensing/model
  *
- * **Placeholder behaviour (v1):** the validation endpoint is not yet
- * publicly hosted by Fuutu. This function is therefore designed to fail
- * **soft** — any network error, 4xx, 5xx, malformed payload or missing
- * configuration falls back to `mode: "oss"` and never throws. Once a key
- * validated, a 429, 5xx or network error keeps that status (re-checked
- * after `Retry-After`, else the short failure TTL). The kit
- * stays fully functional in OSS mode while the production validation
- * service is being built.
- *
- * Once the endpoint goes live the contract it must implement is:
- *
- *   POST {endpoint}
- *   { "key": "<raw license key>", "kitName": "Fuutu-Stack", "kitVersion": "..." }
- *
- *   200 OK  → { "mode": "pro" | "enterprise", "valid": true }
- *   401 / 403 → { "valid": false, "reason": "..." }
- *
- * The result cache is global — not keyed on key or endpoint. Intended
- * callers are the boot warm-up and admin diagnostics; passing different
- * options per call still returns the cached status until it expires.
+ *   POST {endpoint} { "key", "kitName", "kitVersion" }
+ *   200 → { "mode": "pro" | "enterprise", "valid": true } · 401/403 → { "valid": false, "reason" }
  */
 export async function checkLicense(
 	options: CheckLicenseOptions = {},
@@ -57,10 +33,7 @@ export async function checkLicense(
 		return cached.status;
 	}
 
-	// `||` (not `??`) — an explicitly passed "" must fall back to the
-	// configured env key, not short-circuit to OSS mode. `.trim()` runs
-	// per operand so a whitespace-only override falls back the same way
-	// instead of winning the `||` and trimming to "".
+	// `||`, not `??`: an empty or whitespace-only override falls back to the env key.
 	const licenseKey =
 		(options.licenseKey || "").trim() || (env.FUUTU_LICENSE_KEY || "").trim();
 	const licenseKeyHash = hashLicenseKey(licenseKey);
@@ -83,9 +56,7 @@ export async function checkLicense(
 	const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
 	try {
-		// AbortSignal.timeout governs the full round-trip including the
-		// body read — a manual AbortController cleared in .finally only
-		// covers until headers arrive.
+		// Covers the body read too, unlike an AbortController cleared after headers.
 		const res = await fetch(endpoint, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -95,8 +66,7 @@ export async function checkLicense(
 				kitVersion: KIT_VERSION,
 			}),
 			signal: AbortSignal.timeout(timeoutMs),
-			// Never follow redirects — a 307/308 would re-POST the raw
-			// license key to the redirect target's host.
+			// A 307/308 would re-POST the raw license key to another host.
 			redirect: "error",
 		});
 
@@ -118,8 +88,7 @@ export async function checkLicense(
 			reason?: string;
 		} | null;
 
-		// Contract: 200 → { valid: true, mode: "pro" | "enterprise" }.
-		// Anything else — including a contradictory "oss" — is invalid.
+		// A contradictory "oss" on 200 is invalid too.
 		if (
 			body?.valid !== true ||
 			(body.mode !== "pro" && body.mode !== "enterprise")
@@ -157,10 +126,7 @@ function retryAfterMs(header: string | null, now: number): number | undefined {
 	return Math.min(ms, CACHE_TTL_MS);
 }
 
-/**
- * The validator could not answer (429, 5xx, network): keep the last
- * validated status of this key, else fall back to oss.
- */
+/** Validator could not answer: keep this key's last validated status, else oss. */
 function unavailable(
 	licenseKeyHash: string,
 	now: number,
@@ -200,16 +166,11 @@ function fallback(
 	return status;
 }
 
-/**
- * Cheap synchronous accessor — returns the *currently cached* mode
- * without ever touching the network. Use for response headers and other
- * hot paths; call `checkLicense()` once at boot to populate the cache.
- */
+/** Cached mode, never touches the network; `checkLicense()` at boot fills the cache. */
 export function getLicenseMode(): LicenseMode {
 	return cached?.status.mode ?? "oss";
 }
 
-/** For tests. */
 export function __resetLicenseCache(): void {
 	cached = null;
 	lastValidated = null;

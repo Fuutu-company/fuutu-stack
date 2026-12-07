@@ -1,14 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The plan the SaaS billing pages show as current
- * (`apps/saas/src/modules/app/payments/current-plan.ts`). Regression (QA
- * B06): a plan support assigned by hand showed as "No active subscription
- * · Free" with "Upgrade to Pro" — the pages read only the provider
- * subscription. The entitlement's plan (`payments.subscription.plan`)
- * decides; the provider subscription only adds its billing interval.
- */
+// The entitlement's plan decides (a plan support assigned by hand too); the provider subscription only adds its interval.
 
 const CURRENT_PLAN = join(
 	import.meta.dirname,

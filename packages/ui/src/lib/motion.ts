@@ -1,8 +1,4 @@
-/**
- * Motion helpers. Durations live as CSS tokens in `styles/motion.css`;
- * read them through here so reduced motion and `[data-motion="off"]`
- * reach JS too.
- */
+/** Read durations through here so reduced motion and `[data-motion="off"]` reach JS too. */
 
 /** "220ms" / ".22s" → milliseconds; `fallback` for anything else. */
 export function parseDurationMs(value: string, fallback = 0): number {
@@ -12,7 +8,7 @@ export function parseDurationMs(value: string, fallback = 0): number {
 	return match[2] === "s" ? n * 1000 : n;
 }
 
-/** The motion duration tokens, shortest first. */
+/** Shortest first. */
 export const MOTION_DURATION_TOKENS = [
 	"--duration-instant",
 	"--duration-fast",
@@ -22,7 +18,6 @@ export const MOTION_DURATION_TOKENS = [
 	"--duration-spring-bouncy",
 ] as const;
 
-/** The motion easing utilities (`ease-*`). */
 export const MOTION_EASINGS = [
 	"ease-standard",
 	"ease-enter",
@@ -34,10 +29,7 @@ export const MOTION_EASINGS = [
 /** How long a button shows its check after the work succeeded. */
 export const BUTTON_SUCCESS_MS = 1200;
 
-/**
- * Whether a finished action should flash the success check: only on the
- * step from pending to not pending, and only when it succeeded.
- */
+/** Only on the step from pending to done, and only on success. */
 export function shouldFlashSuccess(
 	wasPending: boolean,
 	pending: boolean,
@@ -46,21 +38,11 @@ export function shouldFlashSuccess(
 	return wasPending && !pending && succeeded;
 }
 
-/**
- * How long a skeleton waits before it shows. A load that finishes sooner
- * never flashes one (matches `--skeleton-delay` in motion.css).
- */
+/** Matches `--skeleton-delay` in motion.css. */
 export const SKELETON_DELAY_MS = 150;
 
-/**
- * A skeleton mounting this soon after a visible one left shows at once: route skeleton → the page's own skeleton is one
- * continuous placeholder, not skeleton → blank → skeleton.
- */
+/** A skeleton mounting this soon after another left shows at once, with no blank gap. */
 export const SKELETON_HANDOFF_MS = 200;
 
-/**
- * After a skeleton that was on screen leaves, content mounting within this
- * window fades in (`motion-reveal`). Content that arrives without a visible
- * skeleton — a cached page — appears without animation.
- */
+/** Content mounting this soon after a visible skeleton left fades in. */
 export const REVEAL_WINDOW_MS = 300;

@@ -24,12 +24,10 @@ import { Shimmer } from "./shimmer";
 
 /*
  * Adapted from AI Elements `reasoning` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, translated labels (chat.reasoning.*),
- * a local controlled-state hook instead of @radix-ui/react-use-controllable-state,
- * the chat's lazily loaded markdown renderer (MessageResponse).
+ * Kit changes: @fuutu/ui imports, translated labels, a local controlled-state
+ * hook, the lazily loaded markdown renderer.
  */
 
-/** Controlled when `prop` is defined, otherwise internal state. */
 function useControllableState<T>({
 	prop,
 	defaultProp,
@@ -91,7 +89,6 @@ export const Reasoning = memo(
 		...props
 	}: ReasoningProps) => {
 		const resolvedDefaultOpen = defaultOpen ?? isStreaming;
-		// Track if defaultOpen was explicitly set to false (to prevent auto-open)
 		const isExplicitlyClosed = defaultOpen === false;
 
 		const [isOpen, setIsOpen] = useControllableState<boolean>({
@@ -108,7 +105,6 @@ export const Reasoning = memo(
 		const [hasAutoClosed, setHasAutoClosed] = useState(false);
 		const startTimeRef = useRef<number | null>(null);
 
-		// Track when streaming starts and compute duration
 		useEffect(() => {
 			if (isStreaming) {
 				hasEverStreamedRef.current = true;
@@ -121,14 +117,13 @@ export const Reasoning = memo(
 			}
 		}, [isStreaming, setDuration]);
 
-		// Auto-open when streaming starts (unless explicitly closed)
 		useEffect(() => {
 			if (isStreaming && !isOpen && !isExplicitlyClosed) {
 				setIsOpen(true);
 			}
 		}, [isStreaming, isOpen, setIsOpen, isExplicitlyClosed]);
 
-		// Auto-close when streaming ends (once only, and only if it ever streamed)
+		// Auto-close once, only if it ever streamed.
 		useEffect(() => {
 			if (
 				hasEverStreamedRef.current &&

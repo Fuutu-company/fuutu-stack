@@ -95,16 +95,10 @@ describe("beforeOrganizationDelete", () => {
 	});
 });
 
-/**
- * Regression (QA K1): Better Auth deletes sessions and credential accounts
- * before the user row, so the guards must run before the endpoint deletes
- * anything — `hooks.before` / `deleteUser.beforeDelete`, not only the
- * user-row database hook.
- */
+// Better Auth deletes sessions and credentials before the user row, so the guards must run first.
 describe("assertUserDeletionRequest", () => {
 	const SOLE_OWNED = [{ id: "org-1", name: "Acme", slug: "acme" }];
 	const session = (id: string, role = "user") => ({ user: { id, role } });
-	/** The admin plugin's own permission answer, faked per test. */
 	const canRemoveUsers = vi.fn();
 
 	beforeEach(() => {
@@ -178,8 +172,7 @@ describe("assertUserDeletionRequest", () => {
 		expect(cancelUserOrThrow).toHaveBeenCalledWith("user-2");
 	});
 
-	// QA K1 follow-up: the admin plugin decides (custom roles, `ac`,
-	// `adminUserIds`), never a copy of its role check.
+	// The admin plugin decides, never a copy of its role check.
 	it("asks the admin plugin about the caller", async () => {
 		await request(
 			"/admin/remove-user",
@@ -254,8 +247,7 @@ describe("beforeUserRowDelete (database-hook backstop)", () => {
 		cancelUserOrThrow.mockClear();
 		listSoleOwnedOrganizations.mockClear();
 		await beforeUserRowDelete("user-3", 2_000);
-		// Re-checks ownership (a race), but a second provider call could
-		// fail after Better Auth already deleted the credentials.
+		// Re-checks ownership, but no second provider call after the credentials are gone.
 		expect(listSoleOwnedOrganizations).toHaveBeenCalledWith("user-3");
 		expect(cancelUserOrThrow).not.toHaveBeenCalled();
 	});

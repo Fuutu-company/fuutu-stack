@@ -1,12 +1,6 @@
 "use client";
 
-/**
- * AlertDialog — a confirmation-style modal with destructive/affirmative actions.
- *
- * Implemented on top of our existing Dialog (Radix) rather than pulling in the
- * separate `@radix-ui/react-alert-dialog` package. Keeps the surface identical
- * to shadcn's AlertDialog so call-sites are drop-in compatible.
- */
+// Built on our Dialog instead of `@radix-ui/react-alert-dialog`; same API as shadcn's.
 
 import type { VariantProps } from "class-variance-authority";
 import type * as React from "react";

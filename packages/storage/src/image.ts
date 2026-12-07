@@ -1,12 +1,5 @@
-/**
- * Client-safe image upload helpers (no env, no SDK) — import from
- * `@fuutu/storage/image` in browser code.
- *
- * SVG is deliberately absent: it can carry script and the image proxy
- * never serves it inline. Allow it only behind a server-side sanitiser.
- */
+/** Client-safe (no env, no SDK). No SVG: it can carry script; allow it only behind a server-side sanitiser. */
 
-/** Raster formats every current browser renders and the proxy serves inline. */
 export const IMAGE_UPLOAD_TYPES = [
 	"image/png",
 	"image/jpeg",
@@ -17,7 +10,6 @@ export const IMAGE_UPLOAD_TYPES = [
 
 export type ImageUploadType = (typeof IMAGE_UPLOAD_TYPES)[number];
 
-/** `accept` attribute for a file input offering `types`. */
 export function imageAccept(
 	types: readonly ImageUploadType[] = IMAGE_UPLOAD_TYPES,
 ): string {
@@ -31,10 +23,7 @@ function startsWith(bytes: Uint8Array, signature: number[], offset = 0) {
 
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
 
-/**
- * The image type `bytes` actually hold, from their file signature — the
- * browser's `File.type` is only the file name's extension.
- */
+/** Type from the file signature; `File.type` only reflects the extension. */
 export function sniffImageType(bytes: Uint8Array): ImageUploadType | null {
 	if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
 		return "image/png";
@@ -65,15 +54,9 @@ export type ReadImageUploadResult =
 	| { ok: false; error: ImageUploadError };
 
 /**
- * Reads a picked file into memory and checks it before anything is shown
- * or uploaded:
- * - `tooLarge`: over `maxBytes` (checked without reading)
- * - `unreadable`: empty, or the browser cannot read it — e.g. an
- *   online-only cloud file (OneDrive, iCloud) that never downloads
- * - `unsupported`: not one of `allowed` by its bytes (SVG never is)
- *
- * `image` is an in-memory copy typed by its bytes: use it for the
- * preview and the upload, so a later read cannot fail.
+ * Reads the file into memory before preview or upload. `unreadable` covers
+ * online-only cloud files that never download. Use the returned `image`
+ * for preview and upload, so a later read cannot fail.
  */
 export async function readImageUpload(
 	file: Blob,

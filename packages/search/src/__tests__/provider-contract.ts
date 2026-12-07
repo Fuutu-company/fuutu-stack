@@ -9,9 +9,7 @@ export interface SearchProviderContractOptions {
 	readonly returnsEmpty?: boolean;
 }
 
-/**
- * Shared contract every SearchProvider must satisfy.
- */
+/** Contract every SearchProvider must satisfy. */
 export function testSearchProviderContract(
 	name: string,
 	createProvider: () => SearchProvider,

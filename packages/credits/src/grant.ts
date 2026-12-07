@@ -42,11 +42,9 @@ export const GrantTopUpCreditsSchema = ownerXorCheck(
 );
 
 /**
- * Grant recurring credits to a user or org (called on subscription activation/renewal).
- * Sets the recurringGranted and resets recurringConsumed to 0.
- * `reason` defaults to "subscription_grant"; any other reason marks a
- * manual grant that lazy plan grants never replace while its period runs.
- * For extra credits on top of the plan prefer `grantManualCredits`.
+ * Set the recurring grant and reset consumption (subscription activation/renewal).
+ * A `reason` other than "subscription_grant" marks a manual grant lazy plan grants
+ * never replace mid-period. For extras on top prefer `grantManualCredits`.
  */
 export async function grantRecurringCredits(params: {
 	userId?: string;
@@ -81,10 +79,7 @@ export async function grantRecurringCredits(params: {
 	});
 }
 
-/**
- * Grant a one-time top-up package (called on one-time purchase completion).
- * Creates a CreditPackage row.
- */
+/** Add a one-time top-up package (one-time purchase completion). */
 export async function grantTopUpCredits(params: {
 	userId?: string;
 	organizationId?: string;
@@ -130,10 +125,9 @@ export async function grantTopUpCredits(params: {
 	});
 }
 
-/** `CreditEvent.reason` of an operator's manual grant (`grantManualCredits`). */
 export const MANUAL_GRANT_REASON = "manual_grant";
 
-/** Why a manual grant was made — the label in the credit history. */
+/** The label in the credit history. */
 export const MANUAL_GRANT_CATEGORIES = [
 	"support",
 	"goodwill",
@@ -145,11 +139,8 @@ export const MANUAL_GRANT_CATEGORIES = [
 export type ManualGrantCategory = (typeof MANUAL_GRANT_CATEGORIES)[number];
 
 /**
- * An operator's manual grant (support credit, goodwill): a separate
- * credit package on top of the plan's allowance — plan grants, renewals
- * and resets never replace or zero it. Spent after the recurring
- * allowance, soonest-expiring first; `expiresAt` null = until used.
- * Returns the package id (revoke it with `revokeManualCredits`).
+ * An operator's grant as a separate package on top of the plan: renewals and
+ * resets never touch it. `expiresAt` null = until used. Returns the package id.
  */
 export async function grantManualCredits(params: {
 	userId?: string;
@@ -161,7 +152,7 @@ export async function grantManualCredits(params: {
 	category?: ManualGrantCategory;
 	/** Shown to the customer in the credit history. */
 	customerNote?: string | null;
-	/** The admin who granted it (ledger metadata). */
+	/** Ledger metadata. */
 	grantedById?: string;
 }): Promise<string> {
 	const { userId, organizationId, meterKey, amount, expiresAt } =

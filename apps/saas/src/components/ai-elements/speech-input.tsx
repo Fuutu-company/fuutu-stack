@@ -7,10 +7,8 @@ import { PromptInputButton } from "./prompt-input";
 
 /*
  * Adapted from AI Elements `speech-input` (vercel/ai-elements, Apache-2.0).
- * Kit changes: a prompt-input button with translated labels; the Web
- * Speech API where the browser has it (Chrome, Edge, Safari), otherwise
- * a demo that types a sample sentence (no MediaRecorder upload — that
- * needs a transcription model, see the build-ai-chat skill).
+ * Kit changes: Web Speech API where available, else a demo that types a
+ * sample sentence (no transcription model).
  */
 
 type RecognitionResultList = ArrayLike<
@@ -40,18 +38,15 @@ function recognitionConstructor(): RecognitionConstructor | null {
 }
 
 export type SpeechInputProps = {
-	/** BCP 47 language, e.g. "de-DE". */
 	lang: string;
 	/** The transcript so far (replaces the previous call's text). */
 	onTranscript: (text: string) => void;
-	/** Typed in demo mode, word by word. */
 	demoText: string;
 	labels: { start: string; stop: string; demo: string };
 	disabled?: boolean;
 	className?: string;
 };
 
-/** Dictation into the composer: speech recognition, or a demo without it. */
 export const SpeechInput = ({
 	lang,
 	onTranscript,
@@ -85,7 +80,6 @@ export const SpeechInput = ({
 	const start = useCallback(() => {
 		const Constructor = recognitionConstructor();
 		if (!Constructor) {
-			// Demo: "hear" the sample sentence word by word.
 			const words = demoText.split(" ");
 			let count = 0;
 			setListening(true);

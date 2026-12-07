@@ -17,11 +17,7 @@ export const RevokeRecurringCreditsSchema = ownerXorCheck(
 	}),
 );
 
-/**
- * Revoke the unused recurring credits of a user or org — a refunded or
- * disputed subscription, or a trial that ended unpaid. Consumed credits
- * stay consumed; the next paid renewal grants again. Idempotent.
- */
+/** Revoke unused recurring credits (refund, dispute, unpaid trial end). Idempotent. */
 export async function revokeRecurringCredits(params: {
 	userId?: string;
 	organizationId?: string;
@@ -42,11 +38,7 @@ export async function revokeRecurringCredits(params: {
 	});
 }
 
-/**
- * Revoke the unused rest of the top-up package bought with `purchaseId`
- * (refund or dispute of that purchase). `false` when the purchase granted
- * no package or it is already revoked/expired. Idempotent.
- */
+/** Revoke the unused rest of the purchase's top-up package. `false` when none or already gone. Idempotent. */
 export async function revokeTopUpCredits(params: {
 	purchaseId: string;
 	reason: string;
@@ -61,14 +53,9 @@ export async function revokeTopUpCredits(params: {
 	return revoked;
 }
 
-/** `CreditEvent.reason` of a revoked manual grant. */
 export const MANUAL_REVOKE_REASON = "manual_revoke";
 
-/**
- * Take back the unused rest of a manual grant (`grantManualCredits`).
- * Consumed credits stay consumed. `null` when the package is no manual
- * grant or is already revoked or expired.
- */
+/** Take back the unused rest of a manual grant; `null` when not one or already gone. */
 export async function revokeManualCredits(params: {
 	packageId: string;
 	revokedById?: string;

@@ -1,12 +1,12 @@
 import { generateImage } from "ai";
 
-/** The image tool's name — offered to the model only with `image` on. */
+/** Offered to the model only with `image` on. */
 export const IMAGE_TOOL = "generateImage";
 
-/** An image the chat generated — inline data only, never a remote URL. */
+/** Inline data only, never a remote URL. */
 export type ChatImage = { mediaType: string; url: string };
 
-/** Formats the chat shows and stores (the demo painter draws SVG). */
+/** The demo painter draws SVG. */
 const IMAGE_TYPES = new Set([
 	"image/png",
 	"image/jpeg",
@@ -15,17 +15,12 @@ const IMAGE_TYPES = new Set([
 	"image/svg+xml",
 ]);
 
-/**
- * Generates the image for the chat's image tool with the configured image
- * model (`aiConfig.image`, any AI SDK image model through `generateImage`)
- * and returns it as a `data:` URL — stored with the message like an
- * attachment, never as a link to the provider.
- */
+/** Returns a `data:` URL, stored like an attachment, never a link to the provider. */
 export async function generateChatImage(
 	prompt: string,
 	options: { abortSignal?: AbortSignal } = {},
 ): Promise<ChatImage> {
-	// Loaded on use: the resolver reads env, `@fuutu/ai/chat` stays env-free.
+	// Lazy: the resolver reads env; `@fuutu/ai/chat` stays env-free.
 	const [{ resolveImageModel }, { aiConfig }] = await Promise.all([
 		import("../image"),
 		import("../config"),

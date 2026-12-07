@@ -8,10 +8,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-/**
- * Sign-out for focused routes (onboarding), where the sidebar and its
- * user menu are hidden. `iconOnly` for the mobile top bar.
- */
+/** For focused routes, where the sidebar and its user menu are hidden. */
 export function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
 	const t = useTranslations("navigation");
 	const router = useRouter();

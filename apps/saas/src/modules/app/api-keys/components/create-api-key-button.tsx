@@ -10,17 +10,12 @@ import { ApiKeyCreatedDialog } from "./api-key-created-dialog";
 
 type CreatedKey = { key: string; scopes: readonly ApiKeyScope[] };
 
-/**
- * One entry point for creating an API key anywhere: the create dialog
- * (optionally preset to scopes), then the shown-once reveal. `onCreated`
- * runs when the reveal closes, so a parent list refetches once.
- */
+/** `onCreated` runs when the reveal closes, so a parent list refetches once. */
 export function CreateApiKeyButton({
 	createdHint,
 	onCreated,
 	...dialogProps
 }: Omit<ApiKeyCreateDialogProps, "onCreated"> & {
-	/** Next step under the revealed key, e.g. where to store it. */
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
 	onCreated?: () => void;
 }) {

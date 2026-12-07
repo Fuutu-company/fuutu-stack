@@ -3,28 +3,9 @@ import { basename, dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: the organization redirects answer a real HTTP 307, and the
- * routes keep their skeleton.
- *
- * A `loading.tsx` is a Suspense boundary around the page of its folder and
- * every layout and page below it — not around the layout of its own
- * folder. Its fallback starts the stream with status 200, so a
- * `redirect()` that runs inside it can only inject
- * `<meta http-equiv="refresh" content="1;url=…">`: the browser waits a
- * second on a skeleton, and axe reports a critical `meta-refresh`
- * violation. Next 16: redirect before any Suspense boundary
- * (`node_modules/next/dist/docs/01-app/02-guides/streaming.md` → The HTTP
- * contract; `03-api-reference/03-file-conventions/loading.md` → `loading.js`
- * does not wrap the `layout.js` of the same segment).
- *
- * So a personal URL that redirects into an org (`redirectToOrgRoute` —
- * /crm always, /dashboard and /chat in forced mode, /choose-plan with org
- * billing) redirects from its own `layout.tsx`, and its `loading.tsx` sits
- * next to it — below the redirect, still prefetched for soft navigation.
- * No `loading.tsx` above: neither above these layouts nor above the
- * forced-mode gate (`requireOrg`, QA B4-3). The layout serves its own route
- * only and never reads the pathname (QA B01 / B4-3: no pathname checks in
- * shared layouts).
+ * Org redirects answer a real HTTP 307. A `loading.tsx` fallback starts the stream with 200, so a
+ * `redirect()` inside it becomes a meta refresh (axe `meta-refresh`). Since loading.tsx does not wrap
+ * the layout of its own folder, the redirect runs in the route's `layout.tsx` with its loading.tsx next to it.
  */
 
 const APP = join(import.meta.dirname, "../../../../apps/saas/src/app");
@@ -35,7 +16,6 @@ function files(name: string): string[] {
 		.map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** `loading.tsx` files from `dir` up to the app root. */
 function loadingFrom(dir: string): string[] {
 	const found: string[] = [];
 	for (let at = dir; at.startsWith(APP); at = dirname(at)) {
@@ -46,7 +26,6 @@ function loadingFrom(dir: string): string[] {
 	return found;
 }
 
-/** Pages in the subfolders of `dir` — other routes a layout there wraps. */
 function nestedPages(dir: string): string[] {
 	return readdirSync(dir, { recursive: true, withFileTypes: true })
 		.filter(
@@ -63,9 +42,6 @@ const REDIRECT = /\bredirectToOrgRoute\(/;
 const redirectLayouts = files("layout.tsx").filter((file) =>
 	calls(file, REDIRECT),
 );
-// The forced-mode gate (`requireOrg`, QA B4-3) and the org membership
-// guard (`requireOrgMembership`: a removed member gets a 307 home with the
-// notice, QA N11).
 const gateLayouts = files("layout.tsx").filter((layout) =>
 	calls(layout, /\brequireOrg\(\)|\brequireOrgMembership\(/),
 );
@@ -78,7 +54,6 @@ describe("organization redirects answer 307 and keep the route's skeleton", () =
 		expect(gateLayouts.length).toBeGreaterThan(0);
 	});
 
-	// In the page the redirect would run inside the route's own loading.tsx.
 	it("no page redirects into an org — its route's layout does", () => {
 		const pages = files("page.tsx").filter((page) => calls(page, REDIRECT));
 		expect(
@@ -87,8 +62,7 @@ describe("organization redirects answer 307 and keep the route's skeleton", () =
 		).toEqual([]);
 	});
 
-	// A layout is not wrapped by the loading.tsx of its own folder — only by
-	// those above it.
+	// A layout is wrapped only by the loading.tsx files above its own folder.
 	it.each([...routes(redirectLayouts), ...routes(gateLayouts)])(
 		"no loading.tsx above %s",
 		(_name, layout) => {

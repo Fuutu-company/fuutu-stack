@@ -49,8 +49,7 @@ describe("ThemeToggle", () => {
 	});
 
 	it("shows the moon in light and the sun in dark through the dark class", () => {
-		// No mounted check: both icons are in the server HTML and the `dark`
-		// class on <html> picks one, so hydration cannot mismatch.
+		// Both icons are in the server HTML; the `dark` class picks one.
 		const html = render({ resolvedTheme: undefined });
 		const moon = html.match(/<svg[^>]*lucide-moon[^>]*>/)?.[0] ?? "";
 		const sun = html.match(/<svg[^>]*lucide-sun[^>]*>/)?.[0] ?? "";

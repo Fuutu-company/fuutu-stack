@@ -78,15 +78,7 @@ function hslToVec3(hDeg: number, sat: number, light: number): Vec3 {
 
 export type ParsedColor = { rgb: Vec3; alpha: number };
 
-/**
- * Parse a CSS color string into gamma-encoded sRGB (0–1) plus alpha.
- *
- * Accepts `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()/rgba()`, `hsl()/hsla()`
- * (space or comma syntax, `deg` or unitless hue), `oklch()` (number or percent
- * lightness, optional `/ alpha`) and `color(srgb …)`. Anything else —
- * including named colors, `color-mix()` and unresolved relative colors such as
- * `oklch(from var(--primary) l c h)` — returns `null`.
- */
+/** Gamma-encoded sRGB (0–1) plus alpha; `null` for named colors, `color-mix()` and relative colors. */
 export function parseColor(input: string): ParsedColor | null {
 	const s = input.trim();
 
@@ -176,10 +168,7 @@ export function parseColor(input: string): ParsedColor | null {
 	return null;
 }
 
-/**
- * Parse a CSS color string into shader input (gamma-encoded sRGB 0–1 vec3).
- * Unparseable input returns `fallback`; alpha is ignored.
- */
+/** Shader input (sRGB vec3); unparseable input returns `fallback`. */
 export function parseColorToVec3(input: string, fallback: Vec3): Vec3 {
 	return parseColor(input)?.rgb ?? fallback;
 }
@@ -198,7 +187,7 @@ function linearize(c: number): number {
 	return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/** WCAG 2.x relative luminance of a gamma-encoded sRGB color. */
+/** WCAG 2.x relative luminance. */
 export function relativeLuminance(rgb: Vec3): number {
 	return (
 		0.2126 * linearize(rgb[0]) +
@@ -216,11 +205,7 @@ export function contrastRatio(a: Vec3, b: Vec3): number {
 
 export const WCAG_AA = { text: 4.5, ui: 3 } as const;
 
-/**
- * Rasterize any CSS color the browser understands (lab, oklab, color-mix
- * results) through a 1×1 canvas and return it as `rgb(r g b)`. Returns "" when
- * no canvas is available.
- */
+/** Any browser color as `rgb(r g b)` via a 1×1 canvas; "" without a canvas. */
 function rasterizeToRgb(value: string): string {
 	const ctx = document.createElement("canvas").getContext("2d", {
 		willReadFrequently: true,
@@ -236,12 +221,7 @@ function rasterizeToRgb(value: string): string {
 	return `rgb(${r} ${g} ${b})`;
 }
 
-/**
- * Resolve a `var(--token)` reference to a computed color string by styling a
- * throwaway probe element. `getComputedStyle` normalizes `oklch(from …)`
- * relative colors into a concrete `oklch(l c h)` / `rgb(r g b)` value that
- * `parseColorToVec3` can convert. Returns "" when unavailable (SSR).
- */
+/** Resolves `var(--token)` via a probe element, which computes relative colors; "" on the server. */
 export function resolveCssVarColor(varName: string): string {
 	if (typeof document === "undefined" || !document.body) return "";
 	const probe = document.createElement("div");
@@ -256,10 +236,7 @@ export function resolveCssVarColor(varName: string): string {
 	return parseColor(color) ? color : rasterizeToRgb(color) || color;
 }
 
-/**
- * Normalize a color prop into a parseable color string: `var(--x)` is resolved
- * via a probe element; literal values pass through unchanged.
- */
+/** Resolves `var(--x)`; literal values pass through. */
 export function resolveColorInput(input: string): string {
 	const trimmed = input.trim();
 	const varMatch = /^var\(\s*(--[\w-]+)\s*\)$/.exec(trimmed);

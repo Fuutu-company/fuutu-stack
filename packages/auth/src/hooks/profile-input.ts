@@ -1,15 +1,12 @@
 /**
- * Profile input the kit renders to other people (admins, org members):
- * names are capped, and avatar / logo URLs may only point at the owner's
- * own uploads behind `/image-proxy` — never a third-party URL that tracks
- * whoever views it. `hooks.before` guard for Better Auth's sign-up,
- * profile and organization endpoints (HTTP and `auth.api.*` alike).
+ * Names are capped, and avatar/logo URLs may only point at the owner's own `/image-proxy` uploads:
+ * never a third-party URL that tracks whoever views it.
  */
 import { APIError } from "better-auth/api";
 
 export const MAX_PROFILE_NAME_LENGTH = 100;
 
-/** One or more key segments; none may start with a dot (no `..`). */
+/** No segment may start with a dot (no `..`). */
 const OBJECT_KEY =
 	/^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
 const MAX_IMAGE_URL_LENGTH = 2048;
@@ -34,7 +31,6 @@ function assertName(name: unknown): void {
 	}
 }
 
-/** `/image-proxy/<alias>/<ownerId>/<key>` with a safe object key. */
 function isOwnUpload(
 	url: string,
 	alias: "avatars" | "organization-logos",
@@ -45,12 +41,7 @@ function isOwnUpload(
 	return url.startsWith(prefix) && OBJECT_KEY.test(url.slice(prefix.length));
 }
 
-/**
- * True when `logo` is a path under the organization's own
- * `/image-proxy/organization-logos/<organizationId>/` uploads. The same
- * rule Better Auth's `/organization/update` hook enforces — the API input
- * schema uses it to answer 400 instead of a 500.
- */
+/** Same rule as the `/organization/update` hook, so the API input schema can answer 400 instead of 500. */
 export function isOwnOrganizationLogo(
 	logo: string,
 	organizationId: string,
@@ -58,12 +49,7 @@ export function isOwnOrganizationLogo(
 	return isOwnUpload(logo, "organization-logos", organizationId);
 }
 
-/**
- * True when `image` is a path under the user's own
- * `/image-proxy/avatars/<userId>/` uploads — the rule Better Auth's
- * `/update-user` hook enforces, for API procedures that write
- * `user.image` directly.
- */
+/** Same rule as the `/update-user` hook, for procedures that write `user.image` directly. */
 export function isOwnUserImage(image: string, userId: string): boolean {
 	return isOwnUpload(image, "avatars", userId);
 }
@@ -71,12 +57,7 @@ export function isOwnUserImage(image: string, userId: string): boolean {
 const asBody = (value: unknown): Body =>
 	typeof value === "object" && value !== null ? (value as Body) : {};
 
-/**
- * Throws `APIError("BAD_REQUEST")` (code `INVALID_PROFILE_INPUT`) for a
- * name over `MAX_PROFILE_NAME_LENGTH` or an image / logo that is not
- * null or the owner's own upload. The session is read only to check an
- * image or logo.
- */
+/** Throws `INVALID_PROFILE_INPUT` for an over-long name or an image/logo that is not the owner's own upload. */
 export async function assertProfileInput(input: {
 	path: string | undefined;
 	body: unknown;

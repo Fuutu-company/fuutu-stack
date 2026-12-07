@@ -2,12 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Regression: the SaaS root layout rendered `<Toaster />` and the wrapper
- * defaulted to `theme="system"`, so toasts followed the OS (black in a light
- * app on a dark-mode machine) instead of the app's next-themes class. The
- * layout now renders `AppToaster`, which passes next-themes' `resolvedTheme`.
- */
+// Toasts follow the app's next-themes `resolvedTheme`, not the OS.
 
 const REPO = join(import.meta.dirname, "../../../..");
 const SAAS = join(REPO, "apps/saas");
@@ -41,8 +36,6 @@ describe("AppToaster", () => {
 		expect(element.props.theme).toBe(expected);
 	});
 
-	// An app places its toasts (position, offset) without forking the
-	// wrapper; the theme stays the app's.
 	it("forwards Toaster props, keeping the app's theme", () => {
 		h.theme.resolvedTheme = "dark";
 		const element = AppToaster({
@@ -57,8 +50,7 @@ describe("AppToaster", () => {
 		});
 	});
 
-	// Every corner covered page controls on some page (QA batch 5): toasts
-	// sit below the header and let the pointer through to the page.
+	// Every corner covers page controls on some page, so toasts let the pointer through.
 	it("opens toasts top right below the header, with a close button", () => {
 		const element = AppToaster();
 		expect(element.props).toMatchObject({

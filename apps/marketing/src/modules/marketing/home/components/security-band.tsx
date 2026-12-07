@@ -13,7 +13,6 @@ const FACTS: { key: "twoFactor" | "roles" | "audit" | "api"; area: Area }[] = [
 	{ key: "api", area: "api" },
 ];
 
-/** Inverted (ink) band: what is secure out of the box, as four facts. */
 export function SecurityBand() {
 	const t = useTranslations("home.security");
 

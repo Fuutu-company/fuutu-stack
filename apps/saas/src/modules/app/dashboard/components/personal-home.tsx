@@ -61,12 +61,9 @@ export interface PersonalHomeProps {
 	userEmail: string;
 	organizations: PersonalHomeOrganization[];
 	invitations: PersonalHomeInvitation[];
-	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	security: PersonalHomeSecurity | null;
-	/** The creation gate (`allowUserToCreateOrganization`) lets this user create. */
 	canCreateOrg: boolean;
-	/** Owned orgs vs the personal plan cap (`organizations.quota`). */
 	quota: {
 		owned: number;
 		limit: number | "unlimited" | false;
@@ -80,12 +77,7 @@ const ROLE_KEYS: Record<string, string> = {
 	member: "organizations.settings.roleMember",
 };
 
-/**
- * `/dashboard` with organizations on — "Personal = me": the user's
- * organizations (role, plan, members), pending invitations, account
- * security and the personal AI chat. Team numbers live on each org's
- * home. Replace it through `appSlots.dashboardMain`.
- */
+/** Replace it through `appSlots.dashboardMain`. */
 export function PersonalHome({
 	firstName,
 	userEmail,

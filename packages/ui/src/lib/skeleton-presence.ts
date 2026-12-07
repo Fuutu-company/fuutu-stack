@@ -4,7 +4,7 @@ import {
 	SKELETON_HANDOFF_MS,
 } from "./motion";
 
-/** The timer functions the tracker needs — injectable for tests. */
+/** Injectable for tests. */
 export interface PresenceClock {
 	now(): number;
 	setTimeout(fn: () => void, ms: number): unknown;
@@ -12,17 +12,12 @@ export interface PresenceClock {
 }
 
 export interface SkeletonMount {
-	/** Show at once (a handoff from another skeleton), skip the delay. */
+	/** Handoff from another skeleton: skip the delay. */
 	instant: boolean;
 	unmount(): void;
 }
 
-/**
- * Tracks skeletons app-wide to decide two things: whether a new skeleton
- * waits `SKELETON_DELAY_MS` before it shows (not when it takes over from
- * one that just left), and whether the content replacing one fades in (`onReveal(true)` for
- * `REVEAL_WINDOW_MS` after a skeleton that was visible leaves).
- */
+/** Decides app-wide whether a skeleton waits before showing and whether its replacement fades in. */
 export function createSkeletonPresence(
 	clock: PresenceClock,
 	onReveal: (active: boolean) => void,

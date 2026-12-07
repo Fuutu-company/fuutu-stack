@@ -9,12 +9,7 @@ import {
 import { useTheme } from "next-themes";
 import { type RefObject, useEffect, useState } from "react";
 
-/**
- * Parse a computed color. Browsers serialize `color-mix()` results (for
- * example `bg-destructive/60`) as `oklab()` / `color(srgb …)`; anything
- * `parseColor` does not understand is rasterized through a 1×1 canvas, which
- * yields the sRGB value the user actually sees.
- */
+/** Unknown formats (e.g. `color-mix()` results) are rasterized via a 1×1 canvas. */
 function toColor(value: string): ParsedColor | null {
 	const parsed = parseColor(value);
 	if (parsed) return parsed;
@@ -37,12 +32,7 @@ function pageBackground(): [number, number, number] {
 	return body ? body.rgb : [1, 1, 1];
 }
 
-/**
- * Measures the contrast between a foreground element's `color` and a surface
- * element's `background-color`, compositing both over the page background.
- * `null` until mounted (the server renders "—"), then re-measured after every
- * theme change.
- */
+/** Composited over the page background; `null` until mounted, re-measured on theme change. */
 export function useMeasuredContrast(
 	surface: RefObject<HTMLElement | null>,
 	foreground: RefObject<HTMLElement | null>,
@@ -77,11 +67,7 @@ function toHex(color: ParsedColor): string {
 	return `#${byte(r)}${byte(g)}${byte(b)}`;
 }
 
-/**
- * Reads a theme token from the root element's custom properties and returns
- * it as sRGB hex (the compiled CSS carries `lab()` values, which are not
- * useful to read), re-reading after every theme change. `null` until mounted.
- */
+/** As sRGB hex (compiled CSS carries `lab()`); `null` until mounted. */
 export function useTokenValue(token: string): string | null {
 	const { resolvedTheme } = useTheme();
 	const [value, setValue] = useState<string | null>(null);

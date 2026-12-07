@@ -11,8 +11,7 @@ import type { ComponentProps } from "react";
 
 /*
  * Adapted from AI Elements `sources` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, the trigger label comes from the
- * caller (translated), the source shows its host, semantic tokens only.
+ * Kit changes: @fuutu/ui imports, translated trigger label, shows the host.
  */
 
 export type SourcesProps = ComponentProps<typeof Collapsible>;
@@ -56,7 +55,6 @@ export const SourcesContent = ({
 	/>
 );
 
-/** The host of a URL ("developer.mozilla.org"), or the URL itself. */
 export function hostOf(url: string): string {
 	try {
 		return new URL(url).host.replace(/^www\./, "");

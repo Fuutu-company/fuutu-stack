@@ -64,7 +64,6 @@ export default async function HomePage({ params }: HomePageProps) {
 			slots={{
 				languageSelect: { root: LanguageSelect, text: LanguageSelectText },
 				themeSwitch: ThemeToggle,
-				// The docs pages' top bar: search, theme, GitHub, language.
 				header: HomeHeader,
 			}}
 		>

@@ -11,7 +11,6 @@ import {
 	notificationKind,
 } from "../lib/notification-view";
 
-/** `menu` = rows are menu items of the desktop dropdown; `sheet` = buttons. */
 export type NotificationSurface = "menu" | "sheet";
 
 const TONE_CLASSES = {
@@ -23,7 +22,6 @@ const TONE_CLASSES = {
 const ROW_ACTION =
 	"flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus:bg-accent focus:text-accent-foreground [&_svg]:size-4";
 
-/** A small icon action: a menu item in the dropdown, a button in the sheet. */
 function RowAction({
 	surface,
 	label,
@@ -42,7 +40,7 @@ function RowAction({
 				title={label}
 				className={ROW_ACTION}
 				onSelect={(event) => {
-					// Keep the panel open: the row stays where it is.
+					// Keep the panel open.
 					event.preventDefault();
 					onAction();
 				}}
@@ -76,11 +74,9 @@ export function NotificationItem({
 	notification: NotificationView;
 	surface: NotificationSurface;
 	now: Date;
-	/** Row activated: mark read (and follow the link, if any). */
 	onOpen: () => void;
 	onToggleRead: () => void;
 	onDismiss: () => void;
-	/** Close the surface after following a link. */
 	onNavigate: () => void;
 }) {
 	const t = useTranslations("notifications");

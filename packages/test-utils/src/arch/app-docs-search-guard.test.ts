@@ -1,11 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * The docs search endpoint (`apps/docs/src/lib/search-guard.ts`) is public:
- * over-long queries are refused before the index runs, and each client IP
- * (one shared bucket without trusted proxy headers) is rate limited.
- */
+// The docs search endpoint is public: over-long queries are refused before the index runs, and each IP is rate limited.
 
 type Store = {
 	check: (

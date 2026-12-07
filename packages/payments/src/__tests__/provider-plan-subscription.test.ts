@@ -45,8 +45,6 @@ describe("getProviderPlanSubscription", () => {
 		expect(mockAllForOwner).not.toHaveBeenCalled();
 	});
 
-	// Regression: the customer billing page showed a plan support assigned
-	// by hand as a provider subscription, with cancel and change buttons.
 	it("skips a manual plan and falls back to the provider subscription", async () => {
 		mockNewestForOrg.mockResolvedValue(manual);
 		mockAllForOwner.mockResolvedValue([manual, creem]);

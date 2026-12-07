@@ -3,20 +3,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: the dev seed's demo invoices use the plan catalog's
- * `BILLING_CURRENCY` (@fuutu/payments/config). The seed cannot import it
- * (@fuutu/payments depends on @fuutu/db), so the invoice currency has one
- * source — `seedInvoiceCurrency(appSeedConfig)`: the kit default
- * (`seed-context.ts`) or the app's `appSeedConfig.invoiceCurrency`
- * (`app-seed.ts`) — and this keeps it equal to `BILLING_CURRENCY` when a
- * project switches currency.
+ * The seed's demo invoices use `BILLING_CURRENCY`. The seed cannot import @fuutu/payments (it depends on
+ * @fuutu/db), so this keeps `seedInvoiceCurrency(appSeedConfig)` equal to it.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf-8");
 
-// Non-literal paths: tsc for this package must not follow the Prisma
-// client types behind seed-context; vitest resolves them like any import.
+// Non-literal path: this package's tsc must not follow the Prisma client types behind seed-context.
 const SEED_CONTEXT = join(REPO_ROOT, "packages/db/prisma/seed-context.ts");
 const APP_SEED = join(REPO_ROOT, "packages/db/prisma/app-seed.ts");
 

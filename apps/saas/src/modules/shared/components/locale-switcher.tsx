@@ -12,15 +12,13 @@ import { useTransition } from "react";
 import { setUserLocale } from "../actions/locale";
 import { useIsPreview } from "./preview-frame";
 
-// `Record<Locale, …>` forces a flag for every enabled locale; the `Partial`
-// intersection keeps flags of dormant locales so re-enabling is config-only.
+// `Partial` keeps flags of dormant locales, so re-enabling is config-only.
 const FLAG_ICONS: Record<Locale, IconifyIcon> &
 	Partial<Record<string, IconifyIcon>> = {
 	en: gbFlag,
 	de: deFlag,
 };
 
-/** Enabled locales with their own-language label and flag. */
 export const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 	(value) => ({
 		value,
@@ -29,7 +27,6 @@ export const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 	}),
 );
 
-/** The shared `@fuutu/ui` locale menu; switching sets the locale cookie and reloads. */
 export function LocaleSwitcher() {
 	const locale = useLocale() as Locale;
 	const t = useTranslations("navigation");

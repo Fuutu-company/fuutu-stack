@@ -1,15 +1,7 @@
 #!/usr/bin/env node
 /**
- * Starts a Next.js app on its port-slot port with the slot's local URLs,
- * database and auth cookie prefix (tooling/ports). Every app's `dev` and
- * `start` script goes through here, so no port is hard-coded anywhere.
- *
- *   node ../../tooling/scripts/next.mjs dev saas
- *   node ../../tooling/scripts/next.mjs start marketing
- *   node ../../tooling/scripts/next.mjs e2e saas   # build + start on the E2E port
- *   node ../../tooling/scripts/next.mjs e2e docs   # same, no E2E database reset
- *
- * In CI there is no registry: slot 0 (the classic ports).
+ * Starts a Next.js app on its port-slot port: `node ../../tooling/scripts/next.mjs <dev|start|e2e> <app>`.
+ * `e2e` builds and starts on the E2E port with a fresh E2E database. In CI: slot 0.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -34,8 +26,7 @@ const E2E_PORT = {
 	marketing: "e2eMarketing",
 	docs: "e2eDocs",
 };
-// No database: skip the E2E reset, which would drop `<db>-e2e` under a
-// SaaS E2E server running in parallel.
+// No database: skip the E2E reset, which would drop `<db>-e2e` under a parallel SaaS E2E server.
 const E2E_NO_DB = new Set(["docs"]);
 
 const [mode, app, ...rest] = process.argv.slice(2);
@@ -60,12 +51,10 @@ const env = {
 	...process.env,
 	...slotEnv(project, process.env, { e2e }),
 	...(e2e && {
-		// E2E servers run with CI settings and never touch the dev session.
 		FUUTU_DISABLE_RATE_LIMIT: "1",
 		// Required in production mode (`next build` / `next start`).
 		TRUST_PROXY_HEADERS: process.env.TRUST_PROXY_HEADERS ?? "0",
 		EMAIL_PROVIDER: "console",
-		// Scripted AI replies (tools, approvals, errors) without an API key.
 		AI_PROVIDER: "mock",
 		// Production mode refuses the mock provider without this flag.
 		FUUTU_E2E_MOCK_AI: "1",
@@ -81,14 +70,10 @@ const next = (args) =>
 		env,
 	}).status ?? 1;
 
-/**
- * Fresh E2E database per run (like CI): drop, migrate, seed — all through
- * Prisma commands. Only for a local database; a remote one is never touched.
- */
+/** Fresh E2E database per run (like CI): drop, migrate, seed. */
 function resetE2eDatabase() {
 	const url = env.DATABASE_URL;
-	// Only ever this slot's local `<database>-e2e` — never a remote, the dev
-	// one or another project's.
+	// Only ever this slot's local `<database>-e2e` — never a remote, the dev one or another project's.
 	if (!isE2eResetTarget(url, project)) return 0;
 	const maintenance = new URL(url);
 	const name = decodeURIComponent(maintenance.pathname.slice(1));
@@ -119,8 +104,7 @@ function resetE2eDatabase() {
 if (e2e) {
 	const reset = E2E_NO_DB.has(app) ? 0 : resetE2eDatabase();
 	if (reset !== 0) process.exit(reset);
-	// `next build` with a custom distDir repoints next-env.d.ts at
-	// `.next-e2e/types`; plain `tsc` would then depend on the E2E output.
+	// `next build` with a custom distDir repoints next-env.d.ts at `.next-e2e/types`.
 	const nextEnvPath = join(root, "apps", app, "next-env.d.ts");
 	const nextEnvSnapshot = existsSync(nextEnvPath)
 		? readFileSync(nextEnvPath, "utf8")

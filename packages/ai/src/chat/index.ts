@@ -1,8 +1,4 @@
-/**
- * `@fuutu/ai/chat` — the chat's AI SDK glue. Callers (the API) use these
- * types and helpers and never import `ai` directly, so providers and the
- * SDK stay behind `@fuutu/ai`.
- */
+/** The chat's AI SDK glue: callers never import `ai` directly. */
 export type { ToolApprovalConfiguration, ToolSet, UIMessageChunk } from "ai";
 export { createIdGenerator, tool } from "ai";
 export type {

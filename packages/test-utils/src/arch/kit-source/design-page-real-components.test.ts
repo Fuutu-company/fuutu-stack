@@ -3,12 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The `/design` page shows the real app shell and auth forms, fed with demo
- * data inside an inert frame — never hand-made copies of them. Copies drift:
- * the old sidebar demo no longer looked like the app sidebar. This guard
- * fails when the page stops rendering a real component, when a copy comes
- * back, or when a real component reads the live route instead of the
- * preview's.
+ * The `/design` page renders the real app shell and auth forms in an inert frame, never hand-made copies
+ * (copies drift).
  */
 
 const SAAS_SRC = join(import.meta.dirname, "../../../../../apps/saas/src");
@@ -16,31 +12,24 @@ const DESIGN_DIR = join(SAAS_SRC, "modules/app/design-system");
 const COMPONENTS = join(SAAS_SRC, "modules/app/components");
 const LAYOUT = join(SAAS_SRC, "modules/app/layouts/dashboard-layout.tsx");
 
-/** The hand-made copies this page used to show. */
 const REMOVED_COPIES = [
 	"components/components/sidebar-demo.tsx",
 	"components/example-screen.tsx",
 	"components/auth-demo.tsx",
 ];
 
-/**
- * Shell parts of the dashboard layout the preview leaves out, with why.
- * Everything else the layout renders from `../components/` must be on
- * `/design`.
- */
+/** Everything else the layout renders from `../components/` must be on `/design`. */
 const NOT_IN_PREVIEW: Record<string, string> = {
 	ErrorToast: "a toast for the `?error=` query param — nothing to show",
 	ImpersonationBanner: "only shown while an admin impersonates a user",
 };
 
-/** The auth forms of `/auth/sign-in`, `/auth/sign-up` and `/auth/forgot-password`. */
 const AUTH_FORMS: Record<string, string> = {
 	AuthSignIn: "@/modules/auth/components/auth-sign-in",
 	AuthSignUp: "@/modules/auth/components/auth-sign-up",
 	AuthForgotPassword: "@/modules/auth/components/auth-forgot-password",
 };
 
-/** `@fuutu/ui` parts only a copy of the app sidebar or auth card would import. */
 const COPY_MARKERS = [
 	"Sidebar",
 	"SidebarHeader",
@@ -49,7 +38,6 @@ const COPY_MARKERS = [
 	"AuthCard",
 ];
 
-/** Shell components that must take the route from the preview when inside one. */
 const ROUTE_AWARE = [
 	"sidebar.tsx",
 	"nav-main.tsx",
@@ -164,7 +152,6 @@ describe.skipIf(!existsSync(DESIGN_DIR))(
 			expect(context).not.toMatch(/\busePathname\(\)/);
 			for (const file of ROUTE_AWARE) {
 				const source = readFileSync(join(COMPONENTS, file), "utf8");
-				// useShellContext() reads the route through useShellPathname().
 				expect(
 					source,
 					`${file} must use useShellPathname() or useShellContext()`,

@@ -25,10 +25,8 @@ afterEach(() => {
 	paymentsConfig.provider = originalProvider;
 });
 
-// These tests validate the app's REAL catalog (whatever PLANS holds) —
-// structural invariants only, no demo-plan literals, so they stay
-// meaningful when an app replaces the catalog. Plan behavior is tested on
-// the fixed fixture catalog (@fuutu/test-utils) in the other suites.
+// Validates the app's REAL catalog with structural invariants only; plan
+// behavior is tested on the fixture catalog in the other suites.
 const LIMIT_KEYS: (keyof PlanLimits)[] = [
 	"organizations",
 	"membersPerOrg",
@@ -172,8 +170,6 @@ describe("PLANS object structure", () => {
 		}
 	});
 
-	// `tier` is optional: a plan without one counts as "free" (planIdToTier;
-	// pinned explicitly in tier.test.ts). Every plan is checked, none skipped.
 	it("every plan resolves to a tier in TIER_ORDER (no tier → free)", () => {
 		for (const id of PLAN_IDS) {
 			const plan: Plan = PLANS[id];
@@ -213,8 +209,7 @@ describe("LIMITS object structure", () => {
 		}
 	});
 
-	// Owned orgs per user — an abuse cap, not a billing gate (each org has
-	// its own plan). Free must allow several; paid plans never go lower.
+	// An abuse cap, not a billing gate: free must allow several.
 	it("free lets a user own 5 organizations, paid plans at least as many", () => {
 		expect(LIMITS.free.organizations).toBe(5);
 		const rank = (v: PlanLimits["organizations"]) =>

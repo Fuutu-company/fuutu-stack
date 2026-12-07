@@ -1,17 +1,8 @@
 import { test as base, expect } from "@playwright/test";
 
 /**
- * Auto-accepts the analytics consent banner by setting a cookie
- * before any page loads. This prevents the banner from appearing
- * in screenshots and interfering with tests.
- *
- * Also hides the TanStack React Query DevTools floating button so it
- * doesn't intercept pointer events during E2E interactions.
- *
- * Records the page's browser console (every message type) and uncaught
- * errors, and attaches them to the report when a test fails or runs as a
- * retry — evidence for flakes that only happen in CI. Nothing is filtered
- * and nothing waits.
+ * Pre-accepts the consent banner, hides the React Query DevTools button (it intercepts clicks), and
+ * attaches the browser console to the report of a failed or retried test.
  */
 export const test = base.extend({
 	page: async ({ page }, use, testInfo) => {
@@ -29,16 +20,13 @@ export const test = base.extend({
 		await page.addInitScript(() => {
 			// biome-ignore lint/suspicious/noDocumentCookie: addInitScript runs before DOMContentLoaded, Cookie Store API unavailable
 			document.cookie = "fuutu.consent.v1=granted; path=/; SameSite=Lax";
-			// Flag to hide React Query DevTools in E2E tests
 			(
 				window as Window & { __PLAYWRIGHT_TEST__?: boolean }
 			).__PLAYWRIGHT_TEST__ = true;
 			const style = document.createElement("style");
 			style.textContent =
 				".tsqd-parent-container { display: none !important; } .tsqd-parent-container * { pointer-events: none !important; }";
-			// document.head and documentElement may both be null during very
-			// early page init (before <html> is parsed). Optional chaining skips
-			// the injection silently — DevTools doesn't exist at this point anyway.
+			// document.head and documentElement may both be null this early; DevTools does not exist yet anyway.
 			(document.head || document.documentElement)?.appendChild(style);
 		});
 		await use(page);

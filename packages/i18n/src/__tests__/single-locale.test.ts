@@ -10,9 +10,7 @@ import {
 	isKnownLocale,
 } from "../../lib/messages";
 
-// Only `en` is enabled; `de` bundles stay wired in namespaceLoaders as a
-// dormant locale — exactly what a buyer gets by removing `de` from
-// i18nConfig.locales without deleting translations/de/.
+// Only `en` enabled; `de` stays wired in as a dormant locale.
 vi.mock("../../config", () => ({
 	i18nConfig: {
 		enabled: true,

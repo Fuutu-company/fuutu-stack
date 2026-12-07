@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import de from "../../translations/de/saas/credits.json";
 import en from "../../translations/en/saas/credits.json";
 
-/**
- * Regression (QA rerun): the credits summary read "aus 1 Paketen" — the
- * package count was a plain placeholder. It is an ICU plural in every
- * locale, so one package reads "1 package" / "1 Paket".
- */
+// Regression: the package count must be an ICU plural in every locale ("1 package").
 describe("credits package count", () => {
 	it.each([
 		["en", en],

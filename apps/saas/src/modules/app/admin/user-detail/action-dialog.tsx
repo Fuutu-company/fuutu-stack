@@ -22,7 +22,6 @@ import {
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 
-/** Shortest reason the API accepts. */
 export const MIN_REASON_LENGTH = 3;
 export const MAX_REASON_LENGTH = 500;
 
@@ -64,18 +63,13 @@ type ActionDialogProps = {
 	confirmLabel: string;
 	busy: boolean;
 	canSubmit: boolean;
-	/** Irreversible or access-removing: renders as an alert dialog. */
 	destructive?: boolean;
 	onConfirm: () => void;
 	onClose: () => void;
 	children?: ReactNode;
 };
 
-/**
- * One confirm dialog for every admin action. Mount it only while open —
- * its fields then start empty each time. A destructive action uses the
- * alert dialog and stays open until the request settles.
- */
+/** Mount only while open so fields start empty; destructive stays open until the request settles. */
 export function ActionDialog({
 	title,
 	description,

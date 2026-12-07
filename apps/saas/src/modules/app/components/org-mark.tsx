@@ -11,7 +11,6 @@ const SIZES = {
 	lg: "size-14 rounded-xl text-lg",
 } as const;
 
-/** Up to two initials of a name ("Acme Robotics" → "AR"). */
 export function orgInitials(name: string): string {
 	return name
 		.split(/\s+/)
@@ -21,13 +20,7 @@ export function orgInitials(name: string): string {
 		.join("");
 }
 
-/**
- * The context mark used wherever the app says "where am I": an org's
- * logo, else its initials on the primary fill; `personal` shows the user
- * icon on a muted fill, `none` (forced organizations mode outside an org
- * route — there is no personal workspace) a building icon. Decorative —
- * the name next to it is the label.
- */
+/** Decorative: the name next to it is the label. */
 export function OrgMark({
 	name,
 	logo,

@@ -16,9 +16,7 @@ import { FormFieldsSkeleton } from "@/modules/app/components/skeletons";
 
 export function ProfileForm() {
 	const { data: session, isPending } = authClient.useSession();
-	// Mount the form only with the loaded user: starting from an empty name
-	// rendered the save button disabled, then faded it in — a visible flicker
-	// (and a mid-transition contrast failure in a11y scans).
+	// Only with the loaded user: an empty name rendered the save button disabled, then faded it in.
 	if (isPending) return <FormFieldsSkeleton fields={2} />;
 	return (
 		<ProfileFields

@@ -51,11 +51,7 @@ type FormValues = {
 	notes: string;
 };
 
-/**
- * CRM of the organization in the URL (`/organizations/<slug>/crm`). CRM is
- * org-only: the org always comes from `slug`, never from the session's
- * active org (a stale one would show another org's contacts).
- */
+/** CRM is org-only: the org always comes from `slug`, never the session's active org. */
 export function CrmLayout({ slug }: { slug: string }) {
 	const t = useTranslations("crm");
 	const queryClient = useQueryClient();
@@ -94,7 +90,7 @@ export function CrmLayout({ slug }: { slug: string }) {
 				email: values.email,
 				company: values.company || undefined,
 				phone: values.phone || undefined,
-				// FormValues.status is string; the Select only offers ContactStatus values.
+				// The Select only offers ContactStatus values.
 				status: values.status as ContactStatus,
 				notes: values.notes || undefined,
 			});
@@ -122,7 +118,7 @@ export function CrmLayout({ slug }: { slug: string }) {
 				email: values.email,
 				company: values.company || undefined,
 				phone: values.phone || undefined,
-				// FormValues.status is string; the Select only offers ContactStatus values.
+				// The Select only offers ContactStatus values.
 				status: values.status as ContactStatus,
 				notes: values.notes || undefined,
 			});

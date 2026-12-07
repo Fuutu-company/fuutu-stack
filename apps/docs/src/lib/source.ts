@@ -21,9 +21,7 @@ export const source = loader(
 );
 
 export function getPageImage(page: InferPageType<typeof source>) {
-	// `page.slugs` is locale-free — prefix non-default locales so
-	// translated pages get their own OG image instead of the
-	// default-locale one.
+	// `page.slugs` is locale-free; prefix so translated pages get their own OG image.
 	const segments =
 		page.locale && page.locale !== i18n.defaultLanguage
 			? [page.locale, ...page.slugs, "image.png"]
@@ -35,11 +33,7 @@ export function getPageImage(page: InferPageType<typeof source>) {
 	};
 }
 
-/**
- * Page Markdown for the llms routes. The routes pass `appDocs.processMarkdown`
- * so this module never imports `@/app-docs` (which app overrides may
- * import back from here — a cycle).
- */
+/** Takes `processMarkdown` as an argument: importing `@/app-docs` here would create a cycle. */
 export async function getLLMText(
 	page: InferPageType<typeof source>,
 	hook?: (

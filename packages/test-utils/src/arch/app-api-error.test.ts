@@ -2,13 +2,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Error helpers of the SaaS app (`apps/saas/src/lib/api-error.ts`): a
- * refusal because support is impersonating the user (oRPC
- * `denyImpersonation`, Better Auth's `IMPERSONATION_FORBIDDEN` guard) gets
- * its own message instead of the generic "failed" fallback.
- */
-
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const API_ERROR = join(SAAS, "src/lib/api-error.ts");
 const resolveFromApp = createRequire(join(SAAS, "package.json")).resolve;
@@ -44,7 +37,6 @@ const impersonationRefusal = () =>
 		data: { code: "IMPERSONATION_FORBIDDEN" },
 	});
 
-/** `res.error` of a Better Auth client call refused by the guard. */
 const betterAuthRefusal = {
 	code: "IMPERSONATION_FORBIDDEN",
 	status: 403,
@@ -141,7 +133,6 @@ describe("planGateMessage", () => {
 	});
 });
 
-/** What oRPC sends when the invite input fails Zod (`neu@test`, no TLD). */
 const invalidEmailInput = (path: string[] = ["email"]) =>
 	new ORPCError("BAD_REQUEST", {
 		message: "Input validation failed",
@@ -170,8 +161,7 @@ describe("invitationRefusalKey", () => {
 		).toBe("organizations.settings.inviteAlreadyInvited");
 	});
 
-	// Regression: an address the browser accepts but the API's Zod check
-	// rejects (no dotted TLD) showed the generic "Action failed".
+	// The browser accepts an address without a dotted TLD; the API's Zod check does not.
 	it("says the email is invalid when the API rejects the email input", () => {
 		expect(apiError.invitationRefusalKey(invalidEmailInput())).toBe(
 			"organizations.settings.inviteInvalidEmail",
@@ -188,9 +178,7 @@ describe("invitationRefusalKey", () => {
 	});
 });
 
-// Review P2: LIMITS[plan].organizations counts owned orgs (the form shows
-// the quota); Better Auth's organizationLimit counts every membership —
-// its refusal gets its own message.
+// LIMITS counts owned orgs; Better Auth's organizationLimit counts every membership, so its refusal differs.
 describe("organizationLimitKey", () => {
 	it("tells the plan's owned-org limit from Better Auth's membership limit", () => {
 		expect(
@@ -212,12 +200,7 @@ describe("organizationLimitKey", () => {
 	});
 });
 
-/**
- * Why the chat was refused AI credits (QA B09): an admin's cap on the
- * member — not the org's credits — showed "You are out of AI credits · Top
- * up"; a request that needed more than the 1,243 credits left said "used
- * up". The 402's data tells them apart.
- */
+// The 402's data tells an admin's member cap apart from too few credits left.
 describe("aiCreditsRefusal", () => {
 	const refusal = (data: unknown) =>
 		new ORPCError("PAYMENT_REQUIRED", {
@@ -268,8 +251,7 @@ describe("aiCreditsRefusal", () => {
 	});
 });
 
-// QA B4-1: a slug taken meanwhile (a create race) answers CONFLICT with
-// `data.reason: "slug_taken"` — the create form shows it on the slug field.
+// A create race answers CONFLICT with `data.reason: "slug_taken"`.
 describe("isSlugTakenError", () => {
 	it("recognises the API's slug refusal, nothing else", () => {
 		expect(

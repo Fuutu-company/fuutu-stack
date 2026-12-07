@@ -49,7 +49,7 @@ test.describe("auth guards", () => {
 	test("/admin redirects unauthenticated users to sign-in", async ({
 		page,
 	}) => {
-		// Tight assertion: anything other than /auth/sign-in here would mean an auth-bypass regression.
+		// Anything other than /auth/sign-in here would mean an auth bypass.
 		await page.goto("/admin");
 		await expect(page).toHaveURL(/\/auth\/sign-in/);
 	});
@@ -57,10 +57,7 @@ test.describe("auth guards", () => {
 
 test.describe("webhook bypass (security rule)", () => {
 	test("/api/webhooks/payments rejects unsigned POST", async ({ request }) => {
-		// `/api/webhooks/*` is in PUBLIC_PREFIXES (proxy.ts), so the auth-cookie
-		// guard does not apply — the only thing standing between the public
-		// internet and the payment provider is the signature verification.
-		// This test asserts that an unsigned request is refused.
+		// `/api/webhooks/*` skips the auth-cookie guard (PUBLIC_PREFIXES): signature verification is the only gate.
 		const res = await request.post("/api/webhooks/payments", {
 			data: { event: "synthetic" },
 			headers: { "content-type": "application/json" },

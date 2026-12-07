@@ -1,26 +1,8 @@
 /**
- * Orca adapter for `pnpm dev:session` — used when the session runs inside
- * Orca (or `FUUTU_BROWSER=orca`, see pickBrowser in
- * dev-session-review-lib.mjs). Instead of separate Chromium apps, everything
- * opens as tabs of Orca's built-in browser in this worktree:
- *
- * - session tabs (Marketing, Docs, SaaS as the dev admin),
- * - review tabs, one per manifest item, each in the persona's Orca browser
- *   profile ("Fuutu · Admin", "Fuutu · Member", "Fuutu · Gast" — isolated
- *   cookie jars, shared by every slot because auth cookies carry the slot),
- * - the review checklist (`.fuutu/session/review.md`) as a file tab, and the
- *   worktree moves to "In review" on the Orca board.
- *
- * Review layout (see planOrcaReview): the checklist opens next to the agent
- * chat on the left; every review tab, of every persona, goes into one split
- * pane on the right (`tab create --split right`). Orca creates that pane for
- * the first tab and puts later `--split right` tabs into the existing pane
- * beside the caller's group, and it drops the pane once its last tab closes —
- * so `--close` and a re-run leave no empty pane behind.
- *
- * All calls go through the `orca` CLI; nothing here is needed without Orca.
- * Not using Orca? Delete this file and its import in dev-session.mjs —
- * Chromium and the adapters in app-browsers.mjs keep working.
+ * Orca adapter for `pnpm dev:session`: session and review open as tabs of Orca's
+ * built-in browser, one isolated profile per persona, the checklist as a file tab.
+ * Not using Orca? Delete this file and its import in dev-session.mjs.
+ * Docs: coding-agents/review-handover
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -41,7 +23,6 @@ const DEVICE_MOBILE = "iPhone 15";
 
 const CLI_TIMEOUT_MS = 60_000;
 
-/** Runs the Orca CLI without a shell; Orca's terminals name its binary in ORCA_CLI_COMMAND. */
 const spawnOrca = (args) =>
 	spawnSync(process.env.ORCA_CLI_COMMAND || "orca", args, {
 		encoding: "utf8",
@@ -56,7 +37,6 @@ export function useOrcaRunner(runner) {
 	splitSupported = true;
 }
 
-/** Runs `orca … --json` and returns `result`; throws with Orca's message. */
 export function orca(args) {
 	const res = runOrca([...args, "--json"]);
 	if (res.error) {
@@ -84,7 +64,6 @@ export function orca(args) {
 
 const worktreeOf = (root) => `path:${root}`;
 
-/** Evaluates `expression` (may return a promise) in a page; returns parsed JSON. */
 function evaluate(page, expression) {
 	const result = orca([
 		"eval",
@@ -110,11 +89,7 @@ const settle = (page) => {
 const pause = (ms) =>
 	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/**
- * Waits until the page shows a document of the app (a dev server's first
- * compile can take a while; an early load lands on Chromium's error page,
- * which gets reloaded).
- */
+/** A dev server's first compile can be slow; an early load lands on Chromium's error page and is reloaded. */
 function ready(page, url, timeoutMs = 180_000) {
 	const origin = new URL(url).origin;
 	const end = Date.now() + timeoutMs;
@@ -124,7 +99,6 @@ function ready(page, url, timeoutMs = 180_000) {
 		try {
 			here = evaluate(page, "location.origin");
 		} catch (err) {
-			// The tab is gone (closed, or never loaded): waiting will not help.
 			if (/was not found/.test(err.message)) throw err;
 		}
 		if (here === origin) return true;
@@ -143,7 +117,6 @@ function goto(page, url) {
 	ready(page, url);
 }
 
-/** The persona's isolated Orca browser profile — created once, then reused. */
 export function ensureProfile(persona) {
 	const label = profileLabel(persona);
 	const { profiles } = orca(["tab", "profile", "list"]);
@@ -162,12 +135,7 @@ export function ensureProfile(persona) {
 
 const activated = new Set();
 
-/**
- * Orca loads the browser tabs of a worktree only once its window has shown
- * that worktree; until then a tab is listed (`loaded: false`) but every page
- * command fails with "Browser page … was not found". Such a worktree (e.g.
- * one only agents worked in) is activated once, then the tab loads.
- */
+/** Orca loads a worktree's browser tabs only once its window has shown that worktree; until then every page command fails. */
 function ensureLoaded(root, page) {
 	const loaded = () =>
 		orca(["tab", "list", "--worktree", worktreeOf(root)]).tabs.find(
@@ -181,7 +149,6 @@ function ensureLoaded(root, page) {
 	for (let i = 0; i < 40 && !loaded(); i++) pause(250);
 }
 
-/** Hosts without `tab create --split` (older Orca) get the tab without the split. */
 let splitSupported = true;
 
 function createTab(root, url, profile, { split } = {}) {
@@ -209,11 +176,7 @@ function createTab(root, url, profile, { split } = {}) {
 	return page;
 }
 
-/**
- * Signs the persona in through Better Auth (or out, for a guest) — "unchanged",
- * "changed" or false. The page must be on the SaaS origin. Personas are seeded
- * local dev accounts; their password passes through the CLI's argv.
- */
+/** Returns "unchanged", "changed" or false. The page must be on the SaaS origin. */
 function authenticate(page, persona, seed) {
 	const call = (path, body) =>
 		evaluate(
@@ -260,7 +223,6 @@ function label(page, tag) {
 	);
 }
 
-/** Clicks the first element with this ARIA role and accessible name. */
 function clickByRole(page, { role, name }) {
 	return evaluate(
 		page,
@@ -276,10 +238,6 @@ function clickByRole(page, { role, name }) {
 	);
 }
 
-/* ------------------------------------------------------------------ */
-/* Session tabs                                                        */
-/* ------------------------------------------------------------------ */
-
 const sessionFile = (root) => join(root, ".fuutu/session/orca-session.json");
 const stateFile = (root) => join(root, ".fuutu/session/review-orca.json");
 
@@ -292,12 +250,8 @@ const originOf = (url) => {
 };
 
 /**
- * Pure plan for the session tabs: exactly one tab per app, never a second
- * set. A worktree tab counts as an app's session tab when it is on the app's
- * origin, is in the session's browser profile (when Orca reports one — never
- * another persona's tab), is not a review tab (listed in the review state, or
- * labelled `[id label] …`) — the remembered one wins, then the first; the
- * rest are duplicates to close. Apps without a tab get `null` (open one).
+ * One session tab per app: the remembered one wins, then the first; other matches are closed.
+ * Tabs of another profile and review tabs never count.
  * @param {{ apps: { name: string, url: string }[], tabs: { browserPageId: string, url?: string, title?: string, profileId?: string }[], known?: Record<string, string>, reviewPages?: string[], profile?: string }} input
  * @returns {{ keep: Record<string, string | null>, close: string[] }}
  */
@@ -328,12 +282,7 @@ export function planSessionTabs({
 	return { keep, close };
 }
 
-/**
- * Marketing, Docs and SaaS (signed in as the dev admin) as tabs of this
- * worktree — one each, idempotent: existing session tabs are reused (never
- * reloaded), duplicates of this worktree are closed, missing ones opened.
- * Review tabs are never taken for session tabs.
- */
+/** Idempotent: existing session tabs are reused (never reloaded), duplicates closed, missing ones opened. */
 export function ensureOrcaSession({ root, apps, login, seed, log }) {
 	const admin = { key: "admin", label: "Admin", ...login };
 	const profile = ensureProfile(admin);
@@ -382,18 +331,11 @@ export function ensureOrcaSession({ root, apps, login, seed, log }) {
 	log("session tabs open in Orca's browser (this worktree)");
 }
 
-/* ------------------------------------------------------------------ */
-/* Review                                                              */
-/* ------------------------------------------------------------------ */
-
-/** Side of the review pane: browsers right, chat + checklist stay left. */
 export const REVIEW_SPLIT = "right";
 
 /**
- * Pure layout plan of a review: the checklist opens first, while the agent
- * chat's group is still the only one, so it lands next to the chat; then one
- * step per item, in manifest order, all into the same right pane. The first
- * item of a persona signs that persona in (its profile keeps the cookie).
+ * The checklist opens first, while the chat's group is the only one, so it lands next to the chat;
+ * then every item goes into the same right pane.
  * @param {import("./dev-session-review-lib.d.mts").Review} review
  */
 export function planOrcaReview(review) {
@@ -413,7 +355,6 @@ export function planOrcaReview(review) {
 	return { checklist: "left", tabs };
 }
 
-/** Closes the Orca tabs of the last review in this worktree. */
 export function closeOrcaReview({ root, log }) {
 	const file = stateFile(root);
 	if (!existsSync(file)) return false;
@@ -453,9 +394,6 @@ export function closeOrcaReview({ root, log }) {
 }
 
 /**
- * The checklist as a file tab next to the agent chat (left), one tab per
- * review item in the persona's Orca profile — all in one split pane on the
- * right — and the worktree under "In review" on the Orca board.
  * @param {import("./dev-session-review-lib.d.mts").Review} review
  * @param {import("./dev-session-review-lib.d.mts").BrowserContext} ctx
  */
@@ -471,8 +409,7 @@ export function openOrcaReview(review, ctx) {
 			JSON.stringify({ title: review.title, pages }, null, "\t"),
 		);
 	};
-	// The checklist is the review's front page: open it first, so it joins the
-	// agent chat's group before the browser pane exists.
+	// Open the checklist before the browser pane exists, so it joins the chat's group.
 	try {
 		orca([
 			"file",
@@ -523,7 +460,6 @@ export function openOrcaReview(review, ctx) {
 		}
 		log(`  ok ${tab.tag} · ${profileLabel(persona)}`);
 	}
-	// Best effort: the Orca board shows the worktree under "In review", unread.
 	try {
 		orca([
 			"worktree",

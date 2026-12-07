@@ -13,18 +13,11 @@ import {
 import { SecretField, type SecretFieldLabels } from "./secret-field";
 
 export type SecretRevealDialogLabels = SecretFieldLabels & {
-	/** Confirm button ("I've copied it"). */
 	done: string;
-	/** Accessible label of the X button. */
 	close: string;
 };
 
-/**
- * Shows a secret exactly once (API key, license key, webhook signing
- * secret). The secret is rendered in full and wraps; a failed copy selects
- * it and shows `labels.copyFailed`. An outside click does not dismiss the
- * dialog — Esc, the X and the confirm button call `onClose`.
- */
+/** Shows a secret exactly once; an outside click does not dismiss it. */
 export function SecretRevealDialog({
 	open,
 	secret,
@@ -40,7 +33,6 @@ export function SecretRevealDialog({
 	title: string;
 	description: string;
 	labels: SecretRevealDialogLabels;
-	/** Next-step hint between the secret and the footer. */
 	children?: ReactNode;
 }) {
 	return (

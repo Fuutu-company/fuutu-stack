@@ -14,11 +14,9 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 const DEMO_ORG_ID = "design-demo-org";
-/** Slug of the demo org: org routes of the preview start with `/organizations/<slug>`. */
 export const DEMO_ORG_SLUG = "acme";
 const PAID_PLAN: PlanId | undefined = PLAN_IDS.find((id) => id !== "free");
 
-/** Demo session, organizations and route for the shell preview. */
 function useDemoShell(pathname: string): ShellPreviewData {
 	const t = useTranslations("designSystem.shell.demo");
 	return {
@@ -44,19 +42,12 @@ function useDemoShell(pathname: string): ShellPreviewData {
 }
 
 interface AppShellPreviewProps {
-	/** Route the preview pretends to be on, e.g. `/dashboard`. */
 	pathname: string;
-	/** Accessible name of the framed preview. */
 	label: string;
 	children: ReactNode;
 }
 
-/**
- * The real app shell — `AppSidebar`, `MobileHeader` and `AppHeader` as the
- * dashboard layout composes them — inside a contained, inert frame. The
- * transform makes the frame the containing block of the fixed sidebar;
- * `embedded` keeps its open state out of the `sidebar_state` cookie.
- */
+/** The transform makes the frame the fixed sidebar's containing block; `embedded` skips the cookie. */
 export function AppShellPreview({
 	pathname,
 	label,

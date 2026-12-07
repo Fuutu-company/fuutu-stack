@@ -1,18 +1,9 @@
 import { analyticsConfig } from "./config";
 
 /**
- * Build the `document.cookie` assignment string for the consent decision.
- *
- * The cookie is intentionally host-scoped: no `domain=` attribute is set,
- * so the browser scopes it to the exact host. Deriving a parent domain by
- * slicing hostname labels is unsafe — `app.example.co.uk` would produce
- * `domain=.co.uk`, a public suffix browsers reject, which silently breaks
- * consent persistence. Cross-subdomain sharing stays opt-in via
- * `analyticsConfig.consentCookieDomain` (e.g. `.example.com`).
- */
-/**
- * Stored decision: `"granted"` / `"denied"` answer the consent banner,
- * `"acknowledged"` is the OK on the notice banner (not a consent).
+ * Host-scoped unless `analyticsConfig.consentCookieDomain` is set: a derived
+ * parent (`.co.uk`) would be a public suffix the browser rejects.
+ * `"acknowledged"` is the OK on the notice banner, not a consent.
  */
 export type ConsentCookieValue = "granted" | "denied" | "acknowledged";
 
@@ -35,11 +26,7 @@ export function buildConsentCookie(
 	return parts.join("; ");
 }
 
-/**
- * Read the consent decision cookie. Returns the raw stored value
- * (`"granted"` / `"denied"` / `"acknowledged"`) or null when absent or malformed — a
- * foreign cookie containing a bare `%` must never crash the caller.
- */
+/** Raw stored value, or null when absent or malformed (a foreign bare `%` must not crash). */
 export function readConsentCookie(): string | null {
 	if (typeof document === "undefined") return null;
 	const name = `${analyticsConfig.consentCookieName}=`;
@@ -57,8 +44,7 @@ export function readConsentCookie(): string | null {
 
 export function writeConsentCookie(value: ConsentCookieValue) {
 	if (typeof document === "undefined") return;
-	// Consent must be readable from JS (useConsent + <AnalyticsScript />),
-	// so httpOnly is not an option — SameSite=Lax still applies.
+	// JS must read it, so no httpOnly.
 	// biome-ignore lint/suspicious/noDocumentCookie: JS-readable consent cookie by design
 	document.cookie = buildConsentCookie(value, {
 		secure: window.location.protocol === "https:",

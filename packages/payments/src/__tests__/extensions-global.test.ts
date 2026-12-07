@@ -3,12 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // Re-imports the module in every test and hook: slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-/**
- * Next.js can evaluate `@fuutu/payments` once per bundle (instrumentation,
- * route handlers, RSC). A registration made in one module instance must be
- * visible in every other — simulated here with `vi.resetModules()`, which
- * yields a fresh module instance just like a second bundle.
- */
+// Next.js evaluates the module once per bundle; `vi.resetModules()` simulates a
+// second bundle, which must see the registration.
 
 type Extensions = typeof import("../extensions");
 

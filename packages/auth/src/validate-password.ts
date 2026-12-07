@@ -7,12 +7,7 @@ export type PasswordPolicyError =
 	| { kind: "needsNumber" }
 	| { kind: "needsSpecial" };
 
-/**
- * Validate a password against `authConfig.passwordPolicy`.
- *
- * Returns the first violation as a structured error so the calling layer
- * can resolve it to a localized string (`auth.passwordPolicy.*`).
- */
+/** First `authConfig.passwordPolicy` violation, resolved to a localized string by the caller. */
 export function validatePassword(value: string): PasswordPolicyError | null {
 	const p = authConfig.passwordPolicy;
 	if (value.length < p.minLength) return { kind: "tooShort", min: p.minLength };

@@ -9,8 +9,7 @@ import {
 } from "../../prisma/queries/credit-balance";
 import { createPurchase } from "../../prisma/queries/purchase";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"credit package revoke vs. concurrent consumes (integration)",
 	() => {
@@ -47,9 +46,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				allowOverage: false,
 			}).catch(() => ({ ok: false as const }));
 
-		// Regression: the revoke read the package before expiring it, so a
-		// consume committing in between was counted as revoked too, and the
-		// debit did not re-check the expiry.
+		// A consume committing during the revoke must not count as revoked, and must re-check expiry.
 		it("revoked + consumed never exceeds the package, and nothing is spent after the revoke", async () => {
 			for (let round = 0; round < 5; round++) {
 				const purchase = await createPurchase({
@@ -94,8 +91,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			}
 		});
 
-		// Regression: the manual revoke read the package before claiming it,
-		// so consumes committing in between were counted as revoked too.
 		it("manual revoke takes back exactly what was left under concurrent consumes", async () => {
 			for (let round = 0; round < 5; round++) {
 				const pkgId = await grantTopUpCreditsTx({

@@ -3,13 +3,8 @@ import { cn } from "@fuutu/utils/cn";
 import type { ReactNode } from "react";
 
 /**
- * Loading skeletons in the geometry of the kit's real building blocks —
- * PageHeader, settings cards, bordered lists, tables — so the swap to the
- * content moves nothing. A route's `loading.tsx` and its client component's
- * pending branch render the same parts: one skeleton, one swap, no
- * "skeleton → Loading… → content" double jump. The content then arrives
- * with `motion-reveal` (DESIGN.md §Motion). `Skeleton` itself waits 150ms
- * before it shows, so a fast navigation never flashes one.
+ * Skeletons in the geometry of the real building blocks, so the swap moves
+ * nothing. `loading.tsx` and the client pending branch render the same parts.
  */
 
 const WIDTHS = {
@@ -19,7 +14,6 @@ const WIDTHS = {
 	full: "",
 } as const;
 
-/** A route's `loading.tsx` body: the page's width and vertical rhythm. */
 export function RouteSkeleton({
 	width = "4xl",
 	className,
@@ -40,7 +34,6 @@ export function RouteSkeleton({
 	);
 }
 
-/** A compact PageHeader's right-aligned action row (buttons, a select). */
 export function ActionsSkeleton({
 	widths = ["w-36"],
 	size = "default",
@@ -60,7 +53,6 @@ export function ActionsSkeleton({
 	);
 }
 
-/** The default PageHeader: title and an optional description line. */
 export function HeaderSkeleton({
 	description = true,
 	center = false,
@@ -76,7 +68,6 @@ export function HeaderSkeleton({
 	);
 }
 
-/** A section title inside a card (h3 text-lg + text-sm description). */
 export function TitleSkeleton({
 	description = true,
 }: {
@@ -90,7 +81,6 @@ export function TitleSkeleton({
 	);
 }
 
-/** Label + input, as `Field` renders them. */
 export function FieldSkeleton({ label = true }: { label?: boolean }) {
 	return (
 		<div className="space-y-2.5">
@@ -100,10 +90,6 @@ export function FieldSkeleton({ label = true }: { label?: boolean }) {
 	);
 }
 
-/**
- * The body of a settings form (title, fields, save button) — for a form
- * whose Card the page already renders.
- */
 export function FormFieldsSkeleton({
 	fields = 1,
 	title = true,
@@ -126,7 +112,6 @@ export function FormFieldsSkeleton({
 	);
 }
 
-/** A settings card (`Card py-0` + `CardContent p-6 md:p-8`) around any body. */
 export function CardSkeleton({
 	children,
 	className,
@@ -143,7 +128,6 @@ export function CardSkeleton({
 	);
 }
 
-/** A bordered, divided list (members, invitations, sessions, passkeys). */
 export function ListSkeleton({
 	rows = 3,
 	action = false,
@@ -152,7 +136,6 @@ export function ListSkeleton({
 	rows?: number;
 	/** Each row ends in a control (select, button). */
 	action?: boolean;
-	/** A small heading above the list. */
 	label?: boolean;
 }) {
 	return (
@@ -173,7 +156,6 @@ export function ListSkeleton({
 	);
 }
 
-/** A data table in a card: muted header row and body rows. */
 export function TableSkeleton({
 	rows = 5,
 	columns = 4,
@@ -204,7 +186,6 @@ export function TableSkeleton({
 	return <Card className="overflow-hidden py-0">{table}</Card>;
 }
 
-/** Stacked cards (webhooks, notification groups) of a fixed height. */
 export function CardStackSkeleton({
 	count = 2,
 	className = "h-32",
@@ -221,7 +202,6 @@ export function CardStackSkeleton({
 	);
 }
 
-/** A grid of equal tiles (organizations, plans, credit balances). */
 export function GridSkeleton({
 	count = 3,
 	className = "h-24",

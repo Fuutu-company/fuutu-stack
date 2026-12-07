@@ -1,13 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Auth link pages of the SaaS app (`apps/saas/src/lib/auth-links.ts`):
- * `/auth/verify-email-change` reports success only when the session's
- * email really is the new one, and `/auth/reset-password` shows its form
- * only for a token Better Auth still knows. `/auth/verify` sends a
- * signed-out visitor to sign-in and back with the token.
- */
+// Email change reports success only when the session's email really is the new one; reset only for a known token.
 
 const AUTH_LINKS = join(
 	import.meta.dirname,
@@ -55,7 +49,6 @@ describe("emailChangeOutcome", () => {
 	});
 
 	it("never claims success for a bogus link", () => {
-		// `/auth/verify-email-change?token=bogus` — no target email, no proof.
 		expect(links.emailChangeOutcome({ currentEmail: "old@fuutu.local" })).toBe(
 			"invalid",
 		);
@@ -66,7 +59,6 @@ describe("emailChangeOutcome", () => {
 				currentEmail: "new@fuutu.local",
 			}),
 		).toBe("invalid");
-		// Not signed in: nothing to compare against.
 		expect(links.emailChangeOutcome({ expectedEmail: "new@fuutu.local" })).toBe(
 			"invalid",
 		);

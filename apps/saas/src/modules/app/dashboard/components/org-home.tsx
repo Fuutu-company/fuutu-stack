@@ -53,15 +53,9 @@ const ROLE_KEYS: Record<string, string> = {
 	member: "organizations.settings.roleMember",
 };
 
-/** Members the team card lists before "Manage members". */
 const TEAM_PREVIEW = 5;
 
-/**
- * `/organizations/<slug>/dashboard` — "Org = we": who the org is (mark,
- * name, plan, your role), its numbers (members, plan, AI credits, API),
- * the team, recent activity and the actions a team needs. Replace it
- * through `appSlots.dashboardMain`.
- */
+/** Replace it through `appSlots.dashboardMain`. */
 export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	const t = useTranslations();
 	const orgQuery = useFullOrganization(slug);
@@ -99,7 +93,6 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	if (!org || !data) return <DashboardSkeleton />;
 
 	const planName = t(`payments.plans.${data.planId}.name`);
-	// "Invite member" sits in the header — not repeated here.
 	const actions = [
 		config.features.payments && {
 			key: "billing",

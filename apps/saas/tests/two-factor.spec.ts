@@ -67,7 +67,7 @@ function totp(secret: string, at = Date.now()): string {
 	return (binary % 1_000_000).toString().padStart(6, "0");
 }
 
-// A 6-digit code outside the server's ±1 step acceptance window.
+// Outside the server's ±1 step acceptance window.
 function wrongTotp(secret: string): string {
 	const now = Date.now();
 	const valid = new Set([-1, 0, 1].map((s) => totp(secret, now + s * 30_000)));
@@ -95,8 +95,7 @@ test.describe("two-factor end to end", () => {
 		playwright,
 		baseURL,
 	}) => {
-		// Anyone can sign up with someone else's address: a TOTP secret set
-		// before the mailbox is proven would lock its real owner out.
+		// A TOTP secret set before the mailbox is proven would lock its real owner out.
 		const headers = { origin: new URL(baseURL ?? "").origin };
 		const client = await playwright.request.newContext({
 			baseURL,
@@ -130,8 +129,7 @@ test.describe("two-factor end to end", () => {
 		test.skip(isMobile, "signs out through the desktop sidebar user menu");
 		test.setTimeout(120_000);
 
-		// Seeded, verified user of its own (2FA needs a verified email), so
-		// the accounts used by other specs stay 2FA-free.
+		// Its own seeded verified user, so other specs' accounts stay 2FA-free.
 		const email = "two-factor@fuutu.local";
 		const password = "DevPassword!2345";
 
@@ -145,12 +143,11 @@ test.describe("two-factor end to end", () => {
 			await page.goto("/auth/sign-in");
 			await page.getByLabel("Email").fill(email);
 			await page.getByLabel("Password").fill(password);
-			// Enter submits: after an email sign-in the button's name gains the
-			// "Last used" badge, so an exact "Sign in" name no longer matches.
+			// Enter submits: after an email sign-in the button's name gains the "Last used" badge.
 			await page.getByLabel("Password").press("Enter");
 		}
 
-		// Start with 2FA off — an earlier run left it on (admin reset).
+		// Start with 2FA off — an earlier run left it on.
 		const admin = await playwright.request.newContext({
 			baseURL,
 			storageState: "tests/.auth/user.json",
@@ -174,8 +171,7 @@ test.describe("two-factor end to end", () => {
 			await admin.dispose();
 		}
 
-		// Forced organizations send a user without one to /organizations
-		// instead of the dashboard and settings — the seeded user has none.
+		// Forced organizations: the seeded user has none.
 		if (config.features.organizationsMode === "forced") {
 			const user = await playwright.request.newContext({
 				baseURL,
@@ -205,7 +201,6 @@ test.describe("two-factor end to end", () => {
 		await signInWithPassword();
 		await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
 
-		// Enable: password → setup key + backup codes → authenticator code.
 		await page.goto("/settings?tab=security");
 		// The change-password form above shares the "Current password" label.
 		await page.getByPlaceholder("Required to change 2FA").fill(password);
@@ -234,7 +229,6 @@ test.describe("two-factor end to end", () => {
 			page.getByRole("button", { name: /disable 2fa/i }),
 		).toBeVisible();
 
-		// Sign-in now stops at the second factor.
 		await signOut();
 		await signInWithPassword();
 		await expect(page).toHaveURL(/\/auth\/two-factor\?redirect=%2Fdashboard/);
@@ -250,7 +244,6 @@ test.describe("two-factor end to end", () => {
 		await page.getByRole("button", { name: "Verify", exact: true }).click();
 		await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
 
-		// Backup code path.
 		await signOut();
 		await signInWithPassword();
 		await expect(page).toHaveURL(/\/auth\/two-factor/);

@@ -101,7 +101,6 @@ function splitTopLevel(css: string): TopLevelRule[] {
 	return rules;
 }
 
-/** Preludes of the top-level rules and statements, e.g. `:root`, `@import "./brand.css"`. */
 export function topLevelRules(css: string): string[] {
 	return splitTopLevel(css).map((r) => r.prelude.replace(/\s+/g, " "));
 }
@@ -115,7 +114,6 @@ function parseDeclarations(body: string): Record<string, string> {
 	return out;
 }
 
-/** Custom properties of the top-level `:root` (light) and `.dark` rules; everything else is ignored. */
 export function parseThemeBlocks(css: string): ThemeBlocks {
 	const blocks: ThemeBlocks = { light: {}, dark: {} };
 	for (const { prelude, body } of splitTopLevel(css)) {
@@ -138,11 +136,7 @@ function lookup(
 		: blocks.light[name];
 }
 
-/**
- * Resolve a token as the browser would on `<html class="dark">`: `.dark` wins,
- * `:root` fills gaps, `var(--x[, fallback])` is followed within the mode.
- * Returns undefined when the token is missing or the references cycle.
- */
+/** Resolves like the browser: `.dark` wins, `:root` fills gaps; undefined on a missing token or cycle. */
 export function resolveToken(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -159,7 +153,6 @@ export function resolveToken(
 	return resolveToken(blocks, mode, ref[1], next) ?? ref[2]?.trim();
 }
 
-/** `[l, c, h]` of a literal `oklch()` value (percent lightness normalised), else null. */
 export function parseOklch(value: string): [number, number, number] | null {
 	const match = /^oklch\(\s*([\d.]+%?)\s+([\d.]+)\s+([\d.]+)/.exec(
 		value.trim(),
@@ -221,11 +214,7 @@ function surface(
 	return { rgb: compositeOver(color, under.rgb) };
 }
 
-/**
- * Literal white on the destructive fill shadcn renders — solid in light,
- * `destructive/60` in dark — composited over every surface a destructive
- * button sits on. Returns the worst ratio and names that surface.
- */
+/** White on the destructive fill (`/60` in dark) over every surface; worst ratio. */
 function measureDestructiveFill(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -246,10 +235,6 @@ function measureDestructiveFill(
 	return worst ?? { error: `${mode}: no surface to measure the fill on` };
 }
 
-/**
- * The ring token at `ring-ring/50` composited over every surface a focused
- * control sits on. Returns the worst ratio and names that surface.
- */
 function measureFocusRing(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -270,11 +255,6 @@ function measureFocusRing(
 	return worst ?? { error: `${mode}: no surface to measure the ring on` };
 }
 
-/**
- * `primary-foreground` on `hover:bg-primary/90` composited over every surface
- * a button sits on (background, card, popover). Returns the worst ratio and
- * names that surface.
- */
 function measurePrimaryHoverFill(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -299,10 +279,7 @@ function measurePrimaryHoverFill(
 	return worst ?? { error: `${mode}: no surface to measure the fill on` };
 }
 
-/**
- * `primary-foreground` on the SecurityBand tile: `bg-primary-foreground/[0.08]`
- * over the solid `bg-primary` band.
- */
+/** SecurityBand tile: `bg-primary-foreground/[0.08]` over `bg-primary`. */
 function measurePrimaryBandTile(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -319,10 +296,7 @@ function measurePrimaryBandTile(
 	return { ratio: contrastRatio(compositeOver(fg, tile), tile) };
 }
 
-/**
- * `fg` on a status toast: the `bg` status token mixed into popover at
- * TOAST_TINT_PERCENT (`color-mix(in srgb, …)`, the same gamma-space blend).
- */
+/** Status toast: `bg` mixed into popover at TOAST_TINT_PERCENT, in srgb like the browser. */
 function measureToastTint(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,
@@ -341,11 +315,7 @@ function measureToastTint(
 	return { ratio: contrastRatio(compositeOver(fg, fill), fill) };
 }
 
-/**
- * Contrast of one pair in one mode. Alpha tokens are composited over the
- * pair's surface (which itself sits on `background`). The destructive fill
- * pair ignores `fg` and `--destructive-foreground`: see measureDestructiveFill.
- */
+/** Alpha tokens are composited over the pair's surface, which sits on `background`. */
 export function measurePair(
 	blocks: ThemeBlocks,
 	mode: ThemeMode,

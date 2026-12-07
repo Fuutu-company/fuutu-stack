@@ -1,10 +1,6 @@
 /**
- * Open work of this checkout, printed at session start (`dev-session.mjs
- * ensure`) so the lead sees what is still open and closes finished items
- * (`close-work` skill). Sources are what already lives on disk — no ledger:
- * progress files of running plans (`docs/plans/*.progress.md`) and linked
- * git worktrees, flagged when their branch is merged into this checkout's HEAD
- * (a branch still at HEAD counts as fresh, not merged).
+ * Open work of this checkout, printed at session start: plan progress files and linked worktrees,
+ * flagged when their branch is merged into HEAD (a branch still at HEAD counts as fresh).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -17,7 +13,6 @@ const git = (root, args) => {
 	return result.status === 0 ? result.stdout : "";
 };
 
-/** Linked worktrees (never the checkout itself) from `git worktree list --porcelain`. */
 export function parseWorktrees(porcelain, root) {
 	return porcelain
 		.split("\n\n")
@@ -58,8 +53,7 @@ function collect(root) {
 				.filter((f) => f.endsWith(".progress.md"))
 				.map((f) => relative(root, join(plans, f)))
 		: [];
-	// merged = its commits are in HEAD and it has commits of its own; a fresh
-	// branch still pointing at HEAD is new work, not finished work
+	// A fresh branch still pointing at HEAD is new work, not finished work.
 	const head = git(root, ["rev-parse", "HEAD"]).trim();
 	const merged = new Set(
 		git(root, [

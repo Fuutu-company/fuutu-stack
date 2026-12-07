@@ -6,8 +6,7 @@ import {
 	createApiKeyWithinLimit,
 } from "../../prisma/queries/api-key";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"createApiKeyWithinLimit (integration)",
 	() => {
@@ -42,8 +41,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				),
 			);
 
-			// Serialization losers retry up to 5 attempts and may still reject
-			// under contention — the invariant is the committed row count.
+			// Serialization losers may still reject under contention; the invariant is the committed row count.
 			const created = settled.filter(
 				(r) => r.status === "fulfilled" && r.value !== null,
 			);
@@ -75,7 +73,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(rows).toBe(3);
 		});
 
-		// Regression (QA B10): an expired key still took a slot of the plan limit.
 		it("does not count expired or revoked keys toward the limit", async () => {
 			await db.apiKey.createMany({
 				data: [
@@ -108,8 +105,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			expect(await countApiKeys(userId)).toBe(2);
 		});
 
-		// Regression (QA B4-4): org keys the user created took slots of the
-		// personal limit.
 		it("does not count the user's org keys toward the personal limit", async () => {
 			const organizationId = `it_org_${runId}_${randomUUID()}`;
 			await db.organization.create({

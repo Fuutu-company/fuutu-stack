@@ -35,21 +35,13 @@ import { useShellContext } from "./use-shell-context";
 
 type Org = ShellOrganization;
 
-/** Member roles the kit names; anything else is shown as stored. */
 const ROLE_KEYS: Record<string, string> = {
 	owner: "organizations.settings.roleOwner",
 	admin: "organizations.settings.roleAdmin",
 	member: "organizations.settings.roleMember",
 };
 
-/**
- * The sidebar's "where am I?" anchor. The trigger shows the context the
- * URL is in — an org (mark, name, your role, plan badge) or Personal (in
- * forced organizations mode, which has no personal workspace: "choose an
- * organization") — and the menu switches between them. Without organizations it is an
- * explicit call to action: create the first one (dialog) or, when the
- * user may not create, join one via `/organizations` (invitations).
- */
+/** Shows the context the URL is in; without orgs it is a call to create or join one. */
 export function OrgSwitcher() {
 	const t = useTranslations();
 	const { isMobile } = useSidebar();
@@ -59,34 +51,28 @@ export function OrgSwitcher() {
 	const { organizations: orgs, loading, routeSlug, active } = useShellContext();
 	const { data: liveSession } = authClient.useSession();
 	const sessionUser = preview ? preview.user : liveSession?.user;
-	// Only the user's own organizations — never a request for another slug.
+	// Only the user's own orgs: never a request for another slug.
 	const liveRole = useOrgRole(preview || !active ? null : routeSlug);
 	const role = preview ? preview.orgRole : liveRole;
 	const inOrgRoute = routeSlug !== null;
 
-	// Org creation gate — mirrors the server-side Better Auth predicate so
-	// non-eligible users never see a create CTA (they can still reach
-	// /organizations to accept pending invitations).
+	// Mirrors the server-side Better Auth predicate.
 	const canCreateOrg = canCreateOrganization(
 		sessionUser as { role?: string | null } | undefined,
 	);
 	const [creating, setCreating] = useState(false);
 
-	// Forced mode is org-only (QA N4): no "Personal Account" anywhere —
-	// outside an org route (account settings, the org picker) the trigger
-	// asks to choose an org, and the menu lists only organizations.
+	// Forced mode is org-only: no "Personal Account" anywhere.
 	const forcedOrgs = config.features.organizationsMode === "forced";
 
-	// Plans come from the same entitlement resolution the billing gates use
-	// (one request for all orgs) — Better Auth's org metadata holds no plan.
+	// Better Auth's org metadata holds no plan; one request for all orgs.
 	const { data: orgPlans } = useQuery(
 		orpc.payments.orgPlans.list.queryOptions({
 			input: {},
 			enabled: !preview && orgs.length > 0,
 		}),
 	);
-	// Owned orgs vs the personal plan cap — the "+" entry says so up front
-	// instead of failing on submit (organizations.create stays the gate).
+	// Says so up front; organizations.create stays the gate.
 	const { data: quota } = useQuery(
 		orpc.organizations.quota.queryOptions({
 			input: {},
@@ -104,7 +90,6 @@ export function OrgSwitcher() {
 				]),
 	);
 
-	// Orgs holding a plan support assigned by hand (`manualBilling`).
 	const manualOrgs = new Set(
 		(orgPlans?.items ?? [])
 			.filter((item) => item.hasManual)
@@ -134,7 +119,7 @@ export function OrgSwitcher() {
 		return (
 			<SidebarMenu>
 				<SidebarMenuItem>
-					{/* The trigger's height (size="lg"): the items below stay put. */}
+					{/* The trigger's height, so the items below stay put. */}
 					<SidebarMenuSkeleton showIcon className="h-12" />
 				</SidebarMenuItem>
 			</SidebarMenu>

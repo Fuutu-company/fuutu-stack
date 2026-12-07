@@ -1,10 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-/**
- * Kit-source guards (`src/arch/kit-source/`): they assert the kit's own
- * demo source and kit-repo files, so they run in the kit repository only
- * (ci.yml), never in `pnpm test`.
- */
+/** Guards on the kit's own demo source: kit repository CI only, never `pnpm test`. */
 export default defineConfig({
 	test: {
 		globals: false,

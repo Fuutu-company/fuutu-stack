@@ -1,27 +1,18 @@
 /**
- * Logs configuration — owned by @fuutu/logs.
- *
- * Reads `process.env` directly (like `@fuutu/utils/getBaseUrl`) because
- * @fuutu/logs is a foundational package imported by every other package,
- * including those with minimal test setups. Importing `@fuutu/env/saas`
- * here would force every consumer to have DATABASE_URL / BETTER_AUTH_SECRET
- * set — unacceptable for a logger. The env vars are still declared in
- * `@fuutu/env/saas` for type-safe access in app code.
+ * Logs configuration. Reads `process.env` directly: importing `@fuutu/env/saas`
+ * would make every package need DATABASE_URL and BETTER_AUTH_SECRET.
  */
 
-/** Drain identifiers — evlog adapter names. Console is always on (evlog default). */
+/** evlog adapter names; console is always on. */
 export type DrainId = "console" | "sentry" | "axiom" | "fs" | "memory";
-/** Audit sinks with a real implementation: console (built-in) and db
- * (`prismaAuditSink`, registered at boot by `registerAuditSinks()` from
- * `@fuutu/db`). Several run at once — `LOG_AUDIT_SINK=db,console`. */
+/** Several can run at once: `LOG_AUDIT_SINK=db,console`. */
 export type AuditSinkId = "console" | "db";
 
-/** Audit sinks when `LOG_AUDIT_SINK` is unset: stored and printed. */
+/** When `LOG_AUDIT_SINK` is unset. */
 export const DEFAULT_AUDIT_SINKS: readonly AuditSinkId[] = ["db", "console"];
 
 const VALID_DRAINS = ["console", "sentry", "axiom", "fs", "memory"] as const;
 const VALID_SINKS = ["console", "db"] as const;
-/** `LOG_AUDIT_SINK=none` — no audit sink at all. */
 const NO_SINKS = "none";
 const VALID_LEVELS = ["debug", "info", "warn", "error"] as const;
 
@@ -29,12 +20,7 @@ const VALID_LEVELS = ["debug", "info", "warn", "error"] as const;
 const stripLineBreaks = (value: string): string =>
 	value.replace(/[\n\r\u2028\u2029]/g, "");
 
-/**
- * Parse LOG_DRAIN env var into a list of drain ids.
- * Format: comma-separated, e.g. "sentry,fs" or "console" or "".
- * "console" is always on (evlog's default output) and is filtered out
- * of the returned list — only *additional* drains are returned.
- */
+/** Additional drains from comma-separated `LOG_DRAIN`; "console" is always on and filtered out. */
 function parseDrains(raw: string | undefined): DrainId[] {
 	if (!raw?.trim()) return [];
 	const names = raw
@@ -56,13 +42,7 @@ function parseDrains(raw: string | undefined): DrainId[] {
 	return valid;
 }
 
-/**
- * Parse LOG_AUDIT_SINK into a list of audit sinks.
- * Format: comma-separated, e.g. "db,console", "db", "console" or "none".
- * Unset or empty → `DEFAULT_AUDIT_SINKS`. Unknown names are ignored with a
- * warning; a value with no valid name falls back to the default (an
- * audit trail is never switched off by a typo — only by "none").
- */
+/** Comma-separated `LOG_AUDIT_SINK`. A typo never switches auditing off; only "none" does. */
 function parseAuditSinks(raw: string | undefined): AuditSinkId[] {
 	if (!raw?.trim()) return [...DEFAULT_AUDIT_SINKS];
 	const names = raw
@@ -99,15 +79,13 @@ function readEnv(
 }
 
 export const logsConfig = {
-	/** Additional drains beyond evlog's built-in console output. */
 	get drains(): DrainId[] {
 		return parseDrains(process.env.LOG_DRAIN);
 	},
-	/** Active audit sinks (`LOG_AUDIT_SINK`, default `db,console`; `none` = off). */
 	get auditSinks(): AuditSinkId[] {
 		return parseAuditSinks(process.env.LOG_AUDIT_SINK);
 	},
-	/** @deprecated Use `auditSinks` — `"db"` when the db sink is active, else `"console"`. */
+	/** @deprecated Use `auditSinks`. */
 	get auditSink(): AuditSinkId {
 		return parseAuditSinks(process.env.LOG_AUDIT_SINK).includes("db")
 			? "db"

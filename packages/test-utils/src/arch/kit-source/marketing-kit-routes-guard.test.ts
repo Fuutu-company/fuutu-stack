@@ -3,11 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Switchable kit pages (`appKitRoutes`): every route folder must carry a
- * `layout.tsx` that calls `notFound()` when `isKitRouteEnabled(<route>)`
- * is false. `notFound()` inside `generateMetadata` alone would answer
- * 200 (metadata streams after the status line); a layout answers a real
- * 404, with the page, its `loading.tsx` and sub-routes behind it.
+ * Every switchable kit route has a `layout.tsx` that calls `notFound()`: inside `generateMetadata` alone it
+ * would answer 200 (metadata streams after the status line).
  */
 
 const ROOT = join(import.meta.dirname, "../../../../..");

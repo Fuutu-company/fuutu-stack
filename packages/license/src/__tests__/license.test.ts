@@ -475,9 +475,7 @@ describe("checkLicense()", () => {
 	});
 });
 
-// A validator outage (rate limit, 5xx, network) must not downgrade a paid
-// key that validated before — only a definitive answer (401/403, invalid
-// body) does.
+// An outage must not downgrade a previously validated key; only 401/403 or an invalid body does.
 describe("checkLicense() during a validator outage", () => {
 	const valid = () =>
 		new Response(JSON.stringify({ mode: "enterprise", valid: true }), {

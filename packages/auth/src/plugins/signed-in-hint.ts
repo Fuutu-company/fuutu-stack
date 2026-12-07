@@ -1,15 +1,6 @@
 /**
- * Signed-in hint: a harmless `<prefix>.signed_in=1` cookie the marketing
- * site reads client-side to show "Go to dashboard" instead of "Sign in".
- *
- * It mirrors the session cookie — set when Better Auth sets the session
- * cookie (sign-in, sign-up, session refresh) with the same max-age, cleared
- * when Better Auth clears it (sign-out, expired or revoked session).
- * `get-session` also backfills it for sessions that predate it and clears it
- * when there is no session. No token, no user data, not httpOnly. Purely
- * cosmetic: the app still verifies the session on every request.
- *
- * Off switch and cookie domain: `authConfig.signedInHint` (config.ts).
+ * Cosmetic `<prefix>.signed_in=1` cookie for the marketing site, mirroring the session cookie's lifetime.
+ * No token, no user data, not httpOnly: the app still verifies the session on every request.
  */
 import {
 	DEFAULT_AUTH_COOKIE_PREFIX,
@@ -26,10 +17,7 @@ export type SessionCookieChange =
 	| { signedIn: true; maxAge: number | undefined }
 	| { signedIn: false };
 
-/**
- * What the response does to the session cookie, from its Set-Cookie
- * entries — `null` when it does not touch it.
- */
+/** What the response's Set-Cookie entries do to the session cookie; `null` when untouched. */
 export function sessionCookieChange(
 	setCookies: readonly string[],
 	sessionTokenName: string,
@@ -56,7 +44,7 @@ export function sessionCookieChange(
 	};
 }
 
-/** The hint cookie's `Domain` — `undefined` sets it host-only. */
+/** `undefined` sets the cookie host-only. */
 export function resolveSignedInHintDomain(
 	setting: SignedInHintDomainSetting,
 	saasUrl: string | undefined,
@@ -67,11 +55,7 @@ export function resolveSignedInHintDomain(
 	return setting.replace(/^\./, "");
 }
 
-/**
- * Settings that leave the hint unread, said once at boot: the app names its
- * cookies with `FUUTU_AUTH_COOKIE_PREFIX`, the marketing site looks for
- * `NEXT_PUBLIC_AUTH_COOKIE_PREFIX` — they must match.
- */
+/** Boot warnings for settings that leave the hint unread (cookie prefixes must match). */
 export function signedInHintWarnings(options: {
 	enabled: boolean;
 	authCookiePrefix: string | undefined;
@@ -126,14 +110,13 @@ export function signedInHint(options: {
 							return;
 						}
 
-						// Backfill / clean up on the session check the app runs anyway.
+						// Backfill or clean up on the session check the app runs anyway.
 						if (ctx.path !== "/get-session") return;
 						const hasHint = ctx.getCookie(cookieName) === SIGNED_IN_HINT_VALUE;
 						const returned = ctx.context.returned as SessionResult;
 						const expiresAt = returned?.session?.expiresAt;
 						if (expiresAt && !hasHint) {
-							// "Remember me" off: the session cookie is a browser-session
-							// cookie, so the hint is one too.
+							// "Remember me" off: the hint is a browser-session cookie too.
 							const dontRemember = await ctx.getSignedCookie(
 								ctx.context.authCookies.dontRememberToken.name,
 								ctx.context.secret,

@@ -1,11 +1,6 @@
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Support (system admin) organization actions — the DB writes plus the
- * side effects Better Auth's organizationHooks run for the same change.
- */
-
 vi.mock("@fuutu/db", () => ({
 	getOrganizationMemberForAdmin: vi.fn(),
 	countOrganizationOwners: vi.fn(),
@@ -89,8 +84,6 @@ beforeEach(() => {
 	vi.mocked(sendOrganizationInvitationEmail).mockResolvedValue(true);
 	vi.mocked(db.adminExtendOrganizationInvitation).mockResolvedValue(1);
 });
-
-// ─── Remove member ──────────────────────────────────────────────────────────
 
 describe("supportRemoveMember", () => {
 	it("revokes the member's org API keys, removes them, then syncs seats", async () => {
@@ -186,8 +179,6 @@ describe("supportRemoveMember", () => {
 	});
 });
 
-// ─── Role / ownership ───────────────────────────────────────────────────────
-
 describe("supportSetMemberRole / supportTransferOwnership", () => {
 	it("delegates the role change to the owner-safe query", async () => {
 		vi.mocked(db.adminSetOrganizationMemberRole).mockResolvedValue({
@@ -227,8 +218,6 @@ describe("supportSetMemberRole / supportTransferOwnership", () => {
 		});
 	});
 });
-
-// ─── Delete organization ────────────────────────────────────────────────────
 
 describe("supportDeleteOrganization", () => {
 	it("cancels the organization's subscriptions before deleting it", async () => {
@@ -277,8 +266,6 @@ describe("supportCancelUserSubscriptions", () => {
 		);
 	});
 });
-
-// ─── Resend invitation ──────────────────────────────────────────────────────
 
 const INVITATION = {
 	id: "inv-1",

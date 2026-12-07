@@ -1,21 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/**
- * Sign a webhook payload with HMAC-SHA256.
- * Returns the hex-encoded signature.
- */
+/** HMAC-SHA256, hex-encoded. */
 export function signPayload(secret: string, payload: unknown): string {
 	const body = typeof payload === "string" ? payload : JSON.stringify(payload);
 	return createHmac("sha256", secret).update(body).digest("hex");
 }
 
-/**
- * Sign a webhook payload with a timestamp for replay protection.
- * Returns a Stripe/GitHub-style signature: `t=<timestamp>,v1=<hmac>`.
- *
- * The signed payload is `<timestamp>.<body>` — verifiers must reconstruct
- * this exact string to check the HMAC.
- */
+/** `t=<timestamp>,v1=<hmac>` over `<timestamp>.<body>` for replay protection. */
 export function signPayloadWithTimestamp(
 	secret: string,
 	payload: unknown,
@@ -27,16 +18,7 @@ export function signPayloadWithTimestamp(
 	return `t=${timestamp},v1=${hmac}`;
 }
 
-/**
- * Verify a `t=<timestamp>,v1=<hmac>` signature header against a payload.
- *
- * Reconstructs `signedPayload = ${timestamp}.${body}`, recomputes the HMAC,
- * and compares it in constant time. Rejects if the header is malformed, the
- * HMAC does not match, or the timestamp is older than `maxAgeSec` (default
- * 300s) to prevent replay attacks.
- *
- * @returns `true` if the signature is valid and within the time window.
- */
+/** Constant-time check; rejects malformed headers and timestamps older than `maxAgeSec` (default 300s). */
 export function verifyPayloadWithTimestamp(
 	secret: string,
 	body: string,

@@ -38,8 +38,7 @@ export function ImpersonationBannerView({
 
 	const stop = useMutation({
 		mutationFn: () => client.admin.impersonation.stop(),
-		// The admin session cookie is restored: leave via a full navigation.
-		// Signed out instead (admin session gone): to the sign-out target.
+		// Admin cookie restored: full navigation; else (admin session gone) sign-out target.
 		onSuccess: (result) =>
 			window.location.assign(
 				result.outcome === "signed_out"

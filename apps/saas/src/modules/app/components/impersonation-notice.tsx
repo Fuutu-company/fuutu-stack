@@ -3,7 +3,6 @@
 import { cn } from "@fuutu/utils/cn";
 import { useTranslations } from "next-intl";
 
-/** Why an action is disabled while support impersonates the user. */
 export function ImpersonationNotice({
 	id,
 	className,

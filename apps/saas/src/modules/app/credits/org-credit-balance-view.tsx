@@ -46,11 +46,10 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 	const t = useTranslations("credits");
 	const format = useFormatter();
 	const locale = useLocale();
-	// The org in the URL, not the session's active org — a deep link or a
-	// stale active-org cookie must not show another org's balance.
+	// The org in the URL, not the session's active org.
 	const { data: org, isPending: orgPending } = useFullOrganization(slug);
 	const { data: session } = authClient.useSession();
-	// Same permission topupCheckout.create checks server-side for an org.
+	// Same permission topupCheckout.create checks server-side.
 	const currentUserRole = org?.members?.find(
 		(m) => m.userId === session?.user?.id,
 	)?.role;
@@ -66,10 +65,9 @@ export function OrgCreditBalanceView({ slug }: OrgCreditBalanceViewProps) {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	// `silent`: refresh in place (after a top-up) without the skeleton.
+	// `silent`: refresh in place without the skeleton.
 	const load = useCallback(
 		async (silent = false) => {
-			// Org still loading: stay on the skeleton, not "no balances".
 			if (!org?.id) {
 				if (!orgPending) setLoading(false);
 				return;

@@ -5,8 +5,7 @@ import { getLLMText, source } from "@/lib/source";
 export const revalidate = false;
 
 export async function GET() {
-	// llms.txt convention is a single canonical language — emit the
-	// default locale only, otherwise every page appears twice (en+de).
+	// llms.txt convention: one canonical language, else every page appears twice.
 	const scan = source
 		.getPages(defaultLocale)
 		.map((page) => getLLMText(page, appDocs.processMarkdown));

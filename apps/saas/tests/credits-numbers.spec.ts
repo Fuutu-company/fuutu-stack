@@ -2,15 +2,8 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 
-/**
- * Every number on the credits pages is formatted for the locale, as on
- * the dashboard. Regression (QA N3): "Gesamt: 454551 verbleibend" and
- * "45449 von 500000" — the counts went into the messages unformatted.
- * The reads are stubbed with large values: the seeded balances depend on
- * the plan and on what earlier specs used.
- */
+// Every number is formatted for the locale. Reads are stubbed: seeded balances depend on the plan and earlier specs.
 
-// Wire shape of credits.balance (oRPC RPC link).
 const BALANCE = {
 	meterKey: "ai_tokens",
 	label: "AI Tokens",

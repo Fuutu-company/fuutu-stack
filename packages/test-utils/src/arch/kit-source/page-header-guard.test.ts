@@ -2,24 +2,17 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: SaaS pages title themselves with `PageHeader` from `@fuutu/ui`
- * and group content in `Card`, so every page shares one heading style and one
- * surface style. Hand-built `<h1>` blocks and bordered divs drift from it.
- */
+// SaaS pages use `PageHeader` and `Card`, so every page shares one heading and surface style.
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const SCAN_DIRS = ["apps/saas/src"];
-/** Own their heading: the design-system specimens and the onboarding wizard. */
 const H1_ALLOWLIST = [
 	"apps/saas/src/modules/app/design-system/",
 	"apps/saas/src/modules/app/onboarding/",
-	// Standalone 404 outside the app shell (no PageHeader there; QA B25).
 	"apps/saas/src/app/not-found.tsx",
 ];
 
 const H1 = /<h1[\s>]/;
-/** A bordered surface built by hand: `border … bg-card`, or a bordered table wrapper. */
 const ADHOC_CARD =
 	/className="[^"]*(?<![\w-])(border [^"]*\bbg-card\b|bg-card [^"]*(?<![\w-])border(?=[\s"]))|className="overflow-hidden rounded-\w+ border"/;
 
@@ -54,13 +47,7 @@ function findHits(pattern: RegExp, allowlist: string[]): string[] {
 	return hits;
 }
 
-/**
- * The app header's breadcrumb already names the page, so app pages use
- * `<PageHeader variant="compact">`: a visually hidden h1 plus the actions
- * row. Only the dashboard greetings (overview, personal home, org home)
- * and the `/design` intro (and the design-system specimen showing the
- * default variant) keep a visible title.
- */
+/** The breadcrumb names the page, so app pages use the compact variant; only these keep a visible title. */
 const VISIBLE_TITLE_ALLOWLIST = [
 	"apps/saas/src/modules/app/dashboard/components/dashboard-overview.tsx",
 	"apps/saas/src/modules/app/dashboard/components/personal-home.tsx",

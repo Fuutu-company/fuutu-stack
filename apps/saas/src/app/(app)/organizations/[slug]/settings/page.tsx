@@ -9,7 +9,7 @@ export default async function OrgSettingsPage({
 	params,
 }: OrgSettingsPageProps) {
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 	redirect(`/organizations/${slug}/settings/general`);
 }

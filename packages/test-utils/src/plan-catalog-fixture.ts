@@ -1,24 +1,7 @@
 /**
- * Fixed plan catalog for kit tests — the catalog exports of
- * `@fuutu/payments/config`, frozen at the kit's demo shape (free /
- * subscription with trial + seats / custom enterprise). Kit tests that
- * assert plan behavior mock the config with it, so an app that replaces
- * `PLANS` / `LIMITS` / `CREDITS` / `FEATURE_CATALOG` / `CREDIT_TOPUPS`
- * keeps the kit suites green and meaningful:
- *
- * ```ts
- * vi.mock("@fuutu/payments/config", async (importOriginal) => ({
- *   ...(await importOriginal<typeof import("@fuutu/payments/config")>()),
- *   ...(await import("@fuutu/test-utils")).planCatalogFixture,
- * }));
- * ```
- *
- * Only the catalog is replaced — `paymentsConfig` and the helpers stay
- * real. Price IDs resolve through the kit's env var names
- * (`PAYMENTS_PRO_PRICE_ID`, …), which tests stub via `@fuutu/env/saas`.
- * Structurally typed on purpose: this package must not depend on the
- * app's `PlanId` union. Drift from the kit's catalog types fails
- * `check-types` in `packages/payments/src/__tests__/plan-catalog-fixture.test.ts`.
+ * Fixed plan catalog for kit tests, so an app that replaces `PLANS` / `LIMITS` / … keeps the kit suites green:
+ * `vi.mock("@fuutu/payments/config", async (orig) => ({ ...(await orig()), ...planCatalogFixture }))`.
+ * Structurally typed on purpose: this package must not depend on the app's `PlanId`.
  */
 
 const BILLING_CURRENCY = "usd";
@@ -158,38 +141,16 @@ const FEATURE_CATALOG = {
 	},
 } as const;
 
-/** Plan ids of `planCatalogFixture` (`"free" | "pro" | "enterprise"`). */
 export type FixturePlanId = keyof typeof PLANS;
 
-/**
- * A fixture plan id where the code under test expects the app's `PlanId`.
- * Kit tests run against `planCatalogFixture`, so its ids are valid at
- * runtime under any app catalog; this keeps them type-checking too (a
- * bare `"pro"` fails `check-types` once the app's `PlanId` drops it).
- * `Id` is inferred from a `PlanId`-typed parameter; pass it where the
- * call site is generic (oRPC `call` input):
- *
- * ```ts
- * getPlanPriceId(fixturePlanId("pro"), "month");
- * call(router.checkout.create, { planId: fixturePlanId<PlanId>("pro") }, opts);
- * ```
- */
+/** A fixture plan id where the code expects the app's `PlanId`; keeps kit tests type-checking under any catalog. */
 export function fixturePlanId<Id extends string>(id: FixturePlanId): Id {
 	return id as string as Id;
 }
 
-/** Tiers of `planCatalogFixture` (`"free" | "pro" | "enterprise"`). */
 export type FixtureTier = (typeof TIER_ORDER)[number];
 
-/**
- * A fixture tier where the code under test expects the app's `PlanTier`.
- * Same idea as `fixturePlanId`: the fixture's tiers are valid at runtime,
- * this keeps them type-checking when the app's tiers differ.
- *
- * ```ts
- * meetsTier(fixtureTier("pro"), fixtureTier("free"));
- * ```
- */
+/** A fixture tier where the code expects the app's `PlanTier`. */
 export function fixtureTier<Tier extends string>(tier: FixtureTier): Tier {
 	return tier as string as Tier;
 }

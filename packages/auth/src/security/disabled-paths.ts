@@ -1,8 +1,4 @@
-/**
- * Organization mutations wrapped by the oRPC `organizations.*` procedures
- * (slug rules, plan limits, rate limits, webhooks, role checks) — closed
- * to direct HTTP via `disabledPaths`.
- */
+/** Wrapped by the oRPC `organizations.*` procedures (slug rules, limits, webhooks, role checks). */
 export const ORGANIZATION_MUTATION_PATHS = [
 	"/organization/create",
 	"/organization/update",
@@ -13,25 +9,14 @@ export const ORGANIZATION_MUTATION_PATHS = [
 	"/organization/cancel-invitation",
 ];
 
-/**
- * Organization reads with invitee emails for any member — the kit UI lists
- * invitations through the oRPC `organizations.invitations.list`
- * (INVITE_MEMBER). Closed with the mutations above.
- */
+/** Expose invitee emails to any member; the UI lists invitations via oRPC instead. */
 export const ORGANIZATION_INVITATION_READ_PATHS = [
 	"/organization/list-invitations",
 ];
 
 /**
- * Better Auth `disabledPaths`. The JWT plugin's session-to-JWT route
- * (`/token`) would mint tokens signed with the same key as MCP access
- * tokens — disabled per the oauth-provider docs.
- *
- * Every admin-plugin endpoint is closed to direct HTTP too: support
- * actions run through the audited oRPC procedures, which call
- * `auth.api.*` server-side (not affected by `disabledPaths`).
- * `authConfig.admin.exposeAuthEndpoints` opts back in. Same for the
- * organization mutations (`authConfig.organizations.exposeAuthEndpoints`).
+ * `/token` would mint JWTs signed with the MCP access-token key (disabled per the oauth-provider docs).
+ * Admin and org mutation endpoints go through the audited oRPC procedures; `exposeAuthEndpoints` opts back in.
  */
 export function composeDisabledPaths(input: {
 	mcpOAuthActive: boolean;

@@ -2,11 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Review handover (`pnpm dev:session review <manifest.json>`): the manifest
- * an agent hands over at the end of a task is validated strictly, tab titles
- * carry a stable `[id label]` prefix, and the check table lists every tab.
- */
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const lib = await import(
 	"../../../../tooling/scripts/dev-session-review-lib.mjs"

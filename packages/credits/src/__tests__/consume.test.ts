@@ -285,8 +285,7 @@ describe("consumeCredits", () => {
 		);
 	});
 
-	// Review D2: member caps are opt-in. A plain pool meter writes no
-	// per-member usage row; who spent it stays on CreditEvent.actorUserId.
+	// Member caps are opt-in: a pool meter keeps no per-member usage row.
 	it("a pool meter without caps attributes the spend but keeps no member usage", async () => {
 		vi.mocked(consumeCreditsTx).mockResolvedValue({
 			ok: true,
