@@ -67,6 +67,10 @@ export function AuthSignIn({
 	const signUpHref = redirectParam
 		? `/auth/sign-up?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-up";
+	// A signed OAuth request (MCP client sign-in) keeps its query, so a new account continues to consent.
+	const signUpTarget = searchParams.has("sig")
+		? `/auth/sign-up?${searchParams.toString()}`
+		: signUpHref;
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [isMagicLinkMode, setIsMagicLinkMode] = useState(
@@ -307,7 +311,7 @@ export function AuthSignIn({
 	const signUpLink = (
 		<FieldDescription className="text-center">
 			{t("noAccount")}{" "}
-			<Link href={signUpHref} className="underline underline-offset-4">
+			<Link href={signUpTarget} className="underline underline-offset-4">
 				{t("signInForm.signUpLink")}
 			</Link>
 		</FieldDescription>

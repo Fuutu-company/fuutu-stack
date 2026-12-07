@@ -100,9 +100,20 @@ const orgWithPlainMember = {
 const KEY_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_ID_404 = "00000000-0000-4000-8000-000000000404";
 
+const setCreateGates = (gates: Record<string, string>) => {
+	(
+		apiConfig as { apiKeyCreateScopeFeatures: Record<string, string> }
+	).apiKeyCreateScopeFeatures = gates;
+};
+const appCreateGates = apiConfig.apiKeyCreateScopeFeatures;
+
 describe("apiKeys.create", () => {
+	afterEach(() => setCreateGates(appCreateGates));
+
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// Kit behaviour, whatever the app configures.
+		setCreateGates({});
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,
 		);
@@ -377,6 +388,56 @@ describe("apiKeys.create", () => {
 		expect(createApiKeyWithinLimit).toHaveBeenCalledWith(
 			expect.objectContaining({ scopes: ["api"] }),
 		);
+	});
+
+	describe("with apiConfig.apiKeyCreateScopeFeatures", () => {
+		// Own user: these calls must not spend user-1's mutation rate limit.
+		const ownerContext = makeSession<Context>(makeUser({ id: "user-gates" }));
+		beforeEach(() => {
+			setCreateGates({ api: "feature-on-no-plan" });
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+				...orgFixture,
+				members: [{ userId: "user-gates", role: "owner", id: "member-g" }],
+			} as never);
+		});
+
+		it("refuses a gated scope the org's plan lacks, at creation", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "API Key", organizationId: "org-1", scopes: ["api"] },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({
+				code: "FORBIDDEN",
+				data: { feature: "feature-on-no-plan" },
+			});
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+		});
+
+		it("refuses an unscoped org key, which carries every scope", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Full Key", organizationId: "org-1" },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+		});
+
+		it("still creates keys with ungated scopes and personal keys", async () => {
+			await call(
+				apiKeysRouter.create,
+				{ name: "MCP Key", organizationId: "org-1", scopes: ["mcp"] },
+				{ context: ownerContext },
+			);
+			await call(
+				apiKeysRouter.create,
+				{ name: "Personal" },
+				{ context: ownerContext },
+			);
+			expect(createApiKeyWithinLimit).toHaveBeenCalledTimes(2);
+		});
 	});
 
 	it("rejects scopes on a personal key (scopes are an org-key concept)", async () => {

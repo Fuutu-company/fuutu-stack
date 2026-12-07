@@ -68,6 +68,8 @@ export function AuthSignUp({
 	const signInHref = redirectParam
 		? `/auth/sign-in?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-in";
+	// A signed OAuth request (MCP client sign-in): the verification link returns to its consent page.
+	const oauthQuery = searchParams.has("sig") ? searchParams.toString() : null;
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const hasSocial = methods.google || methods.github;
@@ -108,7 +110,9 @@ export function AuthSignUp({
 				email,
 				password,
 				name,
-				callbackURL: getEmailVerificationRedirect(redirectParam),
+				callbackURL: getEmailVerificationRedirect(
+					oauthQuery ? `/auth/consent?${oauthQuery}` : redirectParam,
+				),
 				...(invitationId ? { invitationId } : {}),
 			};
 			const result = await authClient.signUp.email(payload);
@@ -344,7 +348,10 @@ export function AuthSignUp({
 
 					<FieldDescription className="text-center">
 						{t("hasAccount")}{" "}
-						<Link href={signInHref} className="underline underline-offset-4">
+						<Link
+							href={oauthQuery ? `/auth/sign-in?${oauthQuery}` : signInHref}
+							className="underline underline-offset-4"
+						>
 							{t("signUpForm.signInLink")}
 						</Link>
 					</FieldDescription>

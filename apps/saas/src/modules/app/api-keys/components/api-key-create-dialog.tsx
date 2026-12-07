@@ -56,6 +56,8 @@ export type ApiKeyCreateDialogProps = {
 	isSystemAdmin?: boolean;
 	/** Replaces `API_KEY_DEFAULT_SCOPES`; entries not offered are dropped. */
 	presetScopes?: readonly ApiKeyScope[];
+	/** Offer only these scopes (e.g. what the org's plan allows); UI only, the API enforces it. */
+	onlyScopes?: readonly ApiKeyScope[];
 	triggerLabel?: string;
 	triggerVariant?: ComponentProps<typeof Button>["variant"];
 	onCreated: (key: ApiKeyResult, scopes: readonly ApiKeyScope[]) => void;
@@ -66,6 +68,7 @@ export function ApiKeyCreateDialog({
 	orgs = [],
 	isSystemAdmin = false,
 	presetScopes,
+	onlyScopes,
 	triggerLabel,
 	triggerVariant,
 	onCreated,
@@ -77,7 +80,7 @@ export function ApiKeyCreateDialog({
 		API_KEY_SCOPES,
 		API_KEY_ADMIN_SCOPES,
 		isSystemAdmin,
-	);
+	).filter((scope) => !onlyScopes || onlyScopes.includes(scope));
 	const defaultType: KeyType = organizationId ? "org" : "personal";
 	const defaultScopes = initialApiKeyScopes(
 		offeredScopes,

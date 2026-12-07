@@ -75,6 +75,7 @@ export function ApiKeyList({
 	manageHref,
 	createdHint,
 	mine = false,
+	onlyScopes,
 }: {
 	slug?: string;
 	organizationId?: string;
@@ -91,6 +92,8 @@ export function ApiKeyList({
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
 	/** Org keys: only the viewer's own, also for admins. */
 	mine?: boolean;
+	/** Scopes the create dialog offers (default: all). */
+	onlyScopes?: readonly ApiKeyScope[];
 }) {
 	const t = useTranslations("apiKeys");
 	const locale = useLocale();
@@ -123,6 +126,7 @@ export function ApiKeyList({
 			orgs={orgs}
 			isSystemAdmin={isSystemAdmin}
 			presetScopes={scope ? [scope] : undefined}
+			onlyScopes={onlyScopes}
 			createdHint={createdHint}
 			onCreated={refetch}
 		/>

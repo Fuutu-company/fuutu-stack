@@ -12,6 +12,7 @@ import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { assertFreshSession, assertVerifiedEmail } from "../credential-session";
+import { assertScopesCreatable } from "../scope-feature";
 
 const createApiKeySchema = z.object({
 	name: z.string().min(1).max(100),
@@ -102,6 +103,7 @@ export const createApiKeyProcedure = authProcedure({
 				});
 			}
 		}
+		await assertScopesCreatable(input.organizationId, input.scopes);
 		const expiresAt = resolveExpiresAt(input.expiresAt);
 		const scopes = input.scopes ? [...new Set(input.scopes)] : undefined;
 		// Race-safe re-check: the `limit` option is only a pre-flight.

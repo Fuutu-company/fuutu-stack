@@ -106,6 +106,12 @@ export const apiConfig = {
 	 * org lacks the feature gets 402. Empty = no feature gates.
 	 */
 	apiKeyScopeFeatures: {} as Record<string, string>,
+	/**
+	 * Opt-in, checked only when a key is created: scope → FEATURE_CATALOG feature id. An org without
+	 * the feature cannot create a key with that scope, nor an unscoped key; keys that exist keep
+	 * working (use `apiKeyScopeFeatures` to gate use). Empty = off. Docs: api/api-keys
+	 */
+	apiKeyCreateScopeFeatures: {} as Record<string, string>,
 	/** Longest lifetime of a new API key in days; `undefined` = no maximum. */
 	apiKeyMaxLifetimeDays: undefined as number | undefined,
 	/**

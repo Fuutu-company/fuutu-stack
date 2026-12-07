@@ -1,5 +1,7 @@
 import { env } from "@fuutu/env/saas";
 import { getOrgEntitlement } from "@fuutu/payments";
+import { ORPCError } from "@orpc/server";
+import { missingCreateScopeFeature } from "../../api-key-create-scopes";
 import { apiConfig } from "../../config";
 
 export type MissingScopeFeature = { feature: string; upgradeUrl: string };
@@ -19,4 +21,25 @@ export async function findMissingScopeFeature(
 		? `${env.NEXT_PUBLIC_MARKETING_URL}/pricing`
 		: "/pricing";
 	return { feature, upgradeUrl };
+}
+
+/** Refuses a new org key whose scopes need a plan feature the org lacks (`apiKeyCreateScopeFeatures`). */
+export async function assertScopesCreatable(
+	organizationId: string | undefined,
+	scopes: readonly string[] | undefined,
+): Promise<void> {
+	if (
+		!organizationId ||
+		Object.keys(apiConfig.apiKeyCreateScopeFeatures).length === 0
+	) {
+		return;
+	}
+	const { features } = await getOrgEntitlement(organizationId);
+	const feature = missingCreateScopeFeature(features, scopes);
+	if (feature) {
+		throw new ORPCError("FORBIDDEN", {
+			message: "Your plan does not include API keys with these scopes",
+			data: { feature },
+		});
+	}
 }

@@ -347,6 +347,76 @@ test.describe("MCP OAuth — signed-out user", () => {
 	});
 });
 
+test.describe("MCP OAuth — new account", () => {
+	test("sign-up from the client's sign-in keeps the request and asks to verify the email at consent", async ({
+		browser,
+		baseURL,
+		request,
+	}) => {
+		const meta = await authServerMetadata(request);
+		const { client_id } = await registerPublicClient(request);
+		const authorizeUrl = new URL(meta.authorization_endpoint);
+		authorizeUrl.search = new URLSearchParams({
+			response_type: "code",
+			client_id,
+			redirect_uri: REDIRECT_URI,
+			scope: "openid profile",
+			state: "e2e-signup",
+			code_challenge: pkcePair().challenge,
+			code_challenge_method: "S256",
+		}).toString();
+		const context = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		await context.addCookies([
+			{ name: "fuutu.consent.v1", value: "granted", url: baseURL ?? "" },
+		]);
+		const page = await context.newPage();
+		const email = `e2e-oauth-${Date.now()}-${randomBytes(3).toString("hex")}@fuutu.local`;
+		let userId: string | undefined;
+		try {
+			await page.goto(authorizeUrl.toString());
+			await expect(page).toHaveURL(/\/auth\/sign-in\?.*sig=/);
+			await page.getByRole("link", { name: "Sign up" }).first().click();
+			await expect(page).toHaveURL(/\/auth\/sign-up\?.*sig=/);
+			await expect(
+				page.getByRole("link", { name: "Sign in" }).first(),
+			).toHaveAttribute("href", /\/auth\/sign-in\?.*sig=/);
+
+			const signUp = page.waitForResponse("**/api/auth/sign-up/email");
+			await page.getByLabel("Name").fill("E2E OAuth Newcomer");
+			await page.getByLabel("Email").fill(email);
+			await page
+				.getByLabel("Password", { exact: true })
+				.fill("FreshPassword!2345");
+			await page.getByLabel("Confirm password").fill("FreshPassword!2345");
+			await page.getByRole("button", { name: "Sign up", exact: true }).click();
+			const response = await signUp;
+			const { callbackURL } = response.request().postDataJSON() as {
+				callbackURL: string;
+			};
+			userId = ((await response.json()) as { user?: { id: string } }).user?.id;
+			// The verification link returns to this authorization request.
+			expect(callbackURL).toMatch(/^\/auth\/consent\?.*sig=/);
+
+			await expect(page).toHaveURL(/\/auth\/consent\?/, { timeout: 15_000 });
+			await page.waitForLoadState("networkidle");
+			await page.getByRole("button", { name: "Allow" }).click();
+			await expect(page.getByTestId("consent-verify-email")).toBeVisible();
+			await expect(page.getByRole("button", { name: "Allow" })).toBeEnabled();
+		} finally {
+			await context.close();
+			if (userId) {
+				await request.delete(`/api/admin/users/${userId}`, {
+					data: { reason: "E2E cleanup", confirmEmail: email },
+					headers: { origin: new URL(baseURL ?? "").origin },
+				});
+			}
+		}
+	});
+});
+
 function pkcePair() {
 	const verifier = randomBytes(32).toString("base64url");
 	const challenge = createHash("sha256").update(verifier).digest("base64url");

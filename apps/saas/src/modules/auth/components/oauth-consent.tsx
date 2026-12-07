@@ -26,12 +26,19 @@ export function OAuthConsent({
 	const t = useTranslations("auth.consent");
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState(false);
+	const [unverifiedEmail, setUnverifiedEmail] = useState(false);
 
 	async function respond(accept: boolean) {
 		setSubmitting(true);
 		try {
+			// The session cookie cache can still say "unverified" for a minute after the email link.
+			await authClient.getSession({ query: { disableCookieCache: true } });
 			const res = await authClient.oauth2.consent({ accept });
-			if (res.error) {
+			if (res.error?.code === "EMAIL_NOT_VERIFIED") {
+				// Not final: the verification link brings the user back here to allow again.
+				setUnverifiedEmail(true);
+				setSubmitting(false);
+			} else if (res.error) {
 				setError(true);
 				setSubmitting(false);
 			}
@@ -126,6 +133,15 @@ export function OAuthConsent({
 							))}
 						</ul>
 					</div>
+				)}
+				{unverifiedEmail && (
+					<p
+						role="alert"
+						className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm"
+						data-testid="consent-verify-email"
+					>
+						{t("verifyEmail")}
+					</p>
 				)}
 				<p className="text-muted-foreground text-xs">{t("notice")}</p>
 				<div className="grid grid-cols-2 gap-3">
