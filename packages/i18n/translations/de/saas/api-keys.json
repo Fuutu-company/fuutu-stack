@@ -5,6 +5,7 @@
 		"creating": "Erstelle…",
 		"empty": "Noch keine API-Schlüssel",
 		"emptyDescription": "Erstelle deinen ersten API-Schlüssel, um loszulegen.",
+		"emptyDescriptionOrgOnly": "API-Schlüssel erstellst du in den Einstellungen deiner Organisation.",
 		"emptyCta": "API-Schlüssel erstellen",
 		"col": {
 			"name": "Name",

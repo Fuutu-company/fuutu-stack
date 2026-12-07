@@ -5,6 +5,7 @@
 		"creating": "Creating…",
 		"empty": "No API keys yet",
 		"emptyDescription": "Create your first API key to get started.",
+		"emptyDescriptionOrgOnly": "Create API keys in your organization's settings.",
 		"emptyCta": "Create API key",
 		"col": {
 			"name": "Name",

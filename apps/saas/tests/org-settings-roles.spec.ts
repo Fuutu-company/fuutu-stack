@@ -256,7 +256,13 @@ test.describe("org settings — member", () => {
 				data: { name: "e2e-member", organizationId: id, scopes: ["api"] },
 				headers,
 			}),
-			await member.request.get(`/api/credits/balance?organizationId=${id}`),
+			...(featureOff("credits")[0]
+				? []
+				: [
+						await member.request.get(
+							`/api/credits/balance?organizationId=${id}`,
+						),
+					]),
 		];
 		for (const response of refused) {
 			expect(response.status(), response.url()).toBe(403);

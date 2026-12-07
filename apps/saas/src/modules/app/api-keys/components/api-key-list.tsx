@@ -167,7 +167,7 @@ export function ApiKeyList({
 						</AreaIcon>
 						<p className="font-bold font-heading">{t("empty")}</p>
 						<p className="text-muted-foreground text-sm">
-							{t("emptyDescription")}
+							{t(canCreate ? "emptyDescription" : "emptyDescriptionOrgOnly")}
 						</p>
 						{createButton}
 					</CardContent>
