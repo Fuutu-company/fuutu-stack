@@ -1,24 +1,17 @@
 import type { Locator, Page } from "@playwright/test";
 import { test as base, expect, scrollThroughPage } from "./fixtures";
 
-/** Constant "now" for every visual test — client-side dates never drift. */
 export const VISUAL_NOW = new Date("2030-01-01T12:00:00.000Z");
 
-/**
- * Attribute marking UI whose content depends on time or server-side
- * clocks (e.g. the footer year). Every visual
- * screenshot masks `[data-volatile]` — see `expectVisual`.
- */
+/** Marks time-dependent UI (e.g. the footer year); `expectVisual` masks it. */
 export const VOLATILE_SELECTOR = "[data-volatile]";
 
 type PageOptions = NonNullable<
 	Parameters<ReturnType<typeof expect<Page>>["toHaveScreenshot"]>[0]
 >;
 type PageScreenshotOptions = Exclude<PageOptions, string>;
-/** Extra masks go on top of `[data-volatile]`. */
 type VisualOptions = Omit<PageScreenshotOptions, "mask"> & { mask?: Locator[] };
 
-/** Visual-test `test`: deterministic client clock. */
 export const test = base.extend({
 	page: async ({ page }, use) => {
 		await page.clock.setFixedTime(VISUAL_NOW);
@@ -28,11 +21,7 @@ export const test = base.extend({
 
 export { expect, scrollThroughPage };
 
-/**
- * JS-driven layout changes (`height: auto`, inline styles) are not
- * covered by `animations: "disabled"` — wait until the page height and
- * every inline opacity/transform style have stopped changing before shooting.
- */
+/** `animations: "disabled"` does not cover JS-driven layout changes, so wait for them. */
 async function waitForStableLayout(page: Page) {
 	await page.evaluate(async () => {
 		const sleep = (ms: number) =>
@@ -40,8 +29,6 @@ async function waitForStableLayout(page: Page) {
 		let last = "";
 		let stable = 0;
 		for (let i = 0; i < 50 && stable < 5; i++) {
-			// Height plus every inline opacity/transform style: they can keep
-			// changing after the height settled.
 			const signature = [
 				document.documentElement.scrollHeight,
 				...[
@@ -57,9 +44,7 @@ async function waitForStableLayout(page: Page) {
 	});
 }
 
-/**
- * The one way to take a screenshot in visual specs: masks every `[data-volatile]` element on top of caller-supplied masks.
- */
+/** The one way to take a screenshot in visual specs. */
 export async function expectVisual(
 	target: Page | Locator,
 	name: string,

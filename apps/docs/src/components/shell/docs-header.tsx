@@ -11,13 +11,6 @@ import { Menu, PanelLeft } from "lucide-react";
 import type { ComponentProps } from "react";
 import { DocsActions } from "./docs-actions";
 
-/**
- * `slots.header`: the SaaS app's header — sidebar toggle on the left, the
- * docs top bar actions (search, theme, GitHub, language — as on the docs
- * home) on the right — and its mobile bar (brand, search and the button
- * that opens the sidebar sheet, which holds the other actions). The
- * fumadocs triggers keep their translated labels and ARIA.
- */
 export function DocsHeader({ className, ...props }: ComponentProps<"header">) {
 	const { slots, menuItems } = useDocsLayout();
 	const { navTitle: NavTitle, searchTrigger } = slots;

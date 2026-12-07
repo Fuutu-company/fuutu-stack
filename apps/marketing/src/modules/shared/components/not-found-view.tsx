@@ -7,14 +7,11 @@ interface NotFoundViewProps {
 	code: string;
 	title: string;
 	description: string;
-	/** The ink "back home" button — a locale-aware link or a plain anchor. */
 	action: ReactNode;
-	/** Section links under the action (`NotFoundLinks`). */
 	links?: ReactNode;
 	className?: string;
 }
 
-/** Shared 404 body for the root and the locale `not-found` files. */
 export function NotFoundView({
 	code,
 	title,

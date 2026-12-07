@@ -16,8 +16,7 @@ interface BlogPostPageProps {
 	params: Promise<{ locale: string; slug: string }>;
 }
 
-// Unlisted slugs are a plain 404 — even when the list is empty, where an
-// on-demand not-found render would turn the static route dynamic (500).
+// With an empty list, an on-demand not-found render would make the route dynamic (500).
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -43,7 +42,6 @@ export async function generateMetadata({
 			path: `/blog/${slug}`,
 			title: text.title,
 			description: text.description,
-			// The post's own OG card (`og/route.tsx`), for Open Graph and Twitter.
 			ogImage: {
 				url: localeUrl("", locale, `/blog/${slug}/og`),
 				alt: `${config.app.name} — ${blogT("title")}`,

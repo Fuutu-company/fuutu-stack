@@ -2,11 +2,7 @@ import { isKitRouteEnabled } from "../src/lib/kit-routes";
 import { expect, test } from "./fixtures";
 import { DEFAULT_LOCALE } from "./locales";
 
-/**
- * The highlighted tier draws a 2px ink ring outside its box. Any clipping
- * ancestor (the matrix sits in an `overflow-x-auto` wrapper) must leave room
- * for it on every side, or the ring and the "Most popular" badge get cut.
- */
+// Clipping ancestors (`overflow-x-auto`) must leave room for the 2px ring and the badge.
 test.describe("pricing highlight ring", { tag: "@kit-demo" }, () => {
 	for (const width of [1280, 375]) {
 		test(`highlighted tier ring is fully visible on /pricing (${width}px)`, async ({

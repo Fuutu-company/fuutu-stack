@@ -3,12 +3,6 @@ import { isKitRouteEnabled } from "../src/lib/kit-routes";
 import { expect, test } from "./fixtures";
 import { LOCALES, localePrefix } from "./locales";
 
-/**
- * Post covers (`frontmatter.cover`): card image on the list, hero on the
- * post page, cover in the OG image. Runs on whatever posts the app
- * publishes — a post without a cover must render no cover frame.
- */
-
 const published = posts.filter((post) => !post.frontmatter.draft);
 const withCover = published.filter((post) => post.frontmatter.cover);
 const withoutCover = published.filter((post) => !post.frontmatter.cover);
@@ -69,7 +63,7 @@ for (const locale of LOCALES) {
 				.first()
 				.getAttribute("content");
 			expect(ogUrl).toBeTruthy();
-			// A direct URL: no redirect on the way (QA B22: `/en/…` → 307).
+			// A direct URL: no redirect on the way.
 			const { pathname } = new URL(ogUrl ?? "");
 			expect(pathname).toBe(`${prefix}/blog/${post.slug}/og`);
 			const res = await request.get(pathname, { maxRedirects: 0 });

@@ -12,15 +12,13 @@ import { useTransition } from "react";
 import { usePathname, useRouter } from "@/navigation";
 import { setUserLocale } from "../actions/locale";
 
-// `Record<Locale, …>` forces a flag for every enabled locale; the `Partial`
-// intersection keeps flags of dormant locales so re-enabling is config-only.
+// `Partial` keeps flags of dormant locales so re-enabling is config-only.
 const FLAG_ICONS: Record<Locale, IconifyIcon> &
 	Partial<Record<string, IconifyIcon>> = {
 	en: gbFlag,
 	de: deFlag,
 };
 
-/** Enabled locales with their own-language label and flag. */
 const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 	(value) => ({
 		value,
@@ -29,11 +27,7 @@ const LOCALE_OPTIONS = (Object.keys(i18nConfig.locales) as Locale[]).map(
 	}),
 );
 
-/**
- * The shared `@fuutu/ui` locale menu. Switching stays URL-based for SEO: the
- * next-intl router moves to the same page under the new locale prefix (the
- * cookie only keeps the choice for the next visit).
- */
+/** URL-based for SEO; the cookie only keeps the choice for the next visit. */
 export function LocaleSwitcher() {
 	const locale = useLocale() as Locale;
 	const router = useRouter();

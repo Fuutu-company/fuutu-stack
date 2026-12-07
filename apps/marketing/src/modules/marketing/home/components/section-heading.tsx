@@ -1,7 +1,6 @@
 import { cn } from "@fuutu/utils/cn";
 import type { ReactNode } from "react";
 
-/** Centered landing section heading: display h2 plus an optional lead. */
 export function SectionHeading({
 	title,
 	description,
@@ -25,7 +24,6 @@ export function SectionHeading({
 	);
 }
 
-/** Soft, blurred area-colored blob for section backdrops. */
 export function Blob({ className }: { className: string }) {
 	return (
 		<div

@@ -8,12 +8,6 @@ import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { DocsActions } from "./docs-actions";
 
-/**
- * The docs home's `slots.header`: the docs pages' top bar (`DocsHeader`) —
- * brand on the left, then search, theme, GitHub, language. Below `md` the
- * bar keeps brand, search and a menu button; the menu panel holds theme,
- * GitHub and language, as the docs pages' drawer does.
- */
 export function HomeHeader({ className, ...props }: ComponentProps<"header">) {
 	const { slots, menuItems } = useHomeLayout();
 	const { navTitle: NavTitle, searchTrigger } = slots;

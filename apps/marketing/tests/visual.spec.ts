@@ -9,27 +9,12 @@ import {
 } from "./visual-helpers";
 
 /**
- * Visual regression tests for the marketing site.
- * Covers all pages in every enabled locale at desktop, tablet, and mobile viewports.
- *
- * Each viewport is shot by exactly one project class — desktop and tablet
- * on desktop-class projects (chromium/firefox/webkit), mobile on mobile
- * projects (mobile-safari/mobile-chrome). Without the `isMobile` skips,
- * every project would emit every viewport and each page+locale+viewport
- * combo would be doubled.
- *
- * Baselines are committed PNGs in .fuutu/visual-baselines/marketing/.
- * CI regenerates them on PRs and commits the diff back onto the
- * PR branch (plus on push to develop/main where allowed) —
- * see ../../.github/workflows/ci.yml. Locally, run --update-snapshots
- * to create your platform's baselines (gitignored outside linux).
- *
- * Snapshot names are category-prefixed (`category--slug-…`) so the
- * visual report can group pages by domain (marketing, legal,
- * component).
+ * Each viewport is shot by one project class only (`isMobile` skips), else
+ * every combo would be doubled. Baselines live in
+ * .fuutu/visual-baselines/marketing/; CI regenerates them on PRs.
+ * Docs: testing/visual-regression
  */
 
-/** `path: null` — the app serves no such page; the shot is skipped. */
 const KIT_PAGES: readonly { path: string | null; name: string }[] = [
 	{ path: "", name: "marketing--landing" },
 	{ path: "/pricing", name: "marketing--pricing" },
@@ -45,7 +30,6 @@ const KIT_PAGES: readonly { path: string | null; name: string }[] = [
 	{ path: "/legal/imprint", name: "legal--imprint" },
 ];
 
-/** Pages of a kit route the app switched off (`appKitRoutes`) have no baseline. */
 const PAGES = KIT_PAGES.filter(
 	({ path }) => path === null || isKitPathEnabled(path),
 );
@@ -59,8 +43,6 @@ const VIEWPORTS = [
 test.describe("visual regression — marketing pages", {
 	tag: "@kit-demo",
 }, () => {
-	// ── Desktop: every enabled locale ─────────────────────────────────
-
 	for (const locale of LOCALES) {
 		for (const { path, name } of PAGES) {
 			test(`${locale} ${name} desktop matches baseline`, async ({
@@ -79,8 +61,7 @@ test.describe("visual regression — marketing pages", {
 		}
 	}
 
-	// ── Tablet + Mobile: key pages, default locale only ───────────────────────────
-	// (Reduces snapshot count; other locales share the layout.)
+	// Other locales share the layout.
 
 	const ALL_KEY_PAGES = [
 		{ path: "", name: "marketing--landing" },

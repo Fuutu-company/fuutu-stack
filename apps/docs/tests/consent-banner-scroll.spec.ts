@@ -1,11 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// Base Playwright `test` on purpose: the shared fixture pre-accepts consent,
-// this spec needs the banner on screen.
+// Base Playwright `test` on purpose: the shared fixture pre-accepts consent.
 
 const banner = (page: Page) => page.getByRole("dialog", { name: /analytics/i });
 
-/** Tops of the shell parts that must stay put: the visible header(s) and the desktop sidebar. */
 const shellTops = (page: Page) =>
 	page.evaluate(() => {
 		const visible = (el: Element) => {

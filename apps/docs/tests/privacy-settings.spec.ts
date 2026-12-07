@@ -1,12 +1,10 @@
 import { config } from "@fuutu/config";
 import { expect, type Page, test } from "@playwright/test";
 
-// Base Playwright `test` on purpose: the shared fixture pre-accepts consent,
-// this spec needs the banner on screen first.
+// Base Playwright `test` on purpose: the shared fixture pre-accepts consent.
 
 const banner = (page: Page) => page.getByRole("dialog", { name: /analytics/i });
 
-/** Shown on first visit, then answered (OK in notice mode, Accept in consent mode). */
 async function answerBanner(page: Page): Promise<boolean> {
 	const shown = await banner(page)
 		.waitFor({ state: "visible", timeout: 5_000 })

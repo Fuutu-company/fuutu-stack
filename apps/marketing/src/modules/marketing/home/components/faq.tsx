@@ -9,7 +9,6 @@ interface FaqItem {
 	a: string;
 }
 
-/** Product FAQ: rounded cards with an accessible disclosure, plus FAQPage structured data from the same messages. */
 export function FAQ() {
 	const t = useTranslations("home.faq");
 	const items = t.raw("items") as FaqItem[];

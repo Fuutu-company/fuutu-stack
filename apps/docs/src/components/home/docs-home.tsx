@@ -10,9 +10,7 @@ import { source } from "@/lib/source";
 import { Link } from "@/navigation";
 import { DocsHomeSearch } from "./docs-home-search";
 
-/** "Start here" cards: the first pages of the first section. */
 const START_PAGES = 4;
-/** Page links per section card under "Find a topic". */
 const TOPIC_PAGES = 5;
 
 const FOCUS =
@@ -28,12 +26,7 @@ const START_GRID: Record<number, string> = {
 	4: "sm:grid-cols-2 lg:grid-cols-4",
 };
 
-/**
- * The kit docs home: hero with search, the sidebar's sections, the first
- * pages to read and a card per section — all read from the page tree
- * (`lib/page-tree-sections.ts`), so it fits any content without edits.
- * Replace it with `appDocs.Home`.
- */
+/** Read from the page tree, so it fits any content; replace it with `appDocs.Home`. */
 export async function DocsHome({ locale }: { locale: string }) {
 	const t = await getTranslations({ locale, namespace: "home" });
 	const sections = docsSections(source.getPageTree(locale));

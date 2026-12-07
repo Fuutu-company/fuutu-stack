@@ -11,13 +11,9 @@ interface OgImageProps {
 	params: Promise<{ locale: string; slug: string }>;
 }
 
-/**
- * The post's share image, a plain route (not an `opengraph-image` file):
- * Next would address that file under `/<locale>/…` even for the default
- * locale, which redirects. The post page links it with `localeUrl`.
- */
-// Colors mirror the light tokens in packages/config/brand.css (OG images need
-// literal values): background, foreground, muted-foreground, area-users.
+// A plain route, not an `opengraph-image` file: Next would address that under
+// `/<locale>/…` even for the default locale, which redirects. Colors mirror the
+// light tokens in packages/config/brand.css (OG images need literal values).
 export async function GET(_request: Request, { params }: OgImageProps) {
 	// Route handlers sit outside the blog layout's gate: 404 here too.
 	if (!isKitRouteEnabled("blog")) return new Response(null, { status: 404 });
@@ -106,11 +102,7 @@ export async function GET(_request: Request, { params }: OgImageProps) {
 	);
 }
 
-/**
- * OG card for a post with a cover: the generated card's text on the left,
- * the cover framed at 16:9 on the right — readable whatever the image.
- * Colors: the light tokens listed above.
- */
+/** Cover posts: the card text on the left, the cover framed at 16:9 on the right. */
 function CoverCard({
 	cover,
 	badge,

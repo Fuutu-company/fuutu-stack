@@ -11,16 +11,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const isProd = env.NODE_ENV === "production";
-// Only for an https deployment: on a production build served over plain
-// http (local `next start`, E2E/visual containers) WebKit would upgrade —
-// and so drop — every CSS/JS request.
+// Over plain http (local `next start`, E2E containers) WebKit would upgrade and drop every CSS/JS request.
 const servedOverHttps =
 	isProd && Boolean(env.NEXT_PUBLIC_MARKETING_URL?.startsWith("https://"));
 
-// Security headers for the public marketing surface.
-// Slightly looser than SaaS: allows the active analytics provider's
-// origins and external fonts/images for blog content. Still blocks
-// framing.
+// Looser than SaaS (analytics origins, external blog fonts/images); still blocks framing.
 const analyticsCsp = analyticsCspOrigins();
 
 const securityHeaders = [
@@ -60,15 +55,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-	// typedRoutes disabled — marketing uses next-intl's locale-prefixed Link
-	// which typedRoutes can't model.
+	// next-intl's locale-prefixed Link can't be modelled by typedRoutes.
 	typedRoutes: false,
 	reactCompiler: true,
-	// E2E builds (tooling/scripts/next.mjs) write to their own dir so the
-	// running dev server's `.next` stays intact.
+	// E2E builds use their own dir so the dev server's `.next` stays intact.
 	distDir: process.env.NEXT_DIST_DIR ?? ".next",
-	// Self-hosting (Docker/Coolify): standalone server traced from the repo
-	// root so workspace packages (packages/*) land in .next/standalone.
+	// Traced from the repo root so workspace packages land in .next/standalone.
 	output: "standalone",
 	outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
 	transpilePackages: [

@@ -25,9 +25,7 @@ export default async function LocaleLayout({
 
 	return (
 		<NextIntlClientProvider locale={locale} messages={messages}>
-			{/* ConsentProvider must wrap ConsentBanner + AnalyticsScript —
-			    they share the consent decision via useConsent() / the
-			    consent cookie. Same contract as saas + marketing. */}
+			{/* Banner and script share the consent decision through ConsentProvider. */}
 			<ConsentProvider>
 				{children}
 				<ConsentBanner privacyHref={getLegalLinks(locale)?.privacy} />

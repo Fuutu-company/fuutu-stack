@@ -1,16 +1,4 @@
-/**
- * Serialize structured data for an inline `<script type="application/ld+json">`.
- * Escapes `<`, `>`, `&`, U+2028 and U+2029 as `\uXXXX` so the payload can
- * neither close the script tag nor break the page; the JSON stays equal when
- * parsed.
- *
- * ```tsx
- * <script
- *   type="application/ld+json"
- *   dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
- * />
- * ```
- */
+// Escapes `<`, `>`, `&`, U+2028 and U+2029 so the payload cannot close the script tag.
 const ESCAPES: Record<string, string> = {
 	"<": "\\u003c",
 	">": "\\u003e",

@@ -9,7 +9,6 @@ export default function robots(): MetadataRoute.Robots {
 		rules: [{ userAgent: "*", allow: "/" }],
 		sitemap: `${base}/sitemap.xml`,
 	};
-	// App rules / sitemap / host (`appMarketing.robots`); unset = the kit's.
 	const app = appMarketing.robots;
 	if (!app) return kit;
 	return typeof app === "function"

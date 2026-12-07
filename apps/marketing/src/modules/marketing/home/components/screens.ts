@@ -1,8 +1,4 @@
-/**
- * Product screenshots shown on the landing, served from `public/screens/`.
- * Regenerate them with `apps/marketing/scripts/capture-screens.ts` — it
- * writes these exact file names at this size.
- */
+// Regenerate with `apps/marketing/scripts/capture-screens.ts` (same file names and size).
 
 export const SCREEN_SIZE = { width: 1280, height: 800 } as const;
 

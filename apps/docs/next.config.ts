@@ -15,14 +15,10 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const withMDX = createMDX();
 
 const isProd = env.NODE_ENV === "production";
-// Only for an https deployment: on a production build served over plain
-// http (local `next start`, E2E/visual containers) WebKit would upgrade —
-// and so drop — every CSS/JS request.
+// Over plain http (local `next start`, E2E containers) WebKit would upgrade and drop every CSS/JS request.
 const servedOverHttps =
 	isProd && Boolean(env.NEXT_PUBLIC_DOCS_URL?.startsWith("https://"));
 
-// Analytics CSP origins come from the active provider — switching
-// providers via NEXT_PUBLIC_ANALYTICS_PROVIDER needs no edits here.
 const analyticsCsp = analyticsCspOrigins();
 
 const securityHeaders = [
@@ -63,16 +59,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
 	typedRoutes: false,
 	reactCompiler: true,
-	// E2E builds (tooling/scripts/next.mjs) write to their own dir so the
-	// running dev server's `.next` stays intact.
+	// E2E builds use their own dir so the dev server's `.next` stays intact.
 	distDir: process.env.NEXT_DIST_DIR ?? ".next",
-	// Self-hosting (Docker/Coolify): standalone server traced from the repo
-	// root so workspace packages (packages/*) land in .next/standalone.
+	// Traced from the repo root so workspace packages land in .next/standalone.
 	output: "standalone",
 	outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
-	// Read at runtime, invisible to the tracer: the OpenAPI spec
-	// (src/lib/openapi.ts reads it by path) and evlog, which
-	// src/instrumentation.ts loads through a non-literal import().
+	// Read at runtime, invisible to the tracer (path read / non-literal import()).
 	outputFileTracingIncludes: {
 		"/**/*": ["./content/openapi/**/*", "./node_modules/evlog/**/*"],
 	},

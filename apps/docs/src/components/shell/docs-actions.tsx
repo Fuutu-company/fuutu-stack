@@ -8,21 +8,13 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface DocsActionsProps {
-	/** The layout's slots (docs or home layout — both share these two). */
 	slots: Pick<DocsSlots, "searchTrigger" | "languageSelect">;
-	/** The layout's `menuItems`: its icon links (`githubUrl`, `links`). */
 	menuItems: LinkItemType[];
-	/** Lead with the full search field (desktop bar; phones have a search button). */
+	/** Phones have a search button instead. */
 	search?: boolean;
 	className?: string;
 }
 
-/**
- * The top bar's actions on the docs home and on every docs page, in one
- * order: search, theme toggle, the icon links (`baseOptions().githubUrl`
- * and any `links` of type `icon`), language. On phones the same row, minus
- * the search, sits in the menu.
- */
 export function DocsActions({
 	slots,
 	menuItems,

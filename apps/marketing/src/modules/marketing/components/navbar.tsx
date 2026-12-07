@@ -29,7 +29,6 @@ import { urls } from "@/lib/urls";
 import { handleHashClick } from "@/lib/utils";
 import { Link, usePathname, useRouter } from "@/navigation";
 
-// Navbar links live in `@/lib/site-links` — edit them there.
 const DROPDOWN_GROUPS: Record<string, NavDropdownItem[]> = Object.fromEntries(
 	NAV_DROPDOWNS.map((group) => [group.key, group.items]),
 );
@@ -60,7 +59,6 @@ function isDropdownActive(
 	});
 }
 
-/** Renders a site link as an external anchor, a same-page hash anchor or a locale-aware Link. */
 function SiteLink({
 	item,
 	className,
@@ -477,7 +475,7 @@ function NavbarHeader() {
 	);
 }
 
-/** The fixed navbar plus a spacer of its height, so page content starts below it. */
+/** Includes a spacer of the navbar height so page content starts below it. */
 export function MarketingNavbar() {
 	return (
 		<>

@@ -33,11 +33,9 @@ import { DocsActions } from "./docs-actions";
 
 type SidebarProps = ComponentProps<DocsSlots["sidebar"]["root"]>;
 
-/** A folder's own row stays soft; only the active page is the ink pill (as in the app). */
 const SOFT_ACTIVE =
 	"data-[active=true]:bg-sidebar-accent data-[active=true]:font-normal data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground";
 
-/** Same box as the app's `SidebarMenuSub`: an indented list with a hairline on the left. */
 const SUB_LIST =
 	"mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-sidebar-border border-l px-2.5 py-0.5";
 
@@ -148,11 +146,6 @@ const TreeRenderer = createPageTreeRenderer({
 	SidebarSeparator,
 });
 
-/**
- * Brand, banner, the page tree and the footer, in the app's sidebar parts.
- * Search and language live in the top bar; in the phone drawer the top
- * bar's other actions (theme, GitHub, language) sit under the brand.
- */
 function SidebarBody({
 	mobile,
 	banner,
@@ -195,16 +188,7 @@ function SidebarBody({
 	);
 }
 
-/**
- * `slots.sidebar.root`: the SaaS app's floating sidebar card (the same
- * `@fuutu/ui` sidebar parts, tokens and pill states) around the page tree;
- * a sheet from the left below `md`.
- *
- * One `@fuutu/ui` `SidebarProvider` gives the menu buttons their context.
- * It is driven by the fumadocs collapse state, so its Ctrl/Cmd+B shortcut
- * collapses the docs sidebar as it does in the app (it also writes the
- * host-only `sidebar_state` cookie, which the docs app never reads).
- */
+/** `slots.sidebar.root`: the SaaS app's floating sidebar card, a sheet below `md`. */
 export function DocsSidebar({
 	className,
 	banner,
@@ -232,13 +216,8 @@ export function DocsSidebar({
 							data-collapsed={isCollapsed}
 							inert={isCollapsed}
 							className={cn(
-								// Fixed to the viewport (as the app's sidebar), not sticky: a
-								// sticky box ends with the grid, so the consent banner's spacer
-								// below the grid would scroll it up. The placeholder keeps the
-								// column; `fixed` without offsets stays in that column.
-								// Transparent: the floating card sits on the page background,
-								// as in the app. `!`: the fumadocs `#nd-sidebar` rule paints
-								// it with the card color and an id selector beats a class.
+								// Fixed, not sticky: a sticky box would scroll up with the consent
+								// banner spacer. `!` beats the fumadocs `#nd-sidebar` id rule.
 								"fixed top-(--fd-docs-row-1) z-20 h-[calc(var(--fd-docs-height)-var(--fd-docs-row-1))] w-(--fd-sidebar-width) bg-transparent! p-2 transition-transform duration-200 motion-reduce:transition-none",
 								isCollapsed && "-translate-x-full",
 								className,

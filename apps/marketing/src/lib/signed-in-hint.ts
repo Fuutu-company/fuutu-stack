@@ -8,13 +8,8 @@ import {
 import { useSyncExternalStore } from "react";
 
 /**
- * Whether the app's signed-in hint cookie is present (`authConfig.signedInHint`
- * in @fuutu/auth sets it next to the session cookie). Cosmetic only — it
- * picks "Go to dashboard" over "Sign in"; the app still checks the session.
- *
- * `false` on the server and during hydration (no SSR mismatch), the cookie
- * value right after. Re-checked when the tab regains focus, so signing out
- * in the app tab updates the site on return.
+ * Cosmetic only (the app still checks the session). `false` during hydration
+ * to avoid an SSR mismatch; re-checked on tab focus.
  */
 const COOKIE_NAME = signedInHintCookieName(env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX);
 
