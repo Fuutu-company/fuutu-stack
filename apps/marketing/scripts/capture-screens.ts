@@ -1,11 +1,7 @@
 /**
- * Captures the landing product screenshots from a running SaaS app. Point it
- * at the SaaS E2E production server, not the dev session (stale builds show
- * stale screens):
- *
+ * Captures the landing screenshots from the SaaS E2E production server (not the dev session: stale builds).
  *   pnpm -F @fuutu/saas exec dotenv -c -e ../../.env -- node ../../tooling/scripts/next.mjs e2e saas
  *   node --no-warnings apps/marketing/scripts/capture-screens.ts
- *
  * Options: --base-url, --email, --password, --org, --locale, --scale, --out.
  */
 

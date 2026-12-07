@@ -55,6 +55,7 @@ Machine-checked by Biome, `pnpm test` (`packages/test-utils/src/arch/`, API rout
 - No literal strings in JSX; keys in every locale under `packages/i18n/translations/<locale>/` in the same change, ICU for plurals and params.
 - Semantic color tokens only; edit `brand.css`, never `theme.css` — `build-ui`.
 - camelCase · PascalCase types · UPPER_SNAKE constants · kebab-case files.
+- Comments: only the non-obvious why (security, ordering, library workarounds), 1–2 lines; no history, ticket or review ids, nothing the code already says. Longer explanations belong in the docs — point with `Docs: <slug>`.
 
 ## 7 · Architecture & security (non-negotiable)
 
