@@ -76,6 +76,7 @@ export function ApiKeyList({
 	createdHint,
 	mine = false,
 	onlyScopes,
+	canCreate = true,
 }: {
 	slug?: string;
 	organizationId?: string;
@@ -94,6 +95,8 @@ export function ApiKeyList({
 	mine?: boolean;
 	/** Scopes the create dialog offers (default: all). */
 	onlyScopes?: readonly ApiKeyScope[];
+	/** `false`: list and revoke only (e.g. keys this context may not create). */
+	canCreate?: boolean;
 }) {
 	const t = useTranslations("apiKeys");
 	const locale = useLocale();
@@ -120,7 +123,7 @@ export function ApiKeyList({
 
 	const items: ApiKey[] = query.data?.pages.flatMap((page) => page.items) ?? [];
 	const refetch = () => void query.refetch();
-	const createButton = (
+	const createButton = canCreate ? (
 		<CreateApiKeyButton
 			organizationId={effectiveOrgId}
 			orgs={orgs}
@@ -130,7 +133,7 @@ export function ApiKeyList({
 			createdHint={createdHint}
 			onCreated={refetch}
 		/>
-	);
+	) : null;
 
 	const orgNames = new Map(orgs.map((o) => [o.id, o.name]));
 
