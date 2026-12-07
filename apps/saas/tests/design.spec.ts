@@ -575,7 +575,8 @@ test.describe("/design", () => {
 			.locator("section#components")
 			.getByRole("navigation", { name: /breadcrumb/i });
 		const links = example.getByRole("link");
-		expect(await links.count()).toBeGreaterThan(0);
+		// count() doesn't wait: the route skeleton may still be on screen.
+		await expect(links.first()).toBeVisible();
 		for (const link of await links.all()) {
 			await link.scrollIntoViewIfNeeded();
 			const before = page.url();

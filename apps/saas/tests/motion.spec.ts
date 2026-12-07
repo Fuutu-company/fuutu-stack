@@ -31,7 +31,8 @@ test.describe("motion system", () => {
 		page,
 	}) => {
 		await page.goto("/design");
-		const section = page.locator("section#motion");
+		// While streaming, React keeps a hidden copy of the page until it swaps it in.
+		const section = page.locator("section#motion").filter({ visible: true });
 		await expect(section).toBeVisible({ timeout: 10_000 });
 		await expect(
 			section.locator("[data-testid='motion-durations'] li"),
