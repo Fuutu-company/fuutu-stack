@@ -1,0 +1,9 @@
+import { authConfig } from "@fuutu/auth/config";
+
+/** Client mirror of the server's creation gate; `organizations.create` stays the source of truth. */
+export function canCreateOrganization(
+	user: { role?: string | null } | null | undefined,
+): boolean {
+	const creation = authConfig.organizations.allowUserToCreateOrganization;
+	return creation === "all" || (creation === "admin" && user?.role === "admin");
+}

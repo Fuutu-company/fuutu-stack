@@ -1,21 +1,12 @@
-// Pure helper for the kit Playwright configs — turns an app's
-// `appExcludedTests` (apps/<app>/tests/app-excluded.ts) into config fields.
-// Unit-tested in packages/test-utils/src/arch/app-excluded-tests.test.ts.
+// Turns an app's `appExcludedTests` (apps/<app>/tests/app-excluded.ts) into Playwright config fields.
 
-/** A file glob ends in a script extension or contains `*`; anything else is a title. */
 const isFileGlob = (entry) =>
 	entry.includes("*") || /\.[cm]?[jt]sx?$/.test(entry);
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * File globs → `testIgnore` (Playwright matches them under any folder),
- * titles → `grepInvert` (literal substring of the full test title).
- * An empty list returns `{}`, so the config is unchanged. CLI
- * `--grep-invert` is a separate filter and applies on top.
- *
- * Blank entries are dropped.
- *
+ * File globs → `testIgnore`, titles → `grepInvert` (literal substring). An empty list returns `{}`.
  * @param {readonly string[]} rawEntries
  * @returns {{ testIgnore?: string[]; grepInvert?: RegExp }}
  */
@@ -32,16 +23,10 @@ export function excludedTestsConfig(rawEntries) {
 	};
 }
 
-/** Tag of the E2E specs that assert the kit's own demo (copy, look, layout). */
 export const KIT_DEMO_TAG = "@kit-demo";
 
 /**
- * Kit demo specs (`{ tag: "@kit-demo" }`) check the demo's own shape — a
- * buyer who replaces the landing page fails them. They run only when
- * `FUUTU_KIT_SOURCE=1` (kit CI sets it in the kit repository; kit
- * maintainers put it in `.env`); otherwise this adds the tag to
- * `grepInvert`, next to the app's title exclusions.
- *
+ * Kit demo specs fail once a buyer replaces the demo, so they run only with `FUUTU_KIT_SOURCE=1`.
  * @param {{ testIgnore?: string[]; grepInvert?: RegExp }} config
  * @param {Record<string, string | undefined>} [env]
  * @returns {{ testIgnore?: string[]; grepInvert?: RegExp | RegExp[] }}

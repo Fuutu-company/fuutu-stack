@@ -6,7 +6,6 @@ import { PLAN_IDS, PLANS } from "../../../packages/payments/src/config";
 import { isKitRouteEnabled } from "../src/lib/kit-routes";
 import { LOCALES, localePrefix } from "./locales";
 
-/** English CTA label of every plan the marketing pricing page shows. */
 function marketingPlanCtas(): string[] {
 	const messages = JSON.parse(
 		readFileSync(
@@ -22,23 +21,18 @@ function marketingPlanCtas(): string[] {
 	);
 }
 
-/**
- * Skips only when the analytics config this run is built with (same env)
- * switches the banner off — a banner that should show but doesn't fails.
- */
+/** Skips only when this run's config switches the banner off. */
 const BANNER_OFF: [boolean, string] = [
 	!consentBannerVisible(),
 	"Consent banner switched off by the analytics config",
 ];
 
-// Base Playwright `test` on purpose: the shared fixture pre-accepts consent,
-// this spec needs the banner on screen.
+// Base Playwright `test` on purpose: the shared fixture pre-accepts consent.
 test.describe("consent banner", () => {
 	test.skip(...BANNER_OFF);
 	test.use({ viewport: { width: 1280, height: 720 } });
 
 	test("links the privacy policy in the user's locale", async ({ page }) => {
-		// Enabled locales only — a dormant one is not routable.
 		for (const locale of LOCALES) {
 			const href = new RegExp(`${localePrefix(locale)}/legal/privacy$`);
 			await page.goto(`/${locale}`);
@@ -108,13 +102,11 @@ const CONSENT_COOKIE = "fuutu.consent.v1";
 
 const banner = (page: Page) => page.getByRole("dialog", { name: /analytics/i });
 
-/** Opens `path` and waits for the banner the config says is there. */
 async function gotoWithBanner(page: Page, path: string) {
 	await page.goto(path);
 	await expect(banner(page)).toBeVisible({ timeout: 10_000 });
 }
 
-/** `"notice"` (OK / Opt out) or `"consent"` (Accept / Decline) — set by the build env. */
 const MODE = consentBannerMode();
 
 async function consentCookie(page: Page): Promise<string | undefined> {
@@ -223,7 +215,6 @@ test.describe("consent banner modes", () => {
 	test("the analytics script is told to honor Do Not Track", async ({
 		page,
 	}) => {
-		// Granted: the script loads in either banner mode.
 		await page.addInitScript((name) => {
 			// biome-ignore lint/suspicious/noDocumentCookie: runs before the page scripts
 			document.cookie = `${name}=granted; path=/; SameSite=Lax`;

@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// `SKIP_ENV_VALIDATION=1` builds (the app Dockerfiles) import this module
-// without BETTER_AUTH_URL — loading it must not throw. The server
-// re-evaluates it at runtime, where the env schema requires the URL.
+// `SKIP_ENV_VALIDATION=1` image builds import this without BETTER_AUTH_URL; loading must not throw.
 vi.mock("@fuutu/env/saas", () => ({ env: {} }));
 vi.mock("better-auth/oauth2", () => ({ verifyBearerToken: vi.fn() }));
 

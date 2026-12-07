@@ -13,38 +13,53 @@ export interface LoggerOptions {
 	scope?: string;
 }
 
-// ──────────────────────────────────────────────────────────────────────────
-// Audit logs — persistent, append-only, forensic. Lives alongside the
-// ephemeral evlog log stream so every `audit.record(…)` call:
-//   1. writes the canonical row via the active AuditSink (source of truth)
-//   2. mirrors an `info` line through console for devs (browser-safe — see audit.ts)
-// ──────────────────────────────────────────────────────────────────────────
+/** Readers: system admins, plus the org's admins (`org`) or the user (`user`). */
+export type AuditScope = "system" | "org" | "user";
+export type AuditSeverity = "info" | "notice" | "warning" | "critical";
+export type AuditOutcome = "success" | "failure" | "denied";
+export type AuditActorType =
+	| "user"
+	| "api_key"
+	| "mcp_token"
+	| "system"
+	| "provider"
+	| "anonymous";
+export type AuditSource = "api" | "auth" | "mcp" | "webhook" | "cron" | "app";
 
 export interface AuditEvent {
-	/** Dotted action identifier, e.g. "auth.sign_in", "org.invite.accept". */
+	/** Same value as `eventId`, kept for existing sinks. */
 	action: string;
-	/** Subject the event relates to. Nullable for anonymous flows. */
+	eventId?: string;
 	userId?: string | null;
-	/** Organization scope of the event. NULL for user-scoped/auth events. */
 	organizationId?: string | null;
-	/** Request IP address if available. */
 	ip?: string | null;
-	/** Request User-Agent if available. */
 	userAgent?: string | null;
-	/** Arbitrary structured payload. Must be JSON-serialisable. */
+	/** Must be JSON-serialisable. */
 	metadata?: Record<string, unknown>;
+	category?: string;
+	severity?: AuditSeverity;
+	scope?: AuditScope;
+	outcome?: AuditOutcome;
+	actorType?: AuditActorType;
+	/** A pseudonym or `null` under a `privacy.identity` mode. */
+	actorId?: string | null;
+	impersonatorId?: string | null;
+	targetType?: string | null;
+	targetId?: string | null;
+	source?: AuditSource;
+	requestId?: string | null;
+	/** Set by the writer so batched rows keep their real order. */
+	createdAt?: Date;
 }
 
 export interface AuditSink {
 	record(event: AuditEvent): Promise<void>;
+	recordMany?(events: readonly AuditEvent[]): Promise<void>;
 }
 
 export interface AuditLogger {
-	/** Never throws — a sink failure is logged. */
+	/** Never throws; a sink failure is logged. */
 	record(event: AuditEvent): Promise<void>;
-	/**
-	 * Rejects when the sink fails (logged too) — for actions that must not
-	 * run without a persisted row (impersonation, irreversible deletes).
-	 */
+	/** Rejects when a sink fails: for actions that must not run without a row. */
 	recordStrict(event: AuditEvent): Promise<void>;
 }

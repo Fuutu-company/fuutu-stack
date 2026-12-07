@@ -2,10 +2,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `/image-proxy` authorizes every object, not just the session: another
- * user's or another org's object is a 404 (no existence oracle) and is
- * never fetched from storage. Calls the route's GET with a mocked session,
- * org membership and storage.
+ * `/image-proxy` authorizes every object, not just the session: a foreign object is a 404
+ * (no existence oracle) and is never fetched from storage.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -21,21 +19,18 @@ vi.mock("@/lib/auth-server", () => ({
 vi.mock("../../../db/index.ts", () => ({
 	getOrganizationMemberRole: mocks.getOrganizationMemberRole,
 }));
-// Empty env: storage resolves its default bucket names and read access.
 vi.mock("../../../env/src/saas.ts", () => ({ env: {} }));
 vi.mock("../../../storage/src/index.ts", async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	getObjectStream: mocks.getObjectStream,
 }));
-// Procedure middleware next to `memberHasOrgPermission`; the read path
-// never calls it, and it would load the whole auth module.
+// The read path never calls it, and it would load the whole auth module.
 vi.mock("../../../api/src/orpc/middleware/authorize.ts", () => ({}));
 vi.mock("../../../logs/src/next.ts", () => ({
 	createEvlog: () => ({ withEvlog: <T>(handler: T) => handler }),
 }));
 
-// Through a variable: the route's `@/` imports only resolve inside the
-// saas app, so this package's type-check must not follow it.
+// Through a variable: the route's `@/` imports only resolve inside the saas app.
 const ROUTE = join(
 	import.meta.dirname,
 	"../../../../apps/saas/src/app/image-proxy/[...path]/route.ts",

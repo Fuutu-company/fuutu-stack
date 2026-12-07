@@ -14,7 +14,7 @@ You get: the task (or the whole plan), the spec path and the diff range (e.g. `g
 
 Review in this order:
 1. **Spec compliance** — does the change do exactly what the task and spec say? Missing behavior, extra unrequested behavior, wrong values.
-2. **Kit rules** (`AGENTS.md`) — package boundaries, Zod input, `authProcedure` permission, org scoping (another org's id must be rejected), rate limits on mutations, env via `@fuutu/env`, no literal strings in JSX, translations in every locale.
+2. **Kit rules** (`AGENTS.md`) — package boundaries, Zod input, `authProcedure` permission, org scoping (another org's id must be rejected), rate limits on mutations, env via `@fuutu/env`, no literal strings in JSX, translations in every locale, comments limited to the non-obvious why (flag new history notes, ids, restated code or long blocks).
 3. **Tests** — do they fail without the change? Do they cover the error paths, not only the happy path?
 4. **Maintainability that causes bugs** — duplicated logic that will drift, dead branches, misleading names on security-relevant code.
 

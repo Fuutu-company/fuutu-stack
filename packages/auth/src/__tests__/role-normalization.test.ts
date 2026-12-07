@@ -2,7 +2,6 @@ import { PERMISSIONS, SYSTEM_POLICY, SystemAccessControl } from "@fuutu/rbac";
 import { describe, expect, it } from "vitest";
 import { getUserRole, type UserWithRole, userHasPermission } from "../types";
 
-/** Minimal valid user shape for type checking. */
 function u(role: string | null | undefined): UserWithRole {
 	return {
 		id: "test-id",

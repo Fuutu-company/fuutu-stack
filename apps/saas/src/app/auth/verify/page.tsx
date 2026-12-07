@@ -26,7 +26,6 @@ function VerifyContent() {
 	const router = useRouter();
 	const params = useSearchParams();
 	const [token] = useState(() => params.get("token"));
-	// Landing page of the mailed link, kept across the sign-in round trip.
 	const [callbackURL] = useState(() => params.get("callbackURL"));
 	useStripQueryParam("token", token);
 	const [status, setStatus] = useState<"idle" | "verifying" | "ok" | "error">(

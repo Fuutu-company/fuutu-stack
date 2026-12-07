@@ -1,12 +1,16 @@
-/**
- * "Happening now" feed — merges real records from several sources into one
- * list. Each mapper copies only display-safe fields: never ip, userAgent,
- * metadata, emails, invoice URLs or API-key hashes/prefixes.
- */
+// Dashboard feed. Mappers copy display-safe fields only: never ip, userAgent, raw metadata, emails,
+// invoice URLs or API-key hashes/prefixes.
+
+import {
+	canonicalAuditEventId,
+	personalFieldsOf,
+	resolveAuditEvent,
+} from "@fuutu/logs";
+import type { AuditLogView } from "../audit-logs/shared";
 
 export type DashboardArea = "users" | "billing" | "ai" | "api";
 
-/** Audit actions the kit emits today; anything else is `audit.other`. */
+// Stable i18n keys; anything else is `audit.other`.
 const KNOWN_AUDIT_KINDS = [
 	"auth.sign_up",
 	"auth.session_created",
@@ -24,23 +28,38 @@ export type FeedKind =
 	| "api_key.created"
 	| "credits.consumed";
 
+type SentenceValue = string | number | boolean | (string | number | boolean)[];
+
+/** An audit row's sentence data: only details and changes the catalog does not mark personal. */
+export type FeedAuditEvent = {
+	eventId: string;
+	actorType: string | null;
+	/** Never an email or an id; `former` = a user no longer in the organization. */
+	target: { label: string | null; former?: true } | null;
+	details: Record<string, SentenceValue>;
+	changes: Record<
+		string,
+		{ from: SentenceValue | null; to: SentenceValue | null }
+	> | null;
+};
+
 export type FeedItem = {
 	id: string;
 	area: DashboardArea;
 	kind: FeedKind;
 	actor: string | null;
-	/** ISO timestamp. */
 	at: string;
 	amount?: number;
 	currency?: string;
 	label?: string;
+	audit?: FeedAuditEvent;
 };
 
 export const FEED_MAX = 8;
 
 const AREA_PREFIXES: Record<DashboardArea, readonly string[]> = {
-	users: ["auth", "org", "user", "role"],
-	billing: ["payment", "subscription", "invoice"],
+	users: ["auth", "org", "user", "role", "security"],
+	billing: ["payment", "subscription", "invoice", "billing"],
 	ai: ["credits", "ai", "chat"],
 	api: ["api_key", "webhook", "mcp"],
 };
@@ -53,22 +72,94 @@ export function areaForAuditAction(action: string): DashboardArea {
 	return "users";
 }
 
+const CATALOG_KINDS: Record<string, AuditFeedKind> = {
+	"auth.session.created": "auth.session_created",
+	"org.created": "org.create",
+	"org.invitation.created": "org.invite",
+	"org.invitation.accepted": "org.invite.accept",
+};
+
 function auditKind(action: string): AuditFeedKind {
-	return KNOWN_AUDIT_KINDS.find((kind) => kind === action) ?? "audit.other";
+	return (
+		CATALOG_KINDS[action] ??
+		KNOWN_AUDIT_KINDS.find((kind) => kind === action) ??
+		"audit.other"
+	);
 }
 
-export function auditFeedItem(row: {
-	id: string;
-	action: string;
-	createdAt: Date;
-	user: { name: string | null } | null;
-}): FeedItem {
+type AuditFeedRow = Pick<
+	AuditLogView,
+	| "id"
+	| "eventId"
+	| "createdAt"
+	| "actorType"
+	| "user"
+	| "target"
+	| "targetEmail"
+	| "details"
+	| "changes"
+>;
+
+const sentenceValue = (value: unknown): SentenceValue | null => {
+	const plain = (v: unknown): v is string | number | boolean =>
+		typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+	if (plain(value)) return value;
+	if (Array.isArray(value) && value.every(plain)) return value;
+	return null;
+};
+
+function auditEventOf(row: AuditFeedRow): FeedAuditEvent {
+	const definition = resolveAuditEvent(canonicalAuditEventId(row.eventId));
+	const personal = personalFieldsOf(definition);
+	const details: FeedAuditEvent["details"] = {};
+	for (const [key, raw] of Object.entries(row.details)) {
+		const value = sentenceValue(raw);
+		if (key in (definition.details ?? {}) && !personal.details.has(key)) {
+			if (value !== null) details[key] = value;
+		}
+	}
+	let changes: FeedAuditEvent["changes"] = null;
+	for (const [field, change] of Object.entries(row.changes ?? {})) {
+		if (!(field in (definition.changes ?? {})) || personal.changes.has(field))
+			continue;
+		changes ??= {};
+		changes[field] = {
+			from: sentenceValue(change.from),
+			to: sentenceValue(change.to),
+		};
+	}
+	return {
+		eventId: row.eventId,
+		actorType: row.actorType,
+		target: auditTargetName(row, personal.targetLabel),
+		details,
+		changes,
+	};
+}
+
+function auditTargetName(
+	row: AuditFeedRow,
+	personalLabel: boolean,
+): FeedAuditEvent["target"] {
+	const { target } = row;
+	if (!target) return null;
+	if (target.former) return { label: null, former: true };
+	if (target.type === "user") {
+		// A nameless account's label is its email.
+		const named = target.label && target.label !== row.targetEmail;
+		return { label: named ? target.label : null };
+	}
+	return { label: personalLabel ? null : target.label };
+}
+
+export function auditFeedItem(row: AuditFeedRow): FeedItem {
 	return {
 		id: `audit:${row.id}`,
-		area: areaForAuditAction(row.action),
-		kind: auditKind(row.action),
+		area: areaForAuditAction(row.eventId),
+		kind: auditKind(row.eventId),
 		actor: row.user?.name ?? null,
 		at: row.createdAt.toISOString(),
+		audit: auditEventOf(row),
 	};
 }
 
@@ -81,7 +172,7 @@ type InvoiceRow = {
 	paidAt: Date | null;
 };
 
-/** Paid and open invoices only — void/uncollectible are not "activity". */
+/** Paid and open invoices only. */
 export function invoiceEventAt(invoice: InvoiceRow): Date | null {
 	if (invoice.status === "paid") return invoice.paidAt ?? invoice.issuedAt;
 	if (invoice.status === "open") return invoice.issuedAt;
@@ -117,9 +208,14 @@ export function apiKeyFeedItem(key: {
 	};
 }
 
-const CONSUMPTION_SOURCES = new Set(["recurring", "topup", "overage"]);
+const CONSUMPTION_SOURCES = new Set([
+	"recurring",
+	"topup",
+	"overage",
+	"unlimited",
+]);
 
-/** Consumption events only — grants, resets and refunds are not usage. */
+/** Consumption events only. */
 export function isCreditConsumption(event: {
 	amount: number;
 	source: string;
@@ -142,7 +238,6 @@ export function creditFeedItem(event: {
 	};
 }
 
-/** All sources merged, newest first, capped at `FEED_MAX`. */
 export function mergeFeed(sources: FeedItem[][]): FeedItem[] {
 	return sources
 		.flat()

@@ -2,7 +2,6 @@ import { cn } from "@fuutu/utils/cn";
 import type { ReactNode } from "react";
 import type { DesignSectionId } from "../sections";
 
-/** `t.rich` tag map: renders `<code>…</code>` in translated copy as an inline code chip. */
 export const richCode = {
 	code: (chunks: ReactNode) => (
 		<code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">
@@ -13,7 +12,6 @@ export const richCode = {
 
 interface DesignSectionProps {
 	id: DesignSectionId;
-	/** 1-based position, shown as the section number. */
 	index: number;
 	title: ReactNode;
 	description: ReactNode;
@@ -32,7 +30,7 @@ export function DesignSection({
 		<section
 			id={id}
 			aria-labelledby={titleId}
-			// Focus target for the section nav; the margin clears the sticky nav (and the mobile header).
+			// The margin clears the sticky nav and mobile header.
 			tabIndex={-1}
 			className={cn(
 				"scroll-mt-32 space-y-6 outline-none md:scroll-mt-20",

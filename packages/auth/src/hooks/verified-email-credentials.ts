@@ -1,13 +1,6 @@
 /**
- * Credentials that survive a password change need a proven mailbox. With
- * `requireEmailVerification` off anyone can sign up with someone else's
- * address; when the owner later proves the mailbox (magic link), Better
- * Auth removes the squatter's password and sessions — but a passkey or a
- * TOTP secret registered before would keep signing the squatter in (and
- * a squatter's 2FA would lock the owner out). MCP OAuth grants
- * (consent, and continue, which re-runs authorize and can issue a code
- * without a consent step) would leave a rotating refresh token whose
- * cleanup can lose a race. `hooks.before` guard: verify the email first.
+ * Credentials that survive a password change need a proven mailbox: a squatter's passkey, TOTP or MCP
+ * OAuth grant would outlive the owner's mailbox proof (and a squatter's 2FA would lock the owner out).
  */
 import { APIError } from "better-auth/api";
 
@@ -23,7 +16,6 @@ type SessionLookup = () => Promise<{
 	user: { emailVerified?: boolean | null };
 } | null>;
 
-/** Throws `APIError("FORBIDDEN")` (code `EMAIL_NOT_VERIFIED`). */
 export async function assertVerifiedEmailForCredential(input: {
 	path: string | undefined;
 	getSession: SessionLookup;

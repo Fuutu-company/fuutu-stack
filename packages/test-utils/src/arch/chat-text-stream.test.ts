@@ -2,11 +2,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * The chat reply reader (`ChatStreamingText` → `readTextStream`) must
- * survive React StrictMode: dev mounts, unmounts and remounts every effect
- * once. The old effect cancelled the one-shot reply stream in that first
- * cleanup (and kept its lock), so in dev no reply ever rendered. A real
- * unmount still cancels the stream so the server stops generating.
+ * The reply reader survives StrictMode's mount/unmount/remount (cancelling in the first cleanup rendered
+ * no reply in dev); a real unmount still cancels so the server stops generating.
  */
 
 const ROOT = join(import.meta.dirname, "../../../..");
@@ -25,7 +22,6 @@ const { readTextStream } = (await import(/* @vite-ignore */ MODULE)) as {
 	) => () => void;
 };
 
-/** A reply stream that hands out one chunk per pull, like the oRPC adapter. */
 function replyStream(chunks: string[]) {
 	const cancel = vi.fn();
 	const queue = [...chunks];
@@ -82,8 +78,7 @@ describe("readTextStream", () => {
 	});
 
 	it("keeps a chunk the first (StrictMode) reader already received", async () => {
-		// The chunk is queued before anyone reads (pull runs eagerly), so the
-		// first reader's read() resolves with it right away.
+		// The chunk is queued before anyone reads (pull runs eagerly).
 		const stream = new ReadableStream<Uint8Array>({
 			start(controller) {
 				controller.enqueue(new TextEncoder().encode("Streamed "));

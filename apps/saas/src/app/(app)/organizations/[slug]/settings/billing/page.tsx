@@ -8,16 +8,17 @@ import {
 import { getPlanPriceIds } from "@fuutu/payments/config.server";
 import { redirect } from "next/navigation";
 import { appSlots } from "@/app-slots";
+import {
+	requireOrgMembership,
+	requireOrgSettingsSection,
+} from "@/lib/auth-server";
 import { OrgSettingsBilling } from "@/modules/app/organizations/org-settings-billing";
 
 interface Props {
 	params: Promise<{ slug: string }>;
 }
 
-/**
- * Per-provider credential check. `custom` can't be verified statically
- * (kit users wire their own provider), `noop` is never a real provider.
- */
+/** `custom` can't be verified statically; `noop` is never a real provider. */
 const PROVIDER_CREDENTIALS_CONFIGURED: Record<PaymentProviderId, boolean> = {
 	polar: Boolean(env.POLAR_ACCESS_TOKEN),
 	stripe: Boolean(env.STRIPE_SECRET_KEY),
@@ -31,6 +32,9 @@ export default async function BillingPage({ params }: Props) {
 		redirect("/dashboard");
 	}
 	const { slug } = await params;
+	// The [slug] layout doesn't re-run on soft navigation.
+	await requireOrgMembership(slug);
+	await requireOrgSettingsSection(slug, "billing");
 	const paymentsEnabled =
 		isPaymentsEnabled() &&
 		PROVIDER_CREDENTIALS_CONFIGURED[paymentsConfig.provider];

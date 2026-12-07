@@ -1,8 +1,7 @@
 import { config } from "@fuutu/config";
 import { expect, test } from "./fixtures";
 
-// § 5 DDG: imprint and privacy reachable from every page — the saas app
-// links to the marketing site's legal pages.
+// § 5 DDG: imprint and privacy reachable from every page.
 
 test.skip(!config.features.legalPages, "config.features.legalPages is off");
 

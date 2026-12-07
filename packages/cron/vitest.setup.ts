@@ -7,7 +7,9 @@ process.env.BETTER_AUTH_SECRET ??=
 process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
 process.env.NODE_ENV ??= "test";
 
-vi.mock("@fuutu/logs", () => ({
+vi.mock("@fuutu/logs", async (importOriginal) => ({
+	// Pure config + helpers (auditConfig, orgAuditRetentionDays) stay real.
+	...(await importOriginal<typeof import("@fuutu/logs")>()),
 	createLogger: () => ({
 		info: vi.fn(),
 		warn: vi.fn(),

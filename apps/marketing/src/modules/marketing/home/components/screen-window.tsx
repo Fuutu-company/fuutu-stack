@@ -3,7 +3,6 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { SCREEN_SIZE, SCREENS, type ScreenId } from "./screens";
 
-/** Glassy app window with three title-bar dots around product screenshots. */
 export function ScreenWindow({
 	children,
 	className,
@@ -34,16 +33,11 @@ export function ScreenWindow({
 interface ScreenProps {
 	id: ScreenId;
 	alt: string;
-	/** Above the fold (hero, possible LCP): load eagerly instead of lazily. */
 	eager?: boolean;
 	className?: string;
 }
 
-/**
- * One product screenshot at the shared capture size. Served as captured
- * (2x PNG, `unoptimized`): the optimizer's q75 re-encode and its smaller
- * srcset candidates blur UI text.
- */
+/** Served as captured (`unoptimized`): the optimizer's re-encode blurs UI text. */
 export function Screen({ id, alt, eager = false, className }: ScreenProps) {
 	return (
 		<Image

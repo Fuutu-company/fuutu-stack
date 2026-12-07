@@ -3,15 +3,8 @@ import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: a public page that calls `notFound()` must answer HTTP 404.
- *
- * Marketing renders dynamically (the root layout reads the locale from the
- * request). A `loading.tsx` in the page's folder or any folder above it is
- * a Suspense boundary: its fallback starts the stream with status 200
- * before the page runs, so `notFound()` can only inject `noindex` — unknown
- * slugs answer 200 ("soft 404"). Next 16: run the check before any
- * Suspense boundary (`node_modules/next/dist/docs/01-app/03-api-reference/
- * 03-file-conventions/loading.md` → Status codes).
+ * A public page that calls `notFound()` answers HTTP 404: a `loading.tsx` above it starts the stream with
+ * 200, so `notFound()` could only inject `noindex` (a soft 404).
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -26,7 +19,6 @@ function pages(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/** `loading.tsx` files that wrap the page: its folder up to the app root. */
 function loadingAbove(page: string, appRoot: string): string[] {
 	const found: string[] = [];
 	let dir = dirname(page);

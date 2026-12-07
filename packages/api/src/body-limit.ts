@@ -1,14 +1,8 @@
 import type { Context, MiddlewareHandler } from "hono";
 
 /**
- * Request body cap — `hono/body-limit` without its `new Request(raw, init)`:
- * under Next.js the incoming request is a wrapper whose private state the
- * constructor cannot read (`TypeError: Cannot read private member
- * #state`), so every body without Content-Length (a body-less DELETE or
- * sign-out, a chunked POST) answered 500. A Content-Length is checked
- * without reading (one that is not plain digits answers 400); otherwise
- * the body is read up to `maxSize` and the request rebuilt from its parts
- * (like `withClientIp`).
+ * Request body cap. Not `hono/body-limit`: its `new Request(raw, init)` throws on Next.js's request
+ * wrapper (`Cannot read private member #state`), so bodies without Content-Length answered 500.
  */
 export function bodyLimit(options: {
 	maxSize: number;
@@ -23,8 +17,7 @@ export function bodyLimit(options: {
 			return next();
 		}
 		const length = raw.headers.get("content-length");
-		// Plain digits only: `parseInt` would read "1e3" as 1 and "abc" as
-		// NaN (both under the cap) on a runtime whose parser lets them in.
+		// Plain digits only: `parseInt` reads "1e3" as 1 and "abc" as NaN, both under the cap.
 		if (length !== null && !/^\d+$/.test(length)) {
 			return c.text("Bad Request", 400);
 		}

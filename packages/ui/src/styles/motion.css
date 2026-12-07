@@ -1,0 +1,169 @@
+/* Motion tokens and keyframes; import once per app after `tw-animate-css`.
+ * Rules: DESIGN.md §Motion. Docs: ui/motion */
+
+@theme {
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+
+	/* Sampled springs. soft: stiffness 320, damping 34, no overshoot.
+	 * bouncy: stiffness 380, damping 24, 8% overshoot; small toggles only. */
+	--ease-spring: linear(
+		0,
+		0.032,
+		0.108,
+		0.206,
+		0.311,
+		0.413,
+		0.509,
+		0.594,
+		0.669,
+		0.732,
+		0.786,
+		0.83,
+		0.866,
+		0.895,
+		0.919,
+		0.938,
+		0.952,
+		0.964,
+		0.973,
+		0.98,
+		0.985,
+		0.989,
+		0.992,
+		0.994,
+		1
+	);
+	--ease-spring-bouncy: linear(
+		0,
+		0.063,
+		0.211,
+		0.396,
+		0.581,
+		0.745,
+		0.877,
+		0.973,
+		1.037,
+		1.072,
+		1.085,
+		1.084,
+		1.073,
+		1.058,
+		1.042,
+		1.027,
+		1.014,
+		1.005,
+		0.998,
+		0.995,
+		0.993,
+		0.993,
+		0.993,
+		0.995,
+		1
+	);
+}
+
+/* Tailwind v4 has no duration namespace: use `duration-(--duration-base)`. */
+:root {
+	--duration-instant: 100ms; /* press, hover, focus: feedback < 100ms */
+	--duration-fast: 150ms; /* exits, small state changes */
+	--duration-base: 220ms; /* enters, overlays, crossfades */
+	--duration-slow: 320ms; /* larger surfaces: sheets, drawers */
+	--duration-spring: 380ms; /* pairs with --ease-spring */
+	--duration-spring-bouncy: 480ms; /* pairs with --ease-spring-bouncy */
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-instant: 0ms;
+		--duration-fast: 0ms;
+		--duration-base: 0ms;
+		--duration-slow: 0ms;
+		--duration-spring: 0ms;
+		--duration-spring-bouncy: 0ms;
+	}
+}
+[data-motion="off"] {
+	--duration-instant: 0ms;
+	--duration-fast: 0ms;
+	--duration-base: 0ms;
+	--duration-slow: 0ms;
+	--duration-spring: 0ms;
+	--duration-spring-bouncy: 0ms;
+}
+
+@keyframes motion-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes motion-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes motion-rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@keyframes motion-check-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes motion-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+
+/* 0ms unless a skeleton just left; no rise, so CLS stays 0. */
+@utility motion-reveal {
+	animation: motion-fade-in var(--motion-reveal-duration) var(--ease-standard)
+		both;
+}
+
+@utility motion-fade {
+	animation: motion-fade-in var(--duration-fast) var(--ease-standard) both;
+}
+@utility motion-pop {
+	animation: motion-pop var(--duration-spring-bouncy) var(--ease-spring-bouncy)
+		both;
+}
+@utility motion-check-draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: motion-check-draw var(--duration-base) var(--ease-enter)
+		calc(var(--duration-fast) / 2) forwards;
+}
+
+/* Delayed so a fast load never flashes a skeleton. Not zeroed by reduced
+ * motion: it is a delay, not movement. */
+:root {
+	--skeleton-delay: 150ms;
+	--motion-reveal-duration: 0ms;
+}
+@utility motion-skeleton {
+	/* Not opacity: the running pulse animation would block its transition. */
+	transition-property: visibility;
+	transition-duration: 0s;
+	transition-delay: var(--skeleton-delay);
+	@starting-style {
+		visibility: hidden;
+	}
+	&[data-instant] {
+		transition: none;
+	}
+}
+
+/* `Skeleton` sets `data-motion-reveal` on <html> briefly after it leaves. */
+:root[data-motion-reveal] {
+	--motion-reveal-duration: var(--duration-fast);
+}

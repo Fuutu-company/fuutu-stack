@@ -40,13 +40,17 @@
 				"title": "Muster",
 				"description": "Kit-Kompositionen aus diesen Primitiven, gespeist mit echter Konfiguration: Kennzahlen, Preise, Auth-Karte, Media-Frames, Logo-Leiste und der Mesh-Verlauf."
 			},
+			"motion": {
+				"title": "Bewegung",
+				"description": "Sofortiges Feedback, ruhiges Warten, nichts springt: Dauer- und Kurven-Tokens und die animierten Komponenten, live. Reduzierte Bewegung oder <code>data-motion=\"off\"</code> schaltet alles ab."
+			},
 			"doDont": {
 				"title": "Richtig & falsch",
 				"description": "Die Regeln aus <code>DESIGN.md</code>, dargestellt als Paare aus richtig und falsch."
 			},
 			"example": {
 				"title": "Beispielscreen",
-				"description": "Ein vollständiger Einstellungs-Screen, nur aus Tokens und <code>@fuutu/ui</code> gebaut: So sieht dein Produkt aus, bevor du eine Zeile CSS schreibst."
+				"description": "Die echte App-Shell — Seitenleiste, Organisationswechsler, Header und Benutzermenü — mit Demodaten statt deiner Sitzung: genau der Rahmen, in dem die Seiten deines Produkts stehen. Hier navigiert und ändert nichts."
 			}
 		},
 		"foundations": {
@@ -90,6 +94,10 @@
 					"nonText": {
 						"title": "Fokus, Formularränder und Diagramme",
 						"description": "Nicht-Text-Elemente brauchen 3:1 gegenüber ihrer Fläche."
+					},
+					"toastTint": {
+						"title": "Status-Toasts",
+						"description": "Toast-Text auf Popover mit 12 % Tönung seiner Statusfarbe (success, destructive, warning, info). Gemessen wie dargestellt."
 					}
 				}
 			},
@@ -261,18 +269,13 @@
 				"fullToggle": "Vollständiger Planvergleich"
 			},
 			"auth": {
-				"title": "Auth-Karte",
-				"description": "Die Hülle um jeden Anmelde- und Registrierungsbildschirm. Dieses Formular sendet nichts ab.",
-				"card": {
-					"title": "Willkommen zurück",
-					"description": "Melde dich an, um in deinen Arbeitsbereich zu gelangen.",
-					"email": "E-Mail",
-					"emailPlaceholder": "du@firma.de",
-					"password": "Passwort",
-					"forgot": "Passwort vergessen?",
-					"submit": "Anmelden",
-					"footer": "Sitzungen, OAuth und Zwei-Faktor-Authentifizierung sind im Kit enthalten."
-				}
+				"title": "Auth-Formulare",
+				"description": "Die echten Formulare für Anmelden, Registrieren und Passwort vergessen, mit den Anmeldemethoden, die dieser Server anbietet. Hier wird nichts abgeschickt und niemand angemeldet.",
+				"tabsLabel": "Auth-Formular",
+				"signIn": "Anmelden",
+				"signUp": "Registrieren",
+				"forgotPassword": "Passwort vergessen",
+				"frameLabel": "Vorschau der Auth-Formulare"
 			},
 			"media": {
 				"title": "Medien-Rahmen",
@@ -404,64 +407,8 @@
 			}
 		},
 		"example": {
-			"orgName": "Acme",
-			"plan": "Pro",
-			"heading": "Organisationseinstellungen",
-			"subheading": "Lege fest, wie dein Team in Acme arbeitet.",
-			"tabs": {
-				"label": "Bereiche der Organisation",
-				"general": "Allgemein",
-				"members": "Mitglieder",
-				"billing": "Abrechnung"
-			},
-			"general": {
-				"nameLabel": "Name der Organisation",
-				"nameValue": "Acme",
-				"slugLabel": "URL-Kürzel",
-				"slugValue": "acme",
-				"slugHint": "Wird in Links wie /organizations/acme verwendet. Eine Änderung bricht bestehende Links.",
-				"roleLabel": "Standardrolle für neue Mitglieder",
-				"rolePlaceholder": "Rolle wählen",
-				"roles": {
-					"admin": "Admin",
-					"member": "Mitglied",
-					"viewer": "Betrachter"
-				},
-				"twoFactorLabel": "Zwei-Faktor-Authentifizierung verlangen",
-				"twoFactorHint": "Mitglieder ohne 2FA werden bei der nächsten Anmeldung zur Einrichtung aufgefordert.",
-				"inviteLabel": "Mitglieder dürfen Teamkollegen einladen",
-				"inviteHint": "Admins dürfen immer einladen."
-			},
-			"members": {
-				"title": "Mitglieder",
-				"owner": "Inhaber",
-				"admin": "Admin",
-				"member": "Mitglied",
-				"items": {
-					"one": {
-						"name": "Admin User",
-						"email": "admin@fuutu.local",
-						"initials": "AU"
-					},
-					"two": {
-						"name": "Maya Lindqvist",
-						"email": "maya@acme.test",
-						"initials": "ML"
-					},
-					"three": {
-						"name": "Tom Brandt",
-						"email": "tom@acme.test",
-						"initials": "TB"
-					}
-				}
-			},
-			"callout": "Alle 5 Plätze deines Pro-Plans sind belegt. Buche in der Abrechnung Plätze dazu, bevor du weitere Personen einlädst.",
-			"cancel": "Abbrechen",
-			"save": "Änderungen speichern",
-			"billing": {
-				"seats": "Belegte Plätze",
-				"usage": "{used} von {total} Plätzen"
-			}
+			"frameLabel": "Vorschau der App-Shell auf dem persönlichen Dashboard",
+			"placeholder": "Jede Seite des Produkts erscheint hier, unter dem Header."
 		},
 		"components": {
 			"matrix": {
@@ -517,6 +464,16 @@
 			"slider": {
 				"aria": "Speicherlimit"
 			},
+			"inputGroup": {
+				"aria": "Website",
+				"value": "acme.com",
+				"textareaAria": "Nachricht",
+				"textareaPlaceholder": "Frag etwas…",
+				"send": "Senden"
+			},
+			"spinner": {
+				"aria": "Wird geladen"
+			},
 			"otp": {
 				"title": "Einmalcode",
 				"aria": "Bestätigungscode"
@@ -555,6 +512,16 @@
 					"digestTitle": "Wöchentliche Zusammenfassung",
 					"digestHint": "Eine Übersicht statt einzelner E-Mails.",
 					"compact": "Kompaktes Layout verwenden"
+				},
+				"date": {
+					"name": "Datum",
+					"label": "Läuft ab am",
+					"hint": "Klicke irgendwo ins Feld, um den Kalender zu öffnen, oder tippe das Datum."
+				},
+				"time": {
+					"name": "Uhrzeit",
+					"label": "Senden um",
+					"hint": "Klicke irgendwo ins Feld, um eine Uhrzeit zu wählen, oder tippe sie."
 				}
 			},
 			"overlays": {
@@ -603,6 +570,10 @@
 					"export": "Daten exportieren",
 					"import": "Daten importieren"
 				},
+				"localeSwitcher": {
+					"title": "Sprachauswahl",
+					"description": "Das Sprachmenü jeder App, neben dem Theme-Umschalter. Jede App behält ihren eigenen Wechsel: ein Cookie in der App, die URL in Marketing und Docs. Hier ändert sie nur diese Demo."
+				},
 				"tooltip": {
 					"title": "Tooltip",
 					"description": "Ein kurzer Hinweis bei Hover und Tastaturfokus.",
@@ -635,6 +606,16 @@
 					"error": {
 						"trigger": "Fehler",
 						"title": "Einladung konnte nicht gesendet werden"
+					},
+					"warning": {
+						"trigger": "Warnung",
+						"title": "Platzlimit fast erreicht",
+						"description": "Noch 2 von 10 Plätzen in deinem Tarif frei."
+					},
+					"info": {
+						"trigger": "Info",
+						"title": "Neue Version verfügbar",
+						"description": "Lade neu, um die neuesten Änderungen zu sehen."
 					}
 				},
 				"secretReveal": {
@@ -699,27 +680,82 @@
 					"toggle": "Mehr anzeigen",
 					"first": "Passkeys",
 					"second": "Audit-Log, 30 Tage"
+				},
+				"themeToggle": {
+					"caption": "Wechselt die ganze App zwischen hell und dunkel."
 				}
 			},
 			"sidebar": {
 				"title": "Seitenleiste",
-				"description": "Jeder Teil der Seitenleiste in einer eingebetteten Kopie der App-Shell. Umschalter und Rail sind hier deaktiviert.",
-				"toggle": "Seitenleiste umschalten",
-				"brand": "Fuutu Stack",
+				"description": "Die echte App-Seitenleiste — Organisationswechsler, Navigationsgruppen, Admin-Links und Benutzermenü — mit Demodaten auf einer Organisationsroute. Links, Menüs und Aktionen sind hier wirkungslos, und das Umschalten ändert nie deine eigene Seitenleiste. Im Seitenbereich stehen die Teile, die die App-Shell noch nicht nutzt.",
+				"frameLabel": "Vorschau der App-Shell auf einer Organisationsroute",
+				"partsTitle": "Teile, die die App-Shell noch nicht nutzt",
 				"search": "Suchen",
-				"platform": "Plattform",
+				"group": "Gruppe",
 				"add": "Eintrag hinzufügen",
-				"dashboard": "Dashboard",
 				"notifications": "Benachrichtigungen",
 				"unread": "3",
-				"organizations": "Organisationen",
+				"item": "Eintrag mit Aktion",
 				"more": "Weitere Aktionen",
-				"members": "Mitglieder",
-				"billing": "Abrechnung",
-				"apiKeys": "API-Schlüssel",
-				"loading": "Lädt",
-				"footer": "admin@fuutu.local",
-				"content": "Seiteninhalt"
+				"loading": "Lädt"
+			}
+		},
+		"shell": {
+			"demo": {
+				"userName": "Ada Lovelace",
+				"userEmail": "ada@example.com",
+				"orgName": "Acme",
+				"secondOrgName": "Globex"
+			}
+		},
+		"motion": {
+			"tokens": {
+				"durations": "Dauern",
+				"curves": "Kurven",
+				"description": "Aus <code>@fuutu/ui/motion.css</code>, live aus dem laufenden CSS gelesen: null bei reduzierter Bewegung oder <code>data-motion=\"off\"</code>. Verwende sie als <code>duration-(--duration-base)</code>, nie als feste Zahl.",
+				"curvesDescription": "<code>ease-enter</code> fürs Ankommen, <code>ease-exit</code> fürs Gehen, Federn (CSS <code>linear()</code>) für Bewegung; die federnde Kurve nur für kleine Schalter.",
+				"slowed": "Auf eine Sekunde verlangsamt, damit die Kurve sichtbar wird.",
+				"play": "Abspielen",
+				"notes": {
+					"instant": "Drücken, Hover, Fokus",
+					"fast": "Ausblenden, kleine Zustandswechsel",
+					"base": "Einblenden, Overlays, Überblendungen",
+					"slow": "Sheets, Drawer",
+					"spring": "Tab-Indikator (weiche Feder)",
+					"spring-bouncy": "Schalterknopf, Erfolgshaken"
+				}
+			},
+			"button": {
+				"title": "Button-Status",
+				"description": "<code>status=\"pending\"</code> ersetzt die Beschriftung durch einen Spinner, <code>\"success\"</code> durch einen gezeichneten Haken. Gleiche Breite, Fokus bleibt, <code>pendingLabel</code> wird Screenreadern vorgelesen. <code>useButtonStatus(pending, succeeded)</code> leitet ihn ab."
+			},
+			"check": {
+				"title": "Erfolgshaken",
+				"description": "<code>SuccessCheck</code>: Der Kreis springt auf der federnden Kurve auf, dann zeichnet sich der Haken."
+			},
+			"tabs": {
+				"title": "Tab-Indikator und Schalter",
+				"description": "Die aktive Tab-Pille gleitet auf der weichen Feder; der Schalterknopf schwingt leicht über, wie ein echter Schalter."
+			},
+			"reveal": {
+				"title": "Skeleton und Einblenden",
+				"description": "Routen-Skeletons haben die Geometrie der Seite und erscheinen erst nach 150 ms, ohne eigene Einblendung. Inhalt, der ein sichtbares Skeleton ersetzt, blendet mit <code>motion-reveal</code> kurz ein; ein schneller Load wechselt einfach. Navigationen animieren die App-Hülle nie."
+			},
+			"demos": {
+				"invite": "Einladen",
+				"sending": "Wird gesendet…",
+				"replay": "Nochmal abspielen",
+				"switch": "E-Mail-Benachrichtigungen",
+				"next": "Nächste Seite (langsam)",
+				"nextFast": "Schneller Load",
+				"pageTitle": "Seite {page}",
+				"pageBody": "Nach sichtbarem Skeleton eingeblendet.",
+				"tabs": {
+					"overview": "Übersicht",
+					"activity": "Aktivität",
+					"settings": "Einstellungen",
+					"panel": "Inhalt von {tab}"
+				}
 			}
 		}
 	}

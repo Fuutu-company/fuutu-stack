@@ -4,11 +4,7 @@ function time(value: Date | string | null | undefined): number {
 	return value ? new Date(value).getTime() : 0;
 }
 
-/**
- * Total order for lists that come from Better Auth without `orderBy`:
- * `createdAt` in the given direction, ties broken by `id` ascending —
- * stable across calls and across databases.
- */
+/** Stable order for Better Auth lists without `orderBy`: `createdAt`, ties by `id`. */
 export function sortByCreatedAt<T extends Orderable>(
 	items: readonly T[],
 	direction: "asc" | "desc",

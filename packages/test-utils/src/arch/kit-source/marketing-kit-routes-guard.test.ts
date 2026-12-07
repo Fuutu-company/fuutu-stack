@@ -3,11 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Switchable kit pages (`appKitRoutes`): every route folder must carry a
- * `layout.tsx` that calls `notFound()` when `isKitRouteEnabled(<route>)`
- * is false. `notFound()` inside `generateMetadata` alone would answer
- * 200 (metadata streams after the status line); a layout answers a real
- * 404, with the page, its `loading.tsx` and sub-routes behind it.
+ * Every switchable kit route has a `layout.tsx` that calls `notFound()`: inside `generateMetadata` alone it
+ * would answer 200 (metadata streams after the status line).
  */
 
 const ROOT = join(import.meta.dirname, "../../../../..");
@@ -41,13 +38,12 @@ describe("switchable kit routes", () => {
 
 	it("the blog OG image route 404s while the blog is switched off", () => {
 		const og = readFileSync(
-			join(LOCALE_DIR, "blog/[slug]/opengraph-image.tsx"),
+			join(LOCALE_DIR, "blog/[slug]/og/route.tsx"),
 			"utf8",
 		);
 		expect(og).toMatch(
 			/if \(!isKitRouteEnabled\("blog"\)\) return new Response\(null, \{ status: 404 \}\);/,
 		);
-		expect(og).toMatch(/!slug \|\| !isKitRouteEnabled\("blog"\)/);
 	});
 
 	it("no loading.tsx or Suspense boundary sits above the gating layouts", () => {

@@ -1,8 +1,4 @@
-/**
- * Merge the app's env schemas (`app-env.ts`) into a kit schema group.
- * Throws at load when an app key reuses a kit key — it would otherwise be
- * validated by the kit schema instead of the app's, silently.
- */
+/** Throws when an app key reuses a kit key, which would otherwise silently get the kit's schema. */
 export function mergeAppEnv<
 	Kit extends Record<string, unknown>,
 	App extends Record<string, unknown>,

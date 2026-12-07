@@ -6,11 +6,7 @@ import {
 	PricingCardsPage as KitPricingCardsPage,
 } from "./components/pricing-cards";
 
-/**
- * Kit pricing cards, or the app's (`appMarketing.PricingCards`). Resolved at
- * render time so an override that imports from `@marketing/pricing` never
- * sees `appMarketing` half-initialised in an import cycle.
- */
+/** Resolved at render time so an override importing `@marketing/pricing` never sees `appMarketing` half-initialised. */
 export function PricingCardsHome() {
 	return createElement(appMarketing.PricingCards?.Home ?? KitPricingCardsHome);
 }
@@ -19,11 +15,6 @@ export function PricingCardsPage() {
 	return createElement(appMarketing.PricingCards?.Page ?? KitPricingCardsPage);
 }
 
-/**
- * `/pricing` header: the kit intro with the kit texts, the app's texts, or
- * the app's component (`appMarketing.pricingHeader`). Resolved at render
- * time, like the cards.
- */
 export function PricingPageHeader({
 	title,
 	description,

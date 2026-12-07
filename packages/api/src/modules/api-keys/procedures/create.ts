@@ -7,10 +7,12 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { apiConfig } from "../../../config";
+import { audited } from "../../../orpc/middleware/audit";
 import { entitledLimit } from "../../../orpc/middleware/authorize";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { assertFreshSession, assertVerifiedEmail } from "../credential-session";
+import { assertScopesCreatable } from "../scope-feature";
 
 const createApiKeySchema = z.object({
 	name: z.string().min(1).max(100),
@@ -22,8 +24,12 @@ const createApiKeySchema = z.object({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** `expiresAt` within `apiConfig.apiKeyMaxLifetimeDays` (defaulted to it when unset). */
 function resolveExpiresAt(requested: Date | undefined): Date | null {
+	if (requested && requested.getTime() <= Date.now()) {
+		throw new ORPCError("BAD_REQUEST", {
+			message: "The expiry date must be in the future",
+		});
+	}
 	const maxDays = apiConfig.apiKeyMaxLifetimeDays;
 	if (maxDays === undefined) return requested ?? null;
 	const latest = new Date(Date.now() + maxDays * DAY_MS);
@@ -46,8 +52,11 @@ export const createApiKeyProcedure = authProcedure({
 	},
 	limit: {
 		key: "apiKeys",
+		// Expired keys and org keys take no slot of the personal limit.
 		count: async (ctx) =>
-			ctx.org ? countOrgApiKeys(ctx.org.id) : countApiKeys(ctx.user.id),
+			ctx.org
+				? countOrgApiKeys(ctx.org.id, { live: true })
+				: countApiKeys(ctx.user.id, { personalOnly: true, live: true }),
 	},
 })
 	.use(createRateLimitMiddleware({ endpoint: "apiKeyMutation" }))
@@ -60,13 +69,26 @@ export const createApiKeyProcedure = authProcedure({
 			"Creates a new API key. The plaintext key is returned only once.",
 	})
 	.input(createApiKeySchema)
+	.use(
+		audited<z.infer<typeof createApiKeySchema>, { id: string; prefix: string }>(
+			"api_key.created",
+			{
+				// Never the key itself.
+				target: ({ input, result }) => ({ id: result.id, label: input.name }),
+				details: ({ input, result }) => ({
+					name: input.name,
+					prefix: result.prefix,
+					scopes: input.scopes,
+					expiresAt: input.expiresAt,
+				}),
+			},
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertVerifiedEmail(context.user);
 		assertFreshSession(context.session?.session);
 		if (input.scopes?.length) {
-			// Scopes are an org-key concept: requireApiKey only admits keys
-			// with an organizationId, so a scoped personal key could never
-			// satisfy the guard — reject instead of silently storing them.
+			// requireApiKey admits org keys only, so a scoped personal key would never work.
 			if (!input.organizationId) {
 				throw new ORPCError("BAD_REQUEST", {
 					message: "Scopes are only supported on organization API keys",
@@ -81,14 +103,12 @@ export const createApiKeyProcedure = authProcedure({
 				});
 			}
 		}
+		await assertScopesCreatable(input.organizationId, input.scopes);
 		const expiresAt = resolveExpiresAt(input.expiresAt);
 		const scopes = input.scopes ? [...new Set(input.scopes)] : undefined;
-		// Race-safe re-check: the `limit` option above is a friendly
-		// pre-flight — the count+insert inside createApiKeyWithinLimit runs
-		// in a Serializable transaction so concurrent creates cannot both pass.
+		// Race-safe re-check: the `limit` option is only a pre-flight.
 		const limitValue = entitledLimit(context, "apiKeys");
-		// `false` (feature not available on plan) must not collapse to
-		// unlimited — map it to a zero cap so the create always refuses.
+		// `false` (not on the plan) must not collapse to unlimited.
 		const max =
 			limitValue === false ? 0 : limitValue === "unlimited" ? null : limitValue;
 		const result = await createApiKeyWithinLimit({

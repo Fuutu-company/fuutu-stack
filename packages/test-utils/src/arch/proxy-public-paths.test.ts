@@ -2,12 +2,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-/**
- * The SaaS proxy's public paths (`apps/saas/src/proxy.ts`): a signed-out
- * request to a public path passes, anything else goes to sign-in. Single
- * files are public as `{ exact }` — a prefix would also open every path
- * that merely starts with the same characters.
- */
+// Single files are public as `{ exact }`: a prefix would also open every path starting with the same characters.
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const resolveFromApp = createRequire(join(SAAS, "package.json")).resolve;
@@ -36,7 +31,6 @@ beforeAll(async () => {
 	)) as ProxyModule);
 }, 30_000);
 
-/** Where a signed-out request ends up: "pass" or the redirect target path. */
 async function signedOut(path: string): Promise<string> {
 	const res = await proxy(new NextRequest(`http://localhost${path}`));
 	const location = res.headers.get("location");

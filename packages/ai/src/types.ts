@@ -1,18 +1,13 @@
-/**
- * @fuutu/ai — provider-agnostic AI interface.
- *
- * Every provider implements `AIProvider`. One provider is active per deploy
- * (selected via `aiConfig.provider`); unimplemented providers ship as skeletons
- * that throw on call so a misconfigured deploy fails loudly.
- */
+/** Unimplemented providers ship as skeletons that throw, so a misconfigured deploy fails loudly. */
+
+import type { LanguageModel } from "ai";
 
 export interface AIProvider {
 	readonly id: string;
+	/** The chat needs the model (tools, reasoning, attachments), not raw text. */
+	languageModel(modelId?: string): LanguageModel;
 	chat(messages: AIMessage[], options?: AIChatOptions): Promise<AIChatResponse>;
-	/**
-	 * Streams the completion as raw UTF-8 text chunks (not SSE/UI-message
-	 * frames) — consumers decode and render the bytes directly.
-	 */
+	/** Raw UTF-8 text chunks, not SSE/UI-message frames. */
 	stream(
 		messages: AIMessage[],
 		options?: AIChatOptions,
@@ -39,4 +34,5 @@ export type AIProviderId =
 	| "google"
 	| "openai"
 	| "anthropic"
+	| "mock"
 	| "noop";

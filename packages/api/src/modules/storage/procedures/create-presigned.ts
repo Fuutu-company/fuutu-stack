@@ -54,9 +54,7 @@ const uploadCreatePresignedSchema = z.object({
 			},
 		),
 	contentType: z.string().min(1),
-	// Declared size is required: it is both validated against the
-	// per-bucket cap below and bound into the presigned URL, so the
-	// client cannot upload a different size.
+	// Bound into the presigned URL, so the client cannot upload a different size.
 	contentLength: z.number().int().positive(),
 	organizationId: z.string().optional(),
 });
@@ -78,8 +76,6 @@ export const createPresigned = authProcedure({
 	.handler(async ({ input, context }) => {
 		requireBucketWriteAccess(input.bucket, context);
 		const bucket = resolveBucketOrThrow(input.bucket);
-		// resolveBucketOrThrow already proved the bucket is configured, so
-		// resolveMaxUploadBytes cannot throw here.
 		const maxBytes = resolveMaxUploadBytes(bucket);
 		if (input.contentLength > maxBytes) {
 			throw new ORPCError("PAYLOAD_TOO_LARGE", {
@@ -89,9 +85,7 @@ export const createPresigned = authProcedure({
 		const prefix = context.org?.id ?? context.user.id;
 		const scopedKey = `${prefix}/${input.key}`;
 		const provider = resolveStorageProvider();
-		// The guarded provider enforces the per-bucket contentType
-		// allowlist and re-validates bucket/key — violations surface as
-		// BAD_REQUEST via callStorageOrThrow.
+		// The guarded provider enforces the content-type allowlist and re-validates bucket and key.
 		return callStorageOrThrow(() =>
 			provider.getSignedUploadUrl({
 				bucket,

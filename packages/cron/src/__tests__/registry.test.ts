@@ -7,7 +7,8 @@ const logMocks = vi.hoisted(() => ({
 	warn: vi.fn(),
 }));
 
-vi.mock("@fuutu/logs", () => ({
+vi.mock("@fuutu/logs", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/logs")>()),
 	createLogger: () => logMocks,
 }));
 
@@ -58,8 +59,7 @@ import {
 } from "../index";
 import type { CronJob } from "../types";
 
-// Jobs registered by a test are removed again afterwards so the registry
-// stays isolated between tests.
+// Remove test jobs afterwards to keep the registry isolated.
 const registeredNames = new Set<string>();
 afterEach(() => {
 	for (let i = allJobs.length - 1; i >= 0; i--) {

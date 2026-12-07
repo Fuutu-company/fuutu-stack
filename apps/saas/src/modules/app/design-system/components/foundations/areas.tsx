@@ -81,7 +81,7 @@ export async function Areas() {
 
 					<div className="space-y-3">
 						<h4 className="font-semibold text-sm">{t("header.label")}</h4>
-						{/* A picture of the pattern: its h1 and button stay out of the page outline and tab order. */}
+						{/* Its h1 and button stay out of the page outline and tab order. */}
 						<div
 							aria-hidden="true"
 							inert

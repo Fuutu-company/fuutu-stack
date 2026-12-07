@@ -38,7 +38,7 @@ The PR title *is* the squash commit message and must be a valid [Conventional Co
 
 1. Branch from `develop` (`main` for hotfixes) and follow the conventions in [AGENTS.md](./AGENTS.md).
 2. Run `pnpm check:ci`, `pnpm check-types` and `pnpm test`.
-3. Open a PR against `develop` and fill in the template checklist.
+3. Open a PR against `develop` and fill in the template checklist, including the `Hub topic:` line (comment on the hub topic first and wait for *In progress*).
 4. CI must pass (`verify`, `build`, `e2e`). CI ships disabled: to enable it in your fork, see [Run tests in CI](https://docs.fuutustack.com/docs/testing/ci).
 5. Address review feedback; the PR is squash-merged.
 
@@ -48,7 +48,7 @@ Every bug fix needs a regression test, and tests are never deleted or weakened t
 
 ## Reporting issues
 
-Use the Bug Report or Feature Request issue template. **Security vulnerabilities: do not open a public issue**, see [SECURITY.md](./SECURITY.md).
+Start with the [Fuutu Community Hub](https://app.fuutustack.com/community): search, vote, or open a feature request, bug report or question there (AI agents: skill `propose-to-fuutu`). The Bug Report and Feature Request issue templates remain a fallback. **Security vulnerabilities: do not open a public issue**, see [SECURITY.md](./SECURITY.md).
 
 ## Contribution terms
 

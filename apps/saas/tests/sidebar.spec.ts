@@ -12,11 +12,9 @@ test.describe("sidebar navigation", () => {
 	test("sidebar has navigation items", async ({ page, isMobile }) => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
 		await page.goto("/dashboard");
-		// Dashboard is a direct link
 		await expect(
 			page.getByRole("link", { name: /dashboard/i }).first(),
 		).toBeVisible({ timeout: 10_000 });
-		// AI Chat is a direct link (personal mode)
 		await expect(
 			page.getByRole("link", { name: /ai chat/i }).first(),
 		).toBeVisible({ timeout: 10_000 });
@@ -49,17 +47,14 @@ test.describe("sidebar navigation", () => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
 		await page.goto("/dashboard");
 
-		// Dashboard is a direct link
 		await page
 			.getByRole("link", { name: /dashboard/i })
 			.first()
 			.click();
 		await expect(page).toHaveURL(/\/dashboard/);
 
-		// Navigate to an org context — Organization group appears there
 		await page.goto("/organizations/acme/dashboard");
 
-		// "Settings" is a collapsible — expand it, then click "General" sub-link
 		await page
 			.getByRole("button", { name: /^settings$/i })
 			.first()
@@ -112,7 +107,7 @@ test.describe("sidebar navigation", () => {
 
 		const footer = page.locator("[data-sidebar='footer']");
 
-		// Wait for session to load — the button starts as a disabled skeleton
+		// The button starts as a disabled skeleton.
 		await expect(footer.getByText(/@/)).toBeVisible({ timeout: 10_000 });
 
 		await footer.getByRole("button").click();
@@ -217,7 +212,6 @@ test.describe("sidebar navigation", () => {
 				timeout: 10_000,
 			});
 			await expect(page.getByRole("tab")).toHaveCount(0);
-			// The breadcrumb is a labelled <nav>; the removed tab nav had no label.
 			await expect(page.locator("main nav:not([aria-label])")).toHaveCount(0);
 		}
 	});
@@ -225,7 +219,6 @@ test.describe("sidebar navigation", () => {
 	test("active nav item renders as ink pill", async ({ page, isMobile }) => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
 
-		/** Computed fill/ink of `el` and the resolved `--sidebar-primary(-foreground)` in the same scope. */
 		const inkOf = (el: Element) => {
 			const probe = document.createElement("div");
 			probe.style.backgroundColor = "var(--sidebar-primary)";
@@ -257,8 +250,9 @@ test.describe("sidebar navigation", () => {
 		expect(active.color).toBe(active.primaryForeground);
 		expect(active.pill).toBe(true);
 
+		// CRM is org-only and notifications live in the bell: AI Chat is the inactive personal item.
 		const inactive = await sidebar
-			.getByRole("link", { name: /^notifications$/i })
+			.getByRole("link", { name: /^ai chat$/i })
 			.evaluate(inkOf);
 		expect(inactive.background).not.toBe(inactive.primary);
 
@@ -291,8 +285,7 @@ test.describe("sidebar navigation", () => {
 		await expect(sidebar.locator("[data-slot='area-icon']")).toHaveCount(0);
 		await expect(sidebar.locator("[data-slot='nav-area-dot']")).toHaveCount(0);
 
-		// Every top-level icon is a direct child of its button, same size and ink.
-		const names = [/^ai chat$/i, /^crm$/i, /^notifications$/i];
+		const names = [/^ai chat$/i, /^crm$/i];
 		const icons = await Promise.all(
 			names.map((name) =>
 				sidebar
@@ -313,7 +306,6 @@ test.describe("sidebar navigation", () => {
 		expect(new Set(icons.map((i) => i.color)).size).toBe(1);
 		expect(new Set(icons.map((i) => i.background)).size).toBe(1);
 
-		// Sub-items hold the label only — nothing in front of it.
 		const subLinks = settingsGroup.locator("[data-sidebar='menu-sub-button']");
 		await expect(subLinks).not.toHaveCount(0);
 		for (const link of await subLinks.all()) {
@@ -348,5 +340,121 @@ test.describe("sidebar navigation", () => {
 		expect(["6px", "thin"]).toContain(
 			style.thumbWidth === "6px" ? "6px" : style.scrollbarWidth,
 		);
+	});
+});
+
+async function sharedPositions(
+	page: import("@playwright/test").Page,
+	labels: string[],
+): Promise<Record<string, number | null>> {
+	return page.evaluate((names) => {
+		const buttons = [
+			...document.querySelectorAll(
+				"[data-sidebar=sidebar] [data-sidebar=menu-button]",
+			),
+		];
+		return Object.fromEntries(
+			names.map((name) => {
+				const el = buttons.find((b) => b.textContent?.trim() === name);
+				return [name, el ? Math.round(el.getBoundingClientRect().y) : null];
+			}),
+		);
+	}, labels);
+}
+
+test.describe("sidebar stays put across personal and org", () => {
+	// Admin and Design system need the seeded admin.
+	const SHARED = ["Dashboard", "AI Chat", "Account settings", "Admin"];
+
+	test("switching personal ↔ org never moves a shared item", async ({
+		page,
+		request,
+		baseURL,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The sidebar is a sheet on mobile");
+		const headers = { origin: new URL(baseURL ?? "").origin };
+		const session = await request.get(
+			"/api/auth/get-session?disableCookieCache=true",
+		);
+		const before = (
+			(await session.json()) as {
+				session?: { activeOrganizationId?: string | null };
+			}
+		).session?.activeOrganizationId;
+		try {
+			await page.goto("/dashboard");
+			await expect(page.getByTestId("personal-home")).toBeVisible();
+			const personal = await sharedPositions(page, SHARED);
+			for (const label of SHARED) expect(personal[label], label).not.toBeNull();
+
+			const header = page.locator('[data-sidebar="header"]');
+			await header.getByRole("button").first().click();
+			await page.getByRole("menuitem", { name: /^acme/i }).click();
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			await expect(
+				page.locator("[data-sidebar=sidebar]").getByText("Organization", {
+					exact: true,
+				}),
+			).toBeVisible();
+			expect(await sharedPositions(page, SHARED)).toEqual(personal);
+
+			await header.getByRole("button").first().click();
+			await page.getByRole("menuitem", { name: /personal account/i }).click();
+			await expect(page).toHaveURL(/\/dashboard$/);
+			expect(await sharedPositions(page, SHARED)).toEqual(personal);
+		} finally {
+			await request.post(
+				"/api/auth/organization/set-active?disableCookieCache=true",
+				{ data: { organizationId: before ?? null }, headers },
+			);
+		}
+	});
+
+	test("no sidebar item shifts while the page loads", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The sidebar is a sheet on mobile");
+		await page.addInitScript(() => {
+			const w = window as Window & { __sidebarShifts?: string[] };
+			w.__sidebarShifts = [];
+			new PerformanceObserver((list) => {
+				for (const entry of list.getEntries() as (PerformanceEntry & {
+					sources: {
+						node: Node | null;
+						previousRect: DOMRectReadOnly;
+						currentRect: DOMRectReadOnly;
+					}[];
+				})[]) {
+					for (const source of entry.sources) {
+						const node = source.node;
+						const el =
+							node instanceof Element ? node : (node?.parentElement ?? null);
+						if (!el?.closest("[data-sidebar=sidebar]")) continue;
+						// The Administration group must not pop in after the client session loads.
+						if (source.previousRect.y !== source.currentRect.y) {
+							w.__sidebarShifts?.push(
+								`${(el.textContent ?? "").trim().slice(0, 40)}: ${source.previousRect.y} -> ${source.currentRect.y}`,
+							);
+						}
+					}
+				}
+			}).observe({ type: "layout-shift", buffered: true });
+		});
+		for (const path of ["/dashboard", "/organizations/acme/dashboard"]) {
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			await expect(
+				page
+					.getByRole("link", { name: /^admin$/i })
+					.or(page.getByRole("button", { name: /^admin$/i })),
+			).toBeVisible();
+			const shifts = await page.evaluate(
+				() =>
+					(window as Window & { __sidebarShifts?: string[] }).__sidebarShifts,
+			);
+			expect(shifts, path).toEqual([]);
+		}
 	});
 });

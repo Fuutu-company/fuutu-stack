@@ -56,7 +56,7 @@ describe("parseCronExpression", () => {
 	it("rejects silently-truncated and partially-numeric fields", () => {
 		// Extra step segment must not be dropped.
 		expect(() => parseCronExpression("*/2/3 * * * *")).toThrow();
-		// parseInt("5abc") === 5 — a strict parser must reject this.
+		// parseInt("5abc") === 5; a strict parser must reject it.
 		expect(() => parseCronExpression("5abc * * * *")).toThrow();
 		expect(() => parseCronExpression("1-2x * * * *")).toThrow();
 		// Extra range segment must not be dropped.
@@ -187,8 +187,7 @@ describe("isJobDue", () => {
 	});
 
 	it("fails closed on a parseable but impossible schedule", () => {
-		// "31 February" parses but matches no real instant — an empty
-		// lookback proves the schedule can never fire.
+		// Parses, but matches no real instant.
 		expect(isJobDue("0 0 31 2 *", new Date(2025, 0, 1), now)).toBe(false);
 	});
 

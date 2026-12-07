@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * `minimumReleaseAge` in pnpm-workspace.yaml (supply-chain delay for fresh
- * releases) only exists from pnpm 10.16.0 — older pnpm ignores it silently.
- * `packageManager` is the one pin: CI's pnpm/action-setup and the
- * Dockerfiles' corepack both follow it.
- */
+// `minimumReleaseAge` (supply-chain delay) needs pnpm >= 10.16.0; older pnpm ignores it silently.
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf-8");

@@ -37,10 +37,11 @@ The design conversation itself (`brainstorm-feature`) stays with you — you are
 3. **Build** — per task, in plan order: `builder` or `senior-builder` (by the task's `risk`) → `reviewer` on that task.
 4. **Secure** — `security` if the diff touches its list.
 5. **Prove** — `qa`.
-6. **Wrap up** — final `reviewer` pass over the whole diff, `scribe` for docs/commit draft, then `propose-commit` with the user. On acceptance: `close-work`.
+6. **Wrap up** — final `reviewer` pass over the whole diff, `scribe` for docs/commit draft, then the review handover: merge the agents' review items into one manifest and run `pnpm dev:session review` (`check-in-browser`), apps stay running. Then `propose-commit` with the user. On acceptance: `close-work`.
 
 ## Rules that keep the team reliable
 
+- **Never take focus.** Agents' browsers and tabs open in the background (`check-in-browser`); only the review set is for the user, and you tell them when it is ready.
 - **One writer per task.** Only one agent edits files at a time. Read-only agents (`scout`, `reviewer`, `security`) may run in parallel.
 - **Only you spawn agents.** Team agents never delegate further.
 - **Compact, self-contained briefs** — the agent has no memory of this conversation. Give goal, task block or question, file paths (not pasted contents), spec/plan path, constraints, check command, report format; about 30 lines. Never "as discussed".

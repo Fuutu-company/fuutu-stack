@@ -50,10 +50,30 @@ describe("payments.orgPlans.list", () => {
 		});
 		expect(result).toEqual({
 			items: [
-				{ organizationId: "org-a", planId: "pro" },
-				{ organizationId: "org-b", planId: "free" },
+				{ organizationId: "org-a", planId: "pro", hasManual: false },
+				{ organizationId: "org-b", planId: "free", hasManual: false },
 			],
 		});
+	});
+
+	it("flags an organization holding a plan support assigned by hand", async () => {
+		vi.mocked(auth.api.listOrganizations).mockResolvedValue([
+			{ id: "org-a", name: "A", slug: "a" },
+		] as never);
+		vi.mocked(getOrgEntitlement).mockResolvedValue({
+			planId: "pro",
+			hasManual: true,
+		} as never);
+
+		const result = await call(
+			paymentsRouter.orgPlans.list,
+			{},
+			{ context: authenticatedContext },
+		);
+
+		expect(result.items).toEqual([
+			{ organizationId: "org-a", planId: "pro", hasManual: true },
+		]);
 	});
 
 	it("only resolves entitlements for the caller's own organizations", async () => {

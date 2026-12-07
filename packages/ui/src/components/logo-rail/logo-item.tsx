@@ -23,8 +23,7 @@ export function LogoItemCard({ item }: LogoItemCardProps) {
 
 	const handleLeave = () => {
 		setHovered(false);
-		// Keep the tooltip mounted for the 150ms fade-out, then unmount it so
-		// the DOM isn't retained forever after the first hover.
+		// Unmount after the 150ms fade-out.
 		hideTimer.current = setTimeout(() => setPos(null), 150);
 	};
 
@@ -80,7 +79,7 @@ export function LogoItemCard({ item }: LogoItemCardProps) {
 				/>
 			</div>
 
-			{/* Tooltip — fixed to escape overflow clipping */}
+			{/* Fixed to escape overflow clipping. */}
 			{pos && (
 				<div
 					aria-hidden={!hovered}

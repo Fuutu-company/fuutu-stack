@@ -82,28 +82,18 @@ void main() {
   fragColor = vec4(col, 1.0);
 }`;
 
-// Last-resort defaults for when theme tokens can't be resolved at all
-// (no theme.css loaded, no oklch support). Deliberately plain sRGB — they
-// must render in exactly the environments where var()/oklch fails. They
-// approximate the default brand palette, not the semantic token roles.
+// Plain sRGB on purpose: used exactly where var()/oklch cannot resolve.
 const FALLBACK_PRIMARY: Vec3 = [124 / 255, 58 / 255, 237 / 255]; // #7c3aed
 const FALLBACK_SECONDARY: Vec3 = [236 / 255, 72 / 255, 153 / 255]; // #ec4899
 const FALLBACK_BACKGROUND: Vec3 = [79 / 255, 70 / 255, 229 / 255]; // #4f46e5
 
-/** Serialize a Vec3 to a plain sRGB `rgb()` color for CSS var() fallbacks. */
 function vec3ToCssColor([r, g, b]: Vec3): string {
 	return `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(
 		b * 255,
 	)})`;
 }
 
-/**
- * Ensure a `var(--token)` color carries an sRGB fallback so the CSS fallback
- * gradient still renders when the token is unresolvable — the exact
- * environment the fallback exists for (no theme.css loaded). Colors that
- * are already concrete — or already specify a fallback — pass through
- * unchanged.
- */
+// Adds an sRGB fallback to a bare `var(--token)` so the CSS gradient renders without theme.css.
 export function withCssFallback(color: string, fallback: Vec3): string {
 	const trimmed = color.trim();
 	if (trimmed.startsWith("var(") && !trimmed.includes(",")) {
@@ -112,11 +102,7 @@ export function withCssFallback(color: string, fallback: Vec3): string {
 	return trimmed;
 }
 
-/**
- * True only for a real WebGL2 context. ogl silently falls back to a WebGL1
- * context — or leaves `gl` null — when WebGL2 is unavailable; both are
- * unusable for the `#version 300 es` shaders.
- */
+// ogl silently falls back to WebGL1 or a null `gl`; the `#version 300 es` shaders need WebGL2.
 export function supportsWebGL2Context(
 	gl: unknown,
 ): gl is WebGL2RenderingContext {
@@ -129,64 +115,40 @@ export function supportsWebGL2Context(
 }
 
 export interface MeshGradientProps {
-	/**
-	 * Primary color — hex, `rgb()/oklch()/color(srgb)` string, or CSS custom
-	 * property (e.g. `"var(--primary)"`). Defaults to the `--primary` theme
-	 * token, resolved at runtime through a probe element so relative-color
-	 * tokens like `oklch(from var(--primary) l c h)` produce real colors.
-	 */
+	/** Any CSS color or `var(--token)`. Defaults to `--primary`. */
 	color1?: string;
-	/** Secondary color. Defaults to the `--secondary` theme token. */
+	/** Defaults to `--secondary`. */
 	color2?: string;
-	/** Third color. Defaults to the `--background` theme token. */
+	/** Defaults to `--background`. */
 	color3?: string;
-	/** Animation speed multiplier. @default 0.25 */
+	/** @default 0.25 */
 	speed?: number;
-	/** Warp distortion strength. @default 1 */
+	/** @default 1 */
 	warpStrength?: number;
-	/** Warp frequency. @default 5 */
+	/** @default 5 */
 	warpFrequency?: number;
-	/** Warp amplitude. @default 50 */
+	/** @default 50 */
 	warpAmplitude?: number;
-	/** Rotation noise amount. @default 500 */
+	/** @default 500 */
 	rotation?: number;
-	/** Noise scale. @default 2 */
+	/** @default 2 */
 	noiseScale?: number;
-	/** Film grain amount (0–1). @default 0.08 */
+	/** 0–1. @default 0.08 */
 	grain?: number;
-	/** Contrast boost. @default 1.4 */
+	/** @default 1.4 */
 	contrast?: number;
-	/** Color saturation. @default 1 */
+	/** @default 1 */
 	saturation?: number;
-	/** Overall opacity (0–1). @default 1 */
+	/** 0–1. @default 1 */
 	opacity?: number;
-	/** className for position/size/z-index. */
 	className?: string;
-	/**
-	 * Inline styles merged after the component's internal styles — caller
-	 * values win on conflicts.
-	 */
+	/** Merged last; caller values win. */
 	style?: CSSProperties;
 }
 
 /**
- * MeshGradient — WebGL2 animated gradient with film grain.
- *
- * Colors default to the `--primary` / `--secondary` / `--background` theme
- * tokens, resolved at mount via a probe element (the tokens hold relative
- * `oklch(from …)` values that must be computed, not read raw). Falls back to
- * built-in colors when a token can't be resolved or parsed. When WebGL2 is
- * unavailable or the context is lost, renders a static CSS gradient instead.
- *
- * ```tsx
- * <section className="relative overflow-hidden">
- *   <MeshGradient className="absolute inset-0 -z-10" />
- * </section>
- *
- * <Card className="relative overflow-hidden">
- *   <MeshGradient className="absolute inset-0 -z-10" grain={0.05} opacity={0.6} />
- * </Card>
- * ```
+ * WebGL2 animated gradient with film grain; a static CSS gradient without WebGL2.
+ * Tokens are resolved through a probe element because they hold relative `oklch(from …)` values.
  */
 export function MeshGradient({
 	color1,
@@ -224,7 +186,6 @@ export function MeshGradient({
 
 			const gl = renderer.gl;
 			if (!supportsWebGL2Context(gl)) {
-				// Release the unusable context, then degrade to the CSS gradient.
 				gl?.getExtension("WEBGL_lose_context")?.loseContext();
 				setWebglFailed(true);
 				return;
@@ -305,7 +266,7 @@ export function MeshGradient({
 				const w = Math.max(1, Math.floor(rect.width));
 				const h = Math.max(1, Math.floor(rect.height));
 				renderer.setSize(w, h);
-				// ogl overwrites canvas CSS size on setSize — restore fluid sizing
+				// ogl overwrites the canvas CSS size on setSize.
 				canvas.style.width = "100%";
 				canvas.style.height = "100%";
 				uniforms.iResolution.value[0] = gl.drawingBufferWidth;
@@ -315,7 +276,6 @@ export function MeshGradient({
 			const ro = new ResizeObserver(setSize);
 			ro.observe(container);
 			setSize();
-			// Re-measure after first paint so layout is fully resolved
 			const measureRaf = requestAnimationFrame(setSize);
 
 			let raf = 0;
@@ -329,9 +289,7 @@ export function MeshGradient({
 
 			raf = requestAnimationFrame(loop);
 
-			// Graceful stop when the driver drops the context (GPU reset/pressure):
-			// stop the RAF loop and let the CSS fallback take over. Not calling
-			// preventDefault() keeps the context unrestored — no reinit needed.
+			// No preventDefault(): the context stays lost and the CSS fallback takes over.
 			const onContextLost = () => {
 				cancelAnimationFrame(raf);
 				setWebglFailed(true);
@@ -353,9 +311,7 @@ export function MeshGradient({
 				gl.getExtension("WEBGL_lose_context")?.loseContext();
 			};
 		} catch {
-			// WebGL init failed (no WebGL2, driver error, …) — the static CSS
-			// gradient below renders instead. Intentionally silent: @fuutu/ui has
-			// no logger dependency and the fallback is user-visible anyway.
+			// Silent: @fuutu/ui has no logger and the CSS fallback is visible.
 			appendedCanvas?.remove();
 			setWebglFailed(true);
 		}

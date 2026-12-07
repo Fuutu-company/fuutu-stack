@@ -29,12 +29,8 @@ async function fetchBetterAuthSpec(): Promise<BetterAuthSpec | null> {
 	}
 }
 
-/**
- * Fetched once per process — a failure (null) is kept too, so a broken
- * Better Auth spec is not retried (and logged) on every docs request.
- * Production skips it: Better Auth's OpenAPI plugin only runs outside
- * production (`@fuutu/auth`), so the fetch could only fail there.
- */
+// Fetched once per process, failure included, so a broken spec isn't retried per request.
+// Skipped in production, where Better Auth's OpenAPI plugin does not run.
 let betterAuthSpec: Promise<BetterAuthSpec | null> | null = null;
 
 function getBetterAuthSpec(): Promise<BetterAuthSpec | null> {
@@ -59,11 +55,7 @@ export async function getBetterAuthSpecPaths(): Promise<
 	return prefixed;
 }
 
-/**
- * Better Auth's component schemas (`User`, `Session`, …). Its paths `$ref`
- * them, so they must ship alongside the merged paths — otherwise the
- * reference UI reports unresolved `#/components/schemas/*` refs.
- */
+/** Better Auth's component schemas; its paths `$ref` them, so they ship with the merged paths. */
 export async function getBetterAuthSpecSchemas(): Promise<
 	Record<string, unknown>
 > {

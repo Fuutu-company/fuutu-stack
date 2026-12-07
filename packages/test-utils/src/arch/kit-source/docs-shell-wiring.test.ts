@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Kit-source only: the kit's own docs files wire the app-style shell and
- * the generated docs home. A buyer may rewrite these files freely.
- */
+// Kit-source only: a buyer may rewrite these files freely.
 
 const ROOT = join(import.meta.dirname, "../../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");

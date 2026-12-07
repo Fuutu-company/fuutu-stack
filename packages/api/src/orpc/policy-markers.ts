@@ -1,25 +1,22 @@
 /**
- * Guards a procedure carries, readable from the built router — the router
- * policy arch test (`router-policy.test.ts`) walks `appRouter` and checks
- * every procedure against them. The guard middlewares mark themselves
- * (`createRateLimitMiddleware`, `denyImpersonation`, `sessionOnly`,
- * `authProcedure({ denyImpersonation, sessionOnly })`,
- * `systemAdminProcedure`); a marker never changes what a middleware does.
+ * Guards a procedure carries, read from the built router by `router-policy.test.ts`.
+ * A marker never changes what a middleware does.
  */
 export type PolicyMarker = {
-	/** Mutations are rate-limited (`createRateLimitMiddleware`). */
 	rateLimit?: true;
-	/** Impersonation sessions are rejected. */
 	denyImpersonation?: true;
-	/** API-key callers are rejected — a signed-in session only. */
 	sessionOnly?: true;
-	/** A system-admin procedure (`systemAdminProcedure`): role, ban and session re-read. */
 	systemAdmin?: true;
+	/** The procedure's own audit event id (`audited` or `audited.delegated`). */
+	audit?: string;
+	auditTarget?: true;
+	auditDelegated?: true;
+	auditCapture?: true;
 };
 
 const markers = new WeakMap<object, PolicyMarker>();
 
-/** Records `marker` on `middleware` and returns the same middleware. */
+/** Records `marker` on `middleware` and returns it. */
 export function markPolicy<T extends object>(
 	middleware: T,
 	marker: PolicyMarker,
@@ -28,7 +25,7 @@ export function markPolicy<T extends object>(
 	return middleware;
 }
 
-/** The union of the markers on `middlewares` (a procedure's `~orpc.middlewares`). */
+/** The union of the markers on a procedure's `~orpc.middlewares`. */
 export function readPolicy(middlewares: readonly unknown[]): PolicyMarker {
 	const policy: PolicyMarker = {};
 	for (const middleware of middlewares) {

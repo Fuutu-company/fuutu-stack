@@ -1,23 +1,14 @@
-/**
- * Fuutu Stack - Global Styles
- *
- * All theme configuration is in: packages/config/theme.css
- * Config settings: packages/config/index.ts
- */
-
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fuutu/config/theme.css";
+@import "@fuutu/ui/motion.css";
 
-/* Exclude build artifacts from class scanning — binary Turbopack SST
- * caches under .next/ inject corrupted candidates that break prod builds. */
+/* Turbopack caches under .next/ inject corrupted class candidates that break prod builds. */
 @source not "../../.next";
 @source not "../../.next-e2e";
 @source not "../../.turbo";
 
-/* Landing hero entrance: one staggered fade-up, set per child via
- * `--enter-index`. Pure CSS so the server-rendered hero is visible at first
- * paint under reduced motion (no animation exists then) and without JS. */
+/* Pure CSS so the server-rendered hero is visible at first paint without JS and under reduced motion. */
 @keyframes hero-enter {
 	from {
 		opacity: 0;
@@ -31,8 +22,6 @@
 	}
 }
 
-/* Floating activity cards around the hero window: a slow bob, staggered
- * per card via `--float-delay`. No animation at all under reduced motion. */
 @keyframes hero-float {
 	50% {
 		transform: translateY(-8px);
@@ -45,13 +34,9 @@
 	}
 }
 
-/* Hero headline marker: a rounded area-colored band from just above the cap
- * height to just below the descenders, per wrapped line (clone). A plain
- * background would fill the whole inline box, which is taller than the tight
- * line-height and would cover the line above. Fallback stops are in em,
- * tuned to the default heading font (cap top ≈ 0.28em, descender bottom ≈
- * 1.18em from the box top); engines with `text-box` trimming use the trimmed
- * box below instead and need no per-font tuning. */
+/* Hero marker band from cap height to descenders per wrapped line. A plain
+ * background would cover the line above; fallback em stops are tuned to the
+ * default heading font. */
 @layer components {
 	.hero-marker {
 		--marker: var(--area-billing);
@@ -90,13 +75,7 @@
 		box-decoration-break: clone;
 	}
 
-	/* Font-independent marker: trimming the inline box to the cap line and
-	 * the baseline, then padding 0.055em above and 0.24em (descender depth)
-	 * below, makes a plain rounded fill span cap height to descenders for any
-	 * heading font, so no per-font em stops are needed. Height stays under
-	 * the 1.02 leading, so wrapped lines keep a hairline gap.
-	 * The gradient shape above stays as the fallback for engines without
-	 * `text-box` trimming on inline boxes. */
+	/* Trimming the inline box to cap/baseline makes the fill font-independent. */
 	@supports (text-box: trim-both cap alphabetic) {
 		.hero-marker {
 			text-box: trim-both cap alphabetic;

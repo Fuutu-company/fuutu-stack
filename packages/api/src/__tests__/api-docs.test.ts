@@ -5,13 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * `/api/docs` and `/api/spec.json` are public: the merged spec is built
- * once per process (a failed Better Auth spec fetch is not retried per
- * request, and production — Better Auth's OpenAPI plugin off — never
- * fetches it), responses are cacheable, and each client IP is limited.
- */
-
 const nodeEnv = vi.hoisted(() => ({ value: "test" }));
 
 vi.mock("@fuutu/env/saas", async (importOriginal) => {
@@ -50,7 +43,6 @@ let app: App;
 let authHandler: ReturnType<typeof vi.fn>;
 let ipCounter = 0;
 type Spec = { paths: Record<string, unknown> };
-/** A fresh client IP per request unless one is given. */
 const get = (path: string, ip = `10.0.0.${++ipCounter}`) =>
 	app.request(path, { headers: { "x-forwarded-for": ip } });
 

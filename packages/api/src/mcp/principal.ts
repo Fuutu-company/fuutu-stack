@@ -17,16 +17,12 @@ import { API_KEY_HEADER } from "../context";
 import { findMissingScopeFeature } from "../modules/api-keys/scope-feature";
 import { verifyApiKeyCredential } from "../modules/api-keys/verify-credential";
 
-/** API-key scope that unlocks the MCP endpoint (see `API_KEY_SCOPES`). */
+/** API-key scope that unlocks the MCP endpoint. */
 export const MCP_SCOPE = "mcp";
 
 const log = createLogger({ scope: "mcp-auth" });
 
-/**
- * `WWW-Authenticate` for MCP 401s. With OAuth enabled it is the RFC 9728
- * pointer to the protected-resource metadata — MCP clients only start the
- * OAuth flow after such a 401.
- */
+/** `WWW-Authenticate` for MCP 401s; with OAuth, the RFC 9728 pointer that starts the client's flow. */
 export function getMcpChallenge(): string {
 	return mcpOAuth.active ? mcpOAuth.challenge : 'Bearer realm="mcp"';
 }
@@ -49,14 +45,8 @@ const accessTokenClaimsSchema = z.object({
 });
 
 /**
- * Resolves the MCP caller. No credential → anonymous; a presented but
- * unusable credential → 401, never a silent downgrade.
- *
- * - Org API key (`futu_sk_…` bearer or `x-api-key`) carrying the `mcp`
- *   scope — same rules as `requireApiKey` (owner not banned, still a member
- *   of the key's org, still a system admin for admin-scoped keys).
- * - Any other bearer, when MCP OAuth is active (`mcpOAuth.active`) → OAuth access
- *   token issued by Better Auth for this MCP resource.
+ * Resolves the MCP caller from an `mcp`-scoped org API key or, with MCP OAuth, a Better Auth token.
+ * A presented but unusable credential gets 401, never a silent downgrade to anonymous.
  */
 export async function resolveMcpPrincipal(
 	request: Request,
@@ -69,8 +59,7 @@ export async function resolveMcpPrincipal(
 	const rawKey = bearer ?? extractBearerToken(request.headers, API_KEY_HEADER);
 	if (!rawKey) return { kind: "anonymous" };
 
-	// Owner ban, org membership and admin-scope role are re-checked on
-	// every request (verifyApiKeyCredential) — fail closed.
+	// Owner ban, membership and admin-scope role are re-checked on every request.
 	const verified = await verifyApiKeyCredential(rawKey);
 	if (!verified) return json(401, { error: "invalid_api_key" });
 	const { apiKey, user, orgRole } = verified;
@@ -119,8 +108,7 @@ async function resolveOAuthPrincipal(
 	const user = await getUserById(claims.sub);
 	if (!user || user.banned) return json(401, { error: "invalid_token" });
 
-	// The org claim is the user's active organization at consent time —
-	// re-checked here so a removed member keeps no org access.
+	// The org claim dates from consent; re-checked so a removed member keeps no org access.
 	let organizationId: string | null = null;
 	let orgRole: string | null = null;
 	const claimedOrgId = claims[MCP_ORG_CLAIM];
@@ -139,9 +127,7 @@ async function resolveOAuthPrincipal(
 			return json(402, { error: "upgrade_required", ...missing });
 		}
 	} else {
-		// A plan-gated MCP needs an org entitlement: without an org (consent
-		// given in no org, or membership since dropped) there is none — a
-		// user-only principal would bypass the gate.
+		// A plan-gated MCP needs an org entitlement; a user-only principal would bypass the gate.
 		const feature = apiConfig.apiKeyScopeFeatures[MCP_SCOPE];
 		if (feature) {
 			// Same upgrade URL as `findMissingScopeFeature`.

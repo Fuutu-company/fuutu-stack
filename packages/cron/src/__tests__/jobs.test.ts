@@ -21,6 +21,8 @@ vi.mock("@fuutu/webhooks", () => ({
 vi.mock("@fuutu/db", () => ({
 	deleteAuditLogsBefore: vi.fn(),
 	getTrialingSubscriptions: vi.fn(),
+	getSubscriptionsEndingBetween: vi.fn().mockResolvedValue([]),
+	getBillingNoticeRecipients: vi.fn().mockResolvedValue([]),
 	isUniqueViolation: (err: unknown) =>
 		err instanceof Error && "code" in err && err.code === "P2002",
 	notificationExists: vi.fn().mockResolvedValue(false),
@@ -34,6 +36,18 @@ vi.mock("@fuutu/i18n", () => ({
 				body: "Your trial subscription is ending soon.",
 			},
 		},
+		payments: {
+			plans: { pro: { name: "Pro" } },
+			manualBilling: {
+				notices: {
+					unlimited: "no end date",
+					planEndingSoon: {
+						title: "{plan} plan ends soon",
+						body: "Your {plan} plan from support ends on {date}.",
+					},
+				},
+			},
+		},
 	}),
 }));
 
@@ -45,8 +59,20 @@ const mockLimits = vi.hoisted(() => ({
 
 const mockNotify = vi.hoisted(() => vi.fn());
 
+const mockPaymentsConfig = vi.hoisted(() => ({
+	manualBilling: {
+		enabled: false,
+		reminderDays: 7,
+		notificationChannels: ["in-app"] as const,
+	},
+}));
+
 vi.mock("@fuutu/payments/config", () => ({
 	LIMITS: mockLimits,
+	paymentsConfig: mockPaymentsConfig,
+	MANUAL_PROVIDER_ID: "manual",
+	planIdOfManualPrice: (priceId: string) =>
+		priceId.startsWith("manual:") ? priceId.slice(7) : null,
 }));
 
 vi.mock("@fuutu/notifications", () => ({
@@ -61,14 +87,14 @@ vi.mock("@fuutu/telemetry", () => ({
 }));
 
 import {
-	deleteAuditLogsBefore,
+	getBillingNoticeRecipients,
+	getSubscriptionsEndingBetween,
 	getTrialingSubscriptions,
 	notificationExists,
 } from "@fuutu/db";
 import { getMessagesForLocale } from "@fuutu/i18n";
 import { pingTelemetry } from "@fuutu/telemetry";
 import { processPendingDeliveries } from "@fuutu/webhooks";
-import { auditLogCleanupJob } from "../jobs/audit-log-cleanup";
 import { subscriptionReminderJob } from "../jobs/subscription-reminder";
 import { telemetryPingJob } from "../jobs/telemetry-ping";
 import { webhookRetryJob } from "../jobs/webhook-retry";
@@ -105,69 +131,6 @@ describe("webhookRetryJob", () => {
 		} finally {
 			webhooksFlag.on = true;
 		}
-	});
-});
-
-describe("auditLogCleanupJob", () => {
-	beforeEach(() => {
-		vi.mocked(deleteAuditLogsBefore).mockReset();
-		mockLimits.free.auditLogDays = false;
-		mockLimits.pro.auditLogDays = 30;
-		mockLimits.enterprise.auditLogDays = "unlimited";
-	});
-
-	it("does not delete anything when any plan advertises unlimited retention", async () => {
-		// audit_log rows are not tenant-scoped, so per-plan retention cannot
-		// be applied — deleting at a finite cutoff would break the
-		// "unlimited" plan's promise.
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(0);
-		expect(result.skipped).toBe(true);
-		expect(deleteAuditLogsBefore).not.toHaveBeenCalled();
-	});
-
-	it("deletes logs older than the max finite retention when no plan is unlimited", async () => {
-		mockLimits.enterprise.auditLogDays = 90;
-		vi.mocked(deleteAuditLogsBefore).mockResolvedValue({ count: 42 });
-		const before = Date.now();
-		const result = await auditLogCleanupJob.run();
-		const after = Date.now();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(42);
-		expect(deleteAuditLogsBefore).toHaveBeenCalledTimes(1);
-		const cutoff = vi.mocked(deleteAuditLogsBefore).mock.calls[0]?.[0];
-		if (!(cutoff instanceof Date)) {
-			throw new Error("expected deleteAuditLogsBefore to receive a Date");
-		}
-		const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-		expect(cutoff.getTime()).toBeGreaterThanOrEqual(
-			before - ninetyDaysMs - 1_000,
-		);
-		expect(cutoff.getTime()).toBeLessThanOrEqual(after - ninetyDaysMs);
-	});
-
-	it("does nothing when all plans have auditLogDays false", async () => {
-		// `false` means "feature disabled on this plan", not "zero-day
-		// retention" — no plan promises audit logs, but nothing mandates
-		// purging existing rows either, so the job skips (fail-safe).
-		mockLimits.pro.auditLogDays = false;
-		mockLimits.enterprise.auditLogDays = false;
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(true);
-		expect(result.processed).toBe(0);
-		expect(result.skipped).toBe(true);
-		expect(deleteAuditLogsBefore).not.toHaveBeenCalled();
-	});
-
-	it("returns failure on error", async () => {
-		mockLimits.enterprise.auditLogDays = 90;
-		vi.mocked(deleteAuditLogsBefore).mockRejectedValue(
-			new Error("permission denied"),
-		);
-		const result = await auditLogCleanupJob.run();
-		expect(result.success).toBe(false);
-		expect(result.errors).toContain("permission denied");
 	});
 });
 
@@ -277,8 +240,7 @@ describe("subscriptionReminderJob", () => {
 	});
 
 	it("notifies only members whose comma-separated roles exactly include 'owner'", async () => {
-		// member.role is a comma-separated Better-Auth role string —
-		// a substring match would wrongly include "co-owner".
+		// A substring match would wrongly include "co-owner".
 		vi.mocked(getTrialingSubscriptions).mockResolvedValue([
 			{
 				id: "p1",
@@ -353,9 +315,7 @@ describe("subscriptionReminderJob", () => {
 				organization: null,
 			},
 		] as never);
-		// Concurrent runner won: its row landed between our pre-check and
-		// our send, so our in-app insert hits a unique violation on the
-		// deterministic ID (surfaced through the provider's AggregateError).
+		// Lost race: the deterministic id already exists (unique violation via AggregateError).
 		const uniqueViolation = Object.assign(
 			new Error("Unique constraint failed on the fields: (`id`)"),
 			{ code: "P2002" },
@@ -381,17 +341,13 @@ describe("subscriptionReminderJob", () => {
 				user: { locale: "en" },
 			},
 		] as never);
-		// Our provider created the in-app row, then the email channel
-		// rejected. A post-failure existence check sees OUR row, so the
-		// job must distinguish on the error, not on row existence.
+		// Our own in-app row exists after a failed email channel: decide on the error, not the row.
 		mockNotify.mockRejectedValue(
 			new AggregateError(
 				[new Error("plunk api error")],
 				"notification delivery failed on channel(s): email",
 			),
 		);
-		// Pre-check: nothing sent yet. After our failed send the in-app
-		// row WE created exists — must not be mistaken for a lost race.
 		vi.mocked(notificationExists)
 			.mockResolvedValueOnce(false)
 			.mockResolvedValue(true);
@@ -500,5 +456,81 @@ describe("telemetryPingJob", () => {
 		expect(result.success).toBe(false);
 		expect(result.processed).toBe(0);
 		expect(result.errors).toContain("telemetry not sent: network error");
+	});
+});
+
+describe("subscriptionReminderJob — manual plans ending soon", () => {
+	beforeEach(() => {
+		vi.mocked(getTrialingSubscriptions).mockReset().mockResolvedValue([]);
+		vi.mocked(getSubscriptionsEndingBetween).mockReset().mockResolvedValue([]);
+		vi.mocked(getBillingNoticeRecipients).mockReset();
+		vi.mocked(notificationExists).mockReset().mockResolvedValue(false);
+		mockNotify.mockReset().mockResolvedValue(undefined);
+		mockPaymentsConfig.manualBilling.enabled = true;
+	});
+
+	it("does nothing while manual billing is off", async () => {
+		mockPaymentsConfig.manualBilling.enabled = false;
+		await subscriptionReminderJob.run();
+		expect(getSubscriptionsEndingBetween).not.toHaveBeenCalled();
+		mockPaymentsConfig.manualBilling.enabled = true;
+	});
+
+	it("reminds the owner's admins in-app 7 days ahead, once per end date", async () => {
+		const endsAt = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+		vi.mocked(getSubscriptionsEndingBetween).mockResolvedValue([
+			{
+				id: "pm1",
+				priceId: "manual:pro",
+				currentPeriodEnd: endsAt,
+				organizationId: "org-1",
+				userId: null,
+			},
+		] as never);
+		vi.mocked(getBillingNoticeRecipients).mockResolvedValue([
+			{ userId: "owner-1", locale: "en" },
+			{ userId: "admin-1", locale: null },
+		]);
+
+		const result = await subscriptionReminderJob.run();
+
+		const [query] =
+			vi.mocked(getSubscriptionsEndingBetween).mock.calls[0] ?? [];
+		expect(query?.provider).toBe("manual");
+		expect((query?.until.getTime() ?? 0) - (query?.from.getTime() ?? 0)).toBe(
+			7 * 24 * 60 * 60 * 1000,
+		);
+		expect(getBillingNoticeRecipients).toHaveBeenCalledWith({
+			organizationId: "org-1",
+		});
+		expect(result.processed).toBe(2);
+		const day = endsAt.toISOString().slice(0, 10);
+		expect(mockNotify).toHaveBeenCalledWith(
+			"owner-1",
+			"billing",
+			"Pro plan ends soon",
+			expect.stringContaining("Your Pro plan from support ends on"),
+			{ notice: "planEndingSoon" },
+			{ id: `pm1-ends-${day}-owner-1`, channels: ["in-app"] },
+		);
+	});
+
+	it("skips a reminder that was already sent", async () => {
+		vi.mocked(getSubscriptionsEndingBetween).mockResolvedValue([
+			{
+				id: "pm1",
+				priceId: "manual:pro",
+				currentPeriodEnd: new Date(Date.now() + 86_400_000),
+				organizationId: null,
+				userId: "u-1",
+			},
+		] as never);
+		vi.mocked(getBillingNoticeRecipients).mockResolvedValue([
+			{ userId: "u-1", locale: "en" },
+		]);
+		vi.mocked(notificationExists).mockResolvedValue(true);
+		const result = await subscriptionReminderJob.run();
+		expect(mockNotify).not.toHaveBeenCalled();
+		expect(result.success).toBe(true);
 	});
 });

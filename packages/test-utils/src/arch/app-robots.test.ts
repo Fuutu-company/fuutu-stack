@@ -1,12 +1,7 @@
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `appMarketing.robots` / `appDocs.robots` — `/robots.txt` of the
- * marketing and docs apps. Unset must reproduce the kit output exactly;
- * an object replaces the kit fields it sets (`rules` as a whole list),
- * a function gets the kit result and returns the final one.
- */
+// Unset must reproduce the kit output; an object replaces the fields it sets, a function gets the kit result.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 
@@ -36,8 +31,7 @@ type Robots = {
 	sitemap?: string | string[];
 	host?: string;
 };
-// Non-literal paths: the routes import `@/` aliases this package's tsc
-// cannot follow; vitest resolves them like any import.
+// Non-literal paths: `@/` aliases this package's tsc cannot follow.
 const load = async (file: string) =>
 	(
 		(await import(/* @vite-ignore */ join(ROOT, file))) as {
@@ -66,7 +60,7 @@ beforeEach(() => {
 	app.appDocs = {};
 });
 
-/** The platform's policy: search + user-triggered agents in, training out. */
+/** Search and user-triggered agents in, training out. */
 const AI_POLICY = [
 	{ userAgent: ["Googlebot", "OAI-SearchBot", "Claude-User"], allow: "/" },
 	{ userAgent: ["GPTBot", "ClaudeBot", "CCBot"], disallow: "/" },

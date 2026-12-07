@@ -3,6 +3,7 @@
 import { authClient } from "@fuutu/auth/client";
 import {
 	AuthCard,
+	type AuthCardProps,
 	Button,
 	Field,
 	FieldDescription,
@@ -16,8 +17,11 @@ import { useState } from "react";
 
 export function AuthForgotPassword({
 	className,
+	titleAs,
 	...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & {
+	titleAs?: AuthCardProps["titleAs"];
+}) {
 	const t = useTranslations("auth");
 	const [isLoading, setIsLoading] = useState(false);
 	const [submitted, setSubmitted] = useState(false);
@@ -49,6 +53,7 @@ export function AuthForgotPassword({
 			title={t("forgotPasswordForm.title")}
 			description={t("forgotPasswordForm.subtitle")}
 			className={className}
+			titleAs={titleAs}
 			{...props}
 		>
 			{submitted ? (
@@ -59,7 +64,7 @@ export function AuthForgotPassword({
 					</Button>
 				</div>
 			) : (
-				<form onSubmit={handleSubmit}>
+				<form method="post" onSubmit={handleSubmit}>
 					<FieldGroup>
 						{error && (
 							<div className="rounded-lg bg-destructive/10 p-3 text-destructive text-sm">
@@ -86,12 +91,11 @@ export function AuthForgotPassword({
 							<Button
 								type="submit"
 								size="lg"
-								disabled={isLoading}
+								status={isLoading ? "pending" : "idle"}
+								pendingLabel={t("forgotPasswordForm.sending")}
 								className="w-full"
 							>
-								{isLoading
-									? t("forgotPasswordForm.sending")
-									: t("forgotPasswordForm.button")}
+								{t("forgotPasswordForm.button")}
 							</Button>
 						</Field>
 

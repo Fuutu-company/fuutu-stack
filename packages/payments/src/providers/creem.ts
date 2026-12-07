@@ -26,11 +26,7 @@ import {
 
 const log = createLogger({ scope: "payments:creem" });
 
-/**
- * Fail fast on a missing API key instead of sending an empty
- * `x-api-key` credential — Creem is a thin fetch wrapper with no
- * client object, so the check lives where the env is consumed.
- */
+// Fail fast instead of sending an empty `x-api-key`.
 function getApiKey(): string {
 	if (!env.CREEM_API_KEY) {
 		throw new WebhookConfigError(
@@ -40,7 +36,7 @@ function getApiKey(): string {
 	return env.CREEM_API_KEY;
 }
 
-/** Upper bound for one Creem API call — a hanging API must not stall the request. */
+/** A hanging Creem API must not stall the request. */
 const CREEM_TIMEOUT_MS = 10_000;
 
 async function creemFetch(path: string, init: RequestInit = {}) {
@@ -71,11 +67,7 @@ async function creemFetch(path: string, init: RequestInit = {}) {
 	}
 }
 
-/**
- * Creem requires an absolute success URL. Same contract as the Stripe and
- * Polar providers — fail fast with a config error instead of letting a
- * relative or missing URL reach the Creem API.
- */
+// Fail fast with a config error instead of sending a relative or missing URL.
 function requireAbsoluteUrl(
 	url: string | null | undefined,
 	what: string,
@@ -110,8 +102,7 @@ function mapCreemStatus(status: string): PurchaseStatusLiteral {
 		case "trialing":
 			return "TRIALING";
 		case "past_due":
-		// Payment collection failed for good — the kit has no separate
-		// unpaid state; Creem says to treat it like past_due.
+		// Final payment failure; Creem says to treat it like past_due.
 		case "unpaid":
 			return "PAST_DUE";
 		case "scheduled_cancel":
@@ -158,7 +149,7 @@ function mapCreemEvent(eventType: string): ProviderEventType | null {
 const creemWebhookSchema = z.object({
 	id: z.string().optional(),
 	eventType: z.string(),
-	// Event time, Unix milliseconds.
+	// Unix milliseconds.
 	created_at: z.number().optional(),
 	object: z.object({
 		id: z.string().optional(),
@@ -173,9 +164,7 @@ const creemWebhookSchema = z.object({
 		current_period_end_date: z.string().optional(),
 		metadata: z.record(z.string(), z.unknown()).optional(),
 		subscription: z.union([z.string(), z.object({ id: z.string() })]).nullish(),
-		// Purchased units: checkout objects carry `units` at the top level,
-		// subscription objects via `items[]`, renewals via the embedded
-		// originating `checkout`.
+		// Top level on checkouts, `items[]` on subscriptions, the embedded `checkout` on renewals.
 		units: z.number().optional(),
 		items: z.array(z.object({ units: z.number().optional() })).optional(),
 		checkout: z
@@ -187,8 +176,6 @@ const creemWebhookSchema = z.object({
 				}),
 			])
 			.nullish(),
-		// refund.created / dispute.created: the refunded amount and the
-		// transaction it was taken from.
 		refund_amount: z.number().nullish(),
 		transaction: z
 			.union([
@@ -211,14 +198,9 @@ function refId(
 	return typeof value === "string" ? value : value.id;
 }
 
-/** Transaction statuses of a payment Creem took back in full. */
 const REVERSED_TRANSACTION = new Set(["refunded", "chargedBack"]);
 
-/**
- * A full refund: the transaction says so, or the refund covers the paid
- * amount. Without either it cannot be told from a partial refund — not a
- * reversal.
- */
+/** Without a full-refund status or amount it may be partial — not a reversal. */
 function isFullRefund(object: CreemObject): boolean {
 	const transaction =
 		typeof object.transaction === "object" ? object.transaction : null;
@@ -232,7 +214,6 @@ function isFullRefund(object: CreemObject): boolean {
 	);
 }
 
-/** A unit count is only meaningful as a positive integer. */
 function toUnits(value: number | undefined): number | undefined {
 	return value !== undefined && Number.isInteger(value) && value > 0
 		? value
@@ -272,7 +253,7 @@ const CreemSubscriptionResponseSchema = z.object({
 
 const ErrorBodySchema = z.record(z.string(), z.unknown());
 
-/** Best-effort parse of an error body for logging — never throws. */
+/** Never throws. */
 async function readErrorBody(response: Response) {
 	const parsed = ErrorBodySchema.safeParse(
 		await response.json().catch(() => null),
@@ -280,7 +261,6 @@ async function readErrorBody(response: Response) {
 	return parsed.success ? parsed.data : { raw: "unparseable" };
 }
 
-/** Creem's `message` — a string or a list of strings — as one line. */
 function errorMessages(body: Record<string, unknown>): string {
 	const { message } = body;
 	if (typeof message === "string") return message;
@@ -290,20 +270,15 @@ function errorMessages(body: Record<string, unknown>): string {
 	return "";
 }
 
-/**
- * Creem answers an unknown id with 404 or with 400 "… does not exist",
- * and a change the object's state refuses with 400 "… in state: x" /
- * "Cannot resume subscription in active status".
- */
+// Creem answers an unknown id with 404 or 400 "… does not exist", and a
+// refused state change with 400 "… in state: x".
 const NOT_FOUND = /does not exist|not found/i;
 const INVALID_STATE =
 	/\bin (state|status)\b|cannot (be )?(cancel|resume|update|pause)/i;
 
 /**
- * Log a failed Creem response and turn it into a typed error: 401/403 is
- * our configuration (wrong or missing key), everything else a
- * `ProviderRequestError` the caller can explain. Creem's own messages go
- * to the log and `detail`, never into the error message.
+ * 401/403 is our configuration (bad key); anything else becomes a
+ * `ProviderRequestError`. Creem's messages go to the log and `detail` only.
  */
 async function creemFailure(
 	response: Response,
@@ -333,7 +308,7 @@ async function creemFailure(
 	});
 }
 
-/** Parse a Creem API response — fail closed on an unexpected shape. */
+/** Fails closed on an unexpected shape. */
 async function parseCreemResponse<T extends z.ZodType>(
 	response: Response,
 	schema: T,
@@ -349,17 +324,13 @@ async function parseCreemResponse<T extends z.ZodType>(
 export const creemPaymentProvider: SeatAwarePaymentProvider = {
 	id: "creem",
 	ownsSeatSync: false,
-	// Creem's checkout API has no trial parameter — trials are a product setting.
 	trialsOnProduct: true,
-	// Creem cancels a trialing subscription right away, even in
-	// "scheduled" mode — there is no cancel at trial end.
+	// Creem cancels a trial right away, even in "scheduled" mode.
 	cancelEndsTrial: true,
 
 	async createCheckoutLink(input: CheckoutInput) {
-		// Note: Creem's checkout API does not accept a cancel_url parameter —
-		// `input.cancelUrl` is intentionally ignored; buyers use the hosted
-		// checkout page's back navigation. It has no trial parameter either —
-		// `input.trialDays` is ignored; configure the trial on the Creem product.
+		// Creem's checkout API has no cancel_url or trial parameter: `cancelUrl` and
+		// `trialDays` are ignored (configure trials on the Creem product).
 		const response = await creemFetch("/checkouts", {
 			method: "POST",
 			body: JSON.stringify({
@@ -370,8 +341,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 					"checkout success URL (input.successUrl or NEXT_PUBLIC_SAAS_URL)",
 				),
 				metadata: {
-					// Owner keys last — caller metadata must not be able to
-					// override the billing owner on the signed webhook.
+					// Owner keys last: caller metadata must not override the billing owner.
 					...input.metadata,
 					organization_id: input.organizationId || null,
 					user_id: input.userId || null,
@@ -446,7 +416,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 		subscriptionId: string,
 		options?: CancelSubscriptionOptions,
 	) {
-		// Without a mode Creem applies the store's configured default.
+		// Without a mode Creem applies the store's default.
 		const mode = resolveCancelMode(options);
 		const response = await creemFetch(
 			`/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
@@ -506,7 +476,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 			.update(bodyText)
 			.digest("hex");
 
-		// Use timing-safe comparison to prevent timing attacks
+		// Timing-safe comparison.
 		const computedBuffer = Buffer.from(computedSignature, "utf8");
 		const receivedBuffer = Buffer.from(signature, "utf8");
 		if (
@@ -516,9 +486,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 			throw new WebhookSignatureError("Invalid signature");
 		}
 
-		// A signed body that isn't JSON is malformed, not inauthentic —
-		// surface the same error as a schema mismatch (→ 400), never a raw
-		// SyntaxError.
+		// A signed non-JSON body is malformed (→ 400), not inauthentic.
 		let bodyJson: unknown;
 		try {
 			bodyJson = JSON.parse(bodyText);
@@ -532,8 +500,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 		const payload = parsed.data;
 		const eventType = payload.eventType;
 
-		// A dispute or a full refund takes the payment back — of the
-		// subscription it paid, else of the one-time checkout.
+		// A dispute or full refund reverses the subscription, else the one-time checkout.
 		if (eventType === "dispute.created" || eventType === "refund.created") {
 			const object = payload.object;
 			if (eventType === "refund.created" && !isFullRefund(object)) {
@@ -567,18 +534,14 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 
 		const object = payload.object;
 
-		// Skip checkout.completed if it created a subscription (subscription events handle it)
+		// Subscription events handle a checkout that created a subscription.
 		if (eventType === "checkout.completed" && refId(object.subscription)) {
 			return [];
 		}
 
 		const customerId = getCustomerId(object.customer);
-		// For one-time purchases (checkout.completed without a subscription),
-		// object.id is the checkout session ID, NOT a subscription ID.
-		// Setting subscriptionId here would cause the sync to treat it as a
-		// subscription activation, which would cancel existing subscriptions
-		// and skip top-up credit granting. Only set subscriptionId for actual
-		// subscription events.
+		// One-time checkouts: object.id is the checkout id. As a subscriptionId the
+		// sync would cancel existing subscriptions and skip the top-up grant.
 		const isOneTimeCheckout =
 			eventType === "checkout.completed" && !refId(object.subscription);
 		const subscriptionId = isOneTimeCheckout ? undefined : object.id;
@@ -590,8 +553,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 
 		const event: ProviderEvent = {
 			type: mappedType,
-			// Event id for webhook dedup — falls back to the object id
-			// (checkout session id) when Creem omits the envelope id.
+			// Falls back to the checkout id when Creem omits the envelope id.
 			eventId: payload.id ?? object.id,
 			subscriptionId,
 			customerId,
@@ -606,7 +568,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 						: undefined),
 			),
 			metadata: object.metadata,
-			// The checkout id names a one-time purchase in a later refund.
+			// Names a one-time purchase in a later refund.
 			...(isOneTimeCheckout && object.id ? { paymentRef: object.id } : {}),
 		};
 
@@ -626,7 +588,6 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 			CreemSubscriptionResponseSchema,
 			"Failed to get subscription",
 		);
-		// Creem reports `units` on every subscription item (1 without seats).
 		const units = items?.[0]?.units;
 		if (units == null || units < 1) {
 			throw new Error("Creem subscription item has no unit count");
@@ -663,9 +624,7 @@ export const creemPaymentProvider: SeatAwarePaymentProvider = {
 			throw new Error("No subscription items found");
 		}
 
-		// UpsertSubscriptionItemEntity: { id, price_id | product_id, units } —
-		// Creem resolves the item through its price or product and answers
-		// 404 "Could not find product or price" without one.
+		// Creem needs the item's price or product id, else 404.
 		const subscriptionProductId =
 			typeof product === "string" ? product : product?.id;
 		const itemRef = firstItem.price_id

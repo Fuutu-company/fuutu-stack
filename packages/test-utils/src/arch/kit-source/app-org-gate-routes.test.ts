@@ -1,0 +1,36 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Forced mode: every kit page except the picker, account settings and admin area sits in `(app)/(auto-scope)`.
+const GROUP = join(
+	import.meta.dirname,
+	"../../../../../apps/saas/src/app/(app)",
+);
+const GATED = join(GROUP, "(auto-scope)");
+
+function pagesUnder(dir: string): string[] {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) return pagesUnder(path);
+		return entry.name === "page.tsx" ? [path] : [];
+	});
+}
+
+describe("kit routes behind the forced-organizations gate", () => {
+	it("leaves only /admin, /organizations and /settings outside (auto-scope)", () => {
+		const outside = pagesUnder(GROUP)
+			.filter((page) => !page.startsWith(`${GATED}${sep}`))
+			.map((page) => relative(GROUP, page).split(sep)[0]);
+		expect([...new Set(outside)].sort()).toEqual([
+			"admin",
+			"organizations",
+			"settings",
+		]);
+	});
+
+	it("gates the post-sign-in landing", () => {
+		expect(existsSync(join(GATED, "dashboard/page.tsx"))).toBe(true);
+	});
+});

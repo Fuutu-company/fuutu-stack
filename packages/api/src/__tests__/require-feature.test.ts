@@ -5,13 +5,7 @@ import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Feature flags gate the API, not only the sidebar: a module that is
- * switched off answers NOT_FOUND on every procedure of the mounted router
- * (before auth, so it does not even reveal it exists); switched on, the
- * request reaches the procedure (its own auth then answers UNAUTHORIZED
- * for the anonymous caller used here).
- */
+// A module that is off answers NOT_FOUND before auth; on, the procedure's own auth answers.
 
 const flags = vi.hoisted(() => ({ aiChat: true, crm: true, webhooks: true }));
 
@@ -31,7 +25,6 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -46,7 +39,7 @@ const { appRouter } = await import("../orpc/router");
 const anonymous = makeSession<Context>(null);
 const signedIn = makeSession<Context>(makeUser({ id: "user-flags" }));
 const ORG_ID = "12345678-1234-1234-8123-123456789abc";
-/** The gate's answer — distinct from a procedure's own NOT_FOUND. */
+/** Distinct from a procedure's own NOT_FOUND. */
 const GATED = { code: "NOT_FOUND", message: "Not found" };
 
 // Kit default, on unless a test turns it off — an app may ship it off.

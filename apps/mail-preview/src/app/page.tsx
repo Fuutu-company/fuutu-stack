@@ -1,13 +1,7 @@
 import type { CSSProperties } from "react";
 import { LOCALES, renderFixture, TEMPLATES } from "../fixtures";
 
-/**
- * Index page — grid of every template × locale.
- *
- * Each cell links to a dedicated preview route that renders the mail
- * HTML in an isolated iframe (so the template's own <html>/<body> do
- * not collide with this page's layout).
- */
+// Each cell links to a preview that renders the mail in an iframe, so its own <html>/<body> do not collide.
 export default function Home() {
 	return (
 		<main style={{ padding: 24, maxWidth: 1100, margin: "0 auto" }}>

@@ -1,25 +1,9 @@
-/**
- * Auth configuration — owned by @fuutu/auth.
- *
- * Static, build-time configuration for Better Auth:
- * session lifetime, password policy, cookies, rate limiting,
- * social providers, and post-auth redirect targets.
- *
- * Secrets and environment-dependent values live in @fuutu/env, not here.
- */
-
+/** Static Better Auth configuration; secrets and env-dependent values live in @fuutu/env. */
 export const authConfig = {
 	/**
-	 * Session lifetime, in seconds — document it in your privacy policy.
-	 * `expiresIn`: a session — and the `better-auth.session_token` cookie's
-	 * max-age — ends 30 days after it was last extended; `updateAge`: use
-	 * extends it, at most once a day. `cookieCache.maxAge`: the signed
-	 * `better-auth.session_data` cookie caches the session for 1 minute —
-	 * a revoked session or a ban takes effect within that window.
-	 * `freshSessionMaxAge`: an email change, a passkey registration, API key
-	 * creation and a passwordless `/delete-user` need a sign-in at most this
-	 * long ago (hooks/fresh-session.ts, hooks/delete-user-reauth.ts,
-	 * `@fuutu/api` api-keys/credential-session.ts).
+	 * Session lifetime in seconds (document it in your privacy policy). A revoked session or ban takes
+	 * effect within `cookieCache.maxAge`. `freshSessionMaxAge`: max sign-in age for email change,
+	 * passkey registration, API key creation and passwordless account deletion.
 	 */
 	session: {
 		expiresIn: 60 * 60 * 24 * 30, // 30 days
@@ -33,15 +17,8 @@ export const authConfig = {
 	rateLimiting: {
 		enabled: true,
 		window: 60, // seconds
-		// Global per-path budget. Credential endpoints (/sign-in/*, /sign-up/*,
-		// /change-password, /change-email, reset/verify paths) are covered by
-		// Better-Auth's built-in special rules (max 3/10s) — this limit only
-		// governs the rest. GET /get-session and /organization/list are
-		// exempt, GET /organization/get-full-organization is 30/2s
-		// (rate-limit-rules.ts).
-		// These built-in rules are version-pinned behavior — re-verify after
-		// any better-auth bump (if defaults are removed, brute-force
-		// protection silently weakens).
+		// Global per-path budget; credential endpoints use Better Auth's built-in stricter rules.
+		// Re-verify those built-in rules after any better-auth bump: brute-force protection depends on them.
 		max: 100,
 	},
 	passwordPolicy: {
@@ -55,27 +32,20 @@ export const authConfig = {
 	cookies: {
 		sameSite: "lax" as const,
 		httpOnly: true,
-		// `secure` is NOT set here — Better Auth derives it (and the
-		// `__Secure-` cookie prefix) from the BETTER_AUTH_URL protocol.
+		// `secure` is derived by Better Auth from the BETTER_AUTH_URL protocol.
 	},
 	accountLinking: {
 		enabled: true,
-		// Providers whose sign-in links into an existing account even when
-		// the provider reports the email as unverified. Empty: only a
-		// verified provider email links (Google and GitHub report it).
+		// Providers that link into an existing account even with an unverified email.
 		trustedProviders: [] as ("google" | "github")[],
 	},
-	// Admin-plugin messages — customization point for kit buyers.
 	admin: {
 		defaultBanReason: "Violation of terms of service",
 		bannedUserMessage:
 			"Your account has been suspended. Please contact support if you believe this is an error.",
-		// How long a support impersonation session lasts, counted from its
-		// start (`isImpersonationExpired`) — refreshes never extend it.
+		// Impersonation length from its start; refreshes never extend it.
 		impersonationMinutes: 60,
-		// `true` serves Better Auth's own `/api/auth/admin/*` endpoints
-		// (`authClient.admin.*`) again — they bypass the audited `admin.*`
-		// oRPC procedures (reason, audit row, peer and impersonation guards).
+		// `true` re-serves Better Auth's `/api/auth/admin/*`, bypassing the audited `admin.*` procedures.
 		exposeAuthEndpoints: false as boolean,
 	},
 	features: {
@@ -85,13 +55,9 @@ export const authConfig = {
 		passkeys: true,
 		twoFactor: true,
 		changeEmail: true,
-		// Self-service account deletion (Settings → Danger zone). Sole
-		// owners of an organization are refused; subscriptions are
-		// cancelled first and a failed cancel aborts the delete.
+		// Sole owners are refused; a failed subscription cancel aborts the delete.
 		deleteAccount: true,
-		// Better Auth plugins the kit ships no UI for — off, so their
-		// endpoints are not served. `username`: sign-in by username;
-		// `multiSession`: several accounts in one browser.
+		// Better Auth plugins the kit ships no UI for.
 		username: false,
 		multiSession: false,
 	},
@@ -112,44 +78,34 @@ export const authConfig = {
 		invitationOnly: false,
 	},
 	organizations: {
-		// Who may create organizations:
-		//  "all"   — any signed-in user (self-serve SaaS)
-		//  "admin" — only system admins (user.role "admin"); sales-led /
-		//            white-glove flows where staff provision orgs and invite
-		//            owners. Non-admins see invite/contact states instead of
-		//            the create form.
-		//  "none"  — org creation fully disabled; users join via invitation
-		//            only (orgs provisioned externally, e.g. seed/admin API).
+		// "all": any user; "admin": system admins only (sales-led); "none": invitation only.
 		allowUserToCreateOrganization: "all" as "all" | "admin" | "none",
-		// Most organizations a user may belong to and still create another
-		// (Better Auth `organizationLimit`; created and joined orgs both
-		// count, invitations stay open). Unset = no cap. Applies to every
-		// plan, on top of the per-plan `LIMITS.organizations`
-		// (@fuutu/payments/config); system admins are capped too.
+		// Better Auth `organizationLimit` counts created and joined orgs. Leave unset:
+		// `LIMITS.<plan>.organizations` is the per-plan cap; a number here can block members below it.
 		organizationLimit: undefined as number | undefined,
-		// Seconds an invitation stays valid (Better Auth `invitationExpiresIn`,
-		// default 48 h); a resend — also from the admin area — restarts it.
+		// Seconds an invitation stays valid; a resend restarts it.
 		invitationExpiresIn: 48 * 60 * 60,
-		// `true` serves Better Auth's organization mutations
-		// (`/api/auth/organization/create`, `update`, `delete`,
-		// `invite-member`, `update-member-role`, `remove-member`,
-		// `cancel-invitation`) over HTTP again — they bypass the oRPC
-		// procedures' slug rules, plan limits, rate limits, webhooks and
-		// role checks. Accept/reject, list, set-active and leave stay open.
+		// `true` re-serves Better Auth's org mutations over HTTP, bypassing the oRPC slug rules,
+		// plan limits, rate limits, webhooks and role checks.
 		exposeAuthEndpoints: false as boolean,
 	},
-	// OAuth 2.1 sign-in for MCP clients (Claude.ai, ChatGPT, Claude Code,
-	// Cursor, VS Code) — Better Auth acts as the authorization server for
-	// `/api/mcp`. `false` registers no OAuth plugins (API keys only).
+	// OAuth 2.1 sign-in for MCP clients; `false` registers no OAuth plugins (API keys only).
 	mcpOAuth: {
 		enabled: true,
+	},
+	// Cosmetic `<prefix>.signed_in=1` cookie so the marketing site shows "Go to dashboard".
+	// `cookieDomain: "auto"` shares it with every subdomain, third-party ones included.
+	// Keep NEXT_PUBLIC_AUTH_COOKIE_PREFIX equal to FUUTU_AUTH_COOKIE_PREFIX.
+	signedInHint: {
+		enabled: true as boolean,
+		cookieDomain: "host-only" as "auto" | "host-only" | (string & {}),
 	},
 	redirects: {
 		afterSignIn: "/dashboard",
 		afterSignOut: "/auth/sign-in",
 		afterSignUp: "/onboarding",
 		afterEmailVerification: "/dashboard",
-		/** Auth and OAuth errors (Better Auth `onAPIError.errorURL`). */
+		/** Better Auth `onAPIError.errorURL`. */
 		error: "/auth/error",
 	},
 } as const;

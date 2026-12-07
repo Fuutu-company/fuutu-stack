@@ -8,20 +8,12 @@ import type {
 } from "../types";
 
 export interface PaymentProviderContractOptions {
-	/**
-	 * "resolves" / "throws": exercise every method (skeletons, fakes).
-	 * "shape": structural contract only — for real providers whose network
-	 * behavior is covered by their own mocked SDK tests.
-	 */
+	/** "shape": structural only, for real providers covered by their own SDK mocks. */
 	readonly behavior: "resolves" | "throws" | "shape";
-	/** Substring expected in thrown error messages (skeletons). */
 	readonly throwsContains?: string;
 }
 
-/**
- * Shared contract every PaymentProvider must satisfy.
- * Called from one test file per provider so every swap candidate is covered.
- */
+/** Shared contract every PaymentProvider must satisfy. */
 export function testPaymentProviderContract(
 	id: string,
 	createProvider: () => PaymentProvider,

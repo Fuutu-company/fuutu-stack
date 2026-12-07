@@ -16,13 +16,7 @@ export type InvoiceInput = {
 export const createInvoice = (data: InvoiceInput) =>
 	db.invoice.create({ data });
 
-/**
- * internal — webhook callbacks only.
- * Atomic upsert keyed on `providerInvoiceId` (callers store
- * `<provider>:<id>` to keep the key unique across providers; the column
- * carries a unique constraint). A redelivered invoice event refreshes
- * status/URLs instead of creating a second row.
- */
+/** Webhook callbacks only. Upsert on `<provider>:<id>`, so a redelivered event refreshes instead of duplicating. */
 export const upsertInvoiceByProviderId = (data: InvoiceInput) => {
 	if (!data.providerInvoiceId) return createInvoice(data);
 	return db.invoice.upsert({
@@ -58,7 +52,6 @@ export const listInvoicesByUser = (
 		take?: number;
 		skip?: number;
 		status?: string;
-		/** Exclude invoices of organizations the user paid for. */
 		personalOnly?: boolean;
 	} = {},
 ) => {
@@ -94,11 +87,7 @@ export const getInvoiceById = (
 	);
 };
 
-/**
- * internal — webhook callbacks only.
- * Updates an invoice by internal `id` without an ownership scope because
- * webhook callbacks authenticate via HMAC signature, not a user session.
- */
+/** Webhook callbacks only: no ownership scope, they authenticate by HMAC signature. */
 export const updateInvoiceStatus = (
 	id: string,
 	status: string,

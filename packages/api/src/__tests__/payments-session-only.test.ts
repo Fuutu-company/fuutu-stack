@@ -3,13 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Money moves only from a signed-in session: an API key (personal, or org
- * key on its own org) authenticates as its owner on oRPC, so without this
- * a leaked key could open the billing portal, start checkouts, or cancel
- * and resume the owner's subscriptions. Every payment mutation refuses
- * the key before anything reaches the provider.
- */
+// Money moves only from a signed-in session: a leaked key must not open the portal or cancel plans.
 
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),

@@ -1,10 +1,6 @@
 import { db } from "../client";
 
-/**
- * Round trip to the database for the system status page. Never throws:
- * an unreachable database is the answer, and the driver error (host,
- * credentials) stays out of the result.
- */
+/** Never throws, and the driver error (host, credentials) stays out of the result. */
 export async function pingDatabase(): Promise<{
 	ok: boolean;
 	latencyMs: number;

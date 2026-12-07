@@ -1,17 +1,9 @@
 import { type APIRequestContext, type Browser, expect } from "@playwright/test";
 
 /**
- * A fresh organization for a test, created through the oRPC API like the
- * app does — Better Auth's own `/api/auth/organization/*` mutations are
- * closed over HTTP. A throwaway user creates it; with `joinAsOwner` the
- * seeded admin (`admin`, the test's signed-in request context) must own it
- * so the test's page can open it: the admin creates it itself when its
- * plan allows another organization, otherwise (the kit's free plan allows
- * one, Acme) the throwaway user's org invites it as owner — which needs a
- * second seat. Creating or joining switches the admin's session to the
- * org; `cleanup` switches it back to the org it had before (the session is
- * shared by every later test), then deletes the organization and the
- * throwaway user.
+ * Created through the oRPC API (Better Auth's organization mutations are closed over HTTP).
+ * With `joinAsOwner` the seeded admin must own it: it creates it itself when its plan allows,
+ * otherwise it is invited as owner. `cleanup` restores the admin's previous active org (shared session).
  */
 export async function createThrowawayOrg(input: {
 	browser: Browser;
@@ -20,6 +12,8 @@ export async function createThrowawayOrg(input: {
 	name: string;
 	slug: string;
 	joinAsOwner?: boolean;
+	/** Another signed-in user invited as second owner, e.g. a seeded member who must own an org without changing their Acme role. */
+	coOwner?: { request: APIRequestContext; email: string };
 }): Promise<{ id: string; cleanup: () => Promise<void> }> {
 	// Cookie-authenticated mutations need an Origin.
 	const headers = { origin: new URL(input.baseURL).origin };
@@ -34,8 +28,16 @@ export async function createThrowawayOrg(input: {
 	let orgId: string | undefined;
 	let adminOwned = false;
 	let adminActiveOrgId: string | null = null;
+	let coOwnerActiveOrgId: string | null = null;
 	const cleanup = async () => {
 		try {
+			if (input.coOwner && orgId) {
+				// Back to the org it had before (its session is shared).
+				await input.coOwner.request.post(
+					"/api/auth/organization/set-active?disableCookieCache=true",
+					{ data: { organizationId: coOwnerActiveOrgId }, headers },
+				);
+			}
 			if (orgId) {
 				await (adminOwned ? input.admin : owner).delete(
 					`/api/organizations/${orgId}`,
@@ -49,8 +51,7 @@ export async function createThrowawayOrg(input: {
 				});
 			}
 			if (input.joinAsOwner && orgId) {
-				// Past the cookie cache: a cached session that still shows the
-				// earlier org makes set-active skip the write.
+				// Past the cookie cache: a cached session still showing the earlier org makes set-active skip the write.
 				const restored = await input.admin.post(
 					"/api/auth/organization/set-active?disableCookieCache=true",
 					{ data: { organizationId: adminActiveOrgId }, headers },
@@ -110,6 +111,28 @@ export async function createThrowawayOrg(input: {
 			expect(invited.ok(), await invited.text()).toBe(true);
 			const { id: invitationId } = (await invited.json()) as { id: string };
 			const accepted = await input.admin.post(
+				"/api/auth/organization/accept-invitation",
+				{ data: { invitationId }, headers },
+			);
+			expect(accepted.ok(), await accepted.text()).toBe(true);
+		}
+		if (input.coOwner) {
+			const session = await input.coOwner.request.get(
+				"/api/auth/get-session?disableCookieCache=true",
+			);
+			coOwnerActiveOrgId =
+				(
+					(await session.json()) as {
+						session?: { activeOrganizationId?: string | null };
+					} | null
+				)?.session?.activeOrganizationId ?? null;
+			const invited = await owner.post(
+				`/api/organizations/${orgId}/members/invite`,
+				{ data: { email: input.coOwner.email, role: "owner" }, headers },
+			);
+			expect(invited.ok(), await invited.text()).toBe(true);
+			const { id: invitationId } = (await invited.json()) as { id: string };
+			const accepted = await input.coOwner.request.post(
 				"/api/auth/organization/accept-invitation",
 				{ data: { invitationId }, headers },
 			);

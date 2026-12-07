@@ -3,6 +3,7 @@ import { getInvitationOrganizationId } from "@fuutu/db";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../../orpc/org-access";
 import {
@@ -28,6 +29,12 @@ export const revokeInvitation = protectedProcedure
 			"Revokes a pending organization invitation. Admin role required.",
 	})
 	.input(revokeInvitationSchema)
+	.use(
+		audited.delegated(
+			"org.invitation.canceled",
+			"organizationHooks (@fuutu/auth)",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		const invitation = await getInvitationOrganizationId(input.invitationId);
 		if (!invitation) {

@@ -8,9 +8,7 @@ import { marketingBaseUrl } from "@/lib/marketing-base-url";
 import { fontVariables } from "./fonts";
 
 export const metadata = {
-	// Every page title gets the app name appended (`Pricing | Acme`); a
-	// page that sets its own `title.absolute` opts out. Lives in the root
-	// layout because a template skips the segment that defines it.
+	// In the root layout because a title template skips the segment that defines it.
 	title: { template: `%s | ${config.app.name}`, default: config.app.name },
 	metadataBase: new URL(marketingBaseUrl()),
 	// `<meta name="generator">` — second-line fingerprint signal. See

@@ -5,10 +5,7 @@ import { type Prisma, PrismaClient } from "./generated/client";
 
 export type { Prisma };
 
-/**
- * ORM-neutral JSON input type for public query signatures — consumers
- * never need to import the generated `Prisma` namespace.
- */
+/** Keeps the generated `Prisma` namespace out of public query signatures. */
 export type JsonValue = Prisma.InputJsonValue;
 
 const createPrismaClient = () => {

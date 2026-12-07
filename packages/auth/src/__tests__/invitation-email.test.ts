@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The organization invitation email — one function for the org plugin's
- * `sendInvitationEmail` and the support back office's resend.
- */
-
 vi.mock("@fuutu/env/saas", () => ({
 	env: { NEXT_PUBLIC_SAAS_URL: "https://app.example.test" },
 }));

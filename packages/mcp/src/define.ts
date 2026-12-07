@@ -7,14 +7,14 @@ import type {
 	McpUserPrincipal,
 } from "./types";
 
-/** Typed identity helper — infers handler input + principal from the definition. */
+/** Infers handler input and principal from the definition. */
 export function defineMcpTool<I extends z.ZodObject, A extends McpAccess>(
 	tool: McpToolDefinition<I, A>,
 ): McpToolDefinition<I, A> {
 	return tool;
 }
 
-/** Typed identity helper for prompts (prompts surface as slash commands in most clients). */
+/** Prompts surface as slash commands in most clients. */
 export function defineMcpPrompt<
 	A extends McpAccess,
 	I extends z.ZodObject = z.ZodObject,
@@ -29,11 +29,7 @@ export function canAccess(access: McpAccess, principal: McpPrincipal): boolean {
 	return access(principal);
 }
 
-/**
- * Access rule: a verified credential granted every one of `scopes`.
- * `"authenticated"` ignores scopes — a token consented to only `openid`
- * reaches it; use this for tools that need a specific grant.
- */
+/** A credential granted every one of `scopes`; `"authenticated"` ignores scopes (an `openid`-only token passes). */
 export function requireScopes(
 	scope: string,
 	...more: string[]

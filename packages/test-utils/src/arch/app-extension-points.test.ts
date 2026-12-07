@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: every app-owned extension file carries the app-owned header
- * and stays wired into the kit code that reads it. If a kit refactor
- * drops one of these imports, an app's customisation would silently stop
- * applying — this fails instead.
- */
+// If a kit refactor drops one of these imports, an app's customisation would silently stop applying.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -15,7 +10,6 @@ const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 const HEADER =
 	"App-owned — the kit never changes this file's content after release; fill it for your app.";
 
-/** Comment text with the `*` gutters and line breaks folded away. */
 const commentText = (source: string) =>
 	source
 		.replace(/^\s*\*\s?/gm, "")
@@ -97,7 +91,7 @@ const EXTENSION_POINTS: {
 		wiredInto: [
 			"apps/saas/src/app/(app)/settings/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/settings/billing/page.tsx",
-			"apps/saas/src/app/(app)/dashboard/page.tsx",
+			"apps/saas/src/app/(app)/(auto-scope)/dashboard/page.tsx",
 			"apps/saas/src/app/(app)/organizations/[slug]/dashboard/page.tsx",
 		].map((file) => ({ file, import: /\{ appSlots \} from "@\/app-slots"/ })),
 	},
@@ -170,6 +164,16 @@ const EXTENSION_POINTS: {
 			{
 				file: "packages/cron/src/jobs/index.ts",
 				import: /\{ appJobs \} from "\.\.\/app-jobs"/,
+			},
+		],
+	},
+	{
+		file: "packages/logs/src/app-audit-events.ts",
+		exports: ["appAuditEvents"],
+		wiredInto: [
+			{
+				file: "packages/logs/src/audit-catalog.ts",
+				import: /\{ appAuditEvents \} from "\.\/app-audit-events"/,
 			},
 		],
 	},
@@ -280,6 +284,16 @@ const EXTENSION_POINTS: {
 		],
 	})),
 	{
+		file: "tooling/scripts/app-browsers.mjs",
+		exports: ["appBrowsers"],
+		wiredInto: [
+			{
+				file: "tooling/scripts/dev-session.mjs",
+				import: /\{ appBrowsers \} from "\.\/app-browsers\.mjs"/,
+			},
+		],
+	},
+	{
 		file: "apps/docs/app-redirects.ts",
 		exports: ["appRedirects"],
 		wiredInto: [
@@ -323,7 +337,9 @@ describe("app-owned extension points", () => {
 		for (const point of EXTENSION_POINTS) {
 			const base = point.file.split("/").at(-1) ?? "";
 			if (base !== "server-init.ts") {
-				expect(base, point.file).toMatch(/^app-[a-z-]+(\.server)?\.tsx?$/);
+				expect(base, point.file).toMatch(
+					/^app-[a-z-]+(\.server)?\.(tsx?|mjs)$/,
+				);
 			}
 			for (const name of point.exports) {
 				if (name === "registerApp") continue;

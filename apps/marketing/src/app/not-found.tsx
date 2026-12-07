@@ -27,7 +27,6 @@ export default async function RootNotFound() {
 			...link,
 			label: tAll(link.labelKey),
 		}));
-	// Outside the intl provider: plain anchors with the locale prefix.
 	const hrefFor = (href: string) =>
 		locale === defaultLocale ? href : `/${locale}${href}`;
 

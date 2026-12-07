@@ -5,7 +5,6 @@ import { defineConfig, devices } from "@playwright/test";
 import { excludedTestsConfig } from "../../tooling/scripts/playwright-excluded.mjs";
 import { appExcludedTests } from "./tests/app-excluded";
 
-/** This project's port slot (`pnpm ports`) — assigned on first use. */
 function localProject(): { ports: Record<string, number> } {
 	let root = process.cwd();
 	while (!existsSync(join(root, "pnpm-workspace.yaml"))) {
@@ -22,8 +21,7 @@ function localProject(): { ports: Record<string, number> } {
 			: null;
 	const recorded = read();
 	if (recorded?.ports.e2eDocs) return recorded;
-	// Missing, or written before the docs E2E port existed — `ensure` keeps
-	// the slot and rewrites the file.
+	// Missing or predates the docs E2E port: `ensure` keeps the slot and rewrites the file.
 	execFileSync("node", ["tooling/scripts/ports.mjs", "ensure"], { cwd: root });
 	const project = read();
 	if (!project) throw new Error(`no port slot in ${file}`);
@@ -32,9 +30,7 @@ function localProject(): { ports: Record<string, number> } {
 
 const IS_CI = !!process.env.CI;
 const ALL_BROWSERS = IS_CI || process.env.PW_ALL_BROWSERS === "1";
-// Local runs get their own server on this project's E2E port (port slots,
-// `pnpm ports`) with CI settings — the dev session on the app port stays
-// untouched. CI keeps the classic port.
+// Local runs get their own server on the E2E port so the dev session stays untouched.
 const project = IS_CI ? null : localProject();
 const BASE_URL =
 	process.env.PLAYWRIGHT_BASE_URL ??
@@ -45,7 +41,6 @@ const USE_PROD = process.env.PLAYWRIGHT_USE_PROD === "1";
 
 export default defineConfig({
 	testDir: "./tests",
-	// App-excluded kit specs (`tests/app-excluded.ts`); empty → no change.
 	...excludedTestsConfig(appExcludedTests),
 	timeout: 30_000,
 	expect: {
@@ -83,7 +78,6 @@ export default defineConfig({
 					: "dotenv -c -e ../../.env -- node ../../tooling/scripts/next.mjs e2e docs",
 				url: BASE_URL,
 				reuseExistingServer: !IS_CI,
-				// Local E2E servers build once (production mode) before starting.
 				timeout: IS_CI ? 60_000 : 300_000,
 			},
 });

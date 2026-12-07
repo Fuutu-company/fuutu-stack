@@ -3,7 +3,6 @@
 import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { Search } from "lucide-react";
 
-/** The hero search: a large field-shaped button that opens the docs search. */
 export function DocsHomeSearch({ label }: { label: string }) {
 	const { enabled, hotKey, setOpenSearch } = useSearchContext();
 	if (!enabled) return null;

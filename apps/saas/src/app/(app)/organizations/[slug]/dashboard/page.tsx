@@ -1,7 +1,7 @@
-import { DashboardOverview } from "@app/dashboard";
+import { OrgHome } from "@app/dashboard";
 import { renderSlot } from "@app/slots";
 import { appSlots } from "@/app-slots";
-import { requireAuth } from "@/lib/auth-server";
+import { requireOrgMembership } from "@/lib/auth-server";
 
 export default async function OrgDashboardPage({
 	params,
@@ -9,7 +9,8 @@ export default async function OrgDashboardPage({
 	params: Promise<{ slug: string }>;
 }) {
 	const { slug } = await params;
-	const session = await requireAuth();
+	// The [slug] layout doesn't re-run on soft navigation.
+	const { session } = await requireOrgMembership(slug);
 	const firstName = session.user.name?.trim().split(/\s+/)[0] || null;
 
 	return (
@@ -17,11 +18,7 @@ export default async function OrgDashboardPage({
 			{renderSlot(
 				appSlots.dashboardMain,
 				{ orgSlug: slug, userId: session.user.id, firstName },
-				<DashboardOverview
-					firstName={firstName}
-					userId={session.user.id}
-					orgSlug={slug}
-				/>,
+				<OrgHome slug={slug} userId={session.user.id} />,
 			)}
 			{renderSlot(appSlots.dashboard, { orgSlug: slug })}
 		</div>

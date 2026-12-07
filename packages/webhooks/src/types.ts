@@ -1,7 +1,3 @@
-/**
- * @fuutu/webhooks — webhook delivery worker types.
- */
-
 export interface WebhookEndpoint {
 	id: string;
 	url: string;
@@ -26,7 +22,6 @@ export interface WebhookDeliveryResult {
 export interface WebhookConfig {
 	maxRetries: number;
 	retryBaseDelayMs: number;
-	/** Upper bound for the exponential retry backoff (see calculateNextRetry). */
 	maxRetryDelayMs: number;
 	timeoutMs: number;
 	staleProcessingTimeoutMs: number;

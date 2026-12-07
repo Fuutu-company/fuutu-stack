@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardContent } from "@fuutu/ui";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { RoleBadge, TwoFactorBadge, VerifiedBadge } from "../admin-badges";
+import { ManualBillingSection } from "../manual-billing-section";
 import { OrgPlan } from "../org-plan";
 import type { AdminUserDetailData } from "./types";
 
@@ -277,7 +278,6 @@ export function OrganizationsSection({ user }: { user: AdminUserDetailData }) {
 
 type Purchase = AdminUserDetailData["purchases"][number];
 
-/** Purchases with their plan; `className` frames the scrolling table. */
 function PurchaseTable({
 	purchases,
 	className,
@@ -353,6 +353,7 @@ function PurchaseTable({
 
 export function BillingSection({ user }: { user: AdminUserDetailData }) {
 	const t = useTranslations("admin.userDetail.billing");
+	const tCredits = useTranslations("admin.organizationDetail.billing");
 	const tRole = useTranslations("admin.users.roleValue");
 	const format = useFormatter();
 	return (
@@ -447,21 +448,24 @@ export function BillingSection({ user }: { user: AdminUserDetailData }) {
 												{c.meterKey}
 											</td>
 											<td className="px-4 py-3 text-xs">
-												{t("remainingValue", {
-													remaining: format.number(
-														Math.max(
-															0,
-															c.recurringGranted - c.recurringConsumed,
-														),
-													),
-													granted: format.number(c.recurringGranted),
-												})}
+												{/* A held plan lifts the cap: the row's grant is stale. */}
+												{c.unlimited
+													? tCredits("unlimited")
+													: t("remainingValue", {
+															remaining: format.number(
+																Math.max(
+																	0,
+																	c.recurringGranted - c.recurringConsumed,
+																),
+															),
+															granted: format.number(c.recurringGranted),
+														})}
 											</td>
 											<td
 												className="whitespace-nowrap px-4 py-3 text-muted-foreground text-xs"
 												data-volatile
 											>
-												{c.recurringPeriodEnd
+												{c.recurringPeriodEnd && !c.unlimited
 													? format.dateTime(c.recurringPeriodEnd, {
 															dateStyle: "medium",
 														})
@@ -475,6 +479,7 @@ export function BillingSection({ user }: { user: AdminUserDetailData }) {
 					)}
 				</CardContent>
 			</Card>
+			<ManualBillingSection owner={{ userId: user.id }} />
 		</div>
 	);
 }

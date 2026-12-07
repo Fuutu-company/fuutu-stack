@@ -6,12 +6,7 @@ import {
 	requireOrgPermissionAccess,
 } from "../../orpc/org-access";
 
-/**
- * Owning an org conversation is not enough: the caller must still be a
- * member of its organization with `permission` (FORBIDDEN otherwise, also
- * for an org-scoped API key of another org). Personal conversations need
- * no org check — the queries already enforce ownership.
- */
+/** Owning an org conversation is not enough: the caller must still be a member with `permission`. */
 export async function requireConversationOrgAccess(
 	conversation: { organizationId: string | null },
 	userId: string,
@@ -27,7 +22,7 @@ export async function requireConversationOrgAccess(
 	);
 }
 
-/** The caller's conversation (NOT_FOUND if missing or foreign), org-checked. */
+/** NOT_FOUND if missing or foreign. */
 export async function requireConversationAccess(
 	conversationId: string,
 	userId: string,

@@ -1,8 +1,4 @@
-/**
- * Support impersonation lasts only while the impersonating admin may still
- * impersonate — shared by Better Auth's `hooks.before`, the API context and
- * the app's server guards. Server-only (reads the database).
- */
+// Impersonation lasts only while the admin may still impersonate. Server-only.
 import { getUserAccessState, isUserSessionLive } from "@fuutu/db";
 import {
 	hasSystemPermission,
@@ -20,11 +16,7 @@ import { isBanActive } from "./types";
 
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 
-/**
- * True when `session` is an impersonation whose admin was demoted, banned
- * or deleted — it ends at once, not when the cookie-cached session runs
- * out. Cost: one primary-key user read, impersonation sessions only.
- */
+/** Admin demoted, banned or deleted: ends at once, not when the cookie-cached session runs out. */
 export async function hasImpersonatorLostAccess({
 	impersonatedBy,
 }: ImpersonationSessionLike): Promise<boolean> {
@@ -42,13 +34,8 @@ export async function hasImpersonatorLostAccess({
 }
 
 /**
- * The detectors' path (Better Auth's hooks, the API context, the app's
- * server guards): true when an impersonation must count as signed out —
- * its session row is gone (the cookie cache may still hold it for up to
- * 5 minutes) or the impersonator lost access. Lost access deletes the row
- * and records `admin.user.impersonate_ended_lost_access` (once, by the
- * detector that removed it), so a restored role never revives it. Cost:
- * two primary-key reads, impersonation sessions only.
+ * True when an impersonation must count as signed out (row gone or impersonator lost access).
+ * Lost access deletes the row, so a restored role never revives it.
  */
 export async function endImpersonationIfAccessLost(
 	session: ExpiredImpersonationSession & ImpersonationSessionLike,

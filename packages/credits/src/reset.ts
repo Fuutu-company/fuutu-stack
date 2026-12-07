@@ -14,24 +14,20 @@ export const ResetRecurringCreditsSchema = ownerXorCheck(
 		newGranted: z
 			.record(z.string(), z.number().int().nonnegative().max(2_147_483_647))
 			.optional(),
+		meterKeys: z.array(z.string().min(1)).optional(),
 	}),
 );
 
-/**
- * Reset recurring balances for a new billing period.
- * Called on subscription.renewed webhook or by a cron job.
- *
- * The balance fetch happens inside resetRecurringBalancesTx's transaction
- * (no TOCTOU between read and write) and all resets commit or roll back
- * together.
- */
+/** Reset recurring balances for a new period; read and write share one transaction (no TOCTOU). */
 export async function resetRecurringCredits(params: {
 	userId?: string;
 	organizationId?: string;
 	newPeriodEnd: Date;
 	newGranted?: Record<string, number>; // meterKey -> new amount (if plan changed)
+	/** Default: every meter; with several plans, the ones the renewing subscription leads. */
+	meterKeys?: string[];
 }): Promise<void> {
-	const { userId, organizationId, newPeriodEnd, newGranted } =
+	const { userId, organizationId, newPeriodEnd, newGranted, meterKeys } =
 		ResetRecurringCreditsSchema.parse(params);
 
 	for (const meterKey of Object.keys(newGranted ?? {})) {
@@ -45,6 +41,7 @@ export async function resetRecurringCredits(params: {
 		organizationId,
 		newPeriodEnd,
 		newGranted,
+		...(meterKeys && { meterKeys }),
 	});
 
 	for (const balance of balances) {

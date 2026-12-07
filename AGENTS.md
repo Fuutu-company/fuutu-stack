@@ -29,7 +29,7 @@ Your app, built on **Fuutu Stack** (TypeScript SaaS kit, pnpm + Turborepo). `app
 
 ## 2 · Fuutu MCP
 
-If the `fuutu` MCP server is connected (`.mcp.json`), ask it before guessing: `docs_search` / `docs_get` (free, matched to `KIT_VERSION`); with a Fuutu Pro key in `FUUTU_MCP_API_KEY`, `rules_get` (rules per domain) and `skills_get` (full skills). Without it, read the owning package's source.
+If the `fuutu` MCP server is connected (`.mcp.json`; connect once with your Fuutu account via browser sign-in, `FUUTU_MCP_API_KEY` only as fallback), ask it before guessing: `docs_search` / `docs_get` (matched to `KIT_VERSION`); with Fuutu Pro, `rules_get` (rules per domain) and `skills_get` (full skills). Without it, read the owning package's source.
 
 ## 3 · Stack
 
@@ -55,6 +55,7 @@ Machine-checked by Biome, `pnpm test` (`packages/test-utils/src/arch/`, API rout
 - No literal strings in JSX; keys in every locale under `packages/i18n/translations/<locale>/` in the same change, ICU for plurals and params.
 - Semantic color tokens only; edit `brand.css`, never `theme.css` — `build-ui`.
 - camelCase · PascalCase types · UPPER_SNAKE constants · kebab-case files.
+- Comments: only the non-obvious why (security, ordering, library workarounds), 1–2 lines; no history, ticket or review ids, nothing the code already says. Longer explanations belong in the docs — point with `Docs: <slug>`.
 
 ## 7 · Architecture & security (non-negotiable)
 
@@ -70,7 +71,7 @@ License-relevant (`LICENSE.md` §6(5), §7): `KIT_NAME` / `KIT_VERSION` / `KIT_F
 
 ## 9 · Testing
 
-Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`.
+Every bug fix gets a regression test; never delete or weaken tests. After UI changes, check the affected routes in a real browser with zero console errors — `check-in-browser`. By default every task ends with the apps running and a review set for the developer (`pnpm dev:session review`: one labelled tab per item, signed in as its persona, plus a checklist — in Orca a right-hand pane beside the chat, elsewhere one Chromium window per persona, on macOS its own Dock app; `FUUTU_BROWSER_APP=0` for plain windows); they stop only in `close-work`.
 
 ## 10 · Workflow & skills
 
@@ -88,11 +89,13 @@ Use the matching skill (`.claude/skills/`, mirrored at `.agents/skills/`, listed
 | Work accepted, merged or dropped | `close-work` |
 | Any UI change | `build-ui` + `check-in-browser` |
 | Rebrand | `setup-brand` |
+| Kit feature request, kit bug, question or contribution to Fuutu | `propose-to-fuutu` |
 | Entity · endpoint · provider · payments · review | `add-entity` · `add-api-endpoint` · `swap-provider` · `connect-payments` · `review-code` |
+| AI chat, tools, models, AI SDK | `build-ai-chat` |
 
 The main session is the **lead**: it talks to the user, does small work itself and routes the rest to `.claude/agents/` (`delegate-tasks`; other tools: [tier mapping](https://docs.fuutustack.com/docs/coding-agents/other-tools)). One writer per task; only the lead spawns agents. Open work (progress files in `docs/plans/`, worktrees) is listed at session start.
 
-**Branch or not** — judge size and risk before the first edit and say the choice in one line ("small change, doing it directly on `develop`" / "own branch because …"). Small, low-risk changes (docs, notes, typos, config text, a one-file fix) go into the current checkout on the current branch: no worktree, no feature branch, no PR. A branch only for multi-file features, risky areas (auth, payments, migrations, secrets), work that must pass a PR (protected branch) or when the user asks; a worktree only when parallel agents or sessions would otherwise collide.
+**Branch or not** — judge size and risk before the first edit and say the choice in one line ("small change, doing it directly on the current branch" / "own branch because …"). Small, low-risk changes (docs, notes, typos, config text, a one-file fix) go into the current checkout on the current branch: no worktree, no feature branch, no PR. A branch only for multi-file features, risky areas (auth, payments, migrations, secrets), work that must pass a PR (protected branch) or when the user asks; a worktree only when parallel agents or sessions would otherwise collide.
 
 **Memory**: keep only decisions with their reason, verified rules and open items, each with date and source — never transcripts, logs or what code and git show. Prune what closed work made stale.
 

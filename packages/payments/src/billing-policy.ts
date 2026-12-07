@@ -1,9 +1,4 @@
-/**
- * Billing policy — which subscriptions stack, which replace each other,
- * and which plan checkouts are allowed. Kit defaults come from
- * `Plan.addonOf`; apps refine them through `registerSupersedePolicy` /
- * `registerCheckoutGuard` (`./extensions`).
- */
+// Which subscriptions stack or replace each other and which checkouts are allowed.
 import {
 	getActiveSubscriptionForOrganization,
 	getActiveSubscriptionForUser,
@@ -13,7 +8,13 @@ import {
 	getPurchasesCheckedOutByUser,
 	type PurchaseOwner,
 } from "@fuutu/db";
-import { PLANS, type Plan, type PlanId } from "./config";
+import {
+	MANUAL_PROVIDER_ID,
+	PLANS,
+	type Plan,
+	type PlanId,
+	planIdOfManualPrice,
+} from "./config";
 import { getPlanForProductId, getPlanIdForProductId } from "./config.server";
 import {
 	type ActivatedSubscription,
@@ -30,36 +31,31 @@ import { CheckoutRejectedError } from "./types";
 // Widened view: the `as const` catalog only carries the keys each plan declares.
 const plans: Partial<Record<PlanId, Plan>> = PLANS;
 
-/** Rejection reason when an add-on checkout has no active base plan. */
+/** An add-on checkout without an active base plan. */
 export const ADDON_REQUIRES_BASE = "addon_requires_base";
 
-/**
- * Rejection reason when the owner already pays for this plan at this
- * interval — a second checkout would charge twice (the activation then
- * cancels the first subscription without a refund).
- */
+/** The owner already pays for this plan and interval; a second checkout would charge twice. */
 export const ALREADY_SUBSCRIBED = "already_subscribed";
 
-/**
- * Rejection reason when the owner's subscription of this plan and interval
- * is still in its period but set to cancel at period end — resuming it is
- * the right move, not a second checkout.
- */
+/** The subscription is set to cancel at period end: resume it instead. */
 export const RESUME_INSTEAD = "resume_instead";
 
 export function isAddonPlan(planId: PlanId | null | undefined): boolean {
 	return planId ? plans[planId]?.addonOf !== undefined : false;
 }
 
-/** Plan of a stored purchase, `null` when its product maps to none. */
 export function planIdOfPurchase(purchase: {
 	productId: string | null;
 	priceId: string;
+	provider?: string;
 }): PlanId | null {
+	// Only a manual row maps via its price id (`manual:<planId>`).
+	if (purchase.provider === MANUAL_PROVIDER_ID) {
+		return planIdOfManualPrice(purchase.priceId);
+	}
 	return getPlanIdForProductId(purchase.productId ?? purchase.priceId) ?? null;
 }
 
-/** Kit default: plans replace each other, add-ons stack with everything. */
 function defaultSupersedes(
 	activated: ActivatedSubscription,
 	existing: ExistingSubscription,
@@ -67,7 +63,6 @@ function defaultSupersedes(
 	return !isAddonPlan(activated.planId) && !isAddonPlan(existing.planId);
 }
 
-/** Does `activated` cancel `existing`? Registered policy first, else the default. */
 export async function shouldSupersede(
 	activated: ActivatedSubscription,
 	existing: ExistingSubscription,
@@ -77,11 +72,7 @@ export async function shouldSupersede(
 	return policy ? await policy(activated, existing, defaults) : defaults();
 }
 
-/**
- * The owner's access-gating plan subscription: the newest ACTIVE/TRIALING
- * (or SCHEDULED_CANCEL in period) subscription that is not an add-on.
- * Without add-ons in the catalog this is a single query.
- */
+/** The newest access-gating subscription that is not an add-on. */
 export async function getPlanSubscription(owner: PurchaseOwner) {
 	const newest =
 		"organizationId" in owner
@@ -90,6 +81,20 @@ export async function getPlanSubscription(owner: PurchaseOwner) {
 	if (!newest || !isAddonPlan(planIdOfPurchase(newest))) return newest;
 	const all = await getActiveSubscriptionsForOwner(owner);
 	return all.find((sub) => !isAddonPlan(planIdOfPurchase(sub))) ?? null;
+}
+
+/** Like `getPlanSubscription`, but never a manual plan (no portal, cancel or plan change). */
+export async function getProviderPlanSubscription(owner: PurchaseOwner) {
+	const newest = await getPlanSubscription(owner);
+	if (!newest || newest.provider !== MANUAL_PROVIDER_ID) return newest;
+	const all = await getActiveSubscriptionsForOwner(owner);
+	return (
+		all.find(
+			(sub) =>
+				sub.provider !== MANUAL_PROVIDER_ID &&
+				!isAddonPlan(planIdOfPurchase(sub)),
+		) ?? null
+	);
 }
 
 function grantsAccess(
@@ -110,21 +115,15 @@ export type CheckoutRequest = Omit<
 	CheckoutGuardContext,
 	"existingPurchases" | "checkoutUserPurchases" | "trial" | "skipTrial"
 > & {
-	/** Buy now without the plan's trial. Default false. */
+	/** Default false. */
 	skipTrial?: boolean;
 };
 
-/** What an allowed checkout gets. */
 export type CheckoutDecision = {
-	/** Start the plan's trial (`Plan.trialDays`) with this checkout. */
 	trial: boolean;
 };
 
-/**
- * Kit trial rule: once (`Plan.trialOnce` unset or true) = no earlier
- * purchase of the plan by the owner, nor by the checkout user anywhere
- * (another org, personally). `trialOnce: false` = a trial every checkout.
- */
+/** Default: one trial per plan for the owner and the checkout user anywhere; `trialOnce: false` = always. */
 function defaultTrialEligible(ctx: TrialEligibilityContext): boolean {
 	const plan = plans[ctx.planId];
 	if (plan?.trialOnce === false) return true;
@@ -147,15 +146,9 @@ async function decideTrial(ctx: TrialEligibilityContext): Promise<boolean> {
 }
 
 /**
- * Run the kit's checkout rules, decide the trial, then run every
- * registered guard (they see the decision as `ctx.trial`). Throws
- * `CheckoutRejectedError` when the checkout must not start:
- * - `addon_requires_base`: the plan is an add-on (`Plan.addonOf`) and the
- *   owner holds no access-granting purchase of its base plan.
- * - `already_subscribed`: the owner already pays for this plan at this
- *   interval (ACTIVE). A trial of it may be converted; add-ons may stack.
- * - `resume_instead`: the same, but the subscription is SCHEDULED_CANCEL
- *   in its period — resume it in billing.
+ * Run the kit's checkout rules, decide the trial, then the registered guards.
+ * Throws `CheckoutRejectedError` with `addon_requires_base`,
+ * `already_subscribed` or `resume_instead`.
  */
 export async function assertCheckoutAllowed(
 	request: CheckoutRequest,

@@ -21,7 +21,6 @@ export interface SeatSelectorTranslations {
 	perMonth: string;
 	perYear: string;
 	description: string;
-	/** Accessible names for the controls; pass translated strings. */
 	decrease?: string;
 	increase?: string;
 	seatCount?: string;
@@ -31,11 +30,9 @@ export interface SeatSelectorProps {
 	seatCount: number;
 	onChange: (n: number) => void;
 	pricePerSeat: number;
-	/** ISO 4217 code (e.g. "usd") — drives Intl currency formatting. */
+	/** ISO 4217, e.g. "usd". */
 	currency: string;
-	/** Fallback symbol when `currency` can't be used by Intl. */
 	currencySymbol: string;
-	/** BCP 47 locale (e.g. "en", "de") — drives Intl currency formatting. */
 	locale: string;
 	interval?: "month" | "year";
 	translations: SeatSelectorTranslations;

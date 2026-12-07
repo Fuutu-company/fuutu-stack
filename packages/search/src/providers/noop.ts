@@ -1,8 +1,6 @@
 import type { SearchProvider } from "../types";
 
-/**
- * Noop provider — returns empty results (for testing).
- */
+/** Empty results, for tests. */
 export const noopProvider: SearchProvider = {
 	id: "noop",
 	search: () => Promise.resolve([]),

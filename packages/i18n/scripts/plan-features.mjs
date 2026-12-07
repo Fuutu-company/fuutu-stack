@@ -1,13 +1,6 @@
 /**
- * Plan feature-list detection for check-translations — dependency-free so
- * `node scripts/check-translations.mjs` needs no TypeScript loader. Mirrors
- * the render path of `buildPricingTiers()` (packages/payments/src/plans.ts):
- * a plan renders when `showInSaas || showInMarketing`, it lists every
- * non-hidden FEATURE_CATALOG entry up to its tier (`getPricingFeaturesForPlan`,
- * a plan without `tier` counts as "free"), and each label is read from
- * `payments.plans.<planId>.featureLabels.<featureId>` — a missing label
- * falls back to the raw feature id on screen. Parity with the real
- * functions is pinned in packages/payments/src/__tests__/plans.test.ts.
+ * Mirrors `buildPricingTiers()` without a TypeScript loader; parity is pinned
+ * in packages/payments/src/__tests__/plans.test.ts.
  */
 
 /** Blank out comments, keeping string literals (and offsets) intact. */
@@ -56,11 +49,7 @@ function blankComments(source) {
 	return out;
 }
 
-/**
- * Top-level `key: value` pairs of the object literal starting at `start`
- * (the index of its `{`), as source strings. String-literal aware; expects
- * comments already blanked. Returns null when the literal is unterminated.
- */
+/** Top-level `key: value` pairs from the `{` at `start`; expects comments blanked. */
 function objectEntries(text, start) {
 	const entries = {};
 	let depth = 0;
@@ -124,10 +113,7 @@ function stringValue(valueSource) {
 	return valueSource?.match(/^["'`]([^"'`]*)["'`]$/)?.[1];
 }
 
-/**
- * Feature ids each rendered plan shows, keyed by plan id, in catalog order.
- * Returns null when PLANS, TIER_ORDER or FEATURE_CATALOG cannot be read.
- */
+/** Feature ids per rendered plan; null when the config cannot be read. */
 export function extractVisiblePlanFeatures(configSource) {
 	const text = blankComments(configSource);
 	const plans = exportedObject(text, "PLANS");
@@ -167,10 +153,6 @@ export function extractVisiblePlanFeatures(configSource) {
 	return result;
 }
 
-/**
- * Errors for every rendered feature without a non-empty label in
- * `payments.plans.<planId>.featureLabels` of one locale.
- */
 export function findMissingPlanFeatureLabels(planFeatures, plans, locale) {
 	const errors = [];
 	for (const [planId, featureIds] of Object.entries(planFeatures)) {

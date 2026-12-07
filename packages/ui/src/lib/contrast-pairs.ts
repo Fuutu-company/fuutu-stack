@@ -1,26 +1,17 @@
 import { WCAG_AA } from "./color";
+import { TOAST_STATUS_TOKENS } from "./toast-tint";
 
 /**
- * A foreground/surface token pair that must reach `min` contrast (WCAG AA).
- * Token names are without the leading `--`. `effective: "destructive-fill"`
- * measures what destructive buttons and badges render: literal `text-white`
- * (`fg` is "white", not a token; `--destructive-foreground` is ignored) on a
- * solid fill in light and `destructive/60` in dark, composited over
- * background, card and popover. The worst ratio counts.
- * `effective: "primary-hover-blend"` measures `primary-foreground` on what
- * `hover:bg-primary/90` renders: primary at 90% over background, card and
- * popover. The worst ratio counts.
- * `effective: "primary-band-tile"` measures `primary-foreground` on the
- * marketing SecurityBand's inner tile: `bg-primary-foreground/[0.08]` over
- * the `bg-primary` band (the 8% layer moves the fill toward the text color).
- * `effective: "focus-ring"` measures what `ring-ring/50` renders: ring at
- * 50% over background, card and popover. The worst ratio counts.
+ * A token pair (names without `--`) that must reach `min` contrast. `effective`
+ * measures what components really render (alpha fills, blends, tints) over
+ * background, card and popover; the worst ratio counts.
  */
 export type EffectiveKind =
 	| "destructive-fill"
 	| "primary-hover-blend"
 	| "primary-band-tile"
-	| "focus-ring";
+	| "focus-ring"
+	| "toast-tint";
 
 export type ContrastPair = {
 	fg: string;
@@ -42,7 +33,7 @@ const ui = (fg: string, bg: string): ContrastPair => ({
 
 const TEXT_ON_SURFACES = ["background", "card"] as const;
 const CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
-/** Kit area tokens (brand.css block 3): `bg-area-<a>` fills with `text-area-<a>-foreground`. */
+/** `bg-area-<a>` with `text-area-<a>-foreground` (brand.css block 3). */
 const AREAS = ["users", "billing", "ai", "api"] as const;
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
@@ -75,6 +66,11 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
 		text(`area-${area}-foreground`, `area-${area}`),
 		...TEXT_ON_SURFACES.map((bg) => text(`area-${area}-foreground`, bg)),
 	]),
+	...Object.values(TOAST_STATUS_TOKENS).flatMap((status) =>
+		["popover-foreground", "muted-foreground"].map(
+			(fg): ContrastPair => ({ ...text(fg, status), effective: "toast-tint" }),
+		),
+	),
 	ui("ring", "background"),
 	{ ...ui("ring", "background"), effective: "focus-ring" },
 	ui("sidebar-ring", "sidebar"),

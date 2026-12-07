@@ -1,5 +1,6 @@
 "use client";
 
+import { getFreePlanId } from "@fuutu/payments/plans";
 import { toOrgRole } from "@fuutu/rbac";
 import {
 	Avatar,
@@ -14,6 +15,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { initials } from "../admin-user-utils";
+import { ManualBillingSection } from "../manual-billing-section";
 import {
 	CancelInvitationDialog,
 	MemberActions,
@@ -28,7 +30,6 @@ import type {
 const KEY_MASK = "••••";
 const WARNING = "border-transparent bg-warning text-warning-foreground";
 const SUCCESS = "border-transparent bg-success text-success-foreground";
-/** Statuses whose subscription quantity is the organization's seat count. */
 const SEAT_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE", "SCHEDULED_CANCEL"];
 
 const th =
@@ -210,7 +211,14 @@ export function InvitationsSection({ org }: SectionProps) {
 											<Button
 												variant="ghost"
 												size="sm"
-												disabled={resend.isPending}
+												status={
+													resend.isPending && resend.variables === inv.id
+														? "pending"
+														: "idle"
+												}
+												disabled={
+													resend.isPending && resend.variables !== inv.id
+												}
 												onClick={() => resend.mutate(inv.id)}
 											>
 												{t("resend")}
@@ -247,8 +255,17 @@ export function BillingSection({ org }: SectionProps) {
 	const tPlans = useTranslations("payments.plans");
 	const format = useFormatter();
 	const seatSubscription = org.purchases.find(
-		(p) => p.type === "SUBSCRIPTION" && SEAT_STATUSES.includes(p.status),
+		(p) =>
+			p.type === "SUBSCRIPTION" &&
+			SEAT_STATUSES.includes(p.status) &&
+			// A manual plan bills no seats.
+			p.provider !== "manual",
 	);
+	// The held plan (manual too), even when no seats are billed.
+	const heldPlanId =
+		org.plan.planId !== getFreePlanId() && tPlans.has(`${org.plan.planId}.name`)
+			? org.plan.planId
+			: null;
 
 	return (
 		<div className="space-y-6">
@@ -262,7 +279,12 @@ export function BillingSection({ org }: SectionProps) {
 										members: org.memberCount,
 										seats: seatSubscription.quantity,
 									})
-								: t("summaryNoSeats", { members: org.memberCount })}
+								: heldPlanId
+									? t("summaryPlanNoSeats", {
+											members: org.memberCount,
+											plan: tPlans(`${heldPlanId}.name`),
+										})
+									: t("summaryNoSeats", { members: org.memberCount })}
 						</p>
 					</div>
 					{org.purchases.length === 0 ? (
@@ -356,21 +378,24 @@ export function BillingSection({ org }: SectionProps) {
 												{c.meterKey}
 											</td>
 											<td className="px-4 py-3 text-xs">
-												{t("remainingValue", {
-													remaining: format.number(
-														Math.max(
-															0,
-															c.recurringGranted - c.recurringConsumed,
-														),
-													),
-													granted: format.number(c.recurringGranted),
-												})}
+												{/* A held plan lifts the cap: the row's grant is stale. */}
+												{c.unlimited
+													? t("unlimited")
+													: t("remainingValue", {
+															remaining: format.number(
+																Math.max(
+																	0,
+																	c.recurringGranted - c.recurringConsumed,
+																),
+															),
+															granted: format.number(c.recurringGranted),
+														})}
 											</td>
 											<td
 												className="whitespace-nowrap px-4 py-3 text-muted-foreground text-xs"
 												data-volatile
 											>
-												{c.recurringPeriodEnd
+												{c.recurringPeriodEnd && !c.unlimited
 													? format.dateTime(c.recurringPeriodEnd, {
 															dateStyle: "medium",
 														})
@@ -384,6 +409,7 @@ export function BillingSection({ org }: SectionProps) {
 					)}
 				</CardContent>
 			</Card>
+			<ManualBillingSection owner={{ organizationId: org.id }} />
 		</div>
 	);
 }

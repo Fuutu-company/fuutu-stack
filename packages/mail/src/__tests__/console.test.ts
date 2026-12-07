@@ -1,9 +1,7 @@
 import { createMock } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-// Force the console log provider so the spy on console.info captures the
-// email box output. The default provider is now evlog (config-driven), which
-// does not call console.info directly.
+// Force the console provider so the spy on console.info sees the email box.
 vi.mock("@fuutu/logs", () => ({
 	createLogger: () => ({
 		info: (msg: string) => console.info(msg),

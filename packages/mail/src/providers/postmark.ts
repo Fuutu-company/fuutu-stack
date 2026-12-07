@@ -1,15 +1,6 @@
 import type { EmailProvider } from "../types";
 
-/**
- * Postmark skeleton — inactive in v1.
- *
- * Wire up by calling Postmark's `/email` endpoint (bearer token auth via
- * `X-Postmark-Server-Token`). The surface intentionally mirrors the other
- * providers so switching is a single env change:
- *
- *   EMAIL_PROVIDER=postmark
- *   POSTMARK_SERVER_TOKEN=<token>   // add to @fuutu/env/saas first
- */
+/** Skeleton: implement Postmark's `/email` endpoint and add `POSTMARK_SERVER_TOKEN` to `@fuutu/env/saas`. */
 export const postmarkProvider: EmailProvider = {
 	name: "postmark",
 	async send() {

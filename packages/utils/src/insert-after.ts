@@ -1,20 +1,6 @@
 /**
- * Merge app-provided extras into a kit-owned ordered list — the placement
- * rule behind the app extension points (sidebar items, onboarding steps).
- *
- * - `after: "<key>"` places the extra directly after that item; several
- *   extras on the same anchor keep their declaration order — each goes
- *   directly behind the previous extra placed on that anchor.
- * - No `after`, or an anchor that is not in the list (e.g. a kit item
- *   hidden by a feature flag), appends the extra at the end.
- * - An extra may anchor on an extra declared BEFORE it (one declared
- *   later is not in the list yet → appended). Chained extras do not move
- *   with their anchor's siblings: `[x after a, y after x, z after a]`
- *   gives `a, x, z, y` — z lands behind x, in front of x's chained y.
- * - A key that already exists throws — two items with one key would
- *   collide as React keys and as navigation targets.
- *
- * Returns a new array; `base` is not mutated.
+ * Places app extras into a kit-owned list: `after: "<key>"` places an extra
+ * behind that item (or at the end); a duplicate key throws. `base` is not mutated.
  */
 export function insertAfter<T>(
 	base: readonly T[],
@@ -23,8 +9,7 @@ export function insertAfter<T>(
 ): T[] {
 	const result = [...base];
 	const keys = new Set(result.map(keyOf));
-	// anchor → key of the last extra placed after it, so later extras on the
-	// same anchor land behind earlier ones.
+	// Later extras on the same anchor land behind earlier ones.
 	const lastPlaced = new Map<string, string>();
 
 	for (const { after, item } of extras) {

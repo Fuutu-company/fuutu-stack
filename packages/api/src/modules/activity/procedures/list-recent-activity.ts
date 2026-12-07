@@ -3,10 +3,6 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { permissionProcedure } from "../../../orpc/procedures";
 
-/**
- * Recent activity feed for the dashboard.
- * Returns the last 10 audit-log entries for the current user.
- */
 export const listRecentActivityProcedure = permissionProcedure(
 	PERMISSIONS.ACTIVITY.VIEW,
 )

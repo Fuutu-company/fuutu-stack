@@ -8,6 +8,9 @@
 		"./api-key-scopes": {
 			"default": "./src/api-key-scopes.ts"
 		},
+		"./api-key-create-scopes": {
+			"default": "./src/api-key-create-scopes.ts"
+		},
 		"./config": {
 			"default": "./src/config.ts"
 		},

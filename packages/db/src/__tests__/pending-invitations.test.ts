@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Pending invitations are listed (with their ids — enough to accept) only
- * for a verified email. Anyone can sign up with an invited address; until
- * they prove the mailbox, the address is only a claim.
- */
-
+// Listed ids are enough to accept, and an unverified invited address is only a claim.
 vi.mock("../../prisma/client", () => ({
 	db: { invitation: { findMany: vi.fn() } },
 }));

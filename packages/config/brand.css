@@ -1,13 +1,7 @@
-/**
- * Fuutu Stack — brand.css (paste zone, yours to edit)
- *
- * Standard shadcn/ui theme tokens. A tweakcn or ui.shadcn.com/create
- * `:root` + `.dark` block can replace block 1 as-is. Keep blocks 2 and 3.
- * Literal values only; theme.css (kit-owned) maps them into Tailwind.
- * `pnpm -F @fuutu/ui test` audits every pair against WCAG AA.
- */
+/* Yours to edit: a tweakcn / shadcn `:root` + `.dark` block can replace block 1; keep blocks 2 and 3.
+ * `pnpm -F @fuutu/ui test` audits every pair against WCAG AA. Docs: ui/theme/paste-theme */
 
-/* ━━ Block 1 · shadcn theme tokens ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+/* Block 1 · shadcn theme tokens */
 :root {
 	--radius: 1rem;
 
@@ -113,11 +107,7 @@
 	--shadow-2xl: 0 40px 80px -24px oklch(0 0 0 / 70%);
 }
 
-/* ━━ Block 2 · Kit status tokens — keep when pasting ━━━━━━━━━━━━━━━━━━
- * Not part of shadcn's theme; the kit uses them for success, warning and
- * info states (shadcn's documented `--x` / `--x-foreground` pattern).
- * warning and info are fills: use `bg-warning text-warning-foreground`,
- * never `text-warning` on a surface. */
+/* Block 2 · status tokens. warning and info are fills: `bg-warning text-warning-foreground`, never `text-warning`. */
 :root {
 	--success: oklch(0.5 0.13 150);
 	--success-foreground: oklch(0.985 0.01 150);
@@ -136,12 +126,8 @@
 	--info-foreground: oklch(0.2 0.04 245);
 }
 
-/* ━━ Block 3 · Kit area tokens — keep when pasting ━━━━━━━━━━━━━━━━━━━━
- * One pastel hue per product area: users / auth / organizations, billing,
- * AI / credits, API / webhooks. Use the fill with its own ink:
- * `bg-area-users text-area-users-foreground`. The ink also works as text
- * on background and card. Never put opacity on area text. For a calm
- * look, set all four to the same neutral tint. */
+/* Block 3 · area tokens: use the fill with its own ink (`bg-area-users text-area-users-foreground`);
+ * no opacity on area text. Same neutral tint on all four for a calm look. */
 :root {
 	--area-users: oklch(0.9 0.06 230);
 	--area-users-foreground: oklch(0.38 0.08 240);

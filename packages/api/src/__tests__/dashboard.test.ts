@@ -5,6 +5,7 @@ import type { Context } from "../context";
 import { buildActivitySeries } from "../modules/dashboard/activity-series";
 import {
 	areaForAuditAction,
+	auditFeedItem,
 	type FeedItem,
 	mergeFeed,
 } from "../modules/dashboard/feed";
@@ -26,8 +27,7 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -38,33 +38,44 @@ vi.mock("@fuutu/payments/config.server", () => ({
 	getOneTimePlanPriceIds: vi.fn().mockReturnValue([]),
 }));
 
-// A mutable copy of the org policy, so a test can model a custom role
-// without CREDIT.VIEW / PAYMENT.VIEW / API_KEY.VIEW (the default member
-// has them all).
+// Mutable org policy, so a test can model a custom role without the view permissions.
 vi.mock("@fuutu/rbac", async (importOriginal) => {
 	const real = await importOriginal<typeof import("@fuutu/rbac")>();
+	const ORG_POLICY = {
+		member: [...real.ORG_POLICY.member],
+		admin: [...real.ORG_POLICY.admin],
+		owner: [...real.ORG_POLICY.owner],
+	};
 	return {
 		...real,
-		ORG_POLICY: {
-			member: [...real.ORG_POLICY.member],
-			admin: [...real.ORG_POLICY.admin],
-			owner: [...real.ORG_POLICY.owner],
-		},
+		ORG_POLICY,
+		// The single org check (`orgCan`) reads the mutable policy too.
+		orgCan: (role: string | null | undefined, permission: string) =>
+			!!role &&
+			real.hasOrgPermission(
+				new real.OrgAccessControl(ORG_POLICY),
+				real.toOrgRole(role),
+				permission,
+			),
 	};
 });
 
 vi.mock("@fuutu/db", () => ({
 	countOrganizationMembers: vi.fn(),
-	countOrganizationsForUser: vi.fn(),
+	countOwnedOrganizationsForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
+	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveOneTimePlanPurchase: vi.fn(),
 	countApiKeys: vi.fn(),
 	countOrgApiKeys: vi.fn(),
 	countWebhooks: vi.fn(),
 	findAuditLogsByOrg: vi.fn(),
+	listAuditLogsPage: vi.fn(),
 	listAuditLogs: vi.fn(),
+	listOrganizationMemberUserIds: vi.fn(async () => new Set<string>()),
 	listAuditLogDates: vi.fn(),
+	listFilteredAuditLogDates: vi.fn(),
 	listInvoicesByOrg: vi.fn(),
 	listInvoicesByUser: vi.fn(),
 	listOrgApiKeys: vi.fn(),
@@ -72,9 +83,14 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForOrganization: vi.fn(),
 	getCreditEventsForUser: vi.fn(),
 	getOrganizationWithMembers: vi.fn(),
+	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
+	getCreditManagingSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
+	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("@fuutu/credits", () => ({
+vi.mock("@fuutu/credits", async (importOriginal) => ({
+	// The app router reads the real catalog at import; only the DB-backed summary is faked.
+	...(await importOriginal<typeof import("@fuutu/credits")>()),
 	getCreditBalanceSummary: vi.fn(),
 }));
 
@@ -84,7 +100,8 @@ const db = await import("@fuutu/db");
 const { getCreditBalanceSummary } = await import("@fuutu/credits");
 const { auth } = await import("@fuutu/auth");
 const { ORG_POLICY, PERMISSIONS } = await import("@fuutu/rbac");
-const { paymentsConfig } = await import("@fuutu/payments/config");
+const { paymentsConfig, LIMITS } = await import("@fuutu/payments/config");
+const { auditConfig, setAuditConfigForTesting } = await import("@fuutu/logs");
 const { dashboardRouter } = await import("../modules/dashboard/router");
 
 const DEFAULT_MEMBER_POLICY = [...ORG_POLICY.member];
@@ -124,7 +141,12 @@ const orgAuditRows = [
 		id: "log-org-1",
 		userId: "user-2",
 		organizationId: "org-1",
+		eventId: "org.invite",
 		action: "org.invite",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "203.0.113.9",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: { email: "invitee@example.com" },
@@ -135,7 +157,12 @@ const orgAuditRows = [
 		id: "log-org-2",
 		userId: "user-3",
 		organizationId: "org-1",
+		eventId: "auth.session_created",
 		action: "auth.session_created",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "203.0.113.10",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: null,
@@ -149,7 +176,12 @@ const ownAuditRows = [
 		id: "log-own-1",
 		userId: "user-1",
 		organizationId: null,
+		eventId: "auth.sign_up",
 		action: "auth.sign_up",
+		actorType: "user",
+		targetType: null,
+		targetId: null,
+		targetUser: null,
 		ip: "198.51.100.7",
 		userAgent: "Mozilla/5.0 SecretAgent",
 		metadata: null,
@@ -258,9 +290,10 @@ function useOrgRole(role: string) {
 
 const dataQueries = () => [
 	db.countOrganizationMembers,
-	db.findAuditLogsByOrg,
+	db.listAuditLogsPage,
 	db.listAuditLogs,
 	db.listAuditLogDates,
+	db.listFilteredAuditLogDates,
 	db.listInvoicesByOrg,
 	db.listOrgApiKeys,
 	db.countOrgApiKeys,
@@ -277,7 +310,7 @@ beforeEach(() => {
 	paymentsConfig.creditsEnabled = true;
 
 	vi.mocked(db.countOrganizationMembers).mockResolvedValue(2);
-	vi.mocked(db.countOrganizationsForUser).mockResolvedValue(1);
+	vi.mocked(db.countOwnedOrganizationsForUser).mockResolvedValue(1);
 	vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
 		productId: "prod_pro",
 		priceId: "price_pro",
@@ -288,15 +321,22 @@ beforeEach(() => {
 	vi.mocked(db.countApiKeys).mockResolvedValue(3);
 	vi.mocked(db.countOrgApiKeys).mockResolvedValue(1);
 	vi.mocked(db.countWebhooks).mockResolvedValue(2);
-	vi.mocked(db.findAuditLogsByOrg).mockResolvedValue(orgAuditRows as never);
+	vi.mocked(db.listAuditLogsPage).mockResolvedValue({
+		items: orgAuditRows,
+		nextCursor: null,
+	} as never);
 	vi.mocked(db.listAuditLogs).mockResolvedValue(ownAuditRows as never);
-	vi.mocked(db.listAuditLogDates).mockResolvedValue([
+	const auditDates = [
 		{ action: "org.invite", createdAt: new Date("2026-11-13T09:00:00Z") },
 		{
 			action: "auth.session_created",
 			createdAt: new Date("2026-11-12T09:00:00Z"),
 		},
-	] as never);
+	];
+	vi.mocked(db.listAuditLogDates).mockResolvedValue(auditDates as never);
+	vi.mocked(db.listFilteredAuditLogDates).mockResolvedValue(
+		auditDates as never,
+	);
 	vi.mocked(db.listInvoicesByOrg).mockResolvedValue(invoices as never);
 	vi.mocked(db.listInvoicesByUser).mockResolvedValue([] as never);
 	vi.mocked(db.listOrgApiKeys).mockResolvedValue(apiKeys as never);
@@ -341,17 +381,81 @@ describe("dashboard.overview — access", () => {
 		}
 	});
 
+	it("a plain member's org home reads no API keys and no credits", async () => {
+		useOrgRole("member");
+
+		const result = await overview({ organizationId: "org-1" });
+
+		expect(result.api).toBeNull();
+		expect(result.credits).toBeNull();
+		expect(db.listOrgApiKeys).not.toHaveBeenCalled();
+		expect(db.getCreditEventsForOrganization).not.toHaveBeenCalled();
+		// The owner keeps the org's credits.
+		useOrgRole("owner");
+		expect(
+			(await overview({ organizationId: "org-1" })).credits,
+		).not.toBeNull();
+	});
+
+	it("a reading role's feed lists only the API keys they created", async () => {
+		// A plain member reads neither; a role granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		// Other members' key names must not reach a non-manager's dashboard.
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.objectContaining({ userId: "user-1" }),
+		);
+	});
+
+	it("a reading role's activity counts only the credits they used", async () => {
+		// A plain member reads neither; a role granted the read without managing it sees only its own rows.
+		ORG_POLICY.member = [
+			...DEFAULT_MEMBER_POLICY,
+			PERMISSIONS.API_KEY.VIEW,
+			PERMISSIONS.CREDIT.VIEW,
+		];
+		useOrgRole("member");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.getCreditEventsForOrganization).toHaveBeenCalledWith(
+			"org-1",
+			expect.any(Number),
+			{ actorUserId: "user-1" },
+		);
+	});
+
+	it("an org owner's feed lists every org API key", async () => {
+		useOrgRole("owner");
+
+		await overview({ organizationId: "org-1" });
+
+		expect(db.listOrgApiKeys).toHaveBeenCalledWith(
+			"org-1",
+			expect.not.objectContaining({ userId: expect.anything() }),
+		);
+	});
+
 	it("org member without AUDIT_LOG.VIEW gets their own audit rows, not the org's", async () => {
 		useOrgRole("member");
 
 		const result = await overview({ organizationId: "org-1" });
 
-		expect(db.findAuditLogsByOrg).not.toHaveBeenCalled();
+		expect(db.listAuditLogsPage).not.toHaveBeenCalled();
 		// Own rows in THIS org only — never personal sign-ins or other orgs.
 		expect(db.listAuditLogs).toHaveBeenCalledWith({
 			userId: "user-1",
 			organizationId: "org-1",
 			take: 8,
+			withoutApiNet: true,
 		});
 		expect(db.listAuditLogDates).toHaveBeenCalledWith({
 			organizationId: "org-1",
@@ -380,11 +484,12 @@ describe("dashboard.overview — access", () => {
 		await overview({ organizationId: "org-1" }, orgKeyContext);
 
 		expect(auth.api.getFullOrganization).not.toHaveBeenCalled();
-		expect(db.findAuditLogsByOrg).not.toHaveBeenCalled();
+		expect(db.listAuditLogsPage).not.toHaveBeenCalled();
 		expect(db.listAuditLogs).toHaveBeenCalledWith({
 			userId: "user-1",
 			organizationId: "org-1",
 			take: 8,
+			withoutApiNet: true,
 		});
 		expect(db.listAuditLogDates).toHaveBeenCalledWith({
 			organizationId: "org-1",
@@ -404,18 +509,245 @@ describe("dashboard.overview — access", () => {
 		expect(db.listApiKeys).not.toHaveBeenCalled();
 	});
 
+	it("the org feed carries each event's sentence data, named like the audit log", async () => {
+		useOrgRole("owner");
+		const row = {
+			userId: "user-2",
+			organizationId: "org-1",
+			actorType: "user",
+			targetType: "user",
+			ip: "203.0.113.9",
+			userAgent: "Mozilla/5.0 SecretAgent",
+			createdAt: new Date("2026-11-13T09:00:00Z"),
+			user: { id: "user-2", email: "member@fuutu.local", name: "Member User" },
+		};
+		vi.mocked(db.listAuditLogsPage).mockResolvedValue({
+			items: [
+				{
+					...row,
+					id: "log-added",
+					eventId: "org.member.added",
+					action: "org.member.added",
+					targetId: "user-2",
+					targetUser: row.user,
+					metadata: { role: "member" },
+				},
+				{
+					...row,
+					id: "log-removed",
+					eventId: "org.member.removed",
+					action: "org.member.removed",
+					targetId: "user-gone",
+					targetUser: {
+						id: "user-gone",
+						email: "gone@example.com",
+						name: "Gone",
+					},
+					metadata: { role: "admin" },
+				},
+			],
+			nextCursor: null,
+		} as never);
+		vi.mocked(db.listOrganizationMemberUserIds).mockResolvedValue(
+			new Set(["user-2"]),
+		);
+
+		const result = await overview({ organizationId: "org-1" });
+
+		expect(db.listAuditLogsPage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				take: 8,
+				withoutApiNet: true,
+			}),
+		);
+		const audit = (id: string) =>
+			result.feed.find((item) => item.id === `audit:${id}`)?.audit;
+		expect(audit("log-added")).toEqual({
+			eventId: "org.member.added",
+			actorType: "user",
+			target: { label: "Member User" },
+			details: { role: "member" },
+			changes: null,
+		});
+		// A removed member is a "former member" — never named, never by id.
+		expect(audit("log-removed")).toEqual({
+			eventId: "org.member.removed",
+			actorType: "user",
+			target: { label: null, former: true },
+			details: { role: "admin" },
+			changes: null,
+		});
+		const wire = JSON.stringify(result.feed);
+		for (const leak of ["Gone", "user-gone", "gone@example.com", "@fuutu"]) {
+			expect(wire).not.toContain(leak);
+		}
+	});
+
 	it("org admin with AUDIT_LOG.VIEW gets the org's audit rows", async () => {
 		useOrgRole("admin");
 
 		const result = await overview({ organizationId: "org-1" });
 
 		expect(db.listAuditLogs).not.toHaveBeenCalled();
-		expect(db.findAuditLogsByOrg).toHaveBeenCalledWith("org-1", { take: 8 });
-		expect(db.listAuditLogDates).toHaveBeenCalledWith({
-			organizationId: "org-1",
-			since: WINDOW_START,
-		});
+		expect(db.listAuditLogsPage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org-1",
+				take: 8,
+				withoutApiNet: true,
+			}),
+		);
+		expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+			expect.objectContaining({ organizationId: "org-1", from: WINDOW_START }),
+		);
+		expect(db.listAuditLogDates).not.toHaveBeenCalled();
 		expect(result.feed.map((item) => item.id)).toContain("audit:log-org-1");
+	});
+
+	describe("the org activity chart counts the org log like the audit log page", () => {
+		const proAuditLogDays = LIMITS.pro.auditLogDays;
+		afterEach(() => {
+			setAuditConfigForTesting(null);
+			Object.assign(LIMITS.pro, { auditLogDays: proAuditLogDays });
+		});
+
+		it("leaves out system-only rows, impersonation and the generic api.* rows", async () => {
+			useOrgRole("owner");
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({
+					organizationId: "org-1",
+					scopes: ["org", null],
+					withoutImpersonation: true,
+					withoutApiNet: true,
+				}),
+			);
+		});
+
+		it("starts at the plan's audit window when it is shorter than the chart", async () => {
+			useOrgRole("owner");
+			// A pro plan whose audit log reaches back 7 days, not 30.
+			Object.assign(LIMITS.pro, { auditLogDays: 7 });
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({ from: new Date("2026-11-06T10:00:00Z") }),
+			);
+		});
+
+		it("leaves out member sign-ins while the org's privacy hides them", async () => {
+			useOrgRole("owner");
+			setAuditConfigForTesting({
+				...auditConfig,
+				privacy: {
+					...auditConfig.privacy,
+					org: { ...auditConfig.privacy.org, showMemberSessions: false },
+				},
+			});
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).toHaveBeenCalledWith(
+				expect.objectContaining({ excludeEventIds: ["auth.session.created"] }),
+			);
+		});
+
+		it("a plan without audit logs charts only the caller's own rows", async () => {
+			useOrgRole("owner");
+			// No subscription: the fixture's free plan has no audit log.
+			vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue(
+				null,
+			);
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listFilteredAuditLogDates).not.toHaveBeenCalled();
+			expect(db.listAuditLogDates).toHaveBeenCalledWith({
+				organizationId: "org-1",
+				userId: "user-1",
+				since: WINDOW_START,
+			});
+		});
+	});
+
+	describe("the org feed reads the org log like the audit log page", () => {
+		afterEach(() => {
+			setAuditConfigForTesting(null);
+		});
+
+		function orgPrivacy(showMemberSessions: boolean) {
+			setAuditConfigForTesting({
+				...auditConfig,
+				privacy: {
+					...auditConfig.privacy,
+					org: { ...auditConfig.privacy.org, showMemberSessions },
+				},
+			});
+		}
+
+		it("only events inside the plan's audit window", async () => {
+			useOrgRole("owner");
+
+			await overview({ organizationId: "org-1" });
+
+			// The fixture's pro plan sees 30 days back from NOW.
+			expect(db.listAuditLogsPage).toHaveBeenCalledWith(
+				expect.objectContaining({
+					organizationId: "org-1",
+					from: new Date("2026-10-14T10:00:00Z"),
+					scopes: ["org", null],
+					withoutImpersonation: true,
+				}),
+			);
+		});
+
+		it("without member sign-ins while the org's privacy hides them", async () => {
+			useOrgRole("owner");
+			orgPrivacy(false);
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listAuditLogsPage).toHaveBeenCalledWith(
+				expect.objectContaining({
+					excludeEventIds: ["auth.session.created"],
+				}),
+			);
+		});
+
+		it("with member sign-ins while the org's privacy shows them", async () => {
+			useOrgRole("owner");
+			orgPrivacy(true);
+
+			await overview({ organizationId: "org-1" });
+
+			expect(db.listAuditLogsPage).toHaveBeenCalledWith(
+				expect.objectContaining({ excludeEventIds: undefined }),
+			);
+		});
+
+		it("a plan without audit logs shows no org rows, only the caller's own", async () => {
+			useOrgRole("owner");
+			// No subscription: the fixture's free plan has no audit log.
+			vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue(
+				null,
+			);
+
+			const result = await overview({ organizationId: "org-1" });
+
+			expect(db.listAuditLogsPage).not.toHaveBeenCalled();
+			expect(db.listAuditLogs).toHaveBeenCalledWith({
+				organizationId: "org-1",
+				userId: "user-1",
+				take: 8,
+				withoutApiNet: true,
+			});
+			const ids = result.feed.map((item) => item.id);
+			expect(ids).not.toContain("audit:log-org-1");
+			expect(ids).not.toContain("audit:log-org-2");
+		});
 	});
 
 	it("returns credits null when the role lacks CREDIT.VIEW", async () => {
@@ -481,6 +813,7 @@ describe("dashboard.overview — access", () => {
 			"amount",
 			"currency",
 			"label",
+			"audit",
 		];
 		expect(result.feed.length).toBeGreaterThan(0);
 		for (const item of result.feed) {
@@ -541,6 +874,14 @@ describe("dashboard.overview — shape", () => {
 				kind: "org.invite",
 				actor: "Member User",
 				at: "2026-11-13T09:00:00.000Z",
+				// The invitee's email is personal: not in the feed.
+				audit: {
+					eventId: "org.invite",
+					actorType: "user",
+					target: null,
+					details: {},
+					changes: null,
+				},
 			},
 			{
 				id: "credit:ce-1",
@@ -574,6 +915,13 @@ describe("dashboard.overview — shape", () => {
 				kind: "auth.session_created",
 				actor: "Admin User",
 				at: "2026-11-12T09:00:00.000Z",
+				audit: {
+					eventId: "auth.session_created",
+					actorType: "user",
+					target: null,
+					details: {},
+					changes: null,
+				},
 			},
 			{
 				id: "api_key:key-1",
@@ -614,7 +962,7 @@ describe("dashboard.overview — shape", () => {
 		const result = await overview({});
 
 		expect(auth.api.getFullOrganization).not.toHaveBeenCalled();
-		expect(db.countOrganizationsForUser).toHaveBeenCalledWith("user-1");
+		expect(db.countOwnedOrganizationsForUser).toHaveBeenCalledWith("user-1");
 		// Personal scope = personal records only, never org invoices/keys
 		// the user happened to create.
 		expect(db.listInvoicesByUser).toHaveBeenCalledWith(
@@ -625,8 +973,10 @@ describe("dashboard.overview — shape", () => {
 			"user-1",
 			expect.objectContaining({ personalOnly: true }),
 		);
+		// The plan limit counts live keys only.
 		expect(db.countApiKeys).toHaveBeenCalledWith("user-1", {
 			personalOnly: true,
+			live: true,
 		});
 		expect(db.getCreditEventsForUser).toHaveBeenCalledWith(
 			"user-1",
@@ -636,8 +986,9 @@ describe("dashboard.overview — shape", () => {
 		expect(db.listAuditLogs).toHaveBeenCalledWith({
 			userId: "user-1",
 			take: 8,
+			withoutApiNet: true,
 		});
-		expect(db.findAuditLogsByOrg).not.toHaveBeenCalled();
+		expect(db.listAuditLogsPage).not.toHaveBeenCalled();
 		expect(db.countWebhooks).not.toHaveBeenCalled();
 		expect(result).toMatchObject({
 			scope: "user",
@@ -727,6 +1078,21 @@ describe("activity-series", () => {
 	});
 });
 
+const auditView = (
+	over: Partial<Parameters<typeof auditFeedItem>[0]>,
+): Parameters<typeof auditFeedItem>[0] => ({
+	id: "r",
+	eventId: "org.created",
+	createdAt: new Date("2026-11-13T09:00:00Z"),
+	actorType: "user",
+	user: { id: "user-1", email: "qa@example.com", name: "Qa Tester" },
+	target: null,
+	targetEmail: null,
+	details: {},
+	changes: null,
+	...over,
+});
+
 describe("feed", () => {
 	const item = (id: string, at: string): FeedItem => ({
 		id,
@@ -767,8 +1133,97 @@ describe("feed", () => {
 		]);
 	});
 
+	it("maps catalog ids and legacy ids to the same feed kind", () => {
+		const row = (eventId: string) => auditFeedItem(auditView({ eventId })).kind;
+		expect(row("auth.session.created")).toBe("auth.session_created");
+		expect(row("auth.session_created")).toBe("auth.session_created");
+		expect(row("org.created")).toBe("org.create");
+		expect(row("org.invitation.created")).toBe("org.invite");
+		expect(row("org.invitation.accepted")).toBe("org.invite.accept");
+		expect(row("org.member.removed")).toBe("audit.other");
+	});
+
+	describe("audit items carry the sentence data", () => {
+		it("the event, its declared details and a member target's name", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.member.added",
+					target: { type: "user", id: "user-9", label: "Bob Member" },
+					targetEmail: "bob@example.com",
+					details: { role: "member", undeclared: "dropped" },
+				}),
+			);
+			expect(item.audit).toEqual({
+				eventId: "org.member.added",
+				actorType: "user",
+				target: { label: "Bob Member" },
+				details: { role: "member" },
+				changes: null,
+			});
+		});
+
+		it("a former member as such, never by name or id", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.member.removed",
+					target: { type: "user", id: "user-9", label: null, former: true },
+					details: { role: "admin" },
+				}),
+			);
+			expect(item.audit?.target).toEqual({ label: null, former: true });
+			expect(JSON.stringify(item)).not.toContain("user-9");
+		});
+
+		it("never an email: no personal label or detail, no nameless account's email", () => {
+			const invitation = auditFeedItem(
+				auditView({
+					eventId: "org.invitation.created",
+					target: {
+						type: "invitation",
+						id: "inv-1",
+						label: "invitee@example.com",
+					},
+					details: { role: "admin", email: "invitee@example.com" },
+				}),
+			);
+			expect(invitation.audit).toMatchObject({
+				target: { label: null },
+				details: { role: "admin" },
+			});
+			const nameless = auditFeedItem(
+				auditView({
+					eventId: "org.member.added",
+					target: { type: "user", id: "user-9", label: "bob@example.com" },
+					targetEmail: "bob@example.com",
+				}),
+			);
+			expect(nameless.audit?.target).toEqual({ label: null });
+			expect(JSON.stringify([invitation, nameless])).not.toContain("@");
+		});
+
+		it("the before/after values and a non-personal target's label", () => {
+			const item = auditFeedItem(
+				auditView({
+					eventId: "org.updated",
+					target: { type: "organization", id: "org-1", label: "Acme" },
+					details: { changedFields: ["name"] },
+					changes: { name: { from: "Old", to: "Acme" } },
+				}),
+			);
+			expect(item.audit).toEqual({
+				eventId: "org.updated",
+				actorType: "user",
+				target: { label: "Acme" },
+				details: { changedFields: ["name"] },
+				changes: { name: { from: "Old", to: "Acme" } },
+			});
+		});
+	});
+
 	it("maps audit actions to areas", () => {
 		expect(areaForAuditAction("auth.session_created")).toBe("users");
+		expect(areaForAuditAction("security.passkey.added")).toBe("users");
+		expect(areaForAuditAction("billing.subscription.created")).toBe("billing");
 		expect(areaForAuditAction("org.invite.accept")).toBe("users");
 		expect(areaForAuditAction("user.update")).toBe("users");
 		expect(areaForAuditAction("role.change")).toBe("users");

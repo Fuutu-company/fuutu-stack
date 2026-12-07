@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { AIProvider } from "../types";
 
 export interface AIProviderContractOptions {
-	/** Whether the provider methods resolve or throw. */
 	readonly behavior: "resolves" | "throws";
-	/** Substring expected in thrown error messages (skeletons). */
+	/** Expected substring of the skeleton error. */
 	readonly throwsContains?: string;
 }
 
@@ -13,10 +12,7 @@ const sampleMessages = [
 	{ role: "user" as const, content: "Hello, what is Fuutu Stack?" },
 ];
 
-/**
- * Shared contract every AIProvider must satisfy.
- * Called from one test file per provider so every swap candidate is covered.
- */
+/** Contract every AIProvider must satisfy; one test file per provider. */
 export function testAIProviderContract(
 	name: string,
 	createProvider: () => AIProvider,

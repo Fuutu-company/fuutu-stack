@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Session lifetime — `authConfig.session` is what the privacy policy
- * documents (session cookie lifetime), so the default must only change
- * on purpose, and the Better Auth instance must use the config value.
- */
-
+// The privacy policy documents the session lifetime, so the default must only change on purpose.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -44,9 +39,7 @@ const DAY = 24 * 60 * 60;
 const IMPORT_TIMEOUT = 30_000;
 
 describe("session expiry", () => {
-	// The cookie cache serves a session without a database check — a
-	// revoked session or a ban only takes effect once it expires, so it
-	// stays short (1 minute).
+	// The cookie cache skips the DB check, so revokes and bans wait for it: keep it short.
 	it("defaults to 30 days, refreshed once a day, cookie cache 1 minute", async () => {
 		const { authConfig } = await import("../config");
 		expect(authConfig.session.expiresIn).toBe(2_592_000);
@@ -54,7 +47,6 @@ describe("session expiry", () => {
 		expect(authConfig.session.cookieCache.maxAge).toBe(60);
 	});
 
-	/** The Better Auth instance built from `authConfig` with these session values. */
 	async function authWithSession(session: {
 		expiresIn: number;
 		updateAge: number;

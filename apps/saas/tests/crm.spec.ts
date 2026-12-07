@@ -91,9 +91,67 @@ test.describe("CRM contacts", () => {
 		await page.getByLabel(/email/i).fill("not-an-email");
 		await page.getByRole("button", { name: /^save$/i }).click();
 
-		// Client-side Zod validation keeps the dialog open and renders
-		// a translated FieldError (role="alert") instead of submitting.
+		// Client-side Zod validation keeps the dialog open instead of submitting.
 		await expect(dialog).toBeVisible();
 		await expect(dialog.locator('[role="alert"]')).toBeVisible();
+	});
+});
+
+test.describe("CRM is organization-only", () => {
+	test("the personal sidebar offers no CRM; inside an org it does", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "Sidebar navigation works differently on mobile");
+		const sidebar = page.locator("[data-sidebar='sidebar']");
+
+		await page.goto("/dashboard");
+		await expect(
+			sidebar.getByRole("link", { name: /^dashboard$/i }),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(sidebar.getByRole("link", { name: /^crm$/i })).toHaveCount(0);
+
+		await page.goto("/organizations/acme/dashboard");
+		await expect(sidebar.getByRole("link", { name: /^crm$/i })).toHaveAttribute(
+			"href",
+			"/organizations/acme/crm",
+			{ timeout: 10_000 },
+		);
+	});
+
+	test("Back from an org's CRM never shows org contacts in the personal context", async ({
+		page,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The org switcher lives in the desktop sidebar");
+		const sidebar = page.locator("[data-sidebar='sidebar']");
+
+		await page.goto("/dashboard");
+		await expect(
+			sidebar.getByRole("link", { name: /^dashboard$/i }),
+		).toBeVisible({ timeout: 10_000 });
+
+		// This sets the session's active org.
+		await sidebar.getByRole("button", { name: /personal/i }).click();
+		await page.getByRole("menuitem", { name: /acme/i }).click();
+		await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+		await sidebar.getByRole("link", { name: /^crm$/i }).click();
+		await expect(page).toHaveURL(/\/organizations\/acme\/crm$/);
+		await expect(
+			page.getByRole("button", { name: /new contact/i }),
+		).toBeVisible({ timeout: 10_000 });
+
+		await page.goBack();
+		await page.goBack();
+		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page).not.toHaveURL(/\/organizations\//);
+		await expect(sidebar.getByRole("link", { name: /^crm$/i })).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: /new contact/i }),
+		).toHaveCount(0);
+
+		// The old personal URL opens the last-used org's CRM, with the org in the URL.
+		await page.goto("/crm");
+		await expect(page).toHaveURL(/\/organizations\/acme\/crm$/);
 	});
 });

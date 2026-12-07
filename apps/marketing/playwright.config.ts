@@ -8,7 +8,6 @@ import {
 } from "../../tooling/scripts/playwright-excluded.mjs";
 import { appExcludedTests } from "./tests/app-excluded";
 
-/** This project's port slot (`pnpm ports`) — assigned on first use. */
 function localProject(): { ports: Record<string, number> } {
 	let root = process.cwd();
 	while (!existsSync(join(root, "pnpm-workspace.yaml"))) {
@@ -27,9 +26,7 @@ function localProject(): { ports: Record<string, number> } {
 
 const IS_CI = !!process.env.CI;
 const ALL_BROWSERS = IS_CI || process.env.PW_ALL_BROWSERS === "1";
-// Local runs get their own server on this project's E2E port (port slots,
-// `pnpm ports`) with CI settings — the dev session on the app port stays
-// untouched. CI keeps the classic port.
+// Local runs get their own server on the E2E port so the dev session stays untouched.
 const project = IS_CI ? null : localProject();
 const BASE_URL =
 	process.env.PLAYWRIGHT_BASE_URL ??
@@ -41,12 +38,8 @@ const COVERAGE = process.env.COVERAGE === "1";
 
 export default defineConfig({
 	testDir: "./tests",
-	// App-excluded kit specs (`tests/app-excluded.ts`); empty → no change.
-	// Specs tagged `@kit-demo` assert the kit's own demo and run only with
-	// FUUTU_KIT_SOURCE=1 (set by kit CI in the kit repository).
+	// `@kit-demo` specs run only with FUUTU_KIT_SOURCE=1 (kit CI).
 	...withKitDemoFilter(excludedTestsConfig(appExcludedTests)),
-	// Baselines are committed to the repo (.fuutu/visual-baselines/<app>) —
-	// CI refreshes them per PR and commits the diff onto the branch.
 	// `pnpm test:visual:local` points this at a scratch dir so committed baselines stay untouched.
 	snapshotDir:
 		process.env.FUUTU_VISUAL_SNAPSHOT_DIR ??
@@ -67,6 +60,8 @@ export default defineConfig({
 	workers: IS_CI ? 1 : 2,
 	reporter: IS_CI ? [["github"], ["html", { open: "never" }]] : "list",
 	use: {
+		// Motion off so screenshots never catch a frame in flight; motion tests emulate "no-preference".
+		contextOptions: { reducedMotion: "reduce" },
 		baseURL: BASE_URL,
 		trace: "on-first-retry",
 		screenshot: "only-on-failure",
@@ -93,7 +88,6 @@ export default defineConfig({
 					: "dotenv -c -e ../../.env -- node ../../tooling/scripts/next.mjs e2e marketing",
 				url: BASE_URL,
 				reuseExistingServer: !IS_CI,
-				// Local E2E servers build once (production mode) before starting.
 				timeout: IS_CI ? 60_000 : 300_000,
 			},
 });

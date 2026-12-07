@@ -2,16 +2,16 @@ import { mcp } from "@better-auth/mcp";
 import { DEFAULT_OAUTH_SCOPES } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { config } from "@fuutu/config";
-import { getUserByEmail, prismaAuditSink } from "@fuutu/db";
+import { getUserByEmail } from "@fuutu/db";
 import { db } from "@fuutu/db/internal/client";
 import { env } from "@fuutu/env/saas";
-import { createLogger, logsConfig, setAuditSink } from "@fuutu/logs";
+import { createLogger } from "@fuutu/logs";
 import { createCustomerForUser } from "@fuutu/payments";
+import { signedInHintCookieName } from "@fuutu/utils/signed-in-hint";
 import type { BetterAuthOptions, Auth as ServerAuth } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
-	admin,
 	jwt,
 	lastLoginMethod,
 	magicLink,
@@ -21,13 +21,20 @@ import {
 	twoFactor,
 	username,
 } from "better-auth/plugins";
+import { adminPlugin } from "./admin-plugin";
 import { authConfig } from "./config";
 import { beforeOrganizationDelete } from "./hooks/account-deletion";
 import {
 	persistActiveOrganizationChange,
 	restoreActiveOrganization,
 } from "./hooks/active-organization";
-import { logSessionCreated, logSignUp } from "./hooks/audit";
+import {
+	eraseAccountFromAuditLog,
+	logAccountDeleted,
+	logSessionCreated,
+	logSignUp,
+	organizationAuditHooks,
+} from "./hooks/audit";
 import { syncSeatsForOrganization } from "./hooks/payments-sync";
 import {
 	assertInviteSeatAvailable,
@@ -39,29 +46,33 @@ import { sendOrganizationInvitationEmail } from "./lib/invitation-email";
 import { saasBaseUrl } from "./lib/saas-url";
 import { MCP_ORG_CLAIM, mcpOAuth } from "./mcp-oauth";
 import { getSocialCredentials, isSocialProviderActive } from "./methods";
+import { betterAuthOrgAccess } from "./org-access-control";
 import { mcpConnectedApps } from "./plugins/mcp-connected-apps";
+import {
+	resolveSignedInHintDomain,
+	signedInHint,
+	signedInHintWarnings,
+} from "./plugins/signed-in-hint";
 import { readOnlyRateLimitRules } from "./rate-limit-rules";
 import {
 	authIpAddressOptions,
 	composeDisabledPaths,
+	deleteUserBeforeDelete,
 	revokeCredentialsOnPasswordReset,
 	securityDatabaseHooks,
 	securityHooks,
 	securityOrganizationHooks,
 } from "./security";
 
-// Route every `createAuditLogger` call across the monorepo into the canonical
-// Postgres `AuditLog` table — but only when LOG_AUDIT_SINK=db (the default is
-// "console"). Registration lives here because @fuutu/auth owns the @fuutu/db
-// dependency edge; @fuutu/logs stays dependency-free so it can never import
-// the Prisma sink itself (@fuutu/db pulls `pg`, Node-only, and would leak
-// into client bundles). This runs at import time — server contexts that
-// never import @fuutu/auth keep the console sink, which is intentional.
-if (logsConfig.auditSink === "db") {
-	setAuditSink(prismaAuditSink);
-}
-
 const log = createLogger({ scope: "auth" });
+
+for (const warning of signedInHintWarnings({
+	enabled: authConfig.signedInHint.enabled,
+	authCookiePrefix: env.FUUTU_AUTH_COOKIE_PREFIX,
+	publicCookiePrefix: env.NEXT_PUBLIC_AUTH_COOKIE_PREFIX,
+})) {
+	log.warn(warning);
+}
 
 if (env.FUUTU_DISABLE_RATE_LIMIT) {
 	log.warn(
@@ -88,16 +99,10 @@ if (!env.NEXT_PUBLIC_SAAS_URL && env.NODE_ENV === "production") {
 
 const socialCredentials = getSocialCredentials();
 
-/** Lifetime of MCP OAuth access tokens (JWT, not revocable). */
+/** MCP OAuth access tokens are JWTs and cannot be revoked. */
 const MCP_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
-const adminPlugin = admin({
-	defaultBanReason: authConfig.admin.defaultBanReason,
-	bannedUserMessage: authConfig.admin.bannedUserMessage,
-	impersonationSessionDuration: authConfig.admin.impersonationMinutes * 60,
-});
-
-/** HTTP paths of every admin-plugin endpoint (closed via `disabledPaths`). */
+/** Closed via `disabledPaths`. */
 const adminEndpointPaths = Object.values(adminPlugin.endpoints).map(
 	(endpoint) => endpoint.path,
 );
@@ -111,15 +116,11 @@ const authOptions = {
 	trustedOrigins:
 		env.CORS_CREDENTIALS && env.CORS_ORIGIN ? [env.CORS_ORIGIN] : [],
 
-	// Without this, production builds redirect auth errors to `/?error=…`
-	// and the app root forwards signed-in users to the dashboard — the
-	// error vanishes. The app page shows it (MCP OAuth guards use it too).
+	// Otherwise production redirects auth errors to `/?error=…`, where the error vanishes.
 	onAPIError: {
 		errorURL: `${saasBaseUrl}${authConfig.redirects.error}`,
 	},
 
-	// `/token` (MCP OAuth), the admin endpoints and the organization
-	// mutations are closed to direct HTTP (security/disabled-paths.ts).
 	disabledPaths: composeDisabledPaths({
 		mcpOAuthActive: mcpOAuth.active,
 		adminEndpointPaths,
@@ -127,10 +128,7 @@ const authOptions = {
 		exposeOrganizationEndpoints: authConfig.organizations.exposeAuthEndpoints,
 	}),
 
-	// Rate limiting: Prevent brute-force attacks and email spam.
-	// Disabled when FUUTU_DISABLE_RATE_LIMIT is set (CI E2E).
-	// Stored in Postgres (`rate_limit` table) so limits hold across
-	// serverless instances and multiple replicas.
+	// Stored in Postgres so limits hold across instances. Off with FUUTU_DISABLE_RATE_LIMIT (CI E2E).
 	rateLimit: {
 		enabled: authConfig.rateLimiting.enabled && !env.FUUTU_DISABLE_RATE_LIMIT,
 		window: authConfig.rateLimiting.window,
@@ -150,7 +148,6 @@ const authOptions = {
 
 	user: {
 		additionalFields: {
-			// Custom field for user's preferred locale (i18n)
 			locale: {
 				type: "string",
 				required: false,
@@ -172,17 +169,14 @@ const authOptions = {
 				input: false,
 			},
 		},
-		// Self-service delete (`/delete-user`); the guards run in
-		// `databaseHooks.user.delete.before`.
 		deleteUser: {
 			enabled: authConfig.features.deleteAccount,
+			beforeDelete: deleteUserBeforeDelete,
 		},
 		changeEmail: {
 			enabled: authConfig.features.changeEmail,
-			// Confirmation goes to the CURRENT address: whoever holds only the
-			// session cannot move the account to their own mailbox. Once
-			// confirmed, Better Auth verifies the new address, and the old one
-			// is told when the change is done (hooks/email-change-notice.ts).
+			// Confirmation goes to the CURRENT address so a session thief cannot move
+			// the account to their own mailbox.
 			sendChangeEmailConfirmation: async ({
 				user,
 				newEmail,
@@ -210,7 +204,6 @@ const authOptions = {
 		},
 	},
 
-	// Request guards and response filters, in order (security/index.ts).
 	hooks: securityHooks,
 
 	emailAndPassword: {
@@ -220,10 +213,9 @@ const authOptions = {
 		requireEmailVerification: authConfig.signup.requireEmailVerification,
 		minPasswordLength: authConfig.passwordPolicy.minLength,
 		maxPasswordLength: authConfig.passwordPolicy.maxLength,
-		// A reset is account recovery: every existing session (possibly the
-		// attacker's) ends.
+		// A reset is account recovery: every session (possibly the attacker's) ends.
 		revokeSessionsOnPasswordReset: true,
-		// OAuth tokens and API keys end too (security/index.ts).
+		// OAuth tokens and API keys end too.
 		onPasswordReset: revokeCredentialsOnPasswordReset,
 		sendResetPassword: async ({
 			user,
@@ -249,9 +241,7 @@ const authOptions = {
 	},
 
 	emailVerification: {
-		// Always send the verification mail on sign-up: invitations are only
-		// listed and accepted for a verified email, and with
-		// `requireEmailVerification` users would otherwise be locked out.
+		// Invitations need a verified email; with `requireEmailVerification` users would otherwise be locked out.
 		sendOnSignUp: true,
 		sendVerificationEmail: async ({ user, url }) => {
 			try {
@@ -270,11 +260,7 @@ const authOptions = {
 		},
 	},
 
-	// Only register providers whose credentials are actually present.
-	// Better-Auth otherwise logs a WARN on every boot in dev environments
-	// where we intentionally skip OAuth wiring.
-	// Same predicate the sign-in UI uses (`getAuthMethods`), so a provider
-	// button is shown exactly when the provider is registered here.
+	// Only providers with credentials; same predicate as the sign-in UI (`getAuthMethods`).
 	socialProviders: {
 		...(isSocialProviderActive("google", socialCredentials.google)
 			? {
@@ -304,39 +290,29 @@ const authOptions = {
 	},
 
 	advanced: {
-		// Per-project cookie name in local dev (port slots) — unset in
-		// production, where Better Auth's default `better-auth` applies.
+		// Per-project cookie name in local dev (port slots); unset in production.
 		...(env.FUUTU_AUTH_COOKIE_PREFIX
 			? { cookiePrefix: env.FUUTU_AUTH_COOKIE_PREFIX }
 			: {}),
-		// Rate limits (incl. open MCP client registration) and
-		// `session.ipAddress` key on the client IP. Better Auth reads it only
-		// from the kit's own header, which the API's `/auth/**` handler sets
-		// from `getClientIp()` (TRUST_PROXY_HEADERS) — never from a
-		// client-sent X-Forwarded-For (client-ip-header.ts).
+		// Read only from the kit's own header (set from `getClientIp()`), never a
+		// client-sent X-Forwarded-For.
 		ipAddress: authIpAddressOptions,
 		defaultCookieAttributes: {
 			sameSite: authConfig.cookies.sameSite,
-			// `secure` is intentionally NOT overridden — Better Auth derives it
-			// (and the `__Secure-` prefix) from the BETTER_AUTH_URL protocol.
-			// Forcing it on via NODE_ENV broke E2E on WebKit: http://localhost in
-			// CI + Secure cookies = session cookie dropped (WebKit only treats
-			// loopback as secure on Cocoa builds, not the Linux port).
+			// `secure` is intentionally not overridden: Better Auth derives it from BETTER_AUTH_URL.
+			// Forcing it broke WebKit E2E on http://localhost (Linux WebKit drops Secure cookies there).
 			httpOnly: authConfig.cookies.httpOnly,
 		},
 	},
 
-	// Audit + lifecycle hooks.
-	// Banned-user check lives in `requireAuth()` (apps/saas/src/lib/auth-server.ts)
-	// because Better-Auth redirects are framework-specific.
+	// Banned-user check lives in `requireAuth()` because Better Auth redirects are framework-specific.
 	databaseHooks: {
 		user: {
 			create: {
-				// Sign-up gates first (security/index.ts).
+				// Sign-up gates first.
 				before: securityDatabaseHooks.user.create.before,
 				after: async (user) => {
 					await logSignUp({ id: user.id });
-					// Create a customer record at the active payment provider.
 					// Best-effort: a provider failure must never abort sign-up.
 					try {
 						await createCustomerForUser({
@@ -347,7 +323,6 @@ const authOptions = {
 					} catch (err) {
 						log.warn("create customer on signup failed", { err: String(err) });
 					}
-					// Welcome email (uses the `new-user` template).
 					// Best-effort: a delivery failure must never abort sign-up.
 					try {
 						await sendEmail({
@@ -364,16 +339,21 @@ const authOptions = {
 					}
 				},
 			},
-			delete: securityDatabaseHooks.user.delete,
+			delete: {
+				...securityDatabaseHooks.user.delete,
+				after: async (user) => {
+					await eraseAccountFromAuditLog(user);
+					await logAccountDeleted(user.id);
+				},
+			},
 			update: securityDatabaseHooks.user.update,
 		},
 		account: securityDatabaseHooks.account,
 		session: {
 			create: {
-				// Start a new session in the org the user last worked in
-				// (`user.lastActiveOrganizationId`), if still a member.
+				// Restore the org the user last worked in, if still a member.
 				before: async (session, ctx) => {
-					// 2FA first (security/index.ts).
+					// 2FA first.
 					await securityDatabaseHooks.session.create.before(session, ctx);
 					if (config.features.organizationsMode === "off") return;
 					const activeOrganizationId = await restoreActiveOrganization(session);
@@ -402,8 +382,7 @@ const authOptions = {
 					}
 				},
 			},
-			// The org plugin switches orgs by writing `activeOrganizationId`
-			// to the current session — mirror it so the next sign-in restores it.
+			// Mirror org switches so the next sign-in restores the active org.
 			update: {
 				before: async (update, ctx) => {
 					await persistActiveOrganizationChange(
@@ -416,7 +395,6 @@ const authOptions = {
 	},
 
 	plugins: [
-		// TOTP-based 2FA.
 		...(authConfig.features.twoFactor
 			? [
 					twoFactor({
@@ -425,15 +403,11 @@ const authOptions = {
 				]
 			: []),
 
-		// Username login (enables `username` field + sign-in by username).
 		...(authConfig.features.username ? [username()] : []),
 
-		// OpenAPI doc endpoint at `/api/auth/reference` (+ `/api/auth/open-api/generate-schema`).
-		// Dev/staging only — not exposed in production.
+		// OpenAPI reference at `/api/auth/reference`; not exposed in production.
 		...(env.NODE_ENV !== "production" ? [openAPI()] : []),
 
-		// Passkeys (WebAuthn). Since better-auth 1.5 this lives in
-		// its own dedicated package (`@better-auth/passkey`).
 		...(authConfig.features.passkeys
 			? [
 					passkey({
@@ -446,6 +420,8 @@ const authOptions = {
 		...(config.features.organizationsMode !== "off"
 			? [
 					organization({
+						// App org roles: Better Auth must know them to assign them and check its own endpoints.
+						...betterAuthOrgAccess(),
 						allowUserToCreateOrganization:
 							authConfig.organizations.allowUserToCreateOrganization === "admin"
 								? (user) => (user as { role?: string }).role === "admin"
@@ -453,8 +429,7 @@ const authOptions = {
 									"all",
 						organizationLimit: authConfig.organizations.organizationLimit,
 						invitationExpiresIn: authConfig.organizations.invitationExpiresIn,
-						// Accept / reject / get by invitation id only with a verified
-						// session email — anyone can sign up with an invited address.
+						// Anyone can sign up with an invited address, so invitations need a verified session email.
 						requireEmailVerificationOnInvitation: true,
 						async sendInvitationEmail({ email, id, organization, inviter }) {
 							await sendOrganizationInvitationEmail({
@@ -465,8 +440,7 @@ const authOptions = {
 								locale: (inviter.user as { locale?: string }).locale,
 							});
 						},
-						// Sync seats with the payment provider on membership changes;
-						// before* hooks enforce the plan's membersPerOrg seat cap.
+						// Seat sync with the payment provider; before* hooks enforce the seat cap.
 						organizationHooks: {
 							beforeAddMember: async ({ member }) => {
 								await assertSeatAvailable(member.organizationId);
@@ -477,24 +451,34 @@ const authOptions = {
 							beforeAcceptInvitation: async ({ invitation }) => {
 								await assertSeatAvailable(invitation.organizationId);
 							},
-							afterAddMember: async ({ member }) => {
+							// Audit rows first; hooks below that share a name call them.
+							...organizationAuditHooks,
+							afterAddMember: async (data) => {
+								const { member } = data;
+								await organizationAuditHooks.afterAddMember(data);
 								await syncSeatsForOrganization(member.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
 									member.organizationId,
 								);
 							},
-							afterAcceptInvitation: async ({ invitation, member }) => {
+							afterAcceptInvitation: async (data) => {
+								const { invitation, member } = data;
+								await organizationAuditHooks.afterAcceptInvitation(data);
 								await syncSeatsForOrganization(invitation.organizationId);
 								await emitUserCreatedOnFirstMembership(
 									member.userId,
 									invitation.organizationId,
 								);
 							},
-							// Last owner and API-key revocation (security/index.ts).
 							...securityOrganizationHooks,
-							afterRemoveMember: async ({ member }) => {
-								await syncSeatsForOrganization(member.organizationId);
+							afterUpdateMemberRole: async (data) => {
+								await organizationAuditHooks.afterUpdateMemberRole(data);
+								await securityOrganizationHooks.afterUpdateMemberRole(data);
+							},
+							afterRemoveMember: async (data) => {
+								await organizationAuditHooks.afterRemoveMember(data);
+								await syncSeatsForOrganization(data.member.organizationId);
 							},
 							beforeDeleteOrganization: async ({ organization }) => {
 								// A subscription that cannot be cancelled aborts the delete.
@@ -509,15 +493,24 @@ const authOptions = {
 
 		...(authConfig.features.multiSession ? [multiSession()] : []),
 
-		// Track the last authentication method (email, google, github, passkey,
-		// magic-link) in a cookie so the sign-in page can highlight the method
-		// the user used last time — prevents accidental duplicate accounts.
+		// Highlights the last sign-in method to prevent accidental duplicate accounts.
 		lastLoginMethod(),
 
-		// OAuth 2.1 authorization server for MCP clients (`/api/mcp`).
-		// Discovery documents are served from the app root by
-		// apps/saas/src/app/.well-known/*; tokens are verified in
-		// @fuutu/api (resolveMcpPrincipal → verifyMcpAccessToken).
+		// Cookie read by the marketing site (`authConfig.signedInHint`).
+		...(authConfig.signedInHint.enabled
+			? [
+					signedInHint({
+						cookieName: signedInHintCookieName(env.FUUTU_AUTH_COOKIE_PREFIX),
+						domain: resolveSignedInHintDomain(
+							authConfig.signedInHint.cookieDomain,
+							saasBaseUrl,
+							env.NEXT_PUBLIC_MARKETING_URL,
+						),
+					}),
+				]
+			: []),
+
+		// OAuth 2.1 authorization server for MCP clients (`/api/mcp`). Docs: ai/mcp-server
 		...(mcpOAuth.active
 			? [
 					jwt({
@@ -528,9 +521,7 @@ const authOptions = {
 						loginPage: "/auth/sign-in",
 						consentPage: "/auth/consent",
 						resource: mcpOAuth.resource,
-						// Seeded resource row with explicit `allowedScopes` (= every
-						// provider scope, i.e. unrestricted): the default seed writes
-						// `null`, which Prisma rejects for list columns.
+						// Explicit `allowedScopes`: the default seed writes `null`, which Prisma rejects for list columns.
 						resources: [
 							{
 								identifier: mcpOAuth.resource,
@@ -538,14 +529,11 @@ const authOptions = {
 								allowedScopes: [...DEFAULT_OAUTH_SCOPES],
 							},
 						],
-						// Open RFC 7591 registration for public clients (Claude Code,
-						// Cursor, VS Code register themselves on first connect).
+						// Open RFC 7591 registration for public clients (Claude Code, Cursor, VS Code).
 						allowDynamicClientRegistration: true,
 						allowUnauthenticatedClientRegistration: true,
 						clientRegistrationDefaultApplicationType: "infer",
-						// Consent is stored per active organization; the org id
-						// rides along as `referenceId` into the access token.
-						// `shouldRedirect` never redirects — no extra selection step.
+						// Consent per active organization; the org id rides into the token as `referenceId`.
 						postLogin: {
 							page: "/auth/consent",
 							shouldRedirect: () => false,
@@ -556,12 +544,9 @@ const authOptions = {
 						},
 						customAccessTokenClaims: ({ referenceId }) =>
 							referenceId ? { [MCP_ORG_CLAIM]: referenceId } : {},
-						// Access tokens are stateless JWTs — revoking a connected app
-						// or a password change only stops refreshes, so keep them
-						// short-lived (default 1 h).
+						// Access tokens are stateless JWTs that revocation cannot stop, so keep them short-lived.
 						accessTokenExpiresIn: MCP_ACCESS_TOKEN_TTL_SECONDS,
 					}),
-					// Settings → "Connected apps": list + revoke OAuth grants.
 					mcpConnectedApps(),
 				]
 			: []),

@@ -14,7 +14,7 @@ interface UmamiGlobal {
 	) => void;
 }
 
-/** Global the script calls before each send (`data-before-send`). */
+/** Called by the script before each send (`data-before-send`). */
 const BEFORE_SEND_GLOBAL = "__fuutuUmamiBeforeSend";
 
 function getUmami(): UmamiGlobal | undefined {
@@ -22,19 +22,9 @@ function getUmami(): UmamiGlobal | undefined {
 }
 
 /**
- * Umami provider — relies on the Umami script tag (see <AnalyticsScript />).
- * All calls silently no-op if the script hasn't loaded.
- *
- * `requiresConsent: false` — Umami is cookieless and collects no personal
- * data, so it is designed to track without waiting for consent.
- * `showConsentBanner: true` — the banner renders as a notice with an
- * opt-out; the opt-out is honored via `hasTrackingConsent()` and, for the
- * loaded script, the `data-before-send` gate. `data-do-not-track` skips
- * browsers that send Do Not Track.
- * `data-before-send` needs Umami v2.18.0 or later (Umami Cloud has it).
- * An older self-hosted tracker ignores it: the opt-out then stops only
- * `trackEvent`/`trackPageview`, not the script's auto-tracked page views.
- * Kit owners can hide the banner or force the gate via `analyticsConfig`.
+ * Cookieless, so it tracks without consent; the banner is a notice with an
+ * opt-out. `data-before-send` needs Umami v2.18.0+: older self-hosted trackers
+ * keep auto-tracking page views after an opt-out. Docs: observability/analytics/umami
  */
 export const umamiAnalyticsProvider: AnalyticsProvider = {
 	id: "umami",
@@ -76,8 +66,7 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
 	},
 
 	installConsentGate(hasConsent) {
-		// Returning null makes the script drop the send. Every send passes
-		// here, so auth-link secrets are stripped from its URLs too.
+		// Null drops the send; auth-link secrets are stripped from URLs here too.
 		(globalThis as Record<string, unknown>)[BEFORE_SEND_GLOBAL] = (
 			_type: string,
 			payload: unknown,
@@ -85,9 +74,7 @@ export const umamiAnalyticsProvider: AnalyticsProvider = {
 	},
 
 	getCspOrigins(): AnalyticsCspOrigins {
-		// No websiteId → no script is ever injected → nothing to allow.
 		if (!analyticsConfig.websiteId) return { scriptSrc: [], connectSrc: [] };
-		// Script tag and event collection (/api/send) share one origin.
 		try {
 			const origin = new URL(umamiScriptUrl()).origin;
 			return { scriptSrc: [origin], connectSrc: [origin] };

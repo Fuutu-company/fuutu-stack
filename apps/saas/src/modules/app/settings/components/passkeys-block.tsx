@@ -6,6 +6,7 @@ import { KeyRound, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
+import { ListSkeleton } from "@/modules/app/components/skeletons";
 
 type Passkey = {
 	id: string;
@@ -78,11 +79,14 @@ export function PasskeysBlock() {
 						{t("settings.passkeys.description")}
 					</p>
 				</div>
-				<Button size="sm" onClick={add} disabled={busy === "__add__"}>
-					<KeyRound className="mr-2 size-4" />
-					{busy === "__add__"
-						? t("settings.passkeys.adding")
-						: t("settings.passkeys.add")}
+				<Button
+					size="sm"
+					onClick={add}
+					status={busy === "__add__" ? "pending" : "idle"}
+					pendingLabel={t("settings.passkeys.adding")}
+				>
+					<KeyRound className="size-4" />
+					{t("settings.passkeys.add")}
 				</Button>
 			</div>
 			{error && (
@@ -91,13 +95,13 @@ export function PasskeysBlock() {
 				</div>
 			)}
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<ListSkeleton rows={1} action />
 			) : keys.length === 0 ? (
-				<p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground text-sm">
+				<p className="motion-reveal rounded-lg border border-dashed p-6 text-center text-muted-foreground text-sm">
 					{t("settings.passkeys.none")}
 				</p>
 			) : (
-				<ul className="divide-y overflow-hidden rounded-xl border">
+				<ul className="motion-reveal divide-y overflow-hidden rounded-xl border">
 					{keys.map((k) => (
 						<li
 							key={k.id}

@@ -2,6 +2,7 @@ import { CREDIT_TOPUPS } from "@fuutu/payments";
 import { getCreditTopupPriceId } from "@fuutu/payments/config.server";
 import { z } from "zod";
 import { protectedProcedure } from "../../../orpc/procedures";
+import { warnMetersWithoutTopupOnce } from "../topup-setup";
 
 export const getTopupPackages = protectedProcedure
 	.route({
@@ -13,11 +14,9 @@ export const getTopupPackages = protectedProcedure
 	})
 	.input(z.object({}).optional())
 	.handler(async () => {
-		// Only catalog fields the UI needs — never the env var name or the
-		// resolved provider priceId. Price resolution stays server-side:
-		// topupCheckout.create takes the opaque topup `id` and resolves the
-		// price from env there. A package without a configured price is not
-		// purchasable and is filtered out.
+		// Operator information: the server log only, never this response.
+		warnMetersWithoutTopupOnce();
+		// Never the env var name or the provider priceId: prices resolve server-side from the topup `id`.
 		const packages = CREDIT_TOPUPS.filter(
 			(topup) => getCreditTopupPriceId(topup.id) !== undefined,
 		).map((topup) => ({

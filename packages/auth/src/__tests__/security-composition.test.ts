@@ -3,12 +3,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * The security policies reach the real `auth` instance through
- * `security/index.ts`: every request guard runs, in its order, and the
- * organization plugin keeps the last-owner and API-key revocation hooks.
- */
-
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -49,7 +43,12 @@ vi.mock("@fuutu/payments", () => ({
 
 vi.mock("../lib/email", () => ({ sendEmail: vi.fn() }));
 
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 	logApiKeysRevoked: vi.fn(),
@@ -89,6 +88,18 @@ vi.mock("../hooks/delete-user-reauth", () => ({
 vi.mock("../hooks/impersonation-session", () => ({
 	assertImpersonationActive: guard("impersonation-session"),
 	isEndedImpersonationResult: vi.fn(async () => false),
+}));
+vi.mock("../hooks/org-role-assignment", () => ({
+	assertRoleAssignmentAllowed: guard("org-role-assignment"),
+}));
+vi.mock("../hooks/organization-member-reads", () => ({
+	assertMemberReadAllowed: guard("organization-member-reads"),
+}));
+vi.mock("../hooks/account-deletion", () => ({
+	assertUserDeletionRequest: guard("account-deletion"),
+	beforeUserDelete: vi.fn(),
+	beforeUserRowDelete: vi.fn(),
+	beforeOrganizationDelete: vi.fn(),
 }));
 vi.mock("../hooks/last-owner", () => ({
 	assertOwnerRemainsAfterRemoval: guard("last-owner:remove"),
@@ -145,6 +156,9 @@ describe("hooks.before", () => {
 			"email-verification-session",
 			"delete-user-reauth",
 			"impersonation-session",
+			"organization-member-reads",
+			"org-role-assignment",
+			"account-deletion",
 		]);
 	});
 });

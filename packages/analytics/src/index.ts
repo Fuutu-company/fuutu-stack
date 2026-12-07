@@ -37,8 +37,7 @@ export type {
 
 const log = createLogger({ scope: "analytics:resolve" });
 
-// Selection warnings fire once per provider, not once per call —
-// trackEvent() resolves on every event and must not spam the console.
+// Once per provider: trackEvent() resolves on every event.
 const warnedProviders = new Set<string>();
 const warnOnce = (id: string, message: string) => {
 	if (warnedProviders.has(id)) return;
@@ -46,9 +45,6 @@ const warnOnce = (id: string, message: string) => {
 	log.warn(message);
 };
 
-/**
- * Resolve the active analytics provider from `analyticsConfig.provider`.
- */
 export function resolveAnalyticsProvider(): AnalyticsProvider {
 	switch (analyticsConfig.provider) {
 		case "umami":
@@ -57,9 +53,7 @@ export function resolveAnalyticsProvider(): AnalyticsProvider {
 		case "pirsch":
 		case "mixpanel":
 		case "ga4": {
-			// Skeleton selections resolve to silent no-ops (deliberate:
-			// analytics must never break a render) — but a misconfigured
-			// env should at least surface once, at selection time.
+			// Silent no-ops so analytics never breaks a render; warn once about the misconfig.
 			const providers = {
 				plausible: plausibleAnalyticsProvider,
 				pirsch: pirschAnalyticsProvider,
@@ -83,22 +77,14 @@ export function resolveAnalyticsProvider(): AnalyticsProvider {
 	}
 }
 
-/**
- * Whether the active provider requires explicit consent before tracking.
- * `analyticsConfig.requireConsent` overrides the provider default when set.
- */
+/** `analyticsConfig.requireConsent` overrides the provider default. */
 export function providerRequiresConsent(): boolean {
 	return (
 		analyticsConfig.requireConsent ?? resolveAnalyticsProvider().requiresConsent
 	);
 }
 
-/**
- * Whether the consent banner is shown. Always true when the provider
- * requires consent — without the banner there is no way to grant.
- * For consent-free providers it's a transparency notice controlled by
- * `analyticsConfig.showConsentBanner` or the provider's own flag.
- */
+/** Always true when consent is required, else there is no way to grant it. */
 export function consentBannerVisible(): boolean {
 	if (providerRequiresConsent()) return true;
 	return (
@@ -108,11 +94,8 @@ export function consentBannerVisible(): boolean {
 }
 
 /**
- * How the banner talks to the user. `"consent"` asks before anything is
- * tracked (Accept / Decline) — consent-required providers and
- * `requireConsent: true`. `"notice"` tells the user that anonymous,
- * cookieless analytics already run and offers an opt-out (OK / Opt out) —
- * providers that track without consent (Umami).
+ * `"consent"`: ask before tracking (Accept / Decline). `"notice"`: cookieless
+ * analytics already run, offer an opt-out (OK / Opt out). Docs: observability/analytics/consent
  */
 export type ConsentBannerMode = "consent" | "notice";
 
@@ -120,26 +103,15 @@ export function consentBannerMode(): ConsentBannerMode {
 	return providerRequiresConsent() ? "consent" : "notice";
 }
 
-/**
- * Whether the stored decision (raw cookie value) still needs the banner.
- * In notice mode every answer counts (`"acknowledged"`, `"granted"`,
- * `"denied"`). In consent mode only `"granted"` / `"denied"` do — an OK on
- * a notice is no consent, so a switch to a consent-required provider asks
- * again.
- */
+/** An OK on a notice is no consent, so a switch to a consent-required provider asks again. */
 export function consentDecisionNeeded(value: string | null): boolean {
 	if (value === "granted" || value === "denied") return false;
 	return consentBannerMode() === "consent" || value !== "acknowledged";
 }
 
 /**
- * True when the active provider may track right now. Consent-required
- * providers need a `"granted"` cookie; consent-free providers track
- * immediately but still honor an explicit `"denied"` — a decline click
- * on a transparency banner is a real opt-out, not decoration. Read per
- * call so `deny()` gates manual `trackEvent`/`trackPageview`; an
- * already-injected script is gated through the provider's
- * `installConsentGate` (Umami: `data-before-send`).
+ * Consent-free providers still honor an explicit `"denied"` (a decline is a
+ * real opt-out). A loaded script is gated via the provider's `installConsentGate`.
  */
 export function hasTrackingConsent(): boolean {
 	const value = readConsentCookie();
@@ -147,12 +119,7 @@ export function hasTrackingConsent(): boolean {
 	return value === "granted";
 }
 
-/**
- * CSP origins the active provider needs (`script-src` for its script,
- * `connect-src` for event collection). Spread the arrays into each
- * app's `next.config.ts` — switching providers via env then needs no
- * app-config edits. Empty for providers without a browser footprint.
- */
+/** CSP origins of the active provider; `next.config.ts` spreads them, so a provider swap needs no edits. */
 export function analyticsCspOrigins(): AnalyticsCspOrigins {
 	try {
 		return (
@@ -166,20 +133,13 @@ export function analyticsCspOrigins(): AnalyticsCspOrigins {
 	}
 }
 
-/**
- * Track a custom event via the active provider. Safe to call from any
- * environment — silently no-ops on the server or until consent.
- */
+/** No-ops on the server or without consent. */
 export function trackEvent(name: string, props?: AnalyticsEventProps) {
 	if (!hasTrackingConsent()) return;
 	resolveAnalyticsProvider().trackEvent(name, props);
 }
 
-/**
- * Track a page view via the active provider. Most script-tag providers
- * auto-track via the injected script — use this for SPA-style manual
- * sends. Same consent gate as `trackEvent`.
- */
+/** For SPA-style manual sends; script providers auto-track. */
 export function trackPageview(url?: string) {
 	if (!hasTrackingConsent()) return;
 	resolveAnalyticsProvider().trackPageview(url);

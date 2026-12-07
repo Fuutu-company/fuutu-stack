@@ -1,11 +1,7 @@
 import { generateText, streamText } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Every functional provider caps the reply length by default — an
- * unbounded `maxOutputTokens` lets one request burn the model's full
- * output window on the operator's key.
- */
+// An unbounded `maxOutputTokens` lets one request burn the full output window on the operator's key.
 
 vi.mock("@ai-sdk/devtools", () => ({ devToolsMiddleware: vi.fn(() => ({})) }));
 vi.mock("@ai-sdk/google", () => ({
@@ -14,7 +10,11 @@ vi.mock("@ai-sdk/google", () => ({
 	})),
 }));
 vi.mock("@ai-sdk/openai", () => ({
-	createOpenAI: vi.fn(() => (model: string) => ({ modelId: model })),
+	createOpenAI: vi.fn(() =>
+		Object.assign((model: string) => ({ modelId: model }), {
+			chat: (model: string) => ({ modelId: model }),
+		}),
+	),
 }));
 vi.mock("ai", () => ({
 	wrapLanguageModel: vi.fn(({ model }) => model),

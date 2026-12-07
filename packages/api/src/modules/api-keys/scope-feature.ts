@@ -1,16 +1,12 @@
 import { env } from "@fuutu/env/saas";
 import { getOrgEntitlement } from "@fuutu/payments";
+import { ORPCError } from "@orpc/server";
+import { missingCreateScopeFeature } from "../../api-key-create-scopes";
 import { apiConfig } from "../../config";
 
 export type MissingScopeFeature = { feature: string; upgradeUrl: string };
 
-/**
- * Per-scope feature gate from `apiConfig.apiKeyScopeFeatures`. Returns
- * the missing feature (→ 402 upgrade_required) or `null` when the scope
- * is ungated or the org's entitlement includes it. Without an org
- * (personal key) there is no entitlement to check — a gated scope fails
- * closed.
- */
+/** The scope's missing feature (→ 402), or `null`. A personal key has no entitlement, so a gated scope fails closed. */
 export async function findMissingScopeFeature(
 	organizationId: string | null,
 	scope: string,
@@ -25,4 +21,22 @@ export async function findMissingScopeFeature(
 		? `${env.NEXT_PUBLIC_MARKETING_URL}/pricing`
 		: "/pricing";
 	return { feature, upgradeUrl };
+}
+
+/** Refuses a new key whose scopes need a plan feature its org lacks (`apiKeyCreateScopeFeatures`); a personal key has no plan. */
+export async function assertScopesCreatable(
+	organizationId: string | undefined,
+	scopes: readonly string[] | undefined,
+): Promise<void> {
+	if (Object.keys(apiConfig.apiKeyCreateScopeFeatures).length === 0) return;
+	const { features } = organizationId
+		? await getOrgEntitlement(organizationId)
+		: { features: [] };
+	const feature = missingCreateScopeFeature(features, scopes);
+	if (feature) {
+		throw new ORPCError("FORBIDDEN", {
+			message: "Your plan does not include API keys with these scopes",
+			data: { feature },
+		});
+	}
 }

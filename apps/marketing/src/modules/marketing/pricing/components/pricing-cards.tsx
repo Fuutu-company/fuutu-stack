@@ -24,7 +24,6 @@ import { useTranslations } from "next-intl";
 import { urls } from "@/lib/urls";
 import { Link } from "@/navigation";
 
-/** Tier icon by billing type: free, custom (contact sales), paid. */
 function iconFor(id: PlanId): PricingTier["icon"] {
 	const { billingType } = PLANS[id] as Plan;
 	if (billingType === "free") return Sparkles;
@@ -75,7 +74,6 @@ function usePricingData() {
 		return id;
 	}
 
-	// Every catalog feature up to the highest tier — the matrix rows.
 	const allFeatures = getFeaturesForTier(TIER_ORDER[TIER_ORDER.length - 1]);
 
 	const featureTooltips = t.raw("payments.features.tooltips") as Record<
@@ -111,7 +109,6 @@ function usePricingData() {
 	return { t, tiers, featureMatrix, featureGroupLabels };
 }
 
-/** Used on the home page — compact cards + enterprise banner. */
 export function PricingCardsHome() {
 	const { t, tiers } = usePricingData();
 
@@ -159,7 +156,6 @@ export function PricingCardsHome() {
 	);
 }
 
-/** Used on the /pricing page — full feature comparison matrix with tooltips. */
 export function PricingCardsPage() {
 	const { t, tiers, featureMatrix, featureGroupLabels } = usePricingData();
 

@@ -80,28 +80,54 @@
 			"unavailable": "Nicht im Plan {plan}",
 			"noAccess": "Kein Zugriff mit deiner Rolle"
 		},
-		"yours": {
-			"title": "Mach es zu deinem",
-			"body": "Jede Farbe hier stammt aus <code>brand.css</code>. Sieh dir die Tokens auf <design>/design</design> an oder lass den Skill <code>setup-brand</code> eine Marke für dich entwerfen.",
-			"openDesign": "Design-System öffnen",
-			"theming": "Theming-Guide lesen",
-			"swatches": "Farb-Tokens der Bereiche"
-		},
 		"activity": {
 			"justNow": "gerade eben",
 			"minutesAgo": "{n, plural, one {vor # Minute} other {vor # Minuten}}",
 			"hoursAgo": "{n, plural, one {vor # Stunde} other {vor # Stunden}}",
 			"daysAgo": "{n, plural, one {vor # Tag} other {vor # Tagen}}"
 		},
-		"orgSelection": {
-			"title": "Organisation auswählen",
-			"subtitle": "Wähle eine Organisation zum Arbeiten oder erstelle eine neue.",
-			"createNew": "Neue Organisation",
-			"noOrgs": "Du bist noch in keiner Organisation",
-			"noOrgsDescription": "Erstelle deine erste Organisation, um loszulegen.",
-			"members": "{count, plural, =0 {Keine Mitglieder} =1 {1 Mitglied} other {# Mitglieder}}"
-		},
 		"freePlan": "Kostenlos",
-		"backToOrgs": "Zurück zu Organisationen"
+		"personalHome": {
+			"scope": "Persönlich — dein Konto, deine Organisationen und deine Einladungen.",
+			"myOrgs": "Meine Organisationen",
+			"quota": "{owned} von {limit} Organisationen, die dir gehören",
+			"members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+			"open": "Öffnen",
+			"openOrg": "{name} öffnen",
+			"newOrg": "Neue Organisation",
+			"emptyTitle": "Du bist noch in keiner Organisation",
+			"emptyDescription": "Erstelle eine für dein Team oder nimm eine Einladung an.",
+			"emptyDescriptionNoCreate": "Bitte eine Admin-Person, dich einzuladen, und nimm die Einladung hier an.",
+			"invitations": "Offene Einladungen",
+			"invitedAs": "Eingeladen als {role}",
+			"viewInvitation": "Ansehen",
+			"noInvitations": "Keine offenen Einladungen.",
+			"security": "Kontosicherheit",
+			"securityDone": "{done} von {total} aktiv",
+			"emailVerified": "E-Mail bestätigt",
+			"twoFactor": "Zwei-Faktor-Authentifizierung",
+			"passkeys": "{count, plural, =0 {Passkeys} one {# Passkey} other {# Passkeys}}",
+			"sessions": "{count, plural, one {# aktive Sitzung} other {# aktive Sitzungen}}",
+			"on": "An",
+			"off": "Aus",
+			"manageSecurity": "Sicherheit verwalten",
+			"chat": "Dein KI-Chat",
+			"chatDescription": "Deine eigenen Unterhaltungen — nie mit einer Organisation geteilt.",
+			"openChat": "Chat öffnen"
+		},
+		"orgHome": {
+			"team": "Team",
+			"manageMembers": "Mitglieder verwalten",
+			"moreMembers": "{count, plural, one {und # weiteres Mitglied} other {und # weitere Mitglieder}}",
+			"quickActions": "Schnellaktionen",
+			"actions": {
+				"billing": "Abrechnung",
+				"apiKeys": "API-Schlüssel",
+				"chat": "Team-KI-Chat",
+				"settings": "Organisationseinstellungen"
+			},
+			"subtitle": "Plan {plan} · Mit deinem Team geteilt",
+			"subtitleWithRole": "Plan {plan} · Du · {role} · Mit deinem Team geteilt"
+		}
 	}
 }

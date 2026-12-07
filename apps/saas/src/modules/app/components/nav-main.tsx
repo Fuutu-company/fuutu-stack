@@ -1,14 +1,7 @@
 "use client";
 
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	SidebarGroup,
 	SidebarGroupLabel,
@@ -18,7 +11,6 @@ import {
 } from "@fuutu/ui";
 import { Settings, UserCog } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOrgRole } from "../organizations/use-org-role";
 import {
@@ -30,29 +22,33 @@ import {
 	orgSettingsBase,
 } from "./nav-config";
 import { NavGroup } from "./nav-group";
-
-const orgAC = new OrgAccessControl(ORG_POLICY);
-
-/** Extract org slug from pathname if inside an org route */
-function useOrgSlug(): string | null {
-	const pathname = usePathname();
-	const match = pathname.match(/^\/organizations\/([^/]+)/);
-	return match?.[1] ?? null;
-}
+import { PendingLabel } from "./pending-label";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 export function NavMain() {
-	const pathname = usePathname();
+	const preview = useShellPreview();
+	const pathname = useShellPathname();
 	const t = useTranslations();
-	const orgSlug = useOrgSlug();
-	const orgRole = useOrgRole(orgSlug);
+	const orgSlug = orgSlugOf(pathname);
+	// Only the user's own orgs are loaded: never ask the API about another slug.
+	const { active } = useShellContext();
+	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
+	const orgRole = preview ? preview.orgRole : liveOrgRole;
 	const inOrg = orgSlug !== null;
 
 	const can = (permission: KnownPermission): boolean =>
-		orgRole ? hasOrgPermission(orgAC, toOrgRole(orgRole), permission) : false;
+		orgCan(orgRole, permission);
 	const canViewAuditLog = can(PERMISSIONS.AUDIT_LOG.VIEW);
-	// Kit items (org-scoped inside an org) + app items (app-main-nav.ts).
 	const platformItems = getMainItems(orgSlug, can);
-	const showOrgGroup = inOrg && config.features.organizationsMode !== "off";
+	// A plain member sees no settings section, so the group is not rendered.
+	const orgSettingsItems = orgSlug
+		? getOrgSettingsItems(orgSlug, canViewAuditLog, can)
+		: [];
+	const showOrgGroup =
+		inOrg &&
+		config.features.organizationsMode !== "off" &&
+		orgSettingsItems.length > 0;
 
 	const isActive = (item: MainNavItem): boolean =>
 		item.exact
@@ -68,7 +64,7 @@ export function NavMain() {
 			>
 				<Link href={item.url}>
 					<item.icon />
-					<span>{t(`navigation.${item.titleKey}`)}</span>
+					<PendingLabel>{t(`navigation.${item.titleKey}`)}</PendingLabel>
 				</Link>
 			</SidebarMenuButton>
 		</SidebarMenuItem>
@@ -94,13 +90,14 @@ export function NavMain() {
 							label={t("navigation.organizationSettings")}
 							icon={Settings}
 							activePrefix={orgSettingsBase(orgSlug)}
-							items={getOrgSettingsItems(orgSlug, canViewAuditLog, can)}
+							items={orgSettingsItems}
 						/>
 					</SidebarMenu>
 				</SidebarGroup>
 			)}
 
-			<SidebarGroup>
+			{/* At the bottom, so switching personal ↔ org never pushes them down. */}
+			<SidebarGroup className="mt-auto">
 				<SidebarGroupLabel>{t("navigation.groupAccount")}</SidebarGroupLabel>
 				<SidebarMenu>
 					<NavGroup

@@ -11,6 +11,7 @@ import {
 import { CreditCard, KeyRound, Sparkles, Users } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { useAuditSentence } from "@/modules/app/audit-log/use-audit-sentence";
 import type { DashboardFeedItem } from "../lib/usage";
 
 const AREA_ICONS: Record<Area, ReactNode> = {
@@ -36,6 +37,7 @@ const KIND_KEYS: Record<DashboardFeedItem["kind"], string> = {
 export function HappeningNow({ feed }: { feed: DashboardFeedItem[] }) {
 	const t = useTranslations("dashboard");
 	const format = useFormatter();
+	const audit = useAuditSentence();
 
 	function relativeTime(iso: string): string {
 		const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
@@ -47,6 +49,11 @@ export function HappeningNow({ feed }: { feed: DashboardFeedItem[] }) {
 	}
 
 	function sentence(item: DashboardFeedItem): ReactNode {
+		const told =
+			item.audit &&
+			(audit.sentence({ ...item.audit, actorName: item.actor }) ??
+				audit.label(item.audit.eventId));
+		if (told) return told;
 		const key = KIND_KEYS[item.kind] ?? KIND_KEYS["audit.other"];
 		const amount =
 			item.amount === undefined

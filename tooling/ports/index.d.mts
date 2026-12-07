@@ -136,6 +136,10 @@ export function minioCredentials(env: Record<string, string | undefined>): {
 	secretAccessKey: string;
 	from: "S3_ACCESS_KEY_ID" | "MINIO_ROOT_USER" | "compose default";
 };
+/** Integration suites with their own `<db>-it-<suite>` database. */
+export const INTEGRATION_SUITES: string[];
+/** The slot database plus its `-e2e` and `-it-<suite>` twins. */
+export function databaseTwins(name: string): string[];
 export function slotData(
 	released: { slot: number; database?: string | null },
 	registry?: ReturnType<typeof readRegistry>,
@@ -145,7 +149,7 @@ export function pinSlot(root: string, slot: number | undefined): Promise<void>;
 export function slotEnv(
 	project: Project,
 	env?: Record<string, string | undefined>,
-	opts?: { e2e?: boolean },
+	opts?: { e2e?: boolean; integration?: string },
 ): Record<string, string>;
 /** slotEnv for a one-off command: root .env under the process env. */
 export const SLOT_ENV_MARKER: "FUUTU_SLOT_ENV";
@@ -160,4 +164,15 @@ export function isLocal(value: string | undefined): boolean;
 export function isE2eResetTarget(
 	value: string | undefined,
 	project: Pick<Project, "database">,
+): boolean;
+/** `${project.database}-it-${suite}`; throws on a suite outside [a-z0-9]+. */
+export function integrationDatabase(
+	project: Pick<Project, "database">,
+	suite: string,
+): string;
+/** True only for a local URL naming exactly `${project.database}-it-${suite}`. */
+export function isIntegrationResetTarget(
+	value: string | undefined,
+	project: Pick<Project, "database">,
+	suite: string,
 ): boolean;

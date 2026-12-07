@@ -34,8 +34,6 @@ export const listObjectsProcedure = authProcedure({
 			? `${scope}/${input.prefix}`
 			: `${scope}/`;
 		const provider = resolveStorageProvider();
-		// The guarded provider re-validates bucket/prefix — violations
-		// surface as BAD_REQUEST via callStorageOrThrow.
 		const items = await callStorageOrThrow(() =>
 			provider.listObjects(bucket, scopedPrefix),
 		);

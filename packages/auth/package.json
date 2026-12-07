@@ -14,6 +14,7 @@
 	},
 	"scripts": {
 		"test": "vitest run",
+		"test:integration": "node ../../tooling/scripts/with-integration-db.mjs auth cross-env RUN_DB_TESTS=1 dotenv -c -e ../../.env -- vitest run --config vitest.integration.config.ts",
 		"check-types": "tsc --noEmit"
 	},
 	"dependencies": {

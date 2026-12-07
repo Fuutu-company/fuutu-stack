@@ -1,9 +1,10 @@
 import { auth } from "@fuutu/auth";
 import { createLogger } from "@fuutu/logs";
-import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { orgRoles, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
 import { findOrgMember } from "../find-member";
@@ -30,22 +31,20 @@ export const removeMember = authProcedure({
 			"Removes a member from the organization. Admin role required. Cannot remove the owner.",
 	})
 	.input(removeMemberSchema)
+	.use(
+		audited.delegated("org.member.removed", "organizationHooks (@fuutu/auth)"),
+	)
 	.handler(async ({ input, context }) => {
-		// context.org and context.orgRole are set by authorize middleware
-		// (org option is not optional, so both are guaranteed defined)
-		const actorRole = context.orgRole ?? "member";
 		const target = await findOrgMember(
 			input.organizationId,
 			context.org?.members,
 			input.memberIdOrEmail,
 		);
-		const targetRole = toOrgRole(target.role);
-		if (targetRole === "owner") {
+		if (toOrgRole(target.role) === "owner") {
 			throw new ORPCError("FORBIDDEN", { message: "Cannot remove owner" });
 		}
 		if (
-			!hasRoleAtLeast(actorRole, "owner") &&
-			hasRoleAtLeast(targetRole, actorRole)
+			!orgRoles().canRemove(context.membership?.role ?? "member", target.role)
 		) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot remove member with equal or higher role",

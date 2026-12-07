@@ -1,4 +1,3 @@
-/** The parts of `page.data.getOpenAPIPageProps()` the Markdown needs. */
 export type OpenAPIPageInput = {
 	title: string;
 	description?: string;
@@ -22,7 +21,6 @@ const child = (value: unknown, key: string): unknown =>
 const json = (value: unknown) =>
 	`\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\``;
 
-/** `#/components/schemas/<name>` refs anywhere inside `value`. */
 function collectRefs(value: unknown, into: Set<string>): void {
 	if (Array.isArray(value)) {
 		for (const item of value) collectRefs(item, into);
@@ -65,11 +63,7 @@ function operationSection(
 	return { markdown: lines.join("\n\n"), body };
 }
 
-/**
- * Markdown of an OpenAPI page for "Copy Markdown" and the llms routes: the
- * page's operations (method, path, parameters, request body, responses as
- * JSON) followed by every component schema they reference, transitively.
- */
+/** Operations followed by every component schema they reference, transitively. */
 export function openapiLLMText({
 	title,
 	description,

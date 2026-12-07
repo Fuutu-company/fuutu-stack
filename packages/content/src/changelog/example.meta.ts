@@ -1,11 +1,6 @@
 import type { ChangelogFrontmatter } from "../changelog-meta";
 
-/**
- * Example entry — replace it with your product's first release. One entry
- * per release: `<slug>.meta.ts` (this frontmatter), `<slug>.tsx` (English
- * body) and `<slug>.<locale>.tsx` per further locale, registered in
- * `../app-changelog.ts` and `../app-changelog-bodies.tsx`.
- */
+/** Example entry: replace it with your first release. Docs: updates/app-releases */
 export const frontmatter: ChangelogFrontmatter = {
 	title: "First release",
 	publishedAt: "2026-01-15",

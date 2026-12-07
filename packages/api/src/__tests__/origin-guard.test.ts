@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isOriginAllowed } from "../origin-guard";
 
-// Next.js standalone (Docker / Railpack / Coolify) builds request.url from
-// HOSTNAME, not from the Host header — the app's own origin never matches
-// it behind a proxy.
+// Next.js standalone builds request.url from HOSTNAME, so the app's origin never matches it.
 const STANDALONE_REQUEST_URL = "http://0.0.0.0:3000/api/auth/sign-in/email";
 
 describe("isOriginAllowed", () => {

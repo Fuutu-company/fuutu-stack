@@ -6,16 +6,12 @@ export type AppName = "marketing" | "saas" | "docs";
 type Namespace = "common" | AppName;
 type NamespaceLoader = () => Promise<Record<string, unknown>>;
 type LocaleLoaders = Record<Namespace, NamespaceLoader> & {
-	// App-owned overlay (`translations/<locale>/app/index.ts`), merged last.
-	// Optional: locales wired in without an overlay (dormant) keep working.
+	// App-owned overlay, merged last; optional for dormant locales.
 	app?: () => Promise<AppTranslations>;
 };
 
-// Keyed by `Locale` — adding a locale to i18nConfig.locales without a
-// matching entry here fails type-checking. The `Partial<Record<string, …>>`
-// arm additionally permits "dormant" locales: bundles wired into the loader
-// map without being a configured (routable) locale. Dormant locales resolve
-// via `isKnownLocale` / `importLocale` but stay invalid for routing.
+// A configured locale without an entry fails type-checking. The `Partial` arm
+// allows dormant locales: loadable bundles that are not routable.
 export const namespaceLoaders: Record<Locale, LocaleLoaders> &
 	Partial<Record<string, LocaleLoaders>> = {
 	en: {
@@ -40,12 +36,7 @@ export const namespaceLoaders: Record<Locale, LocaleLoaders> &
 	},
 };
 
-/**
- * True when `locale` has translation bundles registered — configured locales
- * plus dormant ones. Use this (not `isValidLocale`) to sanitize stored
- * user-supplied locale tags: dormant-but-real locales survive while garbage
- * tags are still rejected. Routing validity stays `isValidLocale`.
- */
+/** Has registered bundles (dormant included); use it, not `isValidLocale`, to sanitize stored tags. */
 export const isKnownLocale = (locale: string): boolean =>
 	Object.hasOwn(namespaceLoaders, locale);
 
@@ -78,8 +69,6 @@ export const importLocale = async (
 	locale: string,
 	app?: AppName,
 ): Promise<Messages> => {
-	// Bundles exist → load them; routing validity is unrelated to message
-	// loading, so dormant locales resolve here too.
 	const effectiveLocale: string = isKnownLocale(locale)
 		? locale
 		: i18nConfig.defaultLocale;
@@ -102,8 +91,7 @@ export const importLocale = async (
 			await loadNamespace(effectiveLocale, "docs"),
 			overlay.docs,
 		);
-		// `docs` stays nested — its `nav`/`home` namespaces would shadow
-		// marketing's if shallow-spread (mirrors `translations/*/index.ts`).
+		// Nested: its `nav`/`home` would shadow marketing's if spread.
 		return { ...common, ...marketing, ...saas, docs } as Messages;
 	}
 	const appMessages = mergeMessages(
@@ -114,8 +102,7 @@ export const importLocale = async (
 };
 
 export type FallbackChainConfig = {
-	// Index signature keeps the entry non-weak — locales without a
-	// `fallbackLocale` property (e.g. the default locale) stay assignable.
+	// Keeps the type non-weak so entries without `fallbackLocale` stay assignable.
 	readonly locales: Record<
 		string,
 		{ readonly fallbackLocale?: string; [key: string]: unknown }
@@ -123,11 +110,7 @@ export type FallbackChainConfig = {
 	readonly defaultLocale: string;
 };
 
-/**
- * Recursive worker for `getFallbackChain` — the `visited` set carries
- * the accumulated chain through recursion so configured fallback cycles
- * (a → b → a) terminate instead of overflowing the stack.
- */
+/** `visited` stops configured fallback cycles (a → b → a). */
 const buildFallbackChain = (
 	locale: string,
 	config: FallbackChainConfig,
@@ -138,8 +121,7 @@ const buildFallbackChain = (
 
 	let fallback = config.locales[locale]?.fallbackLocale;
 	if (!fallback) {
-		// Walk BCP-47 subtags up to the nearest configured parent
-		// ("de-AT-x" → "de-AT" → "de"), skipping unconfigured intermediates.
+		// Nearest configured BCP-47 parent ("de-AT-x" → "de").
 		let candidate = locale;
 		let separator = candidate.lastIndexOf("-");
 		while (separator > 0) {
@@ -160,13 +142,8 @@ const buildFallbackChain = (
 };
 
 /**
- * Resolution order: the locale itself, then its configured `fallbackLocale`
- * (recursively), then its nearest configured BCP-47 parent when no
- * `fallbackLocale` is configured ("de-AT" → "de"), and always `defaultLocale`
- * last. `defaultLocale` is appended by the outermost call only — inner
- * frames must not re-append it, or a `defaultLocale` that also sits
- * inside the chain (e.g. defaultLocale "de" with de → en) would duplicate
- * and invert merge priority downstream.
+ * Locale → `fallbackLocale` (or BCP-47 parent) → `defaultLocale`. Only the outer
+ * call appends `defaultLocale`; appending it inside would invert merge priority.
  */
 export const getFallbackChain = (
 	locale: string,
@@ -183,11 +160,8 @@ export const getMessagesForLocale = async (
 	locale: string,
 	app?: AppName,
 ): Promise<Messages> => {
-	// Load order: lowest priority first so the requested locale merges last.
-	// Locales without registered bundles (e.g. "fr") resolve to the default
-	// bundle inside importLocale — dedupe on the resolved locale so each
-	// bundle is imported exactly once. Dormant locales are known and keep
-	// their own bundle in the chain.
+	// Lowest priority first. Dedupe on the resolved locale: unknown locales
+	// import the default bundle.
 	const loadOrder = [
 		...new Set(
 			getFallbackChain(locale)
@@ -204,7 +178,7 @@ export const getMessagesForLocale = async (
 		loadOrder.map((loc) => importLocale(loc, app)),
 	);
 
-	// Arrays are replacements, not concatenations — prevents duplicate React keys and double-rendering when merging fallback chains.
+	// Arrays replace, never concatenate: concatenation duplicates React keys.
 	return messages.reduce(
 		(acc, curr) =>
 			deepmerge(acc, curr, { arrayMerge: (_target, source) => source }),

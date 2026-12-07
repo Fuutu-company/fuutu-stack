@@ -7,6 +7,7 @@ export * from "./chat";
 export * from "./contact";
 export * from "./credit-balance";
 export * from "./credit-event";
+export * from "./credit-member-usage";
 export * from "./credit-package";
 export * from "./cron-job-run";
 export * from "./health";

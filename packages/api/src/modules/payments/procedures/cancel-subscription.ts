@@ -1,9 +1,11 @@
 import {
 	type CancelMode,
 	type PaymentProvider,
+	planIdOfPurchase,
 	resolvePaymentProvider,
 } from "@fuutu/payments";
 import { z } from "zod";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import {
 	denyImpersonation,
@@ -22,11 +24,7 @@ const cancelSubscriptionSchema = z.object({
 	atPeriodEnd: z.boolean().optional(),
 });
 
-/**
- * Is the subscription in a trial? The provider decides; when its lookup
- * fails (or it has none), the stored row counts only while its trial
- * period has not ended.
- */
+// The provider decides; without its answer the stored row counts while its trial has not ended.
 async function isTrialing(
 	provider: PaymentProvider,
 	subscriptionId: string,
@@ -39,7 +37,7 @@ async function isTrialing(
 			);
 		}
 	} catch {
-		// fall through to the stored row
+		// Fall back to the stored row.
 	}
 	return (
 		stored.status === "TRIALING" &&
@@ -48,12 +46,7 @@ async function isTrialing(
 	);
 }
 
-/**
- * The mode the cancel runs in. A provider that ends a trial on cancel
- * (`cancelEndsTrial`, Creem) has no cancel at trial end, so a trial is
- * canceled now even when the period end was asked for — and the response
- * says so.
- */
+// `cancelEndsTrial` providers (Creem) cancel a trial now even when the period end was asked for.
 async function cancelModeFor(
 	provider: PaymentProvider,
 	subscriptionId: string,
@@ -83,6 +76,12 @@ export const cancelSubscription = protectedProcedure
 			"Cancels an active subscription via the payment provider — now, or at the end of the current period with `atPeriodEnd`. A provider without a cancel at trial end (Creem) ends a trial now; `mode` in the response is the mode applied.",
 	})
 	.input(cancelSubscriptionSchema)
+	.use(
+		audited.delegated(
+			"billing.subscription.canceled",
+			"handler — the purchase's organization",
+		),
+	)
 	.handler(async ({ input, context }) => {
 		assertPaymentsEnabled();
 		try {
@@ -101,6 +100,15 @@ export const cancelSubscription = protectedProcedure
 				purchase,
 			);
 			await provider.cancelSubscription(input.subscriptionId, { mode });
+			await recordAudit(context, "billing.subscription.canceled", {
+				organizationId: purchase.organizationId ?? null,
+				targetId: input.subscriptionId,
+				details: {
+					planId: planIdOfPurchase(purchase),
+					provider: provider.id,
+					atPeriodEnd: mode === "period_end",
+				},
+			});
 			return { success: true, mode };
 		} catch (err) {
 			throwIfPaymentsDisabled(err);

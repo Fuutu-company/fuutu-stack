@@ -1,11 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Auth link pages read the one-time token from `?token=` and then drop it
- * from the address bar (`apps/saas/src/lib/strip-query-param.ts`), so it
- * does not linger in history, screenshots, shared URLs or Referer headers.
- */
+// The one-time token must not linger in history, screenshots, shared URLs or Referer headers.
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas/src");
 

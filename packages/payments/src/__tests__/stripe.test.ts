@@ -38,9 +38,7 @@ const listLineItems = vi.fn().mockResolvedValue({
 	data: [{ price: { id: "price_topup" } }],
 });
 
-// Mirrors the real Stripe SDK contract: signature verification failures
-// surface as `Stripe.errors.StripeSignatureVerificationError`, not as a
-// generic Error with "signature" in the message.
+// Like the real SDK: signature failures are a typed error, not a message match.
 const MockStripeSignatureVerificationError = vi.hoisted(
 	() =>
 		class StripeSignatureVerificationError extends Error {
@@ -56,8 +54,6 @@ const MockStripeSignatureVerificationError = vi.hoisted(
 );
 
 vi.mock("stripe", async () => {
-	// The SDK's own API error classes, so failures carry the real type,
-	// statusCode and code fields.
 	const actual = await vi.importActual<typeof import("stripe")>("stripe");
 	const errors = {
 		...actual.default.errors,
@@ -470,8 +466,7 @@ describe("stripe provider — SDK integration", () => {
 	});
 
 	it("invoice.paid carries the new period end from the subscription line, not the billed period", async () => {
-		// invoice.period_end is the end of the period just billed; the
-		// subscription line's period is the one the payment starts.
+		// period_end is the period just billed; the line period is the one paid for.
 		webhooksConstructEventAsync.mockResolvedValueOnce({
 			type: "invoice.paid",
 			id: "evt_inv_cycle",
@@ -583,7 +578,6 @@ describe("stripe provider — getSubscriptionStatus", () => {
 		["canceled", "CANCELED"],
 		["active", "ACTIVE"],
 		["past_due", "PAST_DUE"],
-		// Terminal: the first invoice was never paid — nothing left to cancel.
 		["incomplete_expired", "EXPIRED"],
 		["incomplete", "INCOMPLETE"],
 	])("maps a %s subscription to %s", async (status, expected) => {

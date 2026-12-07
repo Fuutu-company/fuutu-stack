@@ -2,11 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Docs-app hooks behind `appDocs.sourceUrl` / `appDocs.processMarkdown`
- * and `appDocsSource.contentDir` / `.frontmatter`. Unset fields must
- * reproduce the kit's "Open in GitHub" link and Markdown output exactly.
- */
+// Unset fields must reproduce the kit's "Open in GitHub" link and Markdown output exactly.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");

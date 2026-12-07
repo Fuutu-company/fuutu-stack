@@ -79,6 +79,10 @@ services:
       PAYMENTS_PROVIDER: ${PAYMENTS_PROVIDER:-noop}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       LOG_AUDIT_SINK: ${LOG_AUDIT_SINK:-db}
+      # Recommended: keyed hash for failed sign-in identifiers in the audit
+      # log (openssl rand -base64 32, not BETTER_AUTH_SECRET). Without it the
+      # app starts, warns once and keeps failed sign-ins without an identifier.
+      AUDIT_HASH_SECRET: ${AUDIT_HASH_SECRET:-}
       FUUTU_LICENSE_KEY: ${FUUTU_LICENSE_KEY:-}
       # Required in production — a conscious choice, no default: 1 when the
       # host proxy writes X-Forwarded-For (nginx, Caddy, Traefik), else 0

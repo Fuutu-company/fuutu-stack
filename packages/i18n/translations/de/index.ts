@@ -7,7 +7,6 @@ export default {
 	...common,
 	...marketing,
 	...saas,
-	// Docs namespaces (`nav`, `home`, …) collide with marketing's — keep
-	// them nested under `docs` instead of shallow-spreading.
+	// Nested: docs `nav`/`home` would collide with marketing's.
 	docs,
 } as const;

@@ -2,15 +2,8 @@ import { isIP } from "node:net";
 import { apiConfig } from "./config";
 
 /**
- * Client IP for rate limiting, or `null` when it can't be trusted.
- *
- * Forwarding headers are client-supplied unless a trusted reverse proxy
- * (Traefik in Coolify, nginx, a load balancer) writes them — so they are
- * read only with `apiConfig.rateLimit.trustProxyHeaders`. The right-most
- * `X-Forwarded-For` entry is the one the nearest proxy appended; entries
- * left of it can be forged by the client. Behind a CDN that entry is the
- * edge node, so `clientIpHeader` (`TRUSTED_CLIENT_IP_HEADER`, e.g.
- * `cf-connecting-ip`) names the header the edge sets with the client IP.
+ * Client IP for rate limiting, or `null` when untrusted. Forwarding headers are read only with
+ * `trustProxyHeaders`; only the right-most `X-Forwarded-For` entry can't be forged by the client.
  */
 export function getClientIp(
 	headers: Headers,
@@ -18,8 +11,7 @@ export function getClientIp(
 	clientIpHeader: string | undefined = apiConfig.rateLimit.clientIpHeader,
 ): string | null {
 	if (!trustProxyHeaders) return null;
-	// One IP address only: anything else (a list, a client-chosen string
-	// when the origin is reachable without the CDN) falls back below.
+	// One IP only: a list or a client-chosen string (origin reachable without the CDN) falls back.
 	const fromEdge = oneIp(clientIpHeader && headers.get(clientIpHeader));
 	if (fromEdge) return fromEdge;
 	const forwarded = headers
@@ -31,7 +23,6 @@ export function getClientIp(
 	return oneIp(forwarded) ?? oneIp(headers.get("x-real-ip"));
 }
 
-/** The trimmed value when it is one IP address, otherwise `null`. */
 function oneIp(value: string | null | undefined): string | null {
 	const trimmed = value?.trim();
 	return trimmed && isIP(trimmed) !== 0 ? trimmed : null;

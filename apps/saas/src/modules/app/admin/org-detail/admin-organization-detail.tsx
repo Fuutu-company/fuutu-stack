@@ -8,7 +8,6 @@ import {
 	Button,
 	Card,
 	CardContent,
-	Skeleton,
 	Tabs,
 	TabsContent,
 	TabsList,
@@ -19,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { appAdminOrganizationSections } from "@/app-admin";
+import { AdminDetailSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	KIT_ORGANIZATION_TAB_KEYS,
@@ -35,7 +35,6 @@ import {
 	MembersSection,
 } from "./org-sections";
 
-/** Statuses of a subscription that currently gates the organization's access. */
 const GATING_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE", "SCHEDULED_CANCEL"];
 
 export function AdminOrganizationDetail({
@@ -78,9 +77,8 @@ export function AdminOrganizationDetail({
 	const org = query.data;
 	if (!org) {
 		return (
-			<div className="space-y-6" aria-busy="true">
-				<Skeleton className="h-28 w-full" />
-				<Skeleton className="h-72 w-full" />
+			<div aria-busy="true">
+				<AdminDetailSkeleton />
 			</div>
 		);
 	}
@@ -95,7 +93,7 @@ export function AdminOrganizationDetail({
 	);
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<Card>
 				<CardContent className="space-y-4">
 					<div className="flex flex-wrap items-start justify-between gap-4">

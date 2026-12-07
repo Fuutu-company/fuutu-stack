@@ -26,8 +26,7 @@ vi.mock("@fuutu/env/saas", async (importOriginal) => {
 	};
 });
 
-// Mock the config with an active feature gate so both branches of the
-// apiKeyScopeFeatures lookup are exercised ("versioning" → feature gate).
+// "versioning" is feature-gated, so both branches of the lookup run.
 vi.mock("../config", () => ({
 	apiConfig: {
 		apiKeyScopes: ["mcp", "versioning"],

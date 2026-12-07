@@ -16,13 +16,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 import { useImpersonating } from "@/lib/use-impersonating";
 import { ImpersonationNotice } from "@/modules/app/components/impersonation-notice";
+import { ApiKeysContentSkeleton } from "@/modules/app/components/route-skeletons";
 import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { orpc } from "@/utils/orpc";
 import type { ApiKeyOrgOption } from "./api-key-create-dialog";
 import { ApiKeyRevokeDialog } from "./api-key-revoke-dialog";
 import { CreateApiKeyButton } from "./create-api-key-button";
 
-/** Rows per request — the API maximum (`apiKeys.list` `limit`). */
+/** The API maximum. */
 const PAGE_SIZE = 100;
 
 type ApiKey = {
@@ -35,7 +36,6 @@ type ApiKey = {
 	createdAt: Date;
 	revokedAt: Date | null;
 	expiresAt: Date | null;
-	/** Whether the viewer may revoke it (server-computed). */
 	canRevoke: boolean;
 };
 
@@ -53,7 +53,6 @@ function getKeyStatus(key: Pick<ApiKey, "revokedAt" | "expiresAt">): KeyStatus {
 	return "active";
 }
 
-/** Key status badge — shared by every key list (API keys, app keys). */
 export function ApiKeyStatusBadge({ status }: { status: KeyStatus }) {
 	const t = useTranslations("apiKeys");
 	return (
@@ -75,37 +74,36 @@ export function ApiKeyList({
 	scope,
 	manageHref,
 	createdHint,
+	mine = false,
+	onlyScopes,
+	canCreate = true,
 }: {
 	slug?: string;
 	organizationId?: string;
-	/** User settings: orgs the user may create keys for (org picker). */
 	orgs?: readonly ApiKeyOrgOption[];
 	isSystemAdmin?: boolean;
-	/**
-	 * `page` (default): the settings page with its compact page header.
-	 * `section`: an h2 region for embedding in another page (`title`,
-	 * `description`, `id` for anchors).
-	 */
+	/** `section`: an h2 region for embedding in another page. */
 	variant?: "page" | "section";
 	id?: string;
-	/** Section heading (caller-translated). Default: `apiKeys.title`. */
 	title?: ReactNode;
 	description?: ReactNode;
 	/** Only keys carrying this scope; new keys are preset to it. */
 	scope?: ApiKeyScope;
-	/** Renders an "All keys" link, e.g. to the org's key settings. */
 	manageHref?: string;
-	/** Next step under a revealed key, e.g. where to store it. */
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
+	/** Org keys: only the viewer's own, also for admins. */
+	mine?: boolean;
+	/** Scopes the create dialog offers (default: all). */
+	onlyScopes?: readonly ApiKeyScope[];
+	/** `false`: list and revoke only (e.g. keys this context may not create). */
+	canCreate?: boolean;
 }) {
 	const t = useTranslations("apiKeys");
 	const locale = useLocale();
 	const titleId = useId();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (useFullOrganization(slug).data ?? null) as FullOrg | null;
 
 	const effectiveOrgId = organizationId ?? org?.id;
-	// Creating a key is closed while impersonating (denyImpersonation).
 	const impersonating = useImpersonating();
 
 	const query = useInfiniteQuery(
@@ -113,6 +111,7 @@ export function ApiKeyList({
 			input: (page: number) => ({
 				...(effectiveOrgId ? { organizationId: effectiveOrgId } : {}),
 				...(scope ? { scope } : {}),
+				...(mine ? { mine: "true" } : {}),
 				page,
 				limit: PAGE_SIZE,
 			}),
@@ -124,16 +123,17 @@ export function ApiKeyList({
 
 	const items: ApiKey[] = query.data?.pages.flatMap((page) => page.items) ?? [];
 	const refetch = () => void query.refetch();
-	const createButton = (
+	const createButton = canCreate ? (
 		<CreateApiKeyButton
 			organizationId={effectiveOrgId}
 			orgs={orgs}
 			isSystemAdmin={isSystemAdmin}
 			presetScopes={scope ? [scope] : undefined}
+			onlyScopes={onlyScopes}
 			createdHint={createdHint}
 			onCreated={refetch}
 		/>
-	);
+	) : null;
 
 	const orgNames = new Map(orgs.map((o) => [o.id, o.name]));
 
@@ -156,24 +156,24 @@ export function ApiKeyList({
 		<>
 			{impersonating && <ImpersonationNotice />}
 			{query.isLoading ? (
-				<p className="text-muted-foreground text-sm">{t("loading")}</p>
+				<ApiKeysContentSkeleton />
 			) : query.isError ? (
-				<p className="text-destructive text-sm">{t("failed")}</p>
+				<p className="motion-reveal text-destructive text-sm">{t("failed")}</p>
 			) : items.length === 0 ? (
-				<Card className="py-0">
+				<Card className="motion-reveal py-0">
 					<CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center">
 						<AreaIcon area="api">
 							<KeyRound />
 						</AreaIcon>
 						<p className="font-bold font-heading">{t("empty")}</p>
 						<p className="text-muted-foreground text-sm">
-							{t("emptyDescription")}
+							{t(canCreate ? "emptyDescription" : "emptyDescriptionOrgOnly")}
 						</p>
 						{createButton}
 					</CardContent>
 				</Card>
 			) : (
-				<Card className="overflow-hidden py-0">
+				<Card className="motion-reveal overflow-hidden py-0">
 					<div className="overflow-x-auto">
 						<table className="w-full text-sm">
 							<thead className="bg-muted/50">
@@ -246,7 +246,8 @@ export function ApiKeyList({
 												<ApiKeyStatusBadge status={status} />
 											</td>
 											<td className="px-4 py-3 text-right">
-												{status === "active" && key.canRevoke && (
+												{/* Expired keys too: revoking clears them from the list. */}
+												{status !== "revoked" && key.canRevoke && (
 													<ApiKeyRevokeDialog
 														apiKeyId={key.id}
 														onRevoked={refetch}
@@ -267,9 +268,10 @@ export function ApiKeyList({
 					<Button
 						variant="outline"
 						onClick={() => void query.fetchNextPage()}
-						disabled={query.isFetchingNextPage}
+						status={query.isFetchingNextPage ? "pending" : "idle"}
+						pendingLabel={t("loading")}
 					>
-						{query.isFetchingNextPage ? t("loading") : t("loadMore")}
+						{t("loadMore")}
 					</Button>
 				</div>
 			)}

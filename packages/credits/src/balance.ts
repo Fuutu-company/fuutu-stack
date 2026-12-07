@@ -17,13 +17,50 @@ export interface CreditBalanceSummary {
 		remaining: number;
 		periodEnd: Date | null;
 	};
-	topups: {
-		total: number;
-		consumed: number;
-		remaining: number;
-		packageCount: number;
-	};
+	/** Purchased top-ups and support credits. */
+	topups: PackageSummary;
+	/** The part of `topups` support granted by hand. */
+	manual: PackageSummary;
 	total: number;
+}
+
+export interface PackageSummary {
+	total: number;
+	consumed: number;
+	remaining: number;
+	packageCount: number;
+}
+
+function summarizePackages(
+	packages: readonly { amount: number; consumed: number }[],
+): PackageSummary {
+	const total = packages.reduce((s, p) => s + p.amount, 0);
+	const consumed = packages.reduce((s, p) => s + p.consumed, 0);
+	return {
+		total,
+		consumed,
+		remaining: packages.reduce((s, p) => s + (p.amount - p.consumed), 0),
+		packageCount: packages.length,
+	};
+}
+
+/** 0 once the period has ended — nothing carries over, no grace. Same rule as consume. */
+export function recurringRemainingOf(
+	balance: {
+		recurringGranted: number;
+		recurringConsumed: number;
+		recurringPeriodEnd: Date | null;
+	} | null,
+	now: Date = new Date(),
+): number {
+	if (!balance) return 0;
+	if (
+		balance.recurringPeriodEnd &&
+		balance.recurringPeriodEnd.getTime() <= now.getTime()
+	) {
+		return 0;
+	}
+	return Math.max(0, balance.recurringGranted - balance.recurringConsumed);
 }
 
 export const GetCreditBalanceSummarySchema = ownerXorCheck(
@@ -54,19 +91,12 @@ export async function getCreditBalanceSummary(params: {
 			organizationId,
 			meterKey: meter.key,
 		});
-		const topupTotal = packages.reduce((s, p) => s + p.amount, 0);
-		const topupConsumed = packages.reduce((s, p) => s + p.consumed, 0);
-		const topupRemaining = packages.reduce(
-			(s, p) => s + (p.amount - p.consumed),
-			0,
-		);
+		const topups = summarizePackages(packages);
+		const manual = summarizePackages(packages.filter((p) => p.category));
 
 		const recurringGranted = balance?.recurringGranted ?? 0;
 		const recurringConsumed = balance?.recurringConsumed ?? 0;
-		const recurringRemaining = Math.max(
-			0,
-			recurringGranted - recurringConsumed,
-		);
+		const recurringRemaining = recurringRemainingOf(balance ?? null);
 
 		summaries.push({
 			meterKey: meter.key,
@@ -78,13 +108,9 @@ export async function getCreditBalanceSummary(params: {
 				remaining: recurringRemaining,
 				periodEnd: balance?.recurringPeriodEnd ?? null,
 			},
-			topups: {
-				total: topupTotal,
-				consumed: topupConsumed,
-				remaining: topupRemaining,
-				packageCount: packages.length,
-			},
-			total: recurringRemaining + topupRemaining,
+			topups,
+			manual,
+			total: recurringRemaining + topups.remaining,
 		});
 	}
 

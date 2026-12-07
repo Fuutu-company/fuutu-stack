@@ -1,14 +1,8 @@
 #!/usr/bin/env node
 /**
- * Triggers the saas cron endpoint from inside its own container (Railpack
- * images ship only node — no curl or wget): POST
- * http://127.0.0.1:$PORT/api/cron with `Authorization: Bearer $CRON_SECRET`.
- * Exit 0 on a 2xx, else 1.
- *
- *   node /app/tooling/deploy/cron.mjs
- *
- * No arguments and no quoting, so it fits a Coolify scheduled task. Schedule
- * it every minute; the endpoint runs only the jobs that are due.
+ * Triggers the saas cron endpoint from inside its container (Railpack images have no curl).
+ * No arguments, so it fits a Coolify scheduled task; schedule it every minute.
+ * Docs: jobs/schedule
  */
 const TIMEOUT_MS = 60_000;
 

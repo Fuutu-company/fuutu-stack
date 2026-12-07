@@ -31,16 +31,10 @@ const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
-/**
- * Accessible labels injected by the host app (translated strings).
- * All optional — when absent, the corresponding text affordance is omitted.
- */
+/** Translated labels; an absent one omits its text. */
 export type SidebarLabels = {
-	/** Accessible name for the mobile sidebar sheet. */
 	mobileTitle?: string;
-	/** Accessible description for the mobile sidebar sheet. */
 	mobileDescription?: string;
-	/** Accessible label for the sidebar toggle affordances. */
 	toggle?: string;
 };
 
@@ -74,18 +68,19 @@ function SidebarProvider({
 	style,
 	children,
 	labels,
+	embedded = false,
 	...props
 }: React.ComponentProps<"div"> & {
 	defaultOpen?: boolean;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	labels?: SidebarLabels;
+	/** For previews: no cookie and no global shortcut, so the real sidebar is untouched. */
+	embedded?: boolean;
 }) {
 	const isMobile = useIsMobile();
 	const [openMobile, setOpenMobile] = React.useState(false);
 
-	// This is the internal state of the sidebar.
-	// We use openProp and setOpenProp for control from outside the component.
 	const [_open, _setOpen] = React.useState(defaultOpen);
 	const open = openProp ?? _open;
 	const setOpen = React.useCallback(
@@ -97,24 +92,21 @@ function SidebarProvider({
 				_setOpen(openState);
 			}
 
-			// Persist sidebar state in a cookie so SSR can read it back.
-			// `document.cookie` is the simplest persistence for this UI-only
-			// preference; a full Cookie Store abstraction would be overkill.
-			if (typeof document !== "undefined") {
+			// Cookie so SSR can read the state back.
+			if (!embedded && typeof document !== "undefined") {
 				// biome-ignore lint/suspicious/noDocumentCookie: UI-only preference flag
 				document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
 			}
 		},
-		[setOpenProp, open],
+		[setOpenProp, open, embedded],
 	);
 
-	// Helper to toggle the sidebar.
 	const toggleSidebar = React.useCallback(() => {
 		return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
 	}, [isMobile, setOpen]);
 
-	// Adds a keyboard shortcut to toggle the sidebar.
 	React.useEffect(() => {
+		if (embedded) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (
 				event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
@@ -127,10 +119,8 @@ function SidebarProvider({
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [toggleSidebar]);
+	}, [toggleSidebar, embedded]);
 
-	// We add a state so that we can do data-state="expanded" or "collapsed".
-	// This makes it easier to style the sidebar with Tailwind classes.
 	const state = open ? "expanded" : "collapsed";
 
 	const contextValue = React.useMemo<SidebarContextProps>(
@@ -241,7 +231,7 @@ function Sidebar({
 			data-variant={variant}
 			data-side={side}
 		>
-			{/* This is what handles the sidebar gap on desktop */}
+			{/* Desktop sidebar gap */}
 			<div
 				className={cn(
 					"relative w-[var(--sidebar-width)] bg-transparent transition-[width] duration-200 ease-linear",
@@ -259,7 +249,6 @@ function Sidebar({
 					side === "left"
 						? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
 						: "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
-					// Adjust the padding for floating and inset variants.
 					variant === "floating" || variant === "inset"
 						? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)]"
 						: "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l",
@@ -456,7 +445,6 @@ function SidebarGroupAction({
 			data-slot="sidebar-group-action"
 			className={cn(
 				"absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-				// Increases the hit area of the button on mobile.
 				"after:absolute after:-inset-2 after:md:hidden",
 				"group-data-[collapsible=icon]:hidden",
 				className,
@@ -591,7 +579,6 @@ function SidebarMenuAction({
 			data-slot="sidebar-menu-action"
 			className={cn(
 				"absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0",
-				// Increases the hit area of the button on mobile.
 				"after:absolute after:-inset-2 after:md:hidden",
 				"peer-data-[size=sm]/menu-button:top-1",
 				"peer-data-[size=default]/menu-button:top-1.5",
@@ -635,8 +622,7 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
 	showIcon?: boolean;
 }) {
-	// Deterministic width to avoid hydration mismatch — use useId as seed.
-	// Random width between 50 to 90%.
+	// Seeded by useId to avoid a hydration mismatch.
 	const reactId = React.useId();
 	const width = React.useMemo(() => {
 		const seed = reactId.charCodeAt(0) + reactId.charCodeAt(1);

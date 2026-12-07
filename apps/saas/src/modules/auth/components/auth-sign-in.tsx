@@ -9,6 +9,7 @@ import { env } from "@fuutu/env/saas";
 import {
 	AreaBadge,
 	AuthCard,
+	type AuthCardProps,
 	Button,
 	Field,
 	FieldDescription,
@@ -23,17 +24,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 const MARKETING_URL = env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3001";
 
-/** Soft users-area ring on the button of the last used sign-in method. */
 const LAST_USED_RING = "ring-2 ring-area-users";
 
-/**
- * "Last used" chip sitting on the top-right edge of a sign-in button. It is a
- * sibling of the button (not inside it), so the button keeps its accessible
- * name; the button points at it with `aria-describedby`.
- */
+/** A sibling of the button, so the button keeps its accessible name (`aria-describedby`). */
 function LastUsedChip({ id, label }: { id: string; label: string }) {
 	return (
 		<span
@@ -54,31 +51,34 @@ function LastUsedChip({ id, label }: { id: string; label: string }) {
 export function AuthSignIn({
 	methods,
 	className,
+	titleAs,
 	...props
-}: React.ComponentProps<"div"> & { methods: AuthMethods }) {
+}: React.ComponentProps<"div"> & {
+	methods: AuthMethods;
+	titleAs?: AuthCardProps["titleAs"];
+}) {
 	const t = useTranslations("auth");
 	const router = useRouter();
+	const inert = useIsPreview();
 	const searchParams = useSearchParams();
 	const redirectParam = searchParams.get("redirect");
 	const redirectTo = getSafeRedirect(redirectParam);
-	// Forward the redirect target to sign-up so invite links survive the
-	// sign-in → sign-up hop (the invitation id is embedded in it).
+	// Invite links survive the sign-in → sign-up hop.
 	const signUpHref = redirectParam
 		? `/auth/sign-up?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-up";
+	// A signed OAuth request (MCP client sign-in) keeps its query, so a new account continues to consent.
+	const signUpTarget = searchParams.has("sig")
+		? `/auth/sign-up?${searchParams.toString()}`
+		: signUpHref;
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Magic link is the only credential form when email/password is off.
 	const [isMagicLinkMode, setIsMagicLinkMode] = useState(
 		!methods.emailPassword && methods.magicLink,
 	);
 	const [magicLinkSent, setMagicLinkSent] = useState(false);
 
-	// Read the last used login method from the cookie set by the
-	// lastLoginMethod plugin. Returns "google" | "github" | "email" |
-	// "passkey" | "magic-link" | null.
-	// Must be read client-side only (after mount) to avoid hydration
-	// mismatches — the cookie doesn't exist during SSR.
+	// After mount only: the cookie doesn't exist during SSR (hydration mismatch).
 	const [lastMethod, setLastMethod] = useState<string | null>(null);
 	useEffect(() => {
 		setLastMethod(authClient.getLastUsedLoginMethod());
@@ -112,8 +112,7 @@ export function AuthSignIn({
 				return;
 			}
 
-			// 2FA users: the password was accepted but the session is withheld
-			// until the second factor is verified.
+			// 2FA: the session is withheld until the second factor is verified.
 			if (isTwoFactorRedirect(result.data)) {
 				router.push(getTwoFactorPath(redirectTo));
 				return;
@@ -129,6 +128,7 @@ export function AuthSignIn({
 	}
 
 	async function handleSocialSignIn(provider: "google" | "github") {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -165,6 +165,7 @@ export function AuthSignIn({
 	}
 
 	async function handlePasskeySignIn() {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -183,9 +184,7 @@ export function AuthSignIn({
 	const hasSocial = methods.google || methods.github;
 	const hasCredentialForm = methods.emailPassword || methods.magicLink;
 
-	// Passkey leads the card, social buttons follow the credential form. Each
-	// is rendered only when the server registers that method (`getAuthMethods`,
-	// same predicate as the provider/plugin registration in @fuutu/auth).
+	// Each method renders only when the server registers it (same predicate as @fuutu/auth).
 	const passkeyOption = methods.passkey && (
 		<>
 			<Field>
@@ -312,7 +311,7 @@ export function AuthSignIn({
 	const signUpLink = (
 		<FieldDescription className="text-center">
 			{t("noAccount")}{" "}
-			<Link href={signUpHref} className="underline underline-offset-4">
+			<Link href={signUpTarget} className="underline underline-offset-4">
 				{t("signInForm.signUpLink")}
 			</Link>
 		</FieldDescription>
@@ -323,6 +322,7 @@ export function AuthSignIn({
 			title={t("signInForm.welcome")}
 			description={t("signInForm.subtitle", { appName: config.app.name })}
 			className={className}
+			titleAs={titleAs}
 			footer={
 				<>
 					{t("signInForm.termsAgreement")}{" "}
@@ -363,7 +363,7 @@ export function AuthSignIn({
 					)}
 				</div>
 			) : isMagicLinkMode ? (
-				<form onSubmit={handleMagicLinkSubmit}>
+				<form method="post" onSubmit={handleMagicLinkSubmit}>
 					<FieldGroup>
 						{error && (
 							<div className="rounded-lg bg-destructive/10 p-3 text-destructive text-sm">
@@ -424,7 +424,7 @@ export function AuthSignIn({
 					</FieldGroup>
 				</form>
 			) : (
-				<form onSubmit={handleSubmit}>
+				<form method="post" onSubmit={handleSubmit}>
 					<FieldGroup>
 						{error && (
 							<div className="rounded-lg bg-destructive/10 p-3 text-destructive text-sm">

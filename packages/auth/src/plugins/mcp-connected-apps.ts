@@ -1,10 +1,4 @@
-/**
- * "Connected apps" for MCP OAuth: lets a user see which OAuth clients hold
- * a grant on their account and disconnect them. The provider's own
- * `/oauth2/delete-consent` only deletes one consent row; revoking here
- * removes every consent, refresh token and stored access token of that
- * user+client (`revokeOAuthClientAccess`).
- */
+// The provider's `/oauth2/delete-consent` removes one row; disconnecting here removes every consent and token.
 import { listOAuthConnectedApps, revokeOAuthClientAccess } from "@fuutu/db";
 import type { BetterAuthPlugin } from "better-auth";
 import {
@@ -36,7 +30,7 @@ export async function listConnectedApps(
 	}));
 }
 
-/** Revokes the session user's grant for `body.clientId`; never another user's. */
+/** Never another user's grant. */
 export async function revokeConnectedApp(
 	userId: string,
 	body: unknown,

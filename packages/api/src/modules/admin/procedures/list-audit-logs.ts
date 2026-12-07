@@ -4,11 +4,7 @@ import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { adminProcedure } from "../../../orpc/procedures";
 import { adminIdSchema, pageSchema } from "../shared";
 
-/**
- * Admin-global audit feed. Support actions (`admin.*`) carry the acting
- * admin in `userId` and their targets in metadata — `timelineUserId` /
- * `timelineOrganizationId` combine both for a detail page.
- */
+// `timelineUserId` / `timelineOrganizationId` match actor or target, for a detail page.
 const listAuditLogsInput = z.object({
 	userId: adminIdSchema.optional(),
 	actorUserId: adminIdSchema.optional(),

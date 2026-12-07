@@ -3,18 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: every app loads the same fonts the same way.
- *
- * - `apps/<app>/src/app/fonts.ts` makes exactly three font loader calls
- *   (sans, heading, mono), each imported from `next/font/google` or
- *   `next/font/local`, with a `variable` and `display: "swap"` (Google calls
- *   also `subsets`, local calls `src`), and exports `fontVariables`. Any
- *   families are allowed; the files are identical across apps.
- * - Each root layout applies `fontVariables` on `<html>`.
- * - The `var()` names the brand.css `--font-sans/--font-heading/--font-mono`
- *   stacks read are declared as a `variable` in fonts.ts, otherwise the stacks
- *   silently fall back to system fonts.
- * - The `geist` package is not used for fonts anymore.
+ * Every app loads the same fonts the same way, and every `var()` the brand.css font stacks read is
+ * declared in fonts.ts; otherwise the stacks silently fall back to system fonts.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -30,7 +20,6 @@ const layoutPath = (app: string) =>
 	join(REPO_ROOT, `apps/${app}/src/app/layout.tsx`);
 const read = (path: string) => readFileSync(path, "utf8");
 
-/** Local binding name → loader module, for every `next/font` import. */
 function fontLoaders(src: string): Map<string, Loader> {
 	const loaders = new Map<string, Loader>();
 	for (const [, names = ""] of src.matchAll(
@@ -52,7 +41,6 @@ function fontLoaders(src: string): Map<string, Loader> {
 	return loaders;
 }
 
-/** The body of every `<fn>({ … })` options object, braces balanced. */
 function callOptions(src: string, fn: string): string[] {
 	const bodies: string[] = [];
 	for (const match of src.matchAll(new RegExp(`\\b${fn}\\(\\s*\\{`, "g"))) {
@@ -75,13 +63,11 @@ function callOptions(src: string, fn: string): string[] {
 	return bodies;
 }
 
-/** First `var(--x)` name in the declaration of `--<role>`. */
 function brandFontVar(brandCss: string, role: string): string | undefined {
 	const decl = new RegExp(`--${role}\\s*:\\s*([^;]+);`).exec(brandCss);
 	return decl?.[1] ? /var\(\s*--([\w-]+)/.exec(decl[1])?.[1] : undefined;
 }
 
-/** Everything wrong with a fonts.ts against the brand.css font stacks. */
 function fontsFileProblems(src: string, brandCss: string): string[] {
 	const problems: string[] = [];
 	const calls = [...fontLoaders(src)].flatMap(([fn, loader]) =>

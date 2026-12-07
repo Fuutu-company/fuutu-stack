@@ -12,22 +12,22 @@ import {
 } from "@fuutu/ui";
 import { LocaleSwitcher } from "@shared/components/locale-switcher";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { NotificationBell } from "@/modules/app/notifications/components/notification-bell";
-import { useFullOrganization } from "@/modules/app/organizations/use-full-organization";
 import { type BreadcrumbSegment, buildBreadcrumbs } from "./breadcrumbs";
+import { isFocusedRoute } from "./focus-routes";
+import { useShellPathname, useShellTab } from "./shell-preview";
+import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
-
-const ORG_SLUG = /^\/organizations\/([^/]+)/;
+import { useShellContext } from "./use-shell-context";
 
 function useBreadcrumbs(): BreadcrumbSegment[] {
-	const pathname = usePathname();
-	const tab = useSearchParams().get("tab");
-	// Same cache entry the sidebar reads — no extra request.
-	const org = useFullOrganization(pathname.match(ORG_SLUG)?.[1]).data;
-	return buildBreadcrumbs(pathname, tab, org?.name);
+	const pathname = useShellPathname();
+	const tab = useShellTab();
+	// From the user's own orgs: never a request for a slug the user is not in.
+	const { active } = useShellContext();
+	return buildBreadcrumbs(pathname, tab, active?.name);
 }
 
 function BreadcrumbLabel({
@@ -41,39 +41,45 @@ function BreadcrumbLabel({
 }
 
 export interface AppHeaderProps {
-	/** `appSlots.headerActions`, rendered by the server layout — before the bell. */
+	/** `appSlots.headerActions`, rendered before the bell. */
 	actions?: React.ReactNode;
 }
 
 export function AppHeader({ actions }: AppHeaderProps) {
 	const t = useTranslations("navigation");
 	const crumbs = useBreadcrumbs();
+	const focused = isFocusedRoute(useShellPathname());
 
 	return (
 		<header className="hidden h-14 shrink-0 items-center gap-2 bg-transparent px-4 md:flex md:px-8">
-			<SidebarTrigger className="-ml-1" />
-			<Separator
-				orientation="vertical"
-				className="mr-2 data-[orientation=vertical]:h-4"
-			/>
-			<Breadcrumb label={t("breadcrumb.ariaLabel")}>
-				<BreadcrumbList className="font-semibold text-sm">
+			{!focused && (
+				<>
+					<SidebarTrigger className="-ml-1" />
+					<Separator
+						orientation="vertical"
+						className="mr-2 data-[orientation=vertical]:h-4"
+					/>
+				</>
+			)}
+			{/* The crumbs truncate; the current page keeps its full name. */}
+			<Breadcrumb label={t("breadcrumb.ariaLabel")} className="min-w-0 flex-1">
+				<BreadcrumbList className="flex-nowrap font-semibold text-sm">
 					{crumbs.map((crumb, index) => {
 						const isLast = index === crumbs.length - 1;
 						return (
 							<React.Fragment key={`crumb-${index}`}>
 								{index > 0 && (
-									<BreadcrumbSeparator className="hidden md:block" />
+									<BreadcrumbSeparator className="hidden shrink-0 md:block" />
 								)}
 								<BreadcrumbItem
-									className={index > 0 ? "hidden md:flex" : undefined}
+									className={`${index > 0 ? "hidden md:flex" : ""} ${isLast ? "shrink-0" : "min-w-0"}`}
 								>
 									{isLast || !crumb.href ? (
-										<BreadcrumbPage>
+										<BreadcrumbPage className={isLast ? undefined : "truncate"}>
 											<BreadcrumbLabel crumbs={crumb} t={t} />
 										</BreadcrumbPage>
 									) : (
-										<BreadcrumbLink asChild>
+										<BreadcrumbLink asChild className="truncate">
 											<Link href={crumb.href}>
 												<BreadcrumbLabel crumbs={crumb} t={t} />
 											</Link>
@@ -88,6 +94,7 @@ export function AppHeader({ actions }: AppHeaderProps) {
 			<div className="ml-auto flex items-center gap-1">
 				{actions}
 				<NotificationBell />
+				{focused && <SignOutButton />}
 				<LocaleSwitcher />
 				<ThemeToggle />
 			</div>

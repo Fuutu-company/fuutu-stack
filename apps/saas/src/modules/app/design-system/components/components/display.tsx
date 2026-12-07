@@ -35,8 +35,10 @@ import {
 import { ChevronsUpDown, CircleAlert, Info } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { PreviewFrame } from "@/modules/shared/components/preview-frame";
 import { richCode } from "../design-section";
 import { DesignSubsection } from "../design-subsection";
+import { ThemeToggleDemo } from "./theme-toggle-demo";
 
 const LOGO_SIZES = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 const PROGRESS_VALUES = [25, 66, 100] as const;
@@ -88,29 +90,31 @@ export async function Display() {
 				</Showcase>
 
 				<Showcase title="Breadcrumb">
-					<Breadcrumb>
-						<BreadcrumbList>
-							<BreadcrumbItem>
-								<BreadcrumbLink href="/dashboard">
-									{t("breadcrumb.home")}
-								</BreadcrumbLink>
-							</BreadcrumbItem>
-							<BreadcrumbSeparator />
-							<BreadcrumbItem>
-								<BreadcrumbEllipsis aria-label={t("breadcrumb.more")} />
-							</BreadcrumbItem>
-							<BreadcrumbSeparator />
-							<BreadcrumbItem>
-								<BreadcrumbLink href="/organizations">
-									{t("breadcrumb.organizations")}
-								</BreadcrumbLink>
-							</BreadcrumbItem>
-							<BreadcrumbSeparator />
-							<BreadcrumbItem>
-								<BreadcrumbPage>{t("breadcrumb.current")}</BreadcrumbPage>
-							</BreadcrumbItem>
-						</BreadcrumbList>
-					</Breadcrumb>
+					<PreviewFrame>
+						<Breadcrumb>
+							<BreadcrumbList>
+								<BreadcrumbItem>
+									<BreadcrumbLink href="/dashboard">
+										{t("breadcrumb.home")}
+									</BreadcrumbLink>
+								</BreadcrumbItem>
+								<BreadcrumbSeparator />
+								<BreadcrumbItem>
+									<BreadcrumbEllipsis aria-label={t("breadcrumb.more")} />
+								</BreadcrumbItem>
+								<BreadcrumbSeparator />
+								<BreadcrumbItem>
+									<BreadcrumbLink href="/organizations">
+										{t("breadcrumb.organizations")}
+									</BreadcrumbLink>
+								</BreadcrumbItem>
+								<BreadcrumbSeparator />
+								<BreadcrumbItem>
+									<BreadcrumbPage>{t("breadcrumb.current")}</BreadcrumbPage>
+								</BreadcrumbItem>
+							</BreadcrumbList>
+						</Breadcrumb>
+					</PreviewFrame>
 				</Showcase>
 
 				<Showcase title="Alert">
@@ -230,6 +234,10 @@ export async function Display() {
 							</div>
 						))}
 					</div>
+				</Showcase>
+
+				<Showcase title="ThemeToggle">
+					<ThemeToggleDemo />
 				</Showcase>
 			</ul>
 		</DesignSubsection>

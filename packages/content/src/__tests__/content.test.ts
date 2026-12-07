@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Post tests run on fixture posts, not on what the app publishes: the app
- * may hide the kit's demo posts (`appContent.hidePosts`) and ship none of
- * its own. The mock hides every kit post and injects two fixtures through
- * `extraPosts`, so the suite holds under any `app-content.ts`.
- */
+// Fixture posts, so the suite holds under any `app-content.ts`.
 const fixtures = vi.hoisted(() => {
 	const body = (name: string) => {
 		const Body = () => null;
@@ -15,7 +10,14 @@ const fixtures = vi.hoisted(() => {
 	return {
 		newer: {
 			slug: "fixture-newer",
-			frontmatter: { title: "Newer fixture", publishedAt: "2026-06-01" },
+			frontmatter: {
+				title: "Newer fixture",
+				description: "Newer description",
+				publishedAt: "2026-06-01",
+				translations: {
+					de: { title: "Neuere Vorlage", description: "Neuere Beschreibung" },
+				},
+			},
 			bodies: { en: body("NewerEn"), de: body("NewerDe") },
 		},
 		older: {
@@ -29,7 +31,7 @@ const fixtures = vi.hoisted(() => {
 vi.mock("../app-content", () => ({
 	appContent: {
 		hidePosts: () => true,
-		// Declared oldest first — the collection must sort them.
+		// Declared oldest first: the collection must sort them.
 		extraPosts: [fixtures.older, fixtures.newer],
 	},
 }));
@@ -42,6 +44,7 @@ import {
 	getLegalDocument,
 	getPost,
 	getPostBody,
+	getPostText,
 	legal,
 	legalDocumentFrontmatterSchema,
 	postFrontmatterSchema,
@@ -96,6 +99,27 @@ describe("Content collections - posts", () => {
 		expect(post).toBeDefined();
 		expect(post?.slug).toBe("fixture-older");
 		expect(post?.frontmatter.title).toBe("Older fixture");
+	});
+
+	it("getPostText returns the locale's own title and description (QA B25)", () => {
+		const post = getPost("fixture-newer");
+		if (!post) throw new Error("expected fixture-newer");
+		expect(getPostText(post, "de")).toEqual({
+			title: "Neuere Vorlage",
+			description: "Neuere Beschreibung",
+		});
+	});
+
+	it("getPostText falls back to the canonical text without a translation", () => {
+		const newer = getPost("fixture-newer");
+		const older = getPost("fixture-older");
+		if (!newer || !older) throw new Error("expected both fixtures");
+		expect(getPostText(newer, "fr")).toEqual({
+			title: "Newer fixture",
+			description: "Newer description",
+		});
+		expect(getPostText(older, "de")).toEqual({ title: "Older fixture" });
+		expect(getPostText(newer, "constructor").title).toBe("Newer fixture");
 	});
 
 	it("getPost returns undefined for unknown slug", () => {

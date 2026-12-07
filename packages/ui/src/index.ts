@@ -1,29 +1,24 @@
-// shadcn/ui Components - Feedback
 export * from "./components/alert";
 export * from "./components/alert-dialog";
-// Tactile layout primitives
 export * from "./components/area";
-// shadcn/ui Components - Data Display
 export * from "./components/auth-card";
 export * from "./components/avatar";
 export * from "./components/badge";
 export * from "./components/brand-logo";
 export * from "./components/breadcrumb";
 export * from "./components/button";
-// shadcn/ui Components - Layout
 export * from "./components/card";
 export * from "./components/checkbox";
-// shadcn/ui Components - Overlay
 export * from "./components/collapsible";
 export * from "./components/dialog";
 export * from "./components/dropdown-menu";
-// Composed form primitives
 export * from "./components/field";
 export * from "./components/input";
+export * from "./components/input-group";
 export * from "./components/input-otp";
 export * from "./components/label";
+export * from "./components/locale-switcher";
 export * from "./components/logo-rail";
-// Custom Components
 export * from "./components/media-frame";
 export * from "./components/mesh-gradient";
 export * from "./components/page-header";
@@ -38,15 +33,17 @@ export * from "./components/sidebar";
 export * from "./components/skeleton";
 export * from "./components/slider";
 export * from "./components/sonner";
+export * from "./components/spinner";
 export * from "./components/stats-card";
+export * from "./components/success-check";
 export * from "./components/switch";
 export * from "./components/tabs";
 export * from "./components/textarea";
+export * from "./components/theme-toggle";
 export * from "./components/tooltip";
 
-// Hooks
+export * from "./hooks/use-button-status";
 export * from "./hooks/use-locale-theme-image";
 export * from "./hooks/use-mobile";
 
-// Utilities
 export { cn } from "./lib/utils";

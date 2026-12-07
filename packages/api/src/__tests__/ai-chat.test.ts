@@ -3,6 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { chat } from "../modules/ai/procedures/chat";
+import { pinOrganizationsMode } from "./organizations-mode";
 
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
@@ -23,6 +24,10 @@ vi.mock("@fuutu/db", () => ({
 		priceId: "price-pro",
 	})),
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
+	// The same paying owner, as the credit sync sees it (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => [
+		{ status: "ACTIVE", productId: "prod-pro", priceId: "price-pro" },
+	]),
 	getActiveCreditPackages: vi.fn(async () => []),
 	consumeCreditsTx: vi.fn(async () => ({
 		ok: true,
@@ -62,6 +67,9 @@ function mockProviderStream() {
 	} as never);
 }
 
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
+
 describe("ai.chat", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -79,8 +87,7 @@ describe("ai.chat", () => {
 		);
 
 		expect(resolveAIProvider).toHaveBeenCalled();
-		// Provider text chunks as an async iterator — oRPC sends it as an
-		// event stream (a returned Response would go out as `{}`).
+		// A returned Response would go out as `{}`.
 		const chunks: string[] = [];
 		for await (const chunk of result) chunks.push(chunk);
 		expect(chunks).toEqual(["Hello"]);

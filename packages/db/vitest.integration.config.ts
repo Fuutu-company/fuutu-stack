@@ -5,8 +5,7 @@ export default defineConfig({
 		globals: false,
 		environment: "node",
 		include: ["src/**/*.integration.test.ts"],
-		// Real-DB concurrency tests run actual transactions — allow for
-		// lock waits and serialization retries.
+		// Real transactions: allow for lock waits and serialization retries.
 		testTimeout: 30_000,
 	},
 });

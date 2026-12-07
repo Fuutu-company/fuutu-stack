@@ -51,17 +51,34 @@ export const markRead = async (id: string, userId: string) => {
 	});
 };
 
+/** False when missing or not owned. */
+export const markUnread = async (
+	id: string,
+	userId: string,
+): Promise<boolean> => {
+	const result = await db.notification.updateMany({
+		where: { id, userId },
+		data: { readAt: null },
+	});
+	return result.count > 0;
+};
+
+/** False when missing or not owned. */
+export const deleteNotification = async (
+	id: string,
+	userId: string,
+): Promise<boolean> => {
+	const result = await db.notification.deleteMany({ where: { id, userId } });
+	return result.count > 0;
+};
+
 export const markAllRead = (userId: string) =>
 	db.notification.updateMany({
 		where: { userId, readAt: null },
 		data: { readAt: new Date() },
 	});
 
-/**
- * Full-text search over a user's notifications.
- * `scope` is required — notifications are per-user rows and must never be
- * searched across tenants.
- */
+/** `scope` is required so search never crosses users. */
 export const searchNotifications = (
 	text: string,
 	scope: { userId: string },

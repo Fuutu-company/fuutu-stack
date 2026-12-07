@@ -4,13 +4,7 @@ import type { CronJob, CronJobResult } from "../types";
 
 const log = createLogger({ scope: "cron:seat-reconcile" });
 
-/**
- * Re-sync the billed seats of every seat-based organization subscription
- * with its member count (`reconcileOrganizationSeats`) — catches a seat
- * sync that failed in the membership hooks (provider down) and checkouts
- * with fewer seats than members. Failed organizations fail the run and
- * are retried the next day.
- */
+/** Catches seat syncs that failed in the membership hooks; failed orgs retry the next day. */
 export const seatReconcileJob: CronJob = {
 	name: "seat-reconcile",
 	schedule: "15 4 * * *",
@@ -19,7 +13,7 @@ export const seatReconcileJob: CronJob = {
 	},
 	async run(): Promise<CronJobResult> {
 		try {
-			// Loaded on run: the payments package pulls in every provider SDK.
+			// Lazy: the payments package pulls in every provider SDK.
 			const { reconcileOrganizationSeats } = await import("@fuutu/payments");
 			const result = await reconcileOrganizationSeats();
 			if (result.synced > 0 || result.failed > 0) {

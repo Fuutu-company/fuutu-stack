@@ -1,22 +1,24 @@
 "use client";
 
-import { Button } from "@fuutu/ui";
-import { Moon, Sun } from "lucide-react";
+import { config } from "@fuutu/config";
+import { ThemeToggle as ThemeToggleButton } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 export function ThemeToggle() {
 	const t = useTranslations("navigation");
-	const { theme, setTheme } = useTheme();
+	const { resolvedTheme, setTheme: applyTheme } = useTheme();
+	const inert = useIsPreview();
+	const setTheme = (theme: string) => {
+		if (!inert) applyTheme(theme);
+	};
 	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-			aria-label={t("aria.toggleTheme")}
-		>
-			<Sun className="size-4 dark:hidden" />
-			<Moon className="hidden size-4 dark:block" />
-		</Button>
+		<ThemeToggleButton
+			resolvedTheme={resolvedTheme}
+			onThemeChange={setTheme}
+			modes={config.theme.modes}
+			label={t("aria.toggleTheme")}
+		/>
 	);
 }

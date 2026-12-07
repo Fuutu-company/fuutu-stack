@@ -2,13 +2,7 @@ import { env } from "@fuutu/env/saas";
 import { createLogger } from "@fuutu/logs";
 import type { EmailProvider } from "../types";
 
-/**
- * Resend provider (https://resend.com) — SDK-free implementation.
- *
- * Fully implemented, selectable via `EMAIL_PROVIDER=resend` (Plunk is the
- * default). Kept dependency-less on purpose: pulling the `resend` SDK adds
- * weight for a one-endpoint POST with a bearer token.
- */
+// SDK-free on purpose: one POST with a bearer token.
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
 const log = createLogger({ scope: "mail:resend" });

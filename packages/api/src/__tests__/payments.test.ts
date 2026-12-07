@@ -4,8 +4,10 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { paymentsRouter } from "../modules/payments/router";
+import { pinOrganizationsMode } from "./organizations-mode";
 
-vi.mock("@fuutu/payments/plans", () => ({
+vi.mock("@fuutu/payments/plans", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments/plans")>()),
 	buildPricingTiers: vi
 		.fn()
 		.mockReturnValue([
@@ -36,14 +38,12 @@ vi.mock("@fuutu/env/saas", async (importOriginal) => {
 	};
 });
 
-// Per-test overrides on PLANS.pro (e.g. billingType) — the kit catalog
-// ships no one-time plan to exercise.
+// Per-test overrides on PLANS.pro: the kit catalog ships no one-time plan.
 const proPlanOverrides = vi.hoisted(
 	(): { current: Record<string, unknown> } => ({ current: {} }),
 );
 
 vi.mock("@fuutu/payments/config", async (importOriginal) => {
-	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 	const actual = {
 		...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 		...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -52,14 +52,21 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 		...actual,
 		PLANS: {
 			...actual.PLANS,
-			pro: new Proxy(actual.PLANS.pro, {
-				get(target, prop, receiver) {
-					if (typeof prop === "string" && prop in proPlanOverrides.current) {
-						return proPlanOverrides.current[prop];
-					}
-					return Reflect.get(target, prop, receiver);
+			// Open to both owner kinds; the audience rule is covered in checkout-audience.test.ts.
+			pro: new Proxy(
+				{
+					...actual.PLANS.pro,
+					audience: { purchase: ["user", "organization"] },
 				},
-			}),
+				{
+					get(target, prop, receiver) {
+						if (typeof prop === "string" && prop in proPlanOverrides.current) {
+							return proPlanOverrides.current[prop];
+						}
+						return Reflect.get(target, prop, receiver);
+					},
+				},
+			),
 		},
 	};
 });
@@ -67,14 +74,19 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 vi.mock("@fuutu/payments", async () => {
 	const db = await import("@fuutu/db");
 	return {
-		// Same lookup the kit does for a catalog without add-ons.
+		planIdOfPurchase: () => null,
 		getPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },
 		) =>
 			"organizationId" in owner
 				? db.getActiveSubscriptionForOrganization(owner.organizationId)
 				: db.getActiveSubscriptionForUser(owner.userId),
-		// The kit default for a plan with a trial.
+		getProviderPlanSubscription: (
+			owner: { userId: string } | { organizationId: string },
+		) =>
+			"organizationId" in owner
+				? db.getActiveSubscriptionForOrganization(owner.organizationId)
+				: db.getActiveSubscriptionForUser(owner.userId),
 		assertCheckoutAllowed: vi.fn().mockResolvedValue({ trial: true }),
 		CheckoutRejectedError: class CheckoutRejectedError extends Error {},
 		resolvePaymentProvider: vi.fn(),
@@ -166,8 +178,7 @@ paymentsConfig.seatSync = "members";
 
 const authenticatedContext = makeSession<Context>(makeUser());
 const unauthenticatedContext = makeSession<Context>(null);
-// Own user so these cases do not eat the shared paymentsMutation
-// rate-limit budget of `authenticatedContext`.
+// Own user: these cases do not eat the shared paymentsMutation budget.
 const configErrorContext = makeSession<Context>(
 	makeUser({ id: "user-config-error" }),
 );
@@ -195,6 +206,9 @@ function mockOrgMembership() {
 		orgFixture as never,
 	);
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("payments.plans.list", () => {
 	beforeEach(() => {
@@ -376,6 +390,28 @@ describe("payments.checkout.create", () => {
 		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
 	});
 
+	it("rejects an org member without payment:create before any provider call", async () => {
+		const memberContext = makeSession<Context>(
+			makeUser({ id: "user-topup-member" }),
+		);
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			...orgFixture,
+			members: [
+				{ userId: "user-topup-member", role: "member", id: "member-t" },
+			],
+		} as never);
+		vi.mocked(resolvePaymentProvider).mockReturnValue(mockProvider as never);
+
+		await expect(
+			call(
+				paymentsRouter.topupCheckout.create,
+				{ topupId: "ai_tokens_100k", organizationId: orgFixture.id },
+				{ context: memberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mockProvider.createCheckoutLink).not.toHaveBeenCalled();
+	});
+
 	it("maps PaymentsDisabledError to NOT_IMPLEMENTED", async () => {
 		vi.mocked(resolvePaymentProvider).mockReturnValue(mockProvider as never);
 		mockProvider.createCheckoutLink.mockRejectedValue(
@@ -513,8 +549,7 @@ describe("payments.checkout.create", () => {
 });
 
 describe("payments.checkout.create — seats", () => {
-	// Own user so these cases do not eat the shared paymentsMutation
-	// rate-limit budget of `authenticatedContext`.
+	// Own user: these cases do not eat the shared paymentsMutation budget.
 	const seatsContext = makeSession<Context>(makeUser({ id: "user-seats" }));
 
 	beforeEach(() => {
@@ -646,6 +681,19 @@ describe("payments.topupPackages.list", () => {
 			expect(pkg).not.toHaveProperty("priceId");
 			expect(pkg).not.toHaveProperty("priceIdEnvVar");
 		}
+	});
+
+	it("carries no setup hint for meters without a package — operator info stays in the log and admin status", async () => {
+		const result = await call(
+			paymentsRouter.topupPackages.list,
+			{},
+			{ context: authenticatedContext },
+		);
+
+		expect(Object.keys(result)).toEqual(["packages"]);
+		expect(JSON.stringify(result)).not.toMatch(
+			/documents|CREDIT_TOPUPS|price ID|hint/i,
+		);
 	});
 
 	it("omits packages whose price ID is not configured", async () => {
@@ -1010,8 +1058,7 @@ describe("payments.subscription.cancel", () => {
 	});
 
 	it("throws NOT_IMPLEMENTED when payments are disabled", async () => {
-		// Disabled installs must short-circuit to 501 — the noop provider id
-		// would otherwise miss the purchase lookup and surface NOT_FOUND.
+		// Otherwise the noop provider would surface NOT_FOUND.
 		vi.mocked(isPaymentsEnabled).mockReturnValue(false);
 
 		await expect(

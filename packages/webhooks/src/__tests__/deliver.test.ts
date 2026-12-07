@@ -1,11 +1,7 @@
 import type { LookupFunction } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `node:https` is faked: `request()` runs the request's own `lookup` the
- * way `net.connect` does at connect time, then answers with `net.reply`.
- * `net.requests` records what was sent and which addresses it connected to.
- */
+// Fake `node:https`: `request()` runs the request's own `lookup` like `net.connect`.
 type Reply =
 	| { status: number; body?: string; location?: string }
 	| { error: Error }

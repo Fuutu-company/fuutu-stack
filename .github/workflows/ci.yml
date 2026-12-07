@@ -82,6 +82,7 @@ jobs:
           EOF
           # Throwaway per-run secret — never commit a real auth secret to CI.
           echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> .env
       # `migrate deploy`, not `db:push` — integration tests exercise raw-SQL
       # migrations that `prisma db push` does not apply.
       - name: Apply DB migrations
@@ -105,6 +106,7 @@ jobs:
         if: github.repository == 'Fuutu-company/fuutu-stack'
         run: pnpm -F @fuutu/test-utils test:kit-source
       - run: pnpm -F @fuutu/db test:integration
+      - run: pnpm -F @fuutu/auth test:integration
 
   build:
     needs: changes
@@ -122,7 +124,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - name: Generate CI auth secret
-        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+        run: |
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - run: pnpm build
 
   # Real image build per app (the Dockerfiles Coolify/Railpack/Docker
@@ -193,6 +197,10 @@ jobs:
       DATABASE_URL: postgresql://postgres:password@postgres:5432/fuutu-stack
       BETTER_AUTH_URL: http://localhost:3000
       EMAIL_PROVIDER: console
+      # Scripted AI replies for the chat specs — no provider key in CI.
+      AI_PROVIDER: mock
+      # `next start` is production: the mock provider needs the E2E flag.
+      FUUTU_E2E_MOCK_AI: "1"
       NEXT_PUBLIC_ANALYTICS_PROVIDER: noop
       # `next build` inlines NEXT_PUBLIC_* into client bundles; local builds
       # get it from the slot env (tooling/scripts/next.mjs), CI's plain
@@ -216,6 +224,7 @@ jobs:
         run: |
           mkdir -p "$HOME"
           echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           # PRs check out the branch tip — baseline commits must be pushable
@@ -233,12 +242,15 @@ jobs:
           DATABASE_URL=postgresql://postgres:password@postgres:5432/fuutu-stack
           BETTER_AUTH_URL=http://localhost:3000
           EMAIL_PROVIDER=console
+          AI_PROVIDER=mock
+          FUUTU_E2E_MOCK_AI=1
           NEXT_PUBLIC_ANALYTICS_PROVIDER=noop
           FUUTU_TELEMETRY_DISABLED=1
           EOF
           if [ "${{ matrix.app }}" = "saas" ]; then
             echo "FUUTU_DISABLE_RATE_LIMIT=1" >> .env
             echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
+            echo "AUDIT_HASH_SECRET=$(openssl rand -base64 32)" >> .env
           fi
       - name: Prepare database
         if: matrix.app == 'saas'

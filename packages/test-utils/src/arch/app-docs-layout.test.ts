@@ -2,12 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * `appDocs.layoutSlots` — fumadocs layout slots merged after the kit's own
- * `languageSelect` slot in the docs layout. Unset (`undefined` spread) the
- * layout gets exactly the kit slots; set, app slots win by name.
- */
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 

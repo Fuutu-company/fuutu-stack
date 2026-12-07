@@ -1,23 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
-/** Phone and desktop viewports every dialog has to fit. */
 export const DIALOG_VIEWPORTS = [
 	{ width: 375, height: 700 },
 	{ width: 1280, height: 800 },
 ] as const;
 
-/** Minimum gap between a dialog and the viewport edge below `sm`. */
 const MOBILE_INSET_PX = 16;
-/** Sub-pixel rounding between boundingBox values. */
 const EPSILON_PX = 0.5;
 
-/**
- * Asserts that every button and code element of an open dialog lies inside
- * the dialog box, and that the dialog keeps a 16 px inset from both viewport
- * edges on a phone. Waits for the open animation first — a zooming dialog
- * reports a scaled box.
- */
+/** Waits for the open animation first: a zooming dialog reports a scaled box. */
 export async function expectContentInsideDialog(
 	page: Page,
 	dialog: Locator,

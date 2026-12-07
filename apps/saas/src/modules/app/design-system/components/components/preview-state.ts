@@ -1,4 +1,4 @@
-/** Preview states and the props that pin them. Plain module: safe in server and client components. */
+/** Plain module: safe in server and client components. */
 export const PREVIEW_STATES = [
 	"default",
 	"hover",
@@ -10,7 +10,6 @@ export const PREVIEW_STATES = [
 
 export type PreviewState = (typeof PREVIEW_STATES)[number];
 
-/** `data-preview` values pinned by the variant overrides in globals.css. */
 const PINNED = {
 	hover: "hover",
 	focus: "focus focus-visible",
@@ -23,11 +22,7 @@ type PreviewProps = {
 	"aria-invalid"?: true;
 };
 
-/**
- * Props that put a primitive into `state` without interaction: hover, focus
- * and active are pinned through `data-preview`; disabled and invalid use the
- * real `disabled` / `aria-invalid` the components already style.
- */
+/** Hover, focus and active via `data-preview`; disabled and invalid via the real attributes. */
 export function previewProps(state: PreviewState): PreviewProps {
 	switch (state) {
 		case "hover":

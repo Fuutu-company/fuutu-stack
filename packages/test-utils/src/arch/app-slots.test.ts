@@ -3,12 +3,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Render slots (`apps/saas/src/app-slots.tsx`): the kit pages render a
- * slot through `renderSlot` — a configured slot renders its component
- * with the page's props, an unset slot renders nothing.
- */
-
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const { renderSlot } = await import(
 	"../../../../apps/saas/src/modules/app/slots"
@@ -84,33 +78,43 @@ describe("host pages", () => {
 			"orgBillingTop",
 			"orgBillingBottom",
 		],
-		"src/app/(app)/dashboard/page.tsx": ["dashboard"],
+		"src/app/(app)/(auto-scope)/dashboard/page.tsx": ["dashboard"],
 		"src/app/(app)/organizations/[slug]/dashboard/page.tsx": ["dashboard"],
 	};
 
-	// Replacing slots: the kit content is the fallback, rendered only when
-	// the app leaves the slot unset.
-	const REPLACING: Record<string, { slot: string; fallback: string }> = {
-		"src/app/(app)/dashboard/page.tsx": {
+	// The kit content is the fallback; `kitHome` (data loading included) is skipped when the slot is set.
+	const REPLACING: Record<
+		string,
+		{ slot: string; fallback: string; widgets: string[] }
+	> = {
+		"src/app/(app)/(auto-scope)/dashboard/page.tsx": {
 			slot: "dashboardMain",
-			fallback: "<DashboardOverview",
+			fallback: "kitHome",
+			widgets: ["<PersonalHome", "<DashboardOverview"],
 		},
 		"src/app/(app)/organizations/[slug]/dashboard/page.tsx": {
 			slot: "dashboardMain",
-			fallback: "<DashboardOverview",
+			fallback: "<OrgHome",
+			widgets: ["<OrgHome"],
 		},
 	};
 
-	for (const [page, { slot, fallback }] of Object.entries(REPLACING)) {
-		it(`${page} renders ${slot} in place of the kit widgets`, () => {
+	for (const [page, { slot, fallback, widgets }] of Object.entries(REPLACING)) {
+		it(`${page} renders ${slot} in place of the kit home`, () => {
 			const source = readFileSync(join(SAAS, page), "utf8");
-			// The kit widgets are the fallback argument of the slot's renderSlot.
 			expect(source).toMatch(
 				new RegExp(
 					`renderSlot\\(\\s*appSlots\\.${slot},[^)]*\\},\\s*${fallback}`,
 				),
 			);
-			expect(source.match(/<DashboardOverview/g)).toHaveLength(1);
+			for (const widget of widgets) {
+				expect(source.split(widget)).toHaveLength(2);
+			}
+			if (fallback === "kitHome") {
+				expect(source).toMatch(
+					new RegExp(`kitHome\\s*=\\s*appSlots\\.${slot}\\s*\\?\\s*null`),
+				);
+			}
 		});
 	}
 

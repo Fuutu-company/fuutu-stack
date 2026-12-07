@@ -17,7 +17,7 @@ const impersonated = async () => ({
 const ownSession = async () => ({ session: { impersonatedBy: null } });
 const noSession = async () => null;
 
-/** Account takeover, money and third-party-access paths (plan v2 §4). */
+/** Account takeover, money and third-party-access paths. */
 const GUARDED_PATHS = [
 	"/change-email",
 	"/change-password",
@@ -51,12 +51,9 @@ const GUARDED_PATHS = [
 	"/oauth2/client/rotate-keys",
 	"/oauth2/register",
 	"/mcp-oauth/connected-apps/revoke",
-	// Switching to (or revoking into) another device session would leave
-	// impersonation without the audited stop.
+	// Switching sessions would leave impersonation without the audited stop.
 	"/multi-session/set-active",
 	"/multi-session/revoke",
-	// Organization management: membership, roles, invitations and the
-	// organization's identity (name, slug, logo).
 	"/organization/update",
 	"/organization/remove-member",
 	"/organization/update-member-role",
@@ -131,14 +128,9 @@ describe("assertNotImpersonating (hooks.before)", () => {
 	});
 });
 
-/**
- * Every Better Auth organization mutation (teams and dynamic roles enabled,
- * so nothing is hidden) is guarded unless listed here. A new endpoint in a
- * Better Auth update fails this test until it is classified.
- */
+// Every org mutation is guarded unless listed here, so a new Better Auth endpoint fails until classified.
 const ORGANIZATION_MUTATIONS_ALLOWED_WHILE_IMPERSONATING = new Set([
-	// A new organization of the user's own — changes nothing that exists
-	// (oRPC `organizations.create` allows it too).
+	// A new organization of the user's own changes nothing that exists.
 	"/organization/create",
 	// Navigation: which organization / team the session looks at.
 	"/organization/set-active",
@@ -193,11 +185,7 @@ function httpMutations(endpoints: Record<string, EndpointLike>): string[] {
 		.filter((path): path is string => typeof path === "string");
 }
 
-/**
- * OAuth provider (MCP OAuth) and connected-apps mutations are guarded
- * unless listed here: client-authenticated protocol endpoints that never
- * act on the browser session's account, and sign-out.
- */
+// Guarded unless listed: client-authenticated protocol endpoints that never act on the session's account, and sign-out.
 const OAUTH_MUTATIONS_ALLOWED_WHILE_IMPERSONATING = new Set([
 	"/oauth2/token",
 	"/oauth2/introspect",

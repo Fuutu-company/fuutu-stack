@@ -14,6 +14,7 @@ import {
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 import { urls } from "@/lib/urls";
+import { SignedInSwitch } from "@/modules/marketing/components/signed-in-switch";
 import { enterStyle } from "./enter";
 import { INK_BUTTON, SOFT_BUTTON } from "./landing-styles";
 import { Screen, ScreenWindow } from "./screen-window";
@@ -21,7 +22,6 @@ import { Blob } from "./section-heading";
 
 type FloatKey = "joined" | "upgraded" | "assistant" | "webhook";
 
-/** Activity cards around the product window; only `upgraded` stays on small screens. */
 const FLOATS: {
 	key: FloatKey;
 	area: Area;
@@ -61,13 +61,13 @@ const FLOATS: {
 	},
 ];
 
-/** Area-colored marker behind the highlighted headline words (`.hero-marker`, globals.css). */
 function highlight(chunks: ReactNode) {
 	return <mark className="hero-marker">{chunks}</mark>;
 }
 
 export function Hero() {
 	const t = useTranslations("home.hero");
+	const tNav = useTranslations("nav");
 	const tPlans = useTranslations("payments.plans");
 	const showcase = getShowcasePlan();
 	const appName = config.app.name;
@@ -119,12 +119,23 @@ export function Hero() {
 					className="hero-enter mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row md:mt-9"
 					style={enterStyle(2)}
 				>
-					<Button size="lg" className={INK_BUTTON} asChild>
-						<a href={urls.auth.signUp}>
-							{t("cta.start")}
-							<ArrowRight />
-						</a>
-					</Button>
+					<SignedInSwitch
+						signedIn={
+							<Button size="lg" className={INK_BUTTON} asChild>
+								<a href={urls.dashboard}>
+									{tNav("goToDashboard")}
+									<ArrowRight />
+								</a>
+							</Button>
+						}
+					>
+						<Button size="lg" className={INK_BUTTON} asChild>
+							<a href={urls.auth.signUp}>
+								{t("cta.start")}
+								<ArrowRight />
+							</a>
+						</Button>
+					</SignedInSwitch>
 					<Button size="lg" variant="outline" className={SOFT_BUTTON} asChild>
 						<a href="#tour">
 							<PlayCircle />

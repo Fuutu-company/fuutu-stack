@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Revocation after a refund, dispute or an unpaid trial end: the unused
-// rest of a grant goes, what was already consumed stays consumed.
-
 vi.mock("../../prisma/client", () => ({
 	db: { $transaction: vi.fn() },
 }));
@@ -41,7 +38,14 @@ function makeTx(opts: {
 		},
 		creditPackage: {
 			findFirst: vi.fn().mockResolvedValue(opts.creditPackage ?? null),
-			update: vi.fn().mockResolvedValue({}),
+			// The conditional expiry write: 0 rows when already expired.
+			updateMany: vi.fn().mockImplementation(async () => {
+				const pkg = opts.creditPackage as { expiresAt?: Date | null } | null;
+				return {
+					count: pkg && (!pkg.expiresAt || pkg.expiresAt > new Date()) ? 1 : 0,
+				};
+			}),
+			findUniqueOrThrow: vi.fn().mockResolvedValue(opts.creditPackage),
 		},
 		creditEvent: { create: vi.fn().mockResolvedValue({ id: "evt-1" }) },
 	};
@@ -179,11 +183,15 @@ describe("revokeCreditPackageForPurchaseTx", () => {
 		expect(tx.creditPackage.findFirst).toHaveBeenCalledWith({
 			where: { purchaseId: "purchase-1" },
 		});
-		const update = tx.creditPackage.update.mock.calls[0]?.[0] as {
-			where: { id: string };
+		const update = tx.creditPackage.updateMany.mock.calls[0]?.[0] as {
+			where: { id: string; OR: unknown[] };
 			data: { expiresAt: Date };
 		};
-		expect(update.where).toEqual({ id: "pkg-1" });
+		// Expired only if still live — in the same write that locks the row.
+		expect(update.where).toMatchObject({
+			id: "pkg-1",
+			OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
+		});
 		expect(update.data.expiresAt.getTime()).toBeGreaterThanOrEqual(before);
 		expect(update.data.expiresAt.getTime()).toBeLessThanOrEqual(Date.now());
 		expect(tx.creditEvent.create).toHaveBeenCalledWith({

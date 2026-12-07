@@ -13,24 +13,9 @@ import { assertSecondFactorForNewSession } from "../hooks/second-factor-session"
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * The 2FA guard (hooks/second-factor-session.ts) refuses sessions on a
- * fixed list of paths — so it would fail open for an endpoint it does not
- * know. This test scans the installed Better Auth sources (better-auth
- * with every plugin, incl. the ones the kit leaves off: a buyer may add
- * oneTap, emailOTP, genericOAuth, …, plus every `@better-auth/*` package
- * installed for @fuutu/auth, e.g. a buyer's `@better-auth/sso`) for
- * endpoints that can mint a session and fails on any path not classified
- * below. A Better Auth upgrade or a new plugin package that adds one
- * fails here until it is classified.
- *
- * "Mints a session": the endpoint body calls `createSession(` or a
- * module-level function that does, transitively and wherever it sits in
- * its file (handleOAuthUserInfo, verifyTwoFactor, …) — an
- * over-approximation, so some entries only refresh or re-issue the
- * caller's own session.
- */
-
+// The 2FA guard refuses a fixed list of paths, so it would fail open for an unknown endpoint.
+// This scans the installed Better Auth sources (all plugins and `@better-auth/*` packages) for
+// endpoints that can mint a session (over-approximated) and fails on any path not classified below.
 /** Refused for a 2FA user (the guard must reject them). */
 const GUARDED = [
 	"/magic-link/verify",
@@ -73,10 +58,6 @@ const ALLOWED: Record<string, string> = {
 		"signs in only with autoSignInAfterVerification (off, asserted below)",
 };
 
-/**
- * better-auth plus every `@better-auth/*` package installed for this
- * package (a buyer's `@better-auth/sso` included) — listed, not hard-coded.
- */
 const nodeModules = path.join(import.meta.dirname, "../../node_modules");
 const packageDirs = [
 	path.join(nodeModules, "better-auth"),
@@ -104,11 +85,7 @@ const sources: Source[] = packageDirs
 	.filter((file) => !file.includes(`${path.sep}test-utils${path.sep}`))
 	.map((file) => ({ file, text: readFileSync(file, "utf8") }));
 
-/**
- * Module-level statements of a bundled file: each starts in column 0
- * with a keyword or a comment (a template literal's lines may start in
- * column 0 too, so any other line continues the statement).
- */
+// A template literal's lines may start in column 0 too, so any other line continues the statement.
 const topLevel = (text: string) =>
 	text.split(
 		/\n(?=(?:export|import|const|let|var|async|function|class)\b|\/[/*])/,
@@ -118,17 +95,12 @@ const DECLARATION =
 	/^(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)|^(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=/;
 const ENDPOINT = /\bcreate\w*Endpoint\(/g;
 
-/**
- * A statement's own code, without the endpoints it creates (those are
- * checked as endpoints): an endpoint factory (`signInSocial()`) or a
- * plugin builds endpoints, it does not mint a session when called.
- */
+// Endpoint factories and plugins build endpoints; calling them mints no session.
 const outsideEndpoints = (statement: string) => {
 	const first = statement.search(/\bcreate\w*Endpoint\(/);
 	return first < 0 ? statement : statement.slice(0, first);
 };
 
-/** One block per endpoint, ending at the next one or its statement's end. */
 const endpointBlocks = (text: string) =>
 	topLevel(text).flatMap((statement) => {
 		const starts = [...statement.matchAll(ENDPOINT)].map((m) => m.index ?? 0);
@@ -151,7 +123,6 @@ const bindings = (clause: string) =>
 		.filter((pair) => pair[0])
 		.map(([from, to]) => [from, to ?? from] as [string, string]);
 
-/** Relative specifiers resolve to a scanned file; bare ones stay null. */
 const resolveFrom = (file: string, spec: string) =>
 	spec.startsWith(".") ? path.resolve(path.dirname(file), spec) : null;
 
@@ -182,13 +153,8 @@ function parseModule({ file, text }: Source) {
 	return { file, text, declarations, imports, exports };
 }
 
-/**
- * Session-minting function names per file: createSession and every
- * module-level function that calls one — transitively, wherever it sits
- * in its file, exported or not — followed through imports and exports
- * (bundles rename across chunks: `export { handleOAuthUserInfo as n }`).
- * A bare import (`better-auth/oauth2`) matches by its public name.
- */
+// Followed transitively through imports and exports: bundles rename across chunks
+// (`export { handleOAuthUserInfo as n }`).
 function sessionMinters(sources: Source[]): Map<string, Set<string>> {
 	const modules = sources.map(parseModule);
 	const local = new Map(

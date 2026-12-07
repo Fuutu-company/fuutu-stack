@@ -2,16 +2,7 @@ import { env } from "@fuutu/env/saas";
 import { createLogger } from "@fuutu/logs";
 import type { EmailProvider } from "../types";
 
-/**
- * Plunk email provider (https://useplunk.com).
- *
- * Plunk's public send endpoint is a single POST to `/v1/send` with a bearer
- * API key. That lets us stay SDK-free — a dependency-light `fetch()` call
- * keeps the package installable without pulling in a network SDK and keeps
- * the bundle edge-runtime friendly.
- *
- * Endpoint reference: https://docs.useplunk.com/api-reference/transactional/send
- */
+// SDK-free on purpose: one POST to `/v1/send` keeps the package light and edge-friendly.
 const PLUNK_ENDPOINT = "https://api.useplunk.com/v1/send";
 
 const log = createLogger({ scope: "mail:plunk" });
@@ -26,9 +17,7 @@ export const plunkProvider: EmailProvider = {
 			);
 		}
 
-		// Plunk `/v1/send` accepts a single `body` (HTML) field and
-		// auto-derives the plain-text alternative — there is no `type`/
-		// `subtype` field, so we send only what the API consumes.
+		// Plunk derives the plain-text part from `body`.
 		const body = {
 			to: message.to,
 			subject: message.subject,
@@ -48,9 +37,6 @@ export const plunkProvider: EmailProvider = {
 		});
 
 		if (!res.ok) {
-			// Plunk returns JSON with `{ code, message }`; treat 4xx as
-			// permanent errors (bad key, banned recipient) and 5xx as
-			// transient so upstream callers can differentiate.
 			const text = await res.text().catch(() => "");
 			log.error("plunk send failed", {
 				status: res.status,

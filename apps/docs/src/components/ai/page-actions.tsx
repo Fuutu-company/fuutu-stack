@@ -20,14 +20,7 @@ import { useMemo, useState } from "react";
 
 const cache = new Map<string, string>();
 
-export function LLMCopyButton({
-	/**
-	 * A URL to fetch the raw Markdown/MDX content of page
-	 */
-	markdownUrl,
-}: {
-	markdownUrl: string;
-}) {
+export function LLMCopyButton({ markdownUrl }: { markdownUrl: string }) {
 	const t = useTranslations("pageActions");
 	const [isLoading, setLoading] = useState(false);
 	const [checked, onClick] = useCopyButton(async () => {
@@ -75,14 +68,8 @@ export function ViewOptions({
 	markdownUrl,
 	githubUrl,
 }: {
-	/**
-	 * A URL to the raw Markdown/MDX content of page
-	 */
 	markdownUrl: string;
 
-	/**
-	 * Source file URL on GitHub — `null` hides the "Open in GitHub" item
-	 */
 	githubUrl: string | null;
 }) {
 	const t = useTranslations("pageActions");
@@ -94,7 +81,6 @@ export function ViewOptions({
 		const q = `Read ${fullMarkdownUrl}, I want to ask questions about it.`;
 
 		return [
-			// A hidden source link (`githubUrl: null`) drops its entry.
 			...(githubUrl
 				? [
 						{

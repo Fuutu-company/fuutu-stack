@@ -7,7 +7,6 @@ export type DashboardOverviewData = Awaited<
 
 export type DashboardFeedItem = DashboardOverviewData["feed"][number];
 
-/** ICU `select` params for a plan limit: `{limit, select, unlimited {…} disabled {…} other {… {max}}}`. */
 export function limitParams(limit: LimitValue): {
 	limit: "unlimited" | "disabled" | "limited";
 	max: number;
@@ -17,11 +16,7 @@ export function limitParams(limit: LimitValue): {
 	return { limit: "limited", max: limit };
 }
 
-/**
- * Token totals for the AI tile and meter. The base is what was actually
- * granted (plan allowance plus top-ups); only a never-granted balance
- * falls back to the plan's included amount.
- */
+/** The base is what was actually granted; only a never-granted balance uses the plan amount. */
 export function creditTotals(credits: {
 	remaining: number;
 	granted: number;

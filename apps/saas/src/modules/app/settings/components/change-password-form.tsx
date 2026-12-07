@@ -2,7 +2,14 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { validatePassword } from "@fuutu/auth/validate-password";
-import { Button, Field, FieldGroup, FieldLabel, Input } from "@fuutu/ui";
+import {
+	Button,
+	Field,
+	FieldGroup,
+	FieldLabel,
+	Input,
+	useButtonStatus,
+} from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
@@ -18,6 +25,7 @@ export function ChangePasswordForm() {
 	const [status, setStatus] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
+	const submitStatus = useButtonStatus(isLoading, status !== null);
 
 	async function onSubmit(e: React.FormEvent) {
 		e.preventDefault();
@@ -55,7 +63,7 @@ export function ChangePasswordForm() {
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="space-y-6">
+		<form method="post" onSubmit={onSubmit} className="space-y-6">
 			<div>
 				<h3 className="font-bold font-heading text-lg tracking-heading">
 					{t("title")}
@@ -100,8 +108,12 @@ export function ChangePasswordForm() {
 				</Field>
 			</FieldGroup>
 			<div className="flex items-center gap-3">
-				<Button type="submit" disabled={isLoading}>
-					{isLoading ? t("submitting") : t("submit")}
+				<Button
+					type="submit"
+					status={submitStatus}
+					pendingLabel={t("submitting")}
+				>
+					{t("submit")}
 				</Button>
 				{status && (
 					<span className="text-muted-foreground text-sm">{status}</span>

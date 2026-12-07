@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Uploading or removing the organization logo needs ORGANIZATION.UPDATE
- * (the server answers 403 otherwise). A plain member must get no upload
- * button, no remove button and no file input — the input is `sr-only`, so
- * it stays reachable by keyboard and screen readers when rendered.
- */
+// Logo upload/remove needs ORGANIZATION.UPDATE; the `sr-only` file input must not render for plain members either.
 
 const UPLOAD = readFileSync(
 	join(
@@ -18,8 +13,8 @@ const UPLOAD = readFileSync(
 );
 
 describe("org logo permission gating", () => {
-	it("checks PERMISSIONS.ORGANIZATION.UPDATE with hasOrgPermission", () => {
-		expect(UPLOAD).toContain("hasOrgPermission(");
+	it("checks PERMISSIONS.ORGANIZATION.UPDATE with orgCan", () => {
+		expect(UPLOAD).toContain("orgCan(");
 		expect(UPLOAD).toContain("PERMISSIONS.ORGANIZATION.UPDATE");
 	});
 

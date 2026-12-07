@@ -3,12 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // Re-imports modules after vi.resetModules(): slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-/**
- * Boot-time validation: when REDIS_URL is set the app must refuse to boot
- * because the Redis rate-limit driver is still a v1 stub (see
- * @fuutu/utils/rate-limit). A per-request throw would only surface the
- * misconfiguration as 500s in production traffic.
- */
+// With REDIS_URL set the app refuses to boot: the Redis driver is a stub.
 
 const MODULE_PATH = "../orpc/middleware/rate-limit";
 
@@ -85,9 +80,7 @@ describe("rate-limit buckets", () => {
 		});
 
 		await expect(chat({ context, next })).resolves.toBe("ok");
-		// a different endpoint must not be blocked by the chat call
 		await expect(keys({ context, next })).resolves.toBe("ok");
-		// the same endpoint is limited
 		await expect(chat({ context, next })).rejects.toThrow(
 			/Rate limit exceeded/,
 		);

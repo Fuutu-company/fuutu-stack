@@ -9,10 +9,7 @@ export type AdminErrorKey =
 	| "paymentProvider"
 	| "generic";
 
-/**
- * Maps an API error to a `admin.errors.*` translation key. Server messages
- * are English and technical — the UI shows its own localized, generic text.
- */
+/** Server messages are English and technical; the UI shows its own generic text. */
 export function adminErrorKey(err: unknown): AdminErrorKey {
 	if (!(err instanceof ORPCError)) return "generic";
 	switch (err.code) {
@@ -32,4 +29,22 @@ export function adminErrorKey(err: unknown): AdminErrorKey {
 		default:
 			return "generic";
 	}
+}
+
+/** Orgs a sole owner blocks the user delete with, else null. */
+export function soleOwnedOrganizationNames(err: unknown): string[] | null {
+	if (!(err instanceof ORPCError) || err.code !== "CONFLICT") return null;
+	const organizations = (err.data as { organizations?: unknown } | undefined)
+		?.organizations;
+	if (!Array.isArray(organizations) || organizations.length === 0) return null;
+	const names = organizations
+		.map((org: { name?: unknown; slug?: unknown }) =>
+			typeof org?.name === "string" && org.name
+				? org.name
+				: typeof org?.slug === "string"
+					? org.slug
+					: null,
+		)
+		.filter((name): name is string => name !== null);
+	return names.length > 0 ? names : null;
 }

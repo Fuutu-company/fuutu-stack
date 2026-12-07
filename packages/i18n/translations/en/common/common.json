@@ -15,12 +15,18 @@
 		"errors": {
 			"somethingWentWrong": "Something went wrong. Please try again.",
 			"forbidden": "You don't have permission to access that page.",
+			"orgAccessLost": "You no longer have access to that organization.",
 			"retry": "Retry",
 			"planLimitReached": "Plan limit reached. Upgrade to do more.",
 			"planFeatureRequired": "This feature is not available on your plan.",
 			"impersonationForbidden": "Not available while you're signed in as this user (impersonation). Stop impersonating to do this.",
 			"verifyEmailFirst": "Verify your email address first: open the verification link we sent you. Passkeys, two-factor authentication and API keys need a confirmed address.",
 			"reauthRequired": "For your security, sign out and sign in again, then try once more."
+		},
+		"notFound": {
+			"title": "Page not found",
+			"description": "This page does not exist, or you do not have access to it.",
+			"cta": "Back to the app"
 		}
 	}
 }

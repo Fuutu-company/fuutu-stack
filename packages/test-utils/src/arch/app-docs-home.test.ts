@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * The kit docs home (`components/home/docs-home.tsx`) reads its sections
- * and "start here" pages from the page tree, so it never drifts from the
- * sidebar and works for any app's content. `appDocs.Home` still replaces it.
- */
-
 const { docsSections } = await import(
 	"../../../../apps/docs/src/lib/page-tree-sections"
 );

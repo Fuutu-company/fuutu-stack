@@ -1,9 +1,10 @@
 "use client";
 
 import { ContactStatusBadge } from "@app/crm/components/contact-status-badge";
-import { AreaIcon, Button, Skeleton } from "@fuutu/ui";
+import { AreaIcon, Button } from "@fuutu/ui";
 import { Pencil, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { CrmRowsSkeleton } from "@/modules/app/components/route-skeletons";
 
 type Contact = {
 	id: string;
@@ -34,13 +35,7 @@ export function ContactList({
 	const t = useTranslations("crm");
 
 	if (loading) {
-		return (
-			<div className="space-y-2">
-				{Array.from({ length: 5 }).map((_, i) => (
-					<Skeleton key={i} className="h-14 w-full" />
-				))}
-			</div>
-		);
+		return <CrmRowsSkeleton />;
 	}
 
 	if (contacts.length === 0) {

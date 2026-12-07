@@ -3,14 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: build-only env must never reach a runtime image.
- *
- * `SKIP_ENV_VALIDATION` disables `@fuutu/env` validation — at runtime that
- * drops schema defaults (e.g. CORS_ORIGIN → undefined crashes every
- * /api/* route) and lets missing secrets boot silently. Railpack persists
- * step `variables` into the deployed image, so the flag may only appear
- * inline on a build command, and the Dockerfile runner stage must not
- * set it.
+ * Build-only env never reaches a runtime image: `SKIP_ENV_VALIDATION` at runtime drops schema
+ * defaults and lets missing secrets boot. Railpack persists step `variables` into the image.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -49,8 +43,7 @@ describe("deploy env guard", () => {
 		});
 	}
 
-	// The migrator image ships the full source, seed scripts included: they
-	// refuse to run under NODE_ENV=production.
+	// The migrator image ships the seed scripts; they refuse to run under NODE_ENV=production.
 	it("apps/saas/Dockerfile migrator stage runs with NODE_ENV=production", () => {
 		const source = readFileSync(
 			join(REPO_ROOT, "apps/saas/Dockerfile"),
@@ -65,10 +58,8 @@ describe("deploy env guard", () => {
 });
 
 /**
- * Published container ports bypass host firewalls (ufw/iptables INPUT), so
- * a port on all interfaces lets callers skip the reverse proxy — and forge
- * the forwarding headers its rate limits rely on. Compose files publish on
- * loopback only; the proxy on the host reaches them there.
+ * Published container ports bypass host firewalls; a port on all interfaces lets callers skip the
+ * reverse proxy and forge the forwarding headers its rate limits rely on.
  */
 describe("compose port bindings", () => {
 	for (const file of [
@@ -86,12 +77,7 @@ describe("compose port bindings", () => {
 	}
 });
 
-/**
- * `TRUST_PROXY_HEADERS` is required in production (`@fuutu/env/saas`):
- * unset, every client would share one auth rate-limit bucket. The deploy
- * compose file demands a value; CI's production builds and `next start`
- * set one so they still boot.
- */
+/** Unset, every client would share one auth rate-limit bucket. */
 describe("TRUST_PROXY_HEADERS in production", () => {
 	it("docker-compose.deploy.yml requires it explicitly (no default)", () => {
 		const source = readFileSync(

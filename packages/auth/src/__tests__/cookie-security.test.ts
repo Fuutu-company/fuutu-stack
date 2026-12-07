@@ -1,17 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Regression test for the CI mobile-safari visual-test failure:
- * production builds (`pnpm start`) forced `Secure` on every Better-Auth
- * cookie while the E2E server runs on `http://localhost:3000`. Chromium
- * treats localhost as a secure context and sends Secure cookies anyway;
- * the Linux WebKit port behind Playwright's mobile-safari project does
- * NOT (WebKit's loopback exception is Cocoa-only) — so the session
- * cookie was dropped and every authenticated page rendered /auth/sign-in.
- *
- * `Secure` must follow the auth base URL's protocol, not NODE_ENV.
- */
-
+// `Secure` must follow the auth URL's protocol, not NODE_ENV: Linux WebKit drops Secure cookies on
+// http://localhost, which broke every authenticated E2E page on mobile-safari.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -46,8 +36,7 @@ import { auth } from "../index";
 
 describe("auth cookie attributes", () => {
 	it("does not force Secure cookies when BETTER_AUTH_URL is http", () => {
-		// The `secure` attribute must not be pinned — Better Auth derives it
-		// (and the `__Secure-` prefix) from the baseURL protocol at runtime.
+		// Must not be pinned: Better Auth derives it from the baseURL protocol.
 		const attrs: Record<string, unknown> =
 			auth.options.advanced?.defaultCookieAttributes ?? {};
 		expect("secure" in attrs && attrs.secure === true).toBe(false);

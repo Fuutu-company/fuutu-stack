@@ -28,7 +28,6 @@ export function RevokeAllDialog({ ctx, onClose }: DialogProps) {
 	);
 }
 
-/** Revokes one session; used by the sessions table. */
 export function useRevokeSession(userId: string) {
 	return useAdminAction({
 		mutationFn: (sessionId: string) =>

@@ -1,9 +1,4 @@
-/**
- * Enabled-locale detection for check-translations — kept dependency-free so
- * `node scripts/check-translations.mjs` needs no TypeScript loader. The
- * parser is verified against the real `i18nConfig` import in
- * src/__tests__/enabled-locales.test.ts.
- */
+/** Dependency-free; verified against `i18nConfig` in src/__tests__/enabled-locales.test.ts. */
 
 /** Blank out comments, keeping string literals (and offsets) intact. */
 function blankComments(source) {
@@ -51,10 +46,7 @@ function blankComments(source) {
 	return out;
 }
 
-/**
- * Keys of the `locales: { … }` object in `i18nConfig`, in source order.
- * Returns null when the block cannot be located.
- */
+/** `i18nConfig.locales` keys in source order, or null. */
 export function parseConfiguredLocales(source) {
 	const text = blankComments(source);
 	const start = text.match(/\blocales\s*:\s*\{/);
@@ -114,10 +106,6 @@ export function parseConfiguredLocales(source) {
 	return closed && keys.length > 0 ? keys : null;
 }
 
-/**
- * Split translation folders into enabled (configured and present), dormant
- * (present but not configured) and missing (configured but no folder).
- */
 export function partitionLocaleDirs(dirs, configured) {
 	return {
 		enabled: dirs.filter((dir) => configured.includes(dir)),

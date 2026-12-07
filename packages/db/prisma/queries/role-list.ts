@@ -1,9 +1,4 @@
-/**
- * Better Auth stores role lists comma-separated ("admin,user", "owner").
- * Internal to the query modules — not re-exported from `@fuutu/db`.
- */
-
-/** Prisma filter: the `role` column's list contains `role`. */
+// Better Auth stores role lists comma-separated. Internal, not re-exported from `@fuutu/db`.
 export const roleListMatches = (role: string) => ({
 	OR: [
 		{ role: { equals: role } },
@@ -13,7 +8,6 @@ export const roleListMatches = (role: string) => ({
 	],
 });
 
-/** True when the comma-separated `list` contains `role`. */
 export const roleListIncludes = (
 	list: string | null | undefined,
 	role: string,

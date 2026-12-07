@@ -1,8 +1,7 @@
 import { CLIENT_IP_HEADER } from "@fuutu/auth/client-ip-header";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// app.ts boot side effects are stubbed — this suite only checks which
-// client IP the Better Auth handler receives.
+// Only checks which client IP the Better Auth handler receives.
 vi.mock("@fuutu/auth", () => ({
 	auth: { handler: vi.fn(async () => new Response("auth")) },
 }));

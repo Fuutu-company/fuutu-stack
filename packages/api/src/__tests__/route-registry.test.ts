@@ -1,11 +1,4 @@
-/**
- * Hono route registry — every route the API app registers on `/api`
- * (kit machine routes + `custom-routes.ts`) is listed in `api-policy.ts`
- * with how it authenticates, its body limit and rate limit, and whether
- * the saas proxy lets it through without a session. Checked against the
- * built `app.routes`, by sending oversized bodies, and against the
- * proxy's public prefixes in both directions.
- */
+// Every Hono route on `/api` must be listed in `api-policy.ts`, checked against `app.routes` and the proxy.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -39,7 +32,6 @@ const { app } = await import("../app");
 const POLICY_FILE = "packages/api/src/app-api-policy.ts";
 const SAAS_SRC = join(import.meta.dirname, "../../../../apps/saas/src");
 
-/** Global middlewares and the oRPC dispatch — not routes of their own. */
 const MIDDLEWARE_PATH = "/api/*";
 
 type RegisteredRoute = {
@@ -58,7 +50,6 @@ function registeredRoutes(): RegisteredRoute[] {
 			hasBodyLimit: false,
 		};
 		if (!entry.methods.includes(route.method)) entry.methods.push(route.method);
-		// The kit's body-limit.ts returns a function named `bodyLimit`.
 		if (route.handler.name === "bodyLimit") entry.hasBodyLimit = true;
 		byPath.set(route.path, entry);
 	}
@@ -71,7 +62,6 @@ const sorted = (values: readonly string[]) => [...values].sort();
 const samplePath = (pattern: string) =>
 	pattern.replace(/:[^/]+/g, "x").replace(/\*+/g, "x");
 
-/** String and `{ exact }` entries of proxy.ts's `PUBLIC_PREFIXES` array. */
 function kitProxyPublicPaths(): PublicPathEntry[] {
 	const source = readFileSync(join(SAAS_SRC, "proxy.ts"), "utf8");
 	const body = source.match(/const PUBLIC_PREFIXES = \[([\s\S]*?)\n\];/)?.[1];
@@ -182,8 +172,7 @@ describe("Hono route registry (api-policy.ts)", () => {
 		},
 	);
 
-	// The oRPC/OpenAPI dispatch is the `/api/*` middleware, not a route —
-	// its limit is checked here, before any context, auth or rate limit runs.
+	// The oRPC dispatch is the `/api/*` middleware, not a route.
 	it.each(["/api/rpc/users/me", "/api/users/me"])(
 		"the oRPC dispatch answers 413 above apiConfig.maxBodyBytes (%s)",
 		async (path) => {

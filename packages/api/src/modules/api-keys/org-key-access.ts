@@ -4,39 +4,32 @@ import {
 	memberHasOrgPermission,
 	type OrgAccessContext,
 	type OrgMember,
-	requireOrgPermissionAccess,
+	requireOrgMemberAccess,
 } from "../../orpc/org-access";
 
 /**
- * Who may revoke or delete an org API key: an admin/owner
- * (`API_KEY.DELETE`) any key of the org, a member only the keys they
- * created (`ApiKey.userId`) while they may still create keys there.
+ * `API_KEY.DELETE` holders manage every org key; any current member the keys they created,
+ * also without key permissions, so a key never outlives its creator's say over it.
  */
 export function canManageOrgApiKey(
 	member: Pick<OrgMember, "userId" | "role">,
 	key: { userId: string },
 ): boolean {
 	if (memberHasOrgPermission(member, PERMISSIONS.API_KEY.DELETE)) return true;
-	return (
-		key.userId === member.userId &&
-		memberHasOrgPermission(member, PERMISSIONS.API_KEY.CREATE)
-	);
+	return key.userId === member.userId;
 }
 
-/** Throws FORBIDDEN unless `userId` may revoke/delete the org `key`. */
 export async function requireOrgApiKeyManageAccess(
 	key: { organizationId: string; userId: string },
 	userId: string,
 	access: OrgAccessContext,
 ): Promise<void> {
-	const org = await requireOrgPermissionAccess(
+	const { member } = await requireOrgMemberAccess(
 		key.organizationId,
 		userId,
-		PERMISSIONS.API_KEY.VIEW,
 		access,
 	);
-	const member = org.members?.find((m: OrgMember) => m.userId === userId);
-	if (!member || !canManageOrgApiKey(member, key)) {
+	if (!canManageOrgApiKey(member, key)) {
 		throw new ORPCError("FORBIDDEN", { message: "Insufficient permissions" });
 	}
 }

@@ -14,7 +14,6 @@ export function readDesignMd(): string {
 	return readFileSync(DESIGN_MD, "utf8");
 }
 
-/** Split a document into its `---` frontmatter and the markdown body. */
 export function splitFrontmatter(md: string): { front: string; body: string } {
 	const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(md);
 	if (!match) throw new Error("DESIGN.md has no YAML frontmatter");
@@ -68,7 +67,6 @@ export function asMap(value: YamlValue | undefined, path: string): YamlMap {
 	return value;
 }
 
-/** Flatten a map of strings, normalising whitespace. */
 export function stringEntries(map: YamlMap): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const [k, v] of Object.entries(map)) {
@@ -78,12 +76,10 @@ export function stringEntries(map: YamlMap): Record<string, string> {
 	return out;
 }
 
-/** Level-2 headings of the body, in order. */
 export function bodyHeadings(body: string): string[] {
 	return [...body.matchAll(/^## (.+)$/gm)].map((m) => (m[1] ?? "").trim());
 }
 
-/** Text of one `## ` section (without its heading). */
 export function sectionOf(body: string, heading: string): string {
 	const lines = body.split("\n");
 	const start = lines.findIndex((l) => l.trim() === `## ${heading}`);

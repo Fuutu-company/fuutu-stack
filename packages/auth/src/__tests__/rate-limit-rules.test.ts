@@ -4,11 +4,7 @@ import { organization } from "better-auth/plugins";
 import { beforeEach, describe, expect, it } from "vitest";
 import { readOnlyRateLimitRules } from "../rate-limit-rules";
 
-// Better Auth counts a path until it has been idle for a full window, so
-// pages that keep reading the session and the org list (every page, the
-// billing page while it polls) answered 429 on those GETs after
-// `rateLimiting.max` requests per IP, with no quiet window in between.
-
+// Better Auth counts a path until a full idle window passes, so polled reads answered 429.
 const current = { window: 60, max: 100 };
 const request = (path: string, method = "GET") =>
 	new Request(`http://localhost/api/auth${path}`, { method });
@@ -51,15 +47,10 @@ describe("readOnlyRateLimitRules", () => {
 	});
 });
 
-/**
- * The rules in a real Better Auth instance: its own path matching decides
- * which requests a rule sees, so this pins that the exemption stays on
- * the exact paths (no wildcard, no prefix) after a better-auth bump.
- */
+// Pins that the exemption stays on the exact paths after a better-auth bump.
 describe("read-only rate limit rules in Better Auth", () => {
 	const MAX = 3;
-	// Better Auth's memory store is module-global: a fresh client IP per
-	// case keeps the counts of one case out of the next.
+	// The memory store is module-global: a fresh client IP per case isolates the counts.
 	let ipCounter = 0;
 	let ip = "";
 	beforeEach(() => {

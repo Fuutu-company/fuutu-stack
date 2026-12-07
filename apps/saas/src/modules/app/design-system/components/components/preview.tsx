@@ -5,13 +5,11 @@ import { PREVIEW_STATES, type PreviewState } from "./preview-state";
 export type MatrixRow = {
 	id: string;
 	label: ReactNode;
-	/** The sample for `state`, or `null` when the state does not apply. */
 	cell: (state: PreviewState) => ReactNode | null;
 };
 
 const COLUMNS = "lg:grid-cols-[8rem_repeat(6,minmax(0,1fr))]";
 
-/** Rows of primitives against the six states. Below `lg` each row becomes a labelled card. */
 export async function PreviewMatrix({ rows }: { rows: MatrixRow[] }) {
 	const t = await getTranslations("designSystem.components.matrix");
 

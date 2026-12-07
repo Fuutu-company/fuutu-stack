@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../prisma/client";
-import { createApiKeyWithinLimit } from "../../prisma/queries/api-key";
+import {
+	countApiKeys,
+	createApiKeyWithinLimit,
+} from "../../prisma/queries/api-key";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"createApiKeyWithinLimit (integration)",
 	() => {
@@ -39,8 +41,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				),
 			);
 
-			// Serialization losers retry up to 5 attempts and may still reject
-			// under contention — the invariant is the committed row count.
+			// Serialization losers may still reject under contention; the invariant is the committed row count.
 			const created = settled.filter(
 				(r) => r.status === "fulfilled" && r.value !== null,
 			);
@@ -70,6 +71,74 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				where: { userId, revokedAt: null },
 			});
 			expect(rows).toBe(3);
+		});
+
+		it("does not count expired or revoked keys toward the limit", async () => {
+			await db.apiKey.createMany({
+				data: [
+					{
+						key: `it-expired-${randomUUID()}`,
+						prefix: "futu_sk_exp...",
+						name: "expired",
+						userId,
+						expiresAt: new Date(Date.now() - 60_000),
+					},
+					{
+						key: `it-revoked-${randomUUID()}`,
+						prefix: "futu_sk_rev...",
+						name: "revoked",
+						userId,
+						revokedAt: new Date(),
+					},
+				],
+			});
+
+			const result = await createApiKeyWithinLimit({
+				userId,
+				name: "live",
+				max: 1,
+			});
+
+			expect(result).not.toBeNull();
+			expect(await countApiKeys(userId, { live: true })).toBe(1);
+			// The key list still shows the expired key (it can be revoked there).
+			expect(await countApiKeys(userId)).toBe(2);
+		});
+
+		it("does not count the user's org keys toward the personal limit", async () => {
+			const organizationId = `it_org_${runId}_${randomUUID()}`;
+			await db.organization.create({
+				data: {
+					id: organizationId,
+					name: "Integration Test Org",
+					slug: `it-org-${randomUUID()}`,
+					createdAt: new Date(),
+				},
+			});
+			try {
+				await Promise.all(
+					Array.from({ length: 2 }, (_, i) =>
+						createApiKeyWithinLimit({
+							userId,
+							name: `org-key-${i}`,
+							organizationId,
+							max: 2,
+						}),
+					),
+				);
+
+				const personal = await createApiKeyWithinLimit({
+					userId,
+					name: "personal",
+					max: 2,
+				});
+
+				expect(personal).not.toBeNull();
+				expect(await countApiKeys(userId, { personalOnly: true })).toBe(1);
+			} finally {
+				// Org keys cascade with the organization.
+				await db.organization.delete({ where: { id: organizationId } });
+			}
 		});
 
 		it("returns null once the limit is already reached", async () => {

@@ -4,15 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `config.features` flags gate the module's routes, not only its sidebar
- * link. A switched-off module's pages answer 404:
- * - full page loads: the `(app)` layout calls `notFoundIfFeatureOff()`
- *   before any `loading.tsx` Suspense boundary streams, so the status is
- *   a real 404 (a page-level `notFound()` under a `loading.tsx` only
- *   streams a soft 404 with status 200);
- * - client navigations (the shared layout does not re-render): each page
- *   calls `notFound()` on its own flag.
- * The API side is covered in `packages/api/src/__tests__/require-feature.test.ts`.
+ * `config.features` flags gate the module's routes too. The `(app)` layout checks before any
+ * `loading.tsx` streams (a real 404, not a soft one with 200); each page checks for client navigations.
  */
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas/src");
@@ -23,6 +16,7 @@ const flags = vi.hoisted(() => ({
 	crm: true,
 	designSystem: true,
 	webhooks: true,
+	organizationsMode: "on" as "off" | "on" | "forced",
 }));
 
 vi.mock("@fuutu/config", async (importOriginal) => {
@@ -49,12 +43,10 @@ const { disabledFeatureForPath } = await import(
 	"../../../../apps/saas/src/lib/feature-routes"
 );
 
-// Kit default, on unless a test turns it off — an app may ship it off.
+// Kit default; an app may ship it off.
 const creditsEnabled = true;
 paymentsConfig.creditsEnabled = creditsEnabled;
 const billingAttachedTo = paymentsConfig.billingAttachedTo;
-// Every gated feature starts on: personal billing is on while billing is
-// attached to the user (the kit default "on" org mode attaches it to orgs).
 beforeEach(() => {
 	paymentsConfig.billingAttachedTo = "user";
 });
@@ -63,6 +55,7 @@ afterEach(() => {
 	flags.crm = true;
 	flags.designSystem = true;
 	flags.webhooks = true;
+	flags.organizationsMode = "on";
 	paymentsConfig.creditsEnabled = creditsEnabled;
 	paymentsConfig.billingAttachedTo = billingAttachedTo;
 });
@@ -135,6 +128,21 @@ describe("disabledFeatureForPath", () => {
 	});
 });
 
+describe("disabledFeatureForPath — personal credits in forced organizations mode", () => {
+	it("404s /settings/credits, the org credits page stays", () => {
+		flags.organizationsMode = "forced";
+		expect(disabledFeatureForPath("/settings/credits")).toBe("personalCredits");
+		expect(
+			disabledFeatureForPath("/organizations/acme/settings/credits"),
+		).toBeNull();
+		expect(disabledFeatureForPath("/settings")).toBeNull();
+	});
+
+	it("keeps /settings/credits with organizations on", () => {
+		expect(disabledFeatureForPath("/settings/credits")).toBeNull();
+	});
+});
+
 describe("disabledFeatureForPath — org-scoped and personal-only routes", () => {
 	it("/organizations/acme/settings/webhooks is a disabled path when webhooks is off", () => {
 		off("webhooks");
@@ -168,17 +176,19 @@ describe("route guards in the pages", () => {
 	});
 
 	const PAGES: Record<string, RegExp> = {
-		"app/(app)/chat/page.tsx": /if \(!config\.features\.aiChat\) notFound\(\);/,
+		"app/(app)/(auto-scope)/chat/page.tsx":
+			/if \(!config\.features\.aiChat\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/chat/page.tsx":
 			/if \(!config\.features\.aiChat\) notFound\(\);/,
-		"app/(app)/crm/page.tsx": /if \(!config\.features\.crm\) notFound\(\);/,
+		"app/(app)/(auto-scope)/crm/page.tsx":
+			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/crm/page.tsx":
 			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/settings/credits/page.tsx":
-			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
+			/if \(!personalCreditsEnabled\(\)\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/credits/page.tsx":
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
-		"app/(app)/design/page.tsx":
+		"app/(app)/(auto-scope)/design/page.tsx":
 			/if \(!config\.features\.designSystem\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/webhooks/page.tsx":
 			/if \(!config\.features\.webhooks\) notFound\(\);/,

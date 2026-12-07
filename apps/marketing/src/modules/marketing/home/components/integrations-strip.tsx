@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 
-/** Providers the product connects to out of the box (brand names, not translated). */
+/** Brand names: not translated. */
 const INTEGRATIONS = [
 	"Stripe",
 	"Polar",

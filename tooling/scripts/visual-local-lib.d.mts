@@ -41,3 +41,7 @@ export function prunableOrphans(
 	files: string[],
 	ctx: { locales: string[]; specSource: string },
 ): string[];
+export function isKitSource(
+	env: Record<string, string | undefined>,
+	originUrl: string | undefined,
+): boolean;

@@ -2,11 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The visual baselines render ids of the seeded users and the Acme org
- * (admin audit log target column, admin links). A random id per seed made
- * every CI run commit a "changed" screenshot — the dev seed uses fixed ids.
- */
+// Visual baselines render seeded ids; random ids made every CI run commit a changed screenshot.
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const seed = readFileSync(
 	join(REPO_ROOT, "packages/db/prisma/seed.ts"),

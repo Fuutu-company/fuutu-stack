@@ -2,16 +2,19 @@ import { deleteApiKey, getApiKey } from "@fuutu/db";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited, recordAudit } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import {
 	denyImpersonation,
 	permissionProcedure,
 	sessionOnly,
 } from "../../../orpc/procedures";
+import { recordIdSchema } from "../../../record-id";
+import { apiKeyAuditFields } from "../audit-fields";
 import { requireOrgApiKeyManageAccess } from "../org-key-access";
 
 const apiKeyIdSchema = z.object({
-	id: z.string().min(1).max(64),
+	id: recordIdSchema,
 });
 
 export const deleteApiKeyProcedure = permissionProcedure(
@@ -29,6 +32,7 @@ export const deleteApiKeyProcedure = permissionProcedure(
 			"Permanently deletes an API key. Personal keys can only be deleted by the owner. Org keys: an org admin or owner may delete any key of the organization, a member only the keys they created.",
 	})
 	.input(apiKeyIdSchema)
+	.use(audited.delegated("api_key.deleted", "handler — the key's organization"))
 	.handler(async ({ input, context }) => {
 		const key = await getApiKey(input.id);
 		if (!key) {
@@ -46,6 +50,10 @@ export const deleteApiKeyProcedure = permissionProcedure(
 			if (!result) {
 				throw new ORPCError("NOT_FOUND", { message: "API key not found" });
 			}
+			await recordAudit(context, "api_key.deleted", {
+				organizationId: key.organizationId,
+				...apiKeyAuditFields(key),
+			});
 			return { success: true };
 		}
 		if (key.userId !== context.user.id) {
@@ -55,5 +63,6 @@ export const deleteApiKeyProcedure = permissionProcedure(
 		if (!result) {
 			throw new ORPCError("NOT_FOUND", { message: "API key not found" });
 		}
+		await recordAudit(context, "api_key.deleted", apiKeyAuditFields(key));
 		return { success: true };
 	});

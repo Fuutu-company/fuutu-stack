@@ -1,5 +1,5 @@
 import { createLogger } from "@fuutu/logs";
-import { paymentsConfig } from "./config";
+import { MANUAL_PROVIDER_ID, paymentsConfig } from "./config";
 import { creemPaymentProvider } from "./providers/creem";
 import { polarPaymentProvider } from "./providers/polar";
 import { noopPaymentProvider } from "./providers/skeletons";
@@ -8,14 +8,7 @@ import { type PaymentProvider, WebhookConfigError } from "./types";
 
 const log = createLogger({ scope: "payments:resolve" });
 
-/**
- * Resolve the active payment provider from `paymentsConfig.provider`.
- *
- * Kept separate from `types.ts` so importing types (zero runtime cost)
- * does not pull any provider SDK. Consumers that need *only* the contract
- * import from the barrel; consumers that need to invoke a provider call
- * this function.
- */
+/** The active provider. Separate from `types.ts` so importing types pulls no provider SDK. */
 export function resolvePaymentProvider(): PaymentProvider {
 	switch (paymentsConfig.provider) {
 		case "polar":
@@ -33,13 +26,16 @@ export function resolvePaymentProvider(): PaymentProvider {
 					'[payments] provider is "custom" but paymentsConfig.customProvider is not set. Pass your PaymentProvider implementation.',
 				);
 			}
+			if (paymentsConfig.customProvider.id === MANUAL_PROVIDER_ID) {
+				throw new WebhookConfigError(
+					`[payments] the custom provider may not use the reserved id "${MANUAL_PROVIDER_ID}" (admin-assigned plans)`,
+				);
+			}
 			return paymentsConfig.customProvider;
 		case "noop":
 			return noopPaymentProvider;
 		default: {
-			// Unreachable per the PaymentProviderId union — a value landing
-			// here is a stale runtime override (e.g. a removed provider id).
-			// Fail loud instead of silently disabling payments.
+			// A stale runtime override (e.g. a removed provider id): fail loud, don't silently disable payments.
 			log.error(
 				`unknown provider "${String(paymentsConfig.provider)}" — implement it via paymentsConfig.customProvider`,
 			);
@@ -51,16 +47,16 @@ export function resolvePaymentProvider(): PaymentProvider {
 }
 
 /**
- * Resolve the provider that owns a stored record (`Purchase.provider`) —
- * not necessarily the active one after a provider switch. Returns `null`
- * for an id this install cannot serve (e.g. a removed custom provider or
- * the noop skeleton): callers must then skip the provider call rather
- * than send a foreign subscription id to the active provider.
+ * The provider that owns a stored record (after a switch, not the active one).
+ * `null` when this install can't serve it: skip the call, never send a foreign id.
  */
 export function resolvePaymentProviderById(
 	providerId: string,
 ): PaymentProvider | null {
 	switch (providerId) {
+		// Admin-assigned plans have no provider.
+		case MANUAL_PROVIDER_ID:
+			return null;
 		case polarPaymentProvider.id:
 			return polarPaymentProvider;
 		case stripePaymentProvider.id:

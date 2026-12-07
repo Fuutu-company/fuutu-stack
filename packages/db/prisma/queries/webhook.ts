@@ -21,12 +21,7 @@ export const createWebhook = async (
 	return { ...webhook, secret };
 };
 
-/**
- * Create a webhook while enforcing a plan limit atomically — the count
- * check and the insert run inside one Serializable transaction so two
- * concurrent requests cannot both pass the check (TOCTOU).
- * Returns `null` when the limit is already reached.
- */
+/** Count check and insert in one Serializable transaction (no TOCTOU); `null` when the limit is reached. */
 export const createWebhookWithinLimit = (params: {
 	organizationId: string;
 	url: string;
@@ -75,10 +70,7 @@ export const getWebhook = (id: string, organizationId: string) =>
 		omit: { secret: true },
 	});
 
-/**
- * internal — delivery worker only.
- * Returns the webhook including its signing secret. Never expose to API callers.
- */
+/** Delivery worker only: includes the signing secret. Never expose to API callers. */
 export const getWebhookForDelivery = (id: string) =>
 	db.webhook.findUnique({ where: { id } });
 
@@ -97,11 +89,18 @@ export const updateWebhook = async (
 		where: { id, organizationId },
 	});
 	if (!owned) return null;
-	return db.webhook.update({
+	const webhook = await db.webhook.update({
 		where: { id },
 		data,
 		omit: { secret: true },
 	});
+	// Before-values for the audit log.
+	const previous = {
+		url: owned.url,
+		events: owned.events,
+		isActive: owned.isActive,
+	};
+	return { webhook, previous };
 };
 
 export const deleteWebhook = async (id: string, organizationId: string) => {
@@ -150,10 +149,7 @@ export const updateDeliveryStatus = (id: string, data: DeliveryStatusUpdate) =>
 		},
 	});
 
-/**
- * Delivery history for the UI/API. Never selects `responseBody`: it holds
- * whatever the receiver answered (up to 64 KB) and must not be echoed back.
- */
+/** Never selects `responseBody`: it holds whatever the receiver answered and must not be echoed back. */
 export const listDeliveries = (
 	webhookId: string,
 	opts: { take?: number; skip?: number; status?: string } = {},
@@ -186,18 +182,8 @@ export const countDeliveries = (
 	});
 
 /**
- * Atomically claim pending/retrying deliveries for processing.
- *
- * Sets `status` to `"processing"` for up to `limit` deliveries that are
- * ready (nextRetryAt is null or in the past) and whose webhook is active.
- * Uses `FOR UPDATE SKIP LOCKED` so multiple worker instances never claim
- * the same delivery — the second instance skips rows locked by the first.
- *
- * `attemptedAt` is refreshed at claim time so `recoverStaleDeliveries`
- * measures staleness from the claim, not from the last status write —
- * otherwise a still-in-flight row could be recycled by another worker.
- *
- * The `limit` parameter is internal (not user input), so raw SQL is safe here.
+ * Claims ready deliveries with `FOR UPDATE SKIP LOCKED`, so workers never claim the same row.
+ * `attemptedAt` is refreshed at claim so `recoverStaleDeliveries` cannot recycle an in-flight row.
  */
 export const claimPendingDeliveries = async (
 	limit = 100,
@@ -225,36 +211,19 @@ export const claimPendingDeliveries = async (
 };
 
 export type StaleRecoveryParams = {
-	/** Rows claimed longer ago than this count as crashed. */
 	timeoutMs: number;
-	/** Retry budget — the caller owns the policy (see webhooksConfig). */
+	/** Retry budget; the caller owns the policy. */
 	maxRetries: number;
-	/** Backoff base — same formula as `calculateNextRetry` in @fuutu/webhooks. */
+	/** Same formula as `calculateNextRetry` in @fuutu/webhooks. */
 	retryBaseDelayMs: number;
-	/** Backoff cap — same formula as `calculateNextRetry` in @fuutu/webhooks. */
+	/** Same formula as `calculateNextRetry` in @fuutu/webhooks. */
 	maxRetryDelayMs: number;
 };
 
 /**
- * Recover deliveries stuck in `"processing"` status.
- *
- * If a worker crashes mid-delivery, the row stays `"processing"` forever —
- * `claimPendingDeliveries` only selects `"pending"` / `"retrying"`, so it
- * would never be retried. This query recovers stale `"processing"` rows
- * whose `attemptedAt` (refreshed at claim time) is older than `timeoutMs`.
- *
- * A crashed attempt still consumes retry budget, exactly like a failed
- * attempt in `processPendingDeliveries`: `attempt` is incremented and the
- * row goes to `"retrying"` with an exponential-backoff `nextRetryAt`, or to
- * terminal `"failed"` once `attempt + 1 > maxRetries`. Without this a
- * deterministically-crashing delivery would loop forever, bypassing
- * `maxRetries` entirely.
- *
- * The backoff expression mirrors `calculateNextRetry` in @fuutu/webhooks
- * (`2^attempt * base`, capped, equal jitter) — kept in SQL so each row gets
- * its own jittered timestamp; the caller passes the config values because
- * @fuutu/db must not depend on @fuutu/webhooks (dependency direction is
- * webhooks → db).
+ * Re-queues deliveries stuck in "processing" after a worker crash. A crash consumes retry budget
+ * like a failure, so a deterministically crashing delivery cannot loop forever. The backoff mirrors
+ * `calculateNextRetry` in SQL (per-row jitter); @fuutu/db must not depend on @fuutu/webhooks.
  */
 export const recoverStaleDeliveries = async (
 	params: StaleRecoveryParams,
@@ -286,10 +255,7 @@ export const recoverStaleDeliveries = async (
 	return { count };
 };
 
-/**
- * Find all active webhooks for an organization that subscribe to a given
- * event type. Used by `dispatchEvent` to fan out an event to matching endpoints.
- */
+/** Active webhooks of an organization subscribed to an event type. */
 export const listActiveWebhooksByOrg = (
 	organizationId: string,
 	eventType: string,

@@ -1,18 +1,9 @@
 #!/usr/bin/env node
 /**
- * Deploy start command: `prisma migrate deploy`, then the Next.js server.
- *
- *   node tooling/deploy/start-with-migrate.mjs <migrate-dir> <server.js>
- *
- * <migrate-dir> is the bundle from `bundle-migrate.mjs`. A failed migration
- * exits non-zero before the server starts, so a container never serves on a
- * half-migrated schema. `prisma migrate deploy` takes an advisory lock, so
- * replicas starting together are safe; a no-op when nothing is pending.
- *
- * MIGRATE_ON_START=0 skips the migration (multi-replica setups that migrate
- * from CI); unset or 1 migrates. Same values as the flag in `@fuutu/env/saas`
- * (1/true, 0/false), read here directly: this runs before the app and its env
- * validation load, and an unknown value stops the start.
+ * Deploy start: `prisma migrate deploy`, then the server. A failed migration exits before the server
+ * starts; the advisory lock makes parallel replicas safe. MIGRATE_ON_START=0 skips it (read here
+ * directly: this runs before env validation).
+ * Docs: deployment/migrations
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -50,7 +41,6 @@ if (raw !== "" && !FLAG[raw]) {
 		stdio: "inherit",
 		env: {
 			...process.env,
-			// No update check or usage ping from the deploy container.
 			CHECKPOINT_DISABLE: "1",
 			PRISMA_HIDE_UPDATE_MESSAGE: "1",
 		},

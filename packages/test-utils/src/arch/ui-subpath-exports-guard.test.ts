@@ -4,12 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard: the `@fuutu/ui` root barrel ships components, hooks and `cn` only.
- * Non-component tooling (color math, contrast pairs, chart geometry) lives
- * behind subpath exports, which must resolve for the apps at runtime and
- * point at a TypeScript source (types and runtime share the file).
- */
+// The `@fuutu/ui` root barrel ships components, hooks and `cn` only; other tooling lives behind subpath exports.
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const UI_DIR = join(REPO_ROOT, "packages/ui");
 const fromSaas = createRequire(join(REPO_ROOT, "apps/saas/package.json"));

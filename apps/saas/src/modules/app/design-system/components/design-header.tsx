@@ -5,7 +5,6 @@ import { DESIGN_SECTIONS } from "../sections";
 import { DesignNav } from "./design-nav";
 import { richCode } from "./design-section";
 
-/** The three ways to change the design, in the order a buyer tries them. */
 const STEPS = ["edit", "paste", "skill"] as const;
 
 export async function DesignHeader() {

@@ -33,19 +33,13 @@ interface ConsentContextValue {
 	status: ConsentStatus;
 	/** `"consent"` (Accept / Decline) or `"notice"` (OK / Opt out). */
 	mode: ConsentBannerMode;
-	/**
-	 * `true` once the client has read the consent cookie. Used to suppress
-	 * the SSR → client flash of the banner on reload after the user
-	 * already made a choice.
-	 */
+	/** False until the client read the cookie; avoids a banner flash on reload. */
 	hydrated: boolean;
-	/** Whether the banner is on screen: no decision yet, or reopened. */
 	open: boolean;
 	grant: () => void;
 	deny: () => void;
-	/** The OK on the notice banner — tracking continues, no consent stored. */
+	/** Notice OK: tracking continues. */
 	acknowledge: () => void;
-	/** Show the banner again ("Privacy settings"), in either mode. */
 	reopen: () => void;
 }
 
@@ -66,21 +60,14 @@ function readStatus(): ConsentStatus {
 		: "unknown";
 }
 
-/**
- * Reopen the consent banner from anywhere (a footer link, a settings
- * page). Window event, so it reaches the provider that renders the banner
- * even from inside a nested <ConsentProvider>.
- */
+/** Window event, so it also reaches the banner's provider from a nested <ConsentProvider>. */
 export function openConsentBanner() {
 	dispatch(OPEN_EVENT);
 }
 
 /**
- * Holds the user's analytics-consent decision. Reads/writes a cookie
- * (host-scoped by default, cross-subdomain opt-in via
- * `analyticsConfig.consentCookieDomain`) so the choice survives reloads
- * and — with a shared domain — sibling apps. Emits a `fuutu:consent`
- * window event so <AnalyticsScript /> and nested providers react.
+ * Holds the consent decision in a cookie (host-scoped; cross-subdomain via
+ * `analyticsConfig.consentCookieDomain`) and emits a window event on change.
  */
 export function ConsentProvider({ children }: { children: ReactNode }) {
 	const [status, setStatus] = useState<ConsentStatus>("unknown");
@@ -142,11 +129,7 @@ export function useConsent(): ConsentContextValue {
 	return ctx;
 }
 
-/**
- * "Privacy settings" button — reopens the banner. Renders nothing while
- * the banner is switched off (`consentBannerVisible()`), so footers can
- * mount it unconditionally. Needs a <ConsentProvider> above it.
- */
+/** Renders nothing while the banner is off, so footers can mount it unconditionally. */
 export function PrivacySettingsButton({ className }: { className?: string }) {
 	const t = useTranslations("consent");
 	if (!consentBannerVisible()) return null;
@@ -157,10 +140,6 @@ export function PrivacySettingsButton({ className }: { className?: string }) {
 	);
 }
 
-/**
- * The banner's Privacy Policy link. Renders nothing without `href`, so an
- * app that has no privacy page simply passes none.
- */
 export function ConsentPrivacyLink({
 	href,
 	label,
@@ -179,43 +158,25 @@ export function ConsentPrivacyLink({
 	);
 }
 
-/**
- * Minimal GDPR banner. Apps can replace this with their own UI by
- * reading `useConsent()` directly. Two modes (`consentBannerMode()`):
- * `"consent"` asks before tracking (Accept / Decline), `"notice"` tells
- * the user that cookieless analytics already run (OK / Opt out). Hidden
- * once the user has decided — until reopened via `openConsentBanner()` —
- * or when the banner is switched off (`consentBannerVisible()`).
- * `privacyHref`: URL of the privacy policy, linked inside the banner —
- * unset, no link.
- */
+/** Minimal GDPR banner; replace it with your own UI via `useConsent()`. */
 export function ConsentBanner({ privacyHref }: { privacyHref?: string } = {}) {
 	const t = useTranslations("consent");
-	// `open` waits for the client-side cookie read — otherwise the banner
-	// flashes on reload for users who already decided.
 	const { mode, open: visible, grant, deny, acknowledge } = useConsent();
 	const bannerRef = useRef<HTMLDivElement>(null);
 	const spacerRef = useRef<HTMLDivElement>(null);
 	const pathname = usePathname();
 	const [reservedPx, setReservedPx] = useState(0);
 
-	// The banner floats over the bottom of the viewport. Reserve that strip
-	// while it is shown: `scroll-padding-bottom` keeps focused / scrolled-to
-	// elements (plan CTAs, form fields) above it, and the spacer below lets
-	// the end of the page scroll clear of it. Pages that fit the viewport get
-	// no spacer: it would only add blank scroll room that disappears again
-	// once consent is given. The banner lives in the layout and survives
-	// client-side navigation, so the decision is redone whenever the page
-	// changes size (new route, late-loading content) or the route changes.
+	// Reserve the strip under the floating banner (scroll padding + spacer) so
+	// focused elements and the page end stay clear of it; no spacer when the page
+	// fits. Re-measured on resize and route change.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `pathname` only re-runs the measurement after a client-side navigation.
 	useEffect(() => {
 		const el = bannerRef.current;
 		if (!visible || !el) return;
 		const root = document.documentElement;
 		const update = () => {
-			// +1: layouts with fractional heights round `scrollHeight` down, so
-			// a spacer of exactly the banner height leaves up to 1px of the page
-			// end unscrollable under the banner.
+			// +1: fractional heights round `scrollHeight` down.
 			const px = Math.max(
 				0,
 				Math.ceil(window.innerHeight - el.getBoundingClientRect().top) + 1,
@@ -226,8 +187,7 @@ export function ConsentBanner({ privacyHref }: { privacyHref?: string } = {}) {
 			root.style.scrollPaddingBottom = `${px}px`;
 		};
 		update();
-		// The spacer's own height changes body/html too; `update` subtracts
-		// it, so the follow-up call settles on the same value.
+		// `update` subtracts the spacer, so its own resize settles on the same value.
 		const observer = new ResizeObserver(update);
 		observer.observe(el);
 		observer.observe(document.body);

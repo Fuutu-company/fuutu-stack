@@ -1,12 +1,7 @@
 import { isKitPathEnabled } from "../src/lib/kit-routes";
 import { expect, test } from "./fixtures";
 
-/**
- * Regression: `main` used `overflow-x-hidden`, which forces `overflow-y` to
- * `auto` and clips everything that paints below the last block (the shadow,
- * ring and focus ring of the last changelog entry or blog card). Horizontal
- * overflow must be clipped without making `main` clip vertically.
- */
+// Horizontal overflow must be clipped without making `main` clip vertically (shadows, focus rings).
 for (const path of ["/changelog", "/blog"].filter(isKitPathEnabled)) {
 	test(`${path}: the last entry is not clipped at the bottom`, async ({
 		page,

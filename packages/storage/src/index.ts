@@ -29,10 +29,8 @@ export type {
 } from "./types";
 
 /**
- * Public bucket aliases — the only bucket identifiers clients may send.
- * They are the same kebab-case names used in `/image-proxy/<alias>/…`
- * URLs; the server maps them to env-driven physical bucket names so
- * clients never need to know (or be able to probe) the real buckets.
+ * The only bucket identifiers clients may send. The server maps them to the
+ * physical buckets so clients cannot probe the real names.
  */
 export const STORAGE_BUCKET_ALIASES = [
 	"avatars",
@@ -59,11 +57,7 @@ export class StorageStreamUnavailableError extends Error {
 	}
 }
 
-/**
- * Thrown when a caller supplies a bucket that is not configured —
- * either an unknown alias or a physical name not in
- * `storageConfig.buckets`.
- */
+/** Unknown alias, or a physical name not in `storageConfig.buckets`. */
 export class StorageBucketError extends Error {
 	constructor(bucket: string, message?: string) {
 		super(
@@ -74,12 +68,7 @@ export class StorageBucketError extends Error {
 	}
 }
 
-/**
- * Thrown when object input is rejected for safety/policy reasons —
- * `..` in keys/prefixes (path traversal) or an upload contentType
- * outside the per-bucket allowlist. Distinct from `StorageBucketError`
- * (which names an unconfigured bucket).
- */
+/** Path traversal (`..`) or a content type outside the bucket allowlist. */
 export class StorageInputError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -87,11 +76,7 @@ export class StorageInputError extends Error {
 	}
 }
 
-/**
- * Resolve a client-facing bucket alias (e.g. `"organization-logos"`)
- * to the configured physical bucket name.
- * Throws `StorageBucketError` for an unknown alias.
- */
+/** Throws `StorageBucketError` for an unknown alias. */
 export function resolveBucketAlias(alias: string): string {
 	if (!isStorageBucketAlias(alias)) {
 		throw new StorageBucketError(alias);
@@ -99,10 +84,7 @@ export function resolveBucketAlias(alias: string): string {
 	return storageConfig.buckets[ALIAS_TO_LOGICAL[alias]];
 }
 
-/**
- * Read access of a bucket alias through the image proxy.
- * Throws `StorageBucketError` for an unknown alias.
- */
+/** Read access of an alias through the image proxy. */
 export function resolveBucketReadAccess(alias: string): StorageReadAccess {
 	if (!isStorageBucketAlias(alias)) {
 		throw new StorageBucketError(alias);
@@ -111,16 +93,8 @@ export function resolveBucketReadAccess(alias: string): StorageReadAccess {
 }
 
 /**
- * Validates that a client-supplied bucket name is one of the configured
- * physical buckets and returns it. Throws if the bucket is not configured.
- *
- * This is the security gate that prevents clients from requesting presigned
- * URLs or listing/deleting objects in arbitrary S3 buckets. Every API
- * procedure that accepts `bucket` from client input must call this.
- *
- * @param bucket - The bucket name from client input (must match a configured physical bucket)
- * @returns The validated physical bucket name
- * @throws {StorageBucketError} when the bucket is not in `storageConfig.buckets`
+ * Security gate: every procedure that takes `bucket` from client input must
+ * call this, so clients cannot reach arbitrary S3 buckets.
  */
 export function resolveBucket(bucket: string): string {
 	const allowed = Object.values(storageConfig.buckets);
@@ -138,8 +112,7 @@ function resolveLogicalBucketKey(bucket: string): keyof StorageBuckets {
 	if (!first) {
 		throw new StorageBucketError(bucket);
 	}
-	// Two logical buckets sharing one physical name would silently apply
-	// the wrong size/MIME policy to one of them — fail loudly instead.
+	// Two logical buckets on one physical name would get the wrong size/MIME policy.
 	if (matches.length > 1) {
 		throw new StorageBucketError(
 			bucket,
@@ -151,28 +124,17 @@ function resolveLogicalBucketKey(bucket: string): keyof StorageBuckets {
 	return first[0];
 }
 
-/**
- * Returns the configured upload-size cap (bytes) for a physical bucket
- * name. Same gate as `resolveBucket` — throws `StorageBucketError` when
- * the bucket is not in `storageConfig.buckets`.
- */
+/** Upload-size cap (bytes); throws `StorageBucketError` for an unknown bucket. */
 export function resolveMaxUploadBytes(bucket: string): number {
 	return storageConfig.maxUploadBytes[resolveLogicalBucketKey(bucket)];
 }
 
-/**
- * Returns the allowed upload MIME types for a physical bucket name.
- * Same gate as `resolveBucket` — throws `StorageBucketError` when the
- * bucket is not in `storageConfig.buckets`.
- */
+/** Allowed upload MIME types; throws `StorageBucketError` for an unknown bucket. */
 export function resolveAllowedContentTypes(bucket: string): readonly string[] {
 	return storageConfig.allowedContentTypes[resolveLogicalBucketKey(bucket)];
 }
 
-/**
- * SigV4 presigned URLs are hard-capped at 7 days — a larger
- * `expiresInSeconds` produces a URL S3 rejects on use.
- */
+/** SigV4 hard cap: S3 rejects longer presigned URLs on use. */
 const SIGV4_MAX_EXPIRES_IN_SECONDS = 604_800;
 
 function assertSafeKey(key: string): void {
@@ -196,24 +158,11 @@ function assertExpiresInSeconds(expiresInSeconds: number | undefined): void {
 }
 
 /**
- * Wraps a provider with the package-level input guards so validation
- * runs even when kit consumers call `@fuutu/storage` directly instead
- * of going through the API layer:
- * - bucket must be a configured physical bucket (`StorageBucketError`)
- * - keys/prefixes must be non-empty and must not contain `..`
- *   (`StorageInputError`)
- * - upload contentType must be on the bucket allowlist
- *   (`StorageInputError`)
- * - upload contentLength must be a positive integer within the
- *   per-bucket cap — a direct package caller must not be able to
- *   mint an unbounded presigned PUT (`StorageInputError`)
- *
- * Methods stay async so violations surface as rejected promises,
- * matching the `StorageProvider` contract.
+ * Input guards at package level, so direct callers of `@fuutu/storage` are
+ * checked too — incl. a bounded contentLength, so no unbounded presigned PUT.
  */
 function guardStorageProvider(provider: StorageProvider): StorageProvider {
 	const guarded: StorageProvider = {
-		// Spread first so future non-interface members survive the wrap.
 		...provider,
 		getSignedUploadUrl: async (input) => {
 			resolveBucket(input.bucket);
@@ -236,9 +185,7 @@ function guardStorageProvider(provider: StorageProvider): StorageProvider {
 				);
 			}
 			assertExpiresInSeconds(input.expiresInSeconds);
-			// Fail-close the provider: pin the bucket cap when the caller
-			// didn't set one so the presigned upload stays bounded. Copy —
-			// never mutate the caller's input object.
+			// Fail closed: pin the bucket cap when the caller set none (copy, never mutate input).
 			return provider.getSignedUploadUrl({
 				...input,
 				maxSizeBytes: input.maxSizeBytes ?? maxBytes,
@@ -274,12 +221,7 @@ function guardStorageProvider(provider: StorageProvider): StorageProvider {
 	return guarded;
 }
 
-/**
- * Resolve the active storage provider from `storageConfig.provider`,
- * wrapped with the package-level input guards (see
- * `guardStorageProvider`). Throws when the configured provider id is
- * unknown instead of silently falling back.
- */
+/** The active provider, wrapped with the input guards; unknown ids throw. */
 export function resolveStorageProvider(): StorageProvider {
 	const providerId = storageConfig.provider;
 	switch (providerId) {
@@ -294,10 +236,7 @@ export function resolveStorageProvider(): StorageProvider {
 	}
 }
 
-/**
- * Stream an object from the active provider. Only s3 is implemented in v1;
- * other providers throw so the image-proxy route can bubble a 502.
- */
+/** Only s3 streams; other providers throw so the image proxy returns 502. */
 export async function getObjectStream(
 	bucket: string,
 	key: string,

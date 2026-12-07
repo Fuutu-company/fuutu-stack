@@ -2,15 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: every `authConfig.redirects.*` key must be read by app or
- * package code. A key nobody reads is dead config — buyers edit it and
- * nothing changes (this happened with afterSignOut / afterEmailVerification).
- *
- * Static analysis (no imports): keys are parsed from the `redirects` block
- * of packages/auth/src/config.ts; usages are `redirects.<key>` occurrences
- * in non-test sources under apps/saas/src and packages/<pkg>/src.
- */
+// Every `authConfig.redirects.*` key is read somewhere: dead config means buyers edit it and nothing changes.
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const CONFIG_PATH = join(REPO_ROOT, "packages", "auth", "src", "config.ts");

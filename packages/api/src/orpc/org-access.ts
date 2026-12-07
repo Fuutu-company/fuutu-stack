@@ -1,10 +1,4 @@
-import {
-	hasOrgPermission,
-	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import {
 	assertApiKeyOrgScope,
@@ -16,25 +10,19 @@ import {
 
 export { type FullOrganization, getOrgOrNull, type OrgMember };
 
-// Org AC — checks the user's ORG role (Better-Auth organization plugin: "owner"/"admin"/"member")
-const orgAC = new OrgAccessControl(ORG_POLICY);
-
-/**
- * Org-access context — pass `context` (or `{ headers, apiKey }`) so the
- * helpers can resolve orgs via DB for API-key requests and enforce
- * org-scoped key pinning.
- */
+/** Pass `context` so API-key requests resolve orgs via the DB and keep their org pinning. */
 export type OrgAccessContext = {
 	headers?: Headers;
 	apiKey?: { organizationId: string | null } | null;
 };
 
-/** Whether the member's org role grants `permission` (no throw). */
+/** Whether the member's org role grants `permission`, without throwing. */
 export function memberHasOrgPermission(
 	member: { role: string | null | undefined },
 	permission: KnownPermission,
 ): boolean {
-	return hasOrgPermission(orgAC, toOrgRole(member.role), permission);
+	// Kit roles + app roles (app-org-roles.ts).
+	return orgCan(member.role, permission);
 }
 
 export function requireOrgPermission(
@@ -46,12 +34,12 @@ export function requireOrgPermission(
 	}
 }
 
-export async function requireOrgPermissionAccess(
+/** The org and the caller's membership; FORBIDDEN for non-members, no permission check. */
+export async function requireOrgMemberAccess(
 	organizationId: string,
 	userId: string,
-	permission: KnownPermission,
 	access?: OrgAccessContext,
-): Promise<FullOrganization> {
+): Promise<{ org: FullOrganization; member: OrgMember }> {
 	assertApiKeyOrgScope(access?.apiKey ?? null, organizationId);
 	const org = await resolveOrgForAccess(
 		organizationId,
@@ -65,6 +53,20 @@ export async function requireOrgPermissionAccess(
 	if (!member) {
 		throw new ORPCError("FORBIDDEN", { message: "Not a member" });
 	}
+	return { org, member };
+}
+
+export async function requireOrgPermissionAccess(
+	organizationId: string,
+	userId: string,
+	permission: KnownPermission,
+	access?: OrgAccessContext,
+): Promise<FullOrganization> {
+	const { org, member } = await requireOrgMemberAccess(
+		organizationId,
+		userId,
+		access,
+	);
 	requireOrgPermission(member, permission);
 	return org;
 }

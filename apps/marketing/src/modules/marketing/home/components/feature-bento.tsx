@@ -14,7 +14,7 @@ interface TeamMember {
 	role: string;
 }
 
-/** Webhook event names shown in the "connects" tile (identifiers, not copy). */
+/** Identifiers, not copy: not translated. */
 const WEBHOOK_EVENTS = { delivered: "crm.sync", retrying: "invoice.paid" };
 
 const MEMBER_AVATARS = [
@@ -63,7 +63,6 @@ function Tile({
 	);
 }
 
-/** Small surface inside a tile (the "mini UI" panel). */
 function Panel({
 	className,
 	children,

@@ -1,0 +1,213 @@
+/**
+ * A delete the guards refuse must leave the user intact: Better Auth deletes sessions and credentials
+ * before the user row. Users are written straight to the DB so sign-up side effects reach no provider.
+ */
+import { randomUUID } from "node:crypto";
+import { db } from "@fuutu/db/internal/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+	createDeletionFixtures,
+	FIXTURE_PASSWORD as PASSWORD,
+	rejection,
+} from "./deletion-fixtures";
+
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
+describe.skipIf(!process.env.RUN_DB_TESTS)(
+	"account deletion guards (integration)",
+	() => {
+		type Auth = typeof import("../index")["auth"];
+		let auth: Auth;
+		const {
+			addUncancellableSubscription,
+			cleanup,
+			createUser,
+			deletionToken,
+			expectIntact,
+			makeSoleOwner,
+		} = createDeletionFixtures(() => auth, `it_k1_${randomUUID().slice(0, 8)}`);
+
+		beforeAll(async () => {
+			({ auth } = await import("../index"));
+		});
+
+		afterAll(cleanup);
+
+		describe("self-service /delete-user", () => {
+			it("refuses a sole owner with 409 and keeps the password and sessions", async () => {
+				const user = await createUser();
+				await makeSoleOwner(user.id);
+
+				const error = await rejection(
+					auth.api.deleteUser({
+						body: { password: PASSWORD },
+						headers: user.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({
+					statusCode: 409,
+					body: { code: "SOLE_ORGANIZATION_OWNER" },
+				});
+				await expectIntact(user);
+			});
+
+			it("answers 502 and keeps the user intact when a subscription cannot be cancelled", async () => {
+				const user = await createUser();
+				await addUncancellableSubscription(user.id);
+
+				const error = await rejection(
+					auth.api.deleteUser({
+						body: { password: PASSWORD },
+						headers: user.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({
+					statusCode: 502,
+					body: { code: "SUBSCRIPTION_CANCELLATION_FAILED" },
+				});
+				await expectIntact(user);
+			});
+
+			it("checks the password before it touches a subscription", async () => {
+				const user = await createUser();
+				await addUncancellableSubscription(user.id);
+
+				const error = await rejection(
+					auth.api.deleteUser({
+						body: { password: "Wrong!Password-2345" },
+						headers: user.headers,
+					}),
+				);
+
+				// 400 (wrong password), not 502: no cancel was attempted.
+				expect(error).toMatchObject({
+					statusCode: 400,
+					body: { code: "INVALID_PASSWORD" },
+				});
+				await expectIntact(user);
+			});
+
+			it("still deletes a user the guards let through", async () => {
+				const user = await createUser();
+
+				await expect(
+					auth.api.deleteUser({
+						body: { password: PASSWORD },
+						headers: user.headers,
+					}),
+				).resolves.toMatchObject({ success: true });
+
+				expect(await db.user.count({ where: { id: user.id } })).toBe(0);
+				expect(await db.account.count({ where: { userId: user.id } })).toBe(0);
+				expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
+			});
+		});
+
+		describe("email-confirmed /delete-user/callback", () => {
+			it("refuses a sole owner with 409 and keeps the password and sessions", async () => {
+				const user = await createUser();
+				await makeSoleOwner(user.id);
+
+				const error = await rejection(
+					auth.api.deleteUserCallback({
+						query: { token: await deletionToken(user.id) },
+						headers: user.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({
+					statusCode: 409,
+					body: { code: "SOLE_ORGANIZATION_OWNER" },
+				});
+				await expectIntact(user);
+			});
+
+			it("answers 502 and keeps the user intact when a subscription cannot be cancelled", async () => {
+				const user = await createUser();
+				await addUncancellableSubscription(user.id);
+
+				const error = await rejection(
+					auth.api.deleteUserCallback({
+						query: { token: await deletionToken(user.id) },
+						headers: user.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({ statusCode: 502 });
+				await expectIntact(user);
+			});
+		});
+
+		describe("support /admin/remove-user", () => {
+			it("refuses a sole owner with 409 and keeps the password and sessions", async () => {
+				const admin = await createUser({ role: "admin" });
+				const target = await createUser();
+				await makeSoleOwner(target.id);
+
+				const error = await rejection(
+					auth.api.removeUser({
+						body: { userId: target.id },
+						headers: admin.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({
+					statusCode: 409,
+					body: { code: "SOLE_ORGANIZATION_OWNER" },
+				});
+				await expectIntact(target);
+			});
+
+			it("answers 502 and keeps the user intact when a subscription cannot be cancelled", async () => {
+				const admin = await createUser({ role: "admin" });
+				const target = await createUser();
+				await addUncancellableSubscription(target.id);
+
+				const error = await rejection(
+					auth.api.removeUser({
+						body: { userId: target.id },
+						headers: admin.headers,
+					}),
+				);
+
+				expect(error).toMatchObject({
+					statusCode: 502,
+					body: { code: "SUBSCRIPTION_CANCELLATION_FAILED" },
+				});
+				await expectIntact(target);
+			});
+
+			it("refuses a non-admin before any guard touches the target", async () => {
+				const caller = await createUser();
+				const target = await createUser();
+				await addUncancellableSubscription(target.id);
+
+				const error = await rejection(
+					auth.api.removeUser({
+						body: { userId: target.id },
+						headers: caller.headers,
+					}),
+				);
+
+				// 403 from the admin plugin, not 502: no cancel was attempted.
+				expect(error).toMatchObject({ statusCode: 403 });
+				await expectIntact(target);
+			});
+
+			it("still removes a user the guards let through", async () => {
+				const admin = await createUser({ role: "admin" });
+				const target = await createUser();
+
+				await expect(
+					auth.api.removeUser({
+						body: { userId: target.id },
+						headers: admin.headers,
+					}),
+				).resolves.toMatchObject({ success: true });
+
+				expect(await db.user.count({ where: { id: target.id } })).toBe(0);
+			});
+		});
+	},
+);

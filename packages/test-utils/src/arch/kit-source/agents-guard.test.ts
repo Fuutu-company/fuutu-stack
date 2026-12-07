@@ -3,16 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: team agents in `.claude/agents/` stay consistent.
- *
- * - `tier` is the vendor-neutral source of truth (strong | balanced | fast);
- *   `model` must be the Claude model mapped to that tier — other tools
- *   translate the tier via the docs page
- *   docs.fuutustack.com/docs/coding-agents/other-tools.
- * - Preloaded `skills` must exist in `.claude/skills/`.
- * - Read-only roles must not be granted write tools.
- * - Every agent is listed in the team table of the `delegate-tasks` skill,
- *   with its tier and model.
+ * Team agents in `.claude/agents/` stay consistent: `model` matches the vendor-neutral `tier`, preloaded
+ * skills exist, read-only roles get no write tools, every agent is in the `delegate-tasks` table.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");

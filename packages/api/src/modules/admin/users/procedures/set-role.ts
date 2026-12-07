@@ -44,7 +44,6 @@ export const setUserRoleProcedure = systemAdminProcedure(
 			"You cannot change your own role",
 		);
 		const target = await loadTargetUser(input.userId);
-		// Decided before the write: an unchanged role is not audited.
 		const changes = target.isAdmin !== (input.role === "admin");
 		const setRole = async () => {
 			// Last-admin check and role write share one Serializable transaction.
@@ -67,17 +66,18 @@ export const setUserRoleProcedure = systemAdminProcedure(
 			targetUserId: target.id,
 			reason: input.reason,
 			changedFields: ["role"],
+			changes: {
+				role: { from: target.isAdmin ? "admin" : "user", to: input.role },
+			},
 		};
 		const result = changes
 			? await runAuditedAdminAction(context, audited, setRole)
 			: await setRole();
 		if (!changes && result.status === "updated") {
-			// The role changed between the read and the write: audited late,
-			// never not at all.
+			// The role changed between read and write: audited late, never not at all.
 			await recordAdminAction(context, audited);
 		}
-		// Also on an unchanged demotion: idempotent, and a retry after a
-		// failed revoke must still end the sessions.
+		// Also when unchanged: a retry after a failed revoke must still end the sessions.
 		if (input.role === "user") {
 			await withAuthErrors(() =>
 				auth.api.revokeUserSessions({

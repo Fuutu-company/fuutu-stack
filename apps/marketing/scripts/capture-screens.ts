@@ -1,22 +1,8 @@
 /**
- * Captures the landing page's product screenshots from a running SaaS app
- * into `apps/marketing/public/screens/` — the files listed in
- * `src/modules/marketing/home/components/screens.ts`, at the same size.
- *
- * Point it at the SaaS E2E production server (seeded `<database>-e2e`), not
- * at the dev session — a stale dev build shows stale screens.
- *
- *   # 1. build + start the SaaS E2E server on this slot's e2eSaas port; leave it running
+ * Captures the landing screenshots from the SaaS E2E production server (not the dev session: stale builds).
  *   pnpm -F @fuutu/saas exec dotenv -c -e ../../.env -- node ../../tooling/scripts/next.mjs e2e saas
- *   # 2. in a second terminal, from the repo root (Node ≥ 22.18 runs .ts directly)
  *   node --no-warnings apps/marketing/scripts/capture-screens.ts
- *   # 3. stop the server from step 1
- *
- * Options: --base-url <url> (default: this slot's e2eSaas port from
- * .fuutu/project.json) · --email / --password (default: the seeded admin) ·
- * --org <slug> (default: acme) · --locale <code> (default: en) ·
- * --scale <n> device pixel ratio (default: 2) · --out <dir> (default:
- * apps/marketing/public/screens).
+ * Options: --base-url, --email, --password, --org, --locale, --scale, --out.
  */
 
 import { mkdirSync, readFileSync } from "node:fs";

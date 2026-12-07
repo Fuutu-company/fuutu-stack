@@ -75,7 +75,7 @@ export function PlanUsage({ data }: { data: DashboardOverviewData }) {
 	}
 
 	return (
-		<Card className="lg:col-span-6" data-testid="plan-usage">
+		<Card className="lg:col-span-12" data-testid="plan-usage">
 			<CardHeader>
 				<div className="flex items-center justify-between gap-3">
 					<CardTitle className="text-base">

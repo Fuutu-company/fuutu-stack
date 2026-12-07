@@ -1,22 +1,18 @@
 import { fixturePlanId } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
 }));
 
-// Mock env with only SOME top-up price IDs set — exercises the isEnvKey
-// fallback for packages whose env var was never configured.
+// Only SOME top-up price ids are set, to exercise the missing-key fallback.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		PAYMENTS_PRO_PRICE_ID: "price-pro-monthly",
 		PAYMENTS_PRO_YEARLY_PRICE_ID: "price-pro-yearly",
 		CREDITS_AI_TOKENS_100K_PRICE_ID: "price-100k",
-		// CREDITS_AI_TOKENS_500K_PRICE_ID / CREDITS_API_CALLS_50K_PRICE_ID
-		// intentionally absent — the lookup must fall back to undefined.
 		NODE_ENV: "test",
 	},
 }));
@@ -56,8 +52,7 @@ describe("getPlanPriceId()", () => {
 	});
 
 	it("returns undefined for a plan without a price mapping", () => {
-		// Fails closed — a checkoutable plan with no `priceIdEnvVars` entry
-		// must never fall through to another plan's price.
+		// Fails closed: never another plan's price.
 		expect(getPlanPriceId(fixturePlanId("free"), "month")).toBeUndefined();
 		expect(
 			getPlanPriceId(fixturePlanId("enterprise"), "month"),
@@ -79,8 +74,6 @@ describe("getCreditTopupPriceId()", () => {
 	});
 
 	it("returns undefined when the package's env var is not set", () => {
-		// priceIdEnvVar names a key that is absent from env — the isEnvKey
-		// guard must return undefined instead of reading a missing key.
 		expect(getCreditTopupPriceId("ai_tokens_500k")).toBeUndefined();
 	});
 

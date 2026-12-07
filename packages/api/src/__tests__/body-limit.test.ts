@@ -5,14 +5,7 @@ import { bodyLimit as honoBodyLimit } from "hono/body-limit";
 import { describe, expect, it } from "vitest";
 import { bodyLimit } from "../body-limit";
 
-/**
- * Under Next.js the request Hono gets is a wrapper whose private Request
- * state the constructor cannot read: `new Request(wrapper, init)` — what
- * hono/body-limit does for a body without Content-Length — throws
- * "Cannot read private member #state" (500 on a body-less DELETE, a
- * body-less sign-out, any chunked POST). A Proxy that hides the Request
- * prototype makes the constructor refuse it on every Node version the same way.
- */
+// Mimics Next.js's request wrapper, which `new Request(wrapper, init)` refuses on every Node version.
 const nextLike = (request: Request): Request =>
 	new Proxy(request, {
 		getPrototypeOf: () => Object.prototype,
@@ -32,7 +25,6 @@ const stream = (...chunks: string[]) =>
 		},
 	});
 
-/** A request whose body is a stream without Content-Length (chunked). */
 const chunked = (method: string, ...chunks: string[]) =>
 	nextLike(
 		new Request("http://localhost:3000/api/x", {
@@ -93,8 +85,7 @@ describe("kit bodyLimit under a Next-like request wrapper", () => {
 		expect(res.status).toBe(413);
 	});
 
-	// Node's parser refuses these; another runtime may pass them through,
-	// and `parseInt("1e3")` is 1, `parseInt("abc")` NaN — both under the cap.
+	// Another runtime may pass these through, and `parseInt` reads them under the cap.
 	it.each(["1e3", "abc", "-1", "5, 5", "0x10"])(
 		"refuses a Content-Length that is not plain digits (%s)",
 		async (length) => {

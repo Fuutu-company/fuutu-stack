@@ -3,18 +3,8 @@ import { appChangelog } from "./app-changelog";
 import { isoDate } from "./iso-date";
 
 /**
- * Changelog metadata without the React bodies — `@fuutu/content/changelog-meta`.
- * For servers, MCP tools and feeds that need version/title/date/description
- * but must not import TSX. The single source of changelog frontmatter: the
- * TSX collection (`changelog` in `./index.tsx`) is built from this list.
- *
- * The entries are app-owned: `./app-changelog.ts` lists them (frontmatter)
- * and `./app-changelog-bodies.tsx` holds their bodies.
- *
- * `draft: true` marks an unreleased entry: it is validated and listed in
- * `changelogDraftMeta`, but stays out of `changelogMeta` and the
- * `changelog` collection — so off the changelog page, feeds and MCP
- * changelog / version checks. Drop the flag when the version is tagged.
+ * Changelog frontmatter without the TSX bodies, for servers, MCP tools and feeds.
+ * Entries are app-owned (`./app-changelog.ts`); `draft: true` keeps one unreleased.
  */
 
 export interface ChangelogFrontmatter {
@@ -39,7 +29,7 @@ export const changelogFrontmatterSchema = z.object({
 	draft: z.boolean().optional(),
 });
 
-/** Every entry, drafts included — newest first; frontmatter Zod-validated at load. */
+/** Every entry, drafts included, newest first. */
 const allChangelogMeta: readonly ChangelogMeta[] = Object.freeze(
 	[...appChangelog]
 		.map(({ slug, frontmatter }) => ({
@@ -53,12 +43,10 @@ const allChangelogMeta: readonly ChangelogMeta[] = Object.freeze(
 		),
 );
 
-/** Released entries, newest first. */
 export const changelogMeta: readonly ChangelogMeta[] = Object.freeze(
 	allChangelogMeta.filter((entry) => !entry.frontmatter.draft),
 );
 
-/** Unreleased entries (`draft: true`), newest first. */
 export const changelogDraftMeta: readonly ChangelogMeta[] = Object.freeze(
 	allChangelogMeta.filter((entry) => entry.frontmatter.draft === true),
 );
