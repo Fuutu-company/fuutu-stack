@@ -1,3 +1,4 @@
+import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import type { Page } from "@playwright/test";
 import { featureOff } from "./features";
@@ -81,7 +82,12 @@ test.describe("visual regression — app pages", () => {
 	test("dashboard matches baseline", async ({ page }) => {
 		await page.goto("/dashboard");
 		await page.waitForLoadState("domcontentloaded");
-		await waitForRecentActivity(page);
+		// With organizations on, /dashboard is the personal home: no activity feed.
+		if (config.features.organizationsMode === "off") {
+			await waitForRecentActivity(page);
+		} else {
+			await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		}
 		await expectVisual(page, "core--dashboard.png", {
 			fullPage: true,
 		});
@@ -122,7 +128,7 @@ test.describe("visual regression — app pages", () => {
 			await page.goto("/onboarding");
 			await page.waitForLoadState("load");
 			const email = page.getByText(user.email);
-			await expect(email).toBeVisible();
+			await expect(email.first()).toBeVisible();
 			await markVolatile(email);
 			await expectVisual(page, "core--onboarding.png", {
 				fullPage: true,
