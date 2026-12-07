@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiConfig } from "../config";
 import type { Context } from "../context";
 import { apiKeysRouter } from "../modules/api-keys/router";
+import { pinCreateScopeGates } from "./create-scope-gates";
 
 // A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
@@ -100,20 +101,11 @@ const orgWithPlainMember = {
 const KEY_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_ID_404 = "00000000-0000-4000-8000-000000000404";
 
-const setCreateGates = (gates: Record<string, string>) => {
-	(
-		apiConfig as { apiKeyCreateScopeFeatures: Record<string, string> }
-	).apiKeyCreateScopeFeatures = gates;
-};
-const appCreateGates = apiConfig.apiKeyCreateScopeFeatures;
+pinCreateScopeGates();
 
 describe("apiKeys.create", () => {
-	afterEach(() => setCreateGates(appCreateGates));
-
 	beforeEach(() => {
 		vi.clearAllMocks();
-		// Kit behaviour, whatever the app configures.
-		setCreateGates({});
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,
 		);
@@ -393,8 +385,8 @@ describe("apiKeys.create", () => {
 	describe("with apiConfig.apiKeyCreateScopeFeatures", () => {
 		// Own user: these calls must not spend user-1's mutation rate limit.
 		const ownerContext = makeSession<Context>(makeUser({ id: "user-gates" }));
+		pinCreateScopeGates({ api: "feature-on-no-plan" });
 		beforeEach(() => {
-			setCreateGates({ api: "feature-on-no-plan" });
 			vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
 				...orgFixture,
 				members: [{ userId: "user-gates", role: "owner", id: "member-g" }],

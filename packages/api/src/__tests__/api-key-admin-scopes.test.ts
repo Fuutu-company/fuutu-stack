@@ -5,6 +5,7 @@ import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { apiKeysRouter } from "../modules/api-keys/router";
+import { pinCreateScopeGates } from "./create-scope-gates";
 
 // An app vocabulary with one admin-only scope; app-only scopes are cast below.
 vi.mock("../api-key-scopes", () => ({
@@ -49,6 +50,8 @@ const orgOwner = makeSession<Context>(makeUser({ id: "user-1" }));
 const systemAdmin = makeSession<Context>(
 	makeUser({ id: "admin-1", role: "admin" }),
 );
+
+pinCreateScopeGates();
 
 describe("apiKeys.create — admin-only scopes", () => {
 	beforeEach(() => {

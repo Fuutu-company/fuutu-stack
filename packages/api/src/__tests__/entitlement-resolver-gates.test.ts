@@ -3,6 +3,7 @@ import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinCreateScopeGates } from "./create-scope-gates";
 
 // Kit suite: outgoing webhooks on — an app may ship config.features.webhooks off.
 vi.mock("@fuutu/config", async (importOriginal) => {
@@ -92,6 +93,8 @@ const createWebhook = () =>
 		},
 		{ context },
 	);
+
+pinCreateScopeGates();
 
 describe("oRPC gates honour the registered entitlement resolver", () => {
 	beforeEach(() => {
