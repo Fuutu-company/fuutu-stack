@@ -355,6 +355,9 @@ test.describe("MCP OAuth — signed-out user", () => {
 });
 
 test.describe("MCP OAuth — new account", () => {
+	// Signed out like a real client: a session cookie without Origin fails Better Auth's origin check.
+	test.use({ storageState: { cookies: [], origins: [] } });
+
 	test("sign-up from the client's sign-in keeps the request and asks to verify the email at consent", async ({
 		browser,
 		baseURL,
