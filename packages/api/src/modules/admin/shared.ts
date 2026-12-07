@@ -3,10 +3,11 @@ import { getUserAccessState } from "@fuutu/db";
 import { toSystemRole } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { recordIdSchema } from "../../record-id";
 
-export const adminIdSchema = z.string().min(1).max(64);
+export const adminIdSchema = recordIdSchema;
 
-/** Why support takes a sensitive action — stored in the audit log. */
+/** Why support takes a sensitive action; stored in the audit log. */
 export const reasonSchema = z.string().trim().min(3).max(500);
 
 /** JSON booleans (RPC) and `"true"`/`"false"` query strings (OpenAPI GET). */
@@ -15,7 +16,7 @@ export const queryBooleanSchema = z.union([
 	z.enum(["true", "false"]).transform((value) => value === "true"),
 ]);
 
-/** Capped so a request cannot ask the database for an unbounded OFFSET. */
+// Capped so a request cannot ask the database for an unbounded OFFSET.
 export const pageSchema = z.coerce
 	.number()
 	.int()
@@ -31,7 +32,7 @@ export type AdminTargetUser = {
 	isBanned: boolean;
 };
 
-/** The user an admin acts on, read fresh from the database. */
+/** Read fresh from the database. */
 export async function loadTargetUser(userId: string): Promise<AdminTargetUser> {
 	const target = await getUserAccessState(userId);
 	if (!target) {
@@ -79,10 +80,7 @@ function isAuthErrorStatus(
 	return status in AUTH_ERROR_CODES;
 }
 
-/**
- * Runs a Better Auth server call and maps its client errors (`APIError`
- * 4xx) to typed oRPC errors — unmapped they would flatten to a 500.
- */
+/** Runs a Better Auth call and maps its 4xx `APIError`s to typed oRPC errors instead of a 500. */
 export async function withAuthErrors<T>(run: () => Promise<T>): Promise<T> {
 	try {
 		return await run();
@@ -102,11 +100,7 @@ export async function withAuthErrors<T>(run: () => Promise<T>): Promise<T> {
 	}
 }
 
-/**
- * Runs a support delete that cancels subscriptions first. When a cancel
- * fails (`SubscriptionCancellationError`, @fuutu/auth payments-sync)
- * nothing was deleted — answered as 502, details stay in the logs.
- */
+/** Runs a delete that cancels subscriptions first; a failed cancel deletes nothing and answers 502. */
 export async function withSubscriptionCancellation<T>(
 	run: () => Promise<T>,
 ): Promise<T> {
@@ -123,11 +117,7 @@ export async function withSubscriptionCancellation<T>(
 	}
 }
 
-/**
- * Response headers of the call (ResponseHeadersPlugin). Checked before a
- * Better Auth call that sets cookies — without them the new session would
- * exist server-side but never reach the browser.
- */
+/** Checked before a cookie-setting call, or the new session would never reach the browser. */
 export function requireResponseHeaders(context: {
 	resHeaders?: Headers;
 }): Headers {
@@ -139,7 +129,6 @@ export function requireResponseHeaders(context: {
 	return context.resHeaders;
 }
 
-/** Copies every Set-Cookie of a Better Auth response onto the oRPC response. */
 export function forwardSetCookies(from: Headers, to: Headers): void {
 	for (const cookie of from.getSetCookie()) {
 		to.append("set-cookie", cookie);

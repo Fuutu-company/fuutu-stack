@@ -2,13 +2,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Error helpers of the SaaS app (`apps/saas/src/lib/api-error.ts`): a
- * refusal because support is impersonating the user (oRPC
- * `denyImpersonation`, Better Auth's `IMPERSONATION_FORBIDDEN` guard) gets
- * its own message instead of the generic "failed" fallback.
- */
-
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const API_ERROR = join(SAAS, "src/lib/api-error.ts");
 const resolveFromApp = createRequire(join(SAAS, "package.json")).resolve;
@@ -18,6 +11,14 @@ type ApiError = {
 	isImpersonationForbidden: (err: unknown) => boolean;
 	paymentsErrorKey: (err: unknown) => string | null;
 	planGateMessage: (err: unknown, t: Translate, fallbackKey: string) => string;
+	invitationRefusalKey: (err: unknown) => string | null;
+	organizationLimitKey: (err: unknown) => string | null;
+	isSlugTakenError: (err: unknown) => boolean;
+	aiCreditsRefusal: (err: unknown) => {
+		reason: "memberLimit" | "insufficient" | "exhausted";
+		required: number | null;
+		remaining: number | null;
+	} | null;
 };
 type ErrorCtor = new (
 	code: string,
@@ -36,7 +37,6 @@ const impersonationRefusal = () =>
 		data: { code: "IMPERSONATION_FORBIDDEN" },
 	});
 
-/** `res.error` of a Better Auth client call refused by the guard. */
 const betterAuthRefusal = {
 	code: "IMPERSONATION_FORBIDDEN",
 	status: 403,
@@ -130,5 +130,148 @@ describe("planGateMessage", () => {
 		expect(
 			apiError.planGateMessage(new Error("boom"), t, "apiKeys.failed"),
 		).toBe("t:apiKeys.failed");
+	});
+});
+
+const invalidEmailInput = (path: string[] = ["email"]) =>
+	new ORPCError("BAD_REQUEST", {
+		message: "Input validation failed",
+		data: {
+			issues: [
+				{
+					origin: "string",
+					code: "invalid_format",
+					format: "email",
+					path,
+					message: "Invalid email address",
+				},
+			],
+		},
+	});
+
+describe("invitationRefusalKey", () => {
+	it("maps the server's refusal reason", () => {
+		expect(
+			apiError.invitationRefusalKey(
+				new ORPCError("CONFLICT", {
+					message: "This email already has a pending invitation",
+					data: { reason: "already_invited" },
+				}),
+			),
+		).toBe("organizations.settings.inviteAlreadyInvited");
+	});
+
+	// The browser accepts an address without a dotted TLD; the API's Zod check does not.
+	it("says the email is invalid when the API rejects the email input", () => {
+		expect(apiError.invitationRefusalKey(invalidEmailInput())).toBe(
+			"organizations.settings.inviteInvalidEmail",
+		);
+	});
+
+	it("leaves input errors on other fields to the caller", () => {
+		expect(
+			apiError.invitationRefusalKey(invalidEmailInput(["organizationId"])),
+		).toBeNull();
+		expect(
+			apiError.invitationRefusalKey(new ORPCError("INTERNAL_SERVER_ERROR")),
+		).toBeNull();
+	});
+});
+
+// LIMITS counts owned orgs; Better Auth's organizationLimit counts every membership, so its refusal differs.
+describe("organizationLimitKey", () => {
+	it("tells the plan's owned-org limit from Better Auth's membership limit", () => {
+		expect(
+			apiError.organizationLimitKey(
+				new ORPCError("FORBIDDEN", { message: "Limit exceeded (5/5)" }),
+			),
+		).toBe("organizations.list.limitReachedTitle");
+		expect(
+			apiError.organizationLimitKey(
+				new ORPCError("FORBIDDEN", {
+					message: "Organization limit reached",
+					data: { reason: "membership_limit" },
+				}),
+			),
+		).toBe("organizations.list.membershipLimitReached");
+		expect(
+			apiError.organizationLimitKey(new ORPCError("FORBIDDEN")),
+		).toBeNull();
+	});
+});
+
+// The 402's data tells an admin's member cap apart from too few credits left.
+describe("aiCreditsRefusal", () => {
+	const refusal = (data: unknown) =>
+		new ORPCError("PAYMENT_REQUIRED", {
+			message: "AI credits exhausted",
+			data,
+		});
+
+	it("the member's cap set by an admin", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({
+					meterKey: "ai_tokens",
+					memberLimit: true,
+					required: 300,
+					remaining: 0,
+				}),
+			),
+		).toEqual({ reason: "memberLimit", required: 300, remaining: 0 });
+	});
+
+	it("credits left, but fewer than the request needs", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({ meterKey: "ai_tokens", required: 3_400, remaining: 1_243 }),
+			),
+		).toEqual({ reason: "insufficient", required: 3_400, remaining: 1_243 });
+	});
+
+	it("nothing left", () => {
+		expect(
+			apiError.aiCreditsRefusal(
+				refusal({ meterKey: "ai_tokens", required: 20, remaining: 0 }),
+			),
+		).toEqual({ reason: "exhausted", required: 20, remaining: 0 });
+	});
+
+	it("an older server without the amounts: used up", () => {
+		expect(
+			apiError.aiCreditsRefusal(refusal({ meterKey: "ai_tokens" })),
+		).toEqual({ reason: "exhausted", required: null, remaining: null });
+	});
+
+	it("not an AI credit refusal: null", () => {
+		expect(
+			apiError.aiCreditsRefusal(refusal({ seatsTotal: 3, upgradeUrl: "/x" })),
+		).toBeNull();
+		expect(apiError.aiCreditsRefusal(new ORPCError("FORBIDDEN"))).toBeNull();
+	});
+});
+
+// A create race answers CONFLICT with `data.reason: "slug_taken"`.
+describe("isSlugTakenError", () => {
+	it("recognises the API's slug refusal, nothing else", () => {
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("CONFLICT", {
+					message: "Organization slug is taken",
+					data: { reason: "slug_taken" },
+				}),
+			),
+		).toBe(true);
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("CONFLICT", { data: { reason: "already_invited" } }),
+			),
+		).toBe(false);
+		expect(
+			apiError.isSlugTakenError(
+				new ORPCError("FORBIDDEN", { data: { reason: "membership_limit" } }),
+			),
+		).toBe(false);
+		expect(apiError.isSlugTakenError(new Error("boom"))).toBe(false);
 	});
 });

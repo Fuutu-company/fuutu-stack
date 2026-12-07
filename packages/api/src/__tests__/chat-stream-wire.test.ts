@@ -1,13 +1,9 @@
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
+import { pinOrganizationsMode } from "./organizations-mode";
 
-/**
- * The chat procedures through the real RPC handler — what the browser
- * receives. `call()` skips serialisation, so it hid that a returned
- * `Response` went out as `{"json":{}}` (application/json) instead of the
- * streamed text.
- */
+// Through the real RPC handler: `call()` skips serialisation, which hides a `Response` sent as `{"json":{}}`.
 
 const mocks = vi.hoisted(() => ({
 	getConversation: vi.fn(),
@@ -17,7 +13,24 @@ const mocks = vi.hoisted(() => ({
 	logError: vi.fn(),
 }));
 
-vi.mock("@fuutu/ai", () => ({ resolveAIProvider: mocks.resolveAIProvider }));
+// The real model/mode validation; the provider model comes from the mock.
+vi.mock("@fuutu/ai", async () => {
+	const actual = await vi.importActual<typeof import("@fuutu/ai")>("@fuutu/ai");
+	return {
+		resolveAIProvider: mocks.resolveAIProvider,
+		chatInstructionsFor: actual.chatInstructionsFor,
+		resolveChatModel: (...args: Parameters<typeof actual.resolveChatModel>) => {
+			const resolved = actual.resolveChatModel(...args);
+			return (
+				resolved && {
+					...resolved,
+					languageModel: () =>
+						mocks.resolveAIProvider().languageModel(resolved.option.id),
+				}
+			);
+		},
+	};
+});
 vi.mock("@fuutu/db", () => ({
 	getConversation: mocks.getConversation,
 	addMessage: mocks.addMessage,
@@ -35,10 +48,15 @@ vi.mock("@fuutu/db", () => ({
 		priceId: "price-pro",
 	})),
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
+	// The same paying owner, as the credit sync sees it (no lazy plan grant).
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => [
+		{ status: "ACTIVE", productId: "prod-pro", priceId: "price-pro" },
+	]),
 	getActiveCreditPackages: vi.fn(async () => []),
 	consumeCreditsTx: mocks.consumeCreditsTx,
 }));
-vi.mock("@fuutu/logs", () => ({
+vi.mock("@fuutu/logs", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/logs")>()),
 	createLogger: ({ scope }: { scope: string }) => ({
 		info: vi.fn(),
 		warn: vi.fn(),
@@ -114,11 +132,7 @@ beforeEach(() => {
 	});
 });
 
-/**
- * Sends `first`, then waits: fails with `failure` when given (a provider
- * error mid-stream), else stays open until cancelled. `cancelled` resolves
- * when the consumer cancels it.
- */
+/** Sends `first`, then fails with `failure` or stays open until cancelled. */
 function stalledStream(first: string, failure?: Error) {
 	let onCancel: () => void = () => {};
 	const cancelled = new Promise<void>((resolve) => {
@@ -149,6 +163,9 @@ function useProviderStream(stream: ReadableStream<Uint8Array>) {
 		stream: vi.fn(async () => stream),
 	});
 }
+
+// Personal paths: pin "on" so an app in "forced" mode runs these too.
+pinOrganizationsMode("on");
 
 describe("chat.messages.stream over RPC", () => {
 	it("streams the provider text as an event stream, not an empty JSON body", async () => {

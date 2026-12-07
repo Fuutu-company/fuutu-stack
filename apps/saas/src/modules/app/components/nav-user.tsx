@@ -6,6 +6,8 @@ import { authClient } from "@fuutu/auth/client";
 import { authConfig } from "@fuutu/auth/config";
 import type { UserWithRole } from "@fuutu/auth/types";
 import { config } from "@fuutu/config";
+import { paymentsConfig } from "@fuutu/payments/config";
+import { orgCan } from "@fuutu/rbac";
 import {
 	Avatar,
 	AvatarFallback,
@@ -34,11 +36,16 @@ import {
 	Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { getLegalLinks } from "@/lib/legal-links";
+import { canSeeOrgSettingsSection } from "@/modules/app/organizations/settings-sections";
+import { useOrgRole } from "@/modules/app/organizations/use-org-role";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { ACCOUNT_SETTINGS_PATH, orgBillingHref } from "./nav-config";
+import { orgSlugOf, useShellPathname, useShellPreview } from "./shell-preview";
+import { useShellContext } from "./use-shell-context";
 
 function getInitials(name: string, email: string): string {
 	const nameLetter = name?.trim()?.[0] ?? "";
@@ -52,24 +59,44 @@ export function NavUser() {
 	const tLegal = useTranslations("legal");
 	const legal = getLegalLinks(useLocale());
 	const router = useRouter();
-	const pathname = usePathname();
+	const pathname = useShellPathname();
+	const preview = useShellPreview();
+	const inert = useIsPreview();
 	const { isMobile } = useSidebar();
-	const { data: session, isPending } = authClient.useSession();
+	const { data: session, isPending: sessionPending } = authClient.useSession();
 	const [isSigningOut, setIsSigningOut] = useState(false);
 
-	// Better Auth client returns untyped session data — cast to our typed UserWithRole
-	const user = session?.user as UserWithRole | undefined;
+	const user = preview
+		? preview.user
+		: (session?.user as UserWithRole | undefined);
+	const isPending = preview ? false : sessionPending;
 
 	const orgsOn = config.features.organizationsMode !== "off";
-	const orgMatch = pathname.match(/^\/organizations\/([^/]+)/);
-	const orgSlug = orgMatch?.[1] ?? null;
+	const orgSlug = orgSlugOf(pathname);
 	const billingHref = orgsOn
 		? orgSlug
 			? orgBillingHref(orgSlug)
 			: null
 		: "/choose-plan";
+	// Org billing: the org in the URL, not the session's active org.
+	const upgradeHref =
+		orgSlug && paymentsConfig.billingAttachedTo === "organization"
+			? orgBillingHref(orgSlug)
+			: "/choose-plan";
+	// In an org, billing links only for roles that open its billing section.
+	// Only the user's own orgs: a soft navigation to another slug must not ask the API about it.
+	const { active } = useShellContext();
+	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
+	const orgRole = preview ? preview.orgRole : liveOrgRole;
+	const showOrgBilling =
+		!orgSlug ||
+		paymentsConfig.billingAttachedTo !== "organization" ||
+		canSeeOrgSettingsSection("billing", (permission) =>
+			orgCan(orgRole, permission),
+		);
 
 	async function handleSignOut() {
+		if (inert) return;
 		setIsSigningOut(true);
 		await authClient.signOut({
 			fetchOptions: {
@@ -152,15 +179,19 @@ export function NavUser() {
 							</div>
 						</DropdownMenuLabel>
 						<DropdownMenuSeparator />
-						<DropdownMenuGroup>
-							<DropdownMenuItem asChild>
-								<Link href="/choose-plan">
-									<Sparkles />
-									{t("upgradeToPro")}
-								</Link>
-							</DropdownMenuItem>
-						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
+						{showOrgBilling && (
+							<>
+								<DropdownMenuGroup>
+									<DropdownMenuItem asChild>
+										<Link href={upgradeHref}>
+											<Sparkles />
+											{t("upgradeToPro")}
+										</Link>
+									</DropdownMenuItem>
+								</DropdownMenuGroup>
+								<DropdownMenuSeparator />
+							</>
+						)}
 						<DropdownMenuGroup>
 							<DropdownMenuItem asChild>
 								<Link href={ACCOUNT_SETTINGS_PATH}>
@@ -168,7 +199,7 @@ export function NavUser() {
 									{t("account")}
 								</Link>
 							</DropdownMenuItem>
-							{billingHref ? (
+							{!showOrgBilling ? null : billingHref ? (
 								<DropdownMenuItem asChild>
 									<Link href={billingHref}>
 										<CreditCard />
@@ -182,7 +213,9 @@ export function NavUser() {
 								</DropdownMenuItem>
 							)}
 							{consentBannerVisible() && (
-								<DropdownMenuItem onSelect={openConsentBanner}>
+								<DropdownMenuItem
+									onSelect={inert ? undefined : openConsentBanner}
+								>
 									<ShieldCheck />
 									{tConsent("privacySettings")}
 								</DropdownMenuItem>

@@ -16,9 +16,7 @@ import {
 } from "../../lib/messages";
 import type { Locale } from "../../types";
 
-// Pin a two-locale config so these tests describe the helpers' behavior,
-// not whichever locales the app currently enables in config.ts. Enabled
-// locales of the real config are covered in enabled-locales.test.ts.
+// Pinned two-locale config, independent of the locales the app enables.
 const fixture = vi.hoisted(() => ({
 	enabled: true,
 	locales: {
@@ -42,8 +40,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("../../config", () => ({ i18nConfig: fixture }));
 
-// The fixture's second locale is not part of the real `Locale` union when
-// the app runs single-locale — widen once, here.
+// The fixture's second locale may not be in the real `Locale` union.
 const second = "de" as Locale;
 
 describe("getAllLocales()", () => {
@@ -276,9 +273,6 @@ describe("app-scoped loading", () => {
 	it("merged messages keep marketing namespaces — docs stays nested", async () => {
 		// Docs `nav`/`home` must not shadow marketing's in the no-app merge.
 		const messages = await importLocale("en");
-		// Marketing nav content has `resources`; the docs nav.json carries
-		// `search`/`theme` keys. If docs overwrote top-level `nav`, `resources`
-		// would be gone.
 		expect(messages.nav).toHaveProperty("resources");
 		expect(messages.nav).not.toHaveProperty("search");
 		expect(messages.docs).toHaveProperty("nav");

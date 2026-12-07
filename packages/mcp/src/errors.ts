@@ -1,8 +1,4 @@
-/**
- * A tool failure whose message is safe to show to the caller. Any other
- * thrown error is reported as a generic "internal error" and forwarded to
- * `onError` for logging.
- */
+/** A tool failure whose message is safe to show; other errors become "Internal error". */
 export class McpToolError extends Error {
 	override name = "McpToolError";
 }

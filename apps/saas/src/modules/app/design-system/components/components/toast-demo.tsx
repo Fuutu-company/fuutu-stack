@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 import { toast } from "sonner";
 
-/** The app's root layout already mounts the `Toaster`; this page only fires toasts. */
+/** The root layout already mounts the `Toaster`. */
 const POSITION: ComponentProps<typeof Toaster>["position"] = "bottom-right";
 
 export function ToastDemo() {
@@ -37,6 +37,28 @@ export function ToastDemo() {
 				onClick={() => toast.error(t("error.title"), { position: POSITION })}
 			>
 				{t("error.trigger")}
+			</Button>
+			<Button
+				variant="outline"
+				onClick={() =>
+					toast.warning(t("warning.title"), {
+						description: t("warning.description"),
+						position: POSITION,
+					})
+				}
+			>
+				{t("warning.trigger")}
+			</Button>
+			<Button
+				variant="outline"
+				onClick={() =>
+					toast.info(t("info.title"), {
+						description: t("info.description"),
+						position: POSITION,
+					})
+				}
+			>
+				{t("info.trigger")}
 			</Button>
 		</div>
 	);

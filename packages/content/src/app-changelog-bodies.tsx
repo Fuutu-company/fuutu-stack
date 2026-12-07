@@ -5,10 +5,8 @@ import ChangelogExampleDe from "./changelog/example.de";
 /**
  * App-owned — the kit never changes this file's content after release;
  * fill it for your app.
- *
- * Body components per changelog slug and locale, for every entry in
- * `./app-changelog.ts` (a missing slug throws at load). Unknown locales
- * fall back to `en`.
+ * Bodies per slug and
+ * locale for every `./app-changelog.ts` entry (a missing slug throws).
  */
 export const appChangelogBodies: Record<
 	string,

@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 /**
- * Claude Code PreToolUse hook: never overwrite or delete main or master on a
- * remote (AGENTS.md §11). Blocks `git push` with a force flag (--force, -f,
- * --force-with-lease, --mirror), a `+refspec`, --delete or a `:main` refspec
- * when it targets main or master — explicitly, or implicitly by pushing while
- * main or master is checked out. Force-pushing a feature branch stays allowed.
- * Best effort on the command text (it unwraps `bash -c`, `env`, `$(…)`);
- * other tools rely on the §11 text alone.
+ * PreToolUse hook: blocks any `git push` that would overwrite or delete main/master on a remote
+ * (force flags, `+refspec`, --delete, `:main`), explicit or via the checked-out branch.
+ * Best effort on the command text; force-pushing a feature branch stays allowed.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
@@ -17,9 +13,7 @@ const PROTECTED = new Set(["main", "master"]);
 const FORCE_FLAG =
 	/^(--force(-with-lease(=.*)?|-if-includes)?|--mirror|-[a-zA-Z]*f[a-zA-Z]*)$/;
 const DELETE_FLAG = /^(--delete|-d)$/;
-/** push options that take a separate value (`-o x`, `--repo x`) */
 const VALUE_OPTION = /^(-o|--push-option|--repo|--receive-pack|--exec)$/;
-/** wrappers that run their arguments as a command */
 const WRAPPER = /^(env|command|exec|eval|sudo|nohup|time)$/;
 
 /** Flattens quoting and shell wrappers so `bash -c "git push …"` is seen. */
@@ -34,17 +28,13 @@ const normalize = (command) =>
 		.replace(/\b(ba|z|da)?sh\s+-c\s+/g, ";")
 		.replace(/['"()]/g, " ");
 
-/** The ref a refspec writes to: `src:dst` → dst, `+x` → x, `refs/heads/x` → x. */
 const destination = (refspec) =>
 	(refspec.replace(/^\+/, "").split(":").at(-1) ?? "").replace(
 		/^refs\/heads\//,
 		"",
 	);
 
-/**
- * Returns the protected branch a command would overwrite or delete, or null.
- * `currentBranch(dir)` resolves the checked-out branch (dir from `git -C`).
- */
+/** `currentBranch(dir)` resolves the checked-out branch (dir from `git -C`). */
 export function check(command, { currentBranch = () => "" } = {}) {
 	for (const segment of normalize(command).split(/\n|;|&&|\|\|?|&/)) {
 		const words = segment.trim().split(/\s+/).filter(Boolean);
@@ -87,7 +77,7 @@ export function check(command, { currentBranch = () => "" } = {}) {
 	return null;
 }
 
-/** True when this file is the process entry point (paths with spaces, symlinks). */
+/** Handles paths with spaces and symlinks. */
 const isMain = () => {
 	try {
 		return (

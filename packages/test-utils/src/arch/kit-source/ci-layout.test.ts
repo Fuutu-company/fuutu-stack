@@ -4,16 +4,8 @@ import { describe, expect, it } from "vitest";
 import { workflowJob as job } from "./workflow-job";
 
 /**
- * Guard test: the kit repository's CI layout the E2E and DCO jobs depend on.
- *
- * - `next build` inlines `NEXT_PUBLIC_*` into client bundles. Locally every
- *   build runs through `tooling/scripts/next.mjs` (slot env); CI calls
- *   `next build` directly, so the E2E job sets the marketing URL itself —
- *   without it the saas user menu's legal links to marketing vanish.
- *   (Server components read it at runtime: `next.mjs start` sets it.)
- * - The docs job has no database: Prisma generate needs `DATABASE_URL`, and
- *   docs never import `@fuutu/db`, so its setup skips generation.
- * - DCO sign-off applies to external contributions: fork pull requests only.
+ * CI calls `next build` directly (not next.mjs), so the E2E job sets `NEXT_PUBLIC_*` itself; the docs
+ * job has no database, so it skips Prisma generate; DCO applies to fork pull requests only.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");

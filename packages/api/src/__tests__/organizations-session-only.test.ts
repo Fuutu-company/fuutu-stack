@@ -3,12 +3,7 @@ import { call } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Org structure changes only from a signed-in session: an API key
- * authenticates as its owner on oRPC, so without this a leaked key could
- * invite members, change roles or delete the org. The key is refused
- * before Better Auth is called.
- */
+// Org structure changes only from a signed-in session: a leaked key must not invite, re-role or delete.
 
 const { auth } = await import("@fuutu/auth");
 const { organizationsRouter } = await import("../modules/organizations/router");

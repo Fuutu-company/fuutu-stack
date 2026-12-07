@@ -5,11 +5,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { getSession } from "@/lib/auth-server";
 
-/**
- * Landing page for Better Auth / OAuth errors (`onAPIError.errorURL`).
- * Shows only a sanitized error code — never `error_description`, which an
- * attacker can put into the URL as phishing text.
- */
+/** Shows only a sanitized code — never `error_description`, which attackers can fill with phishing text. */
 export default async function AuthErrorPage({
 	searchParams,
 }: {

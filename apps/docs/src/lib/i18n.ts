@@ -67,10 +67,7 @@ const en: Translations = {
 	"View as Markdown(page actions)": "View as Markdown",
 };
 
-// Fumadocs UI strings are keyed by their English source phrase — this map
-// is the de catalog for the docs chrome (search dialog, theme switcher,
-// page actions, TOC, sidebar). next-intl keys can't reach fumadocs
-// internals, so this lives next to the fumadocs config on purpose.
+// Fumadocs UI strings are keyed by their English phrase; next-intl keys cannot reach them.
 const de: Translations = {
 	displayName: "Deutsch",
 	"Ask AI(AI chat button)": "KI fragen",
@@ -129,9 +126,7 @@ const de: Translations = {
 	"View as Markdown(page actions)": "Als Markdown ansehen",
 };
 
-// Keyed by code, not by `Locale`: a bundle for a locale that is not enabled in
-// i18nConfig.locales (dormant) is simply never used, so removing a locale from
-// the config needs no edit here.
+// Keyed by code, so dormant locales need no edit here.
 const translations: Record<string, Translations> = { en, de };
 
 export const i18nUI = defineI18nUI(i18n, translations);

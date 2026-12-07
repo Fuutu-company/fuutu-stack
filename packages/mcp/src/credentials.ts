@@ -1,13 +1,8 @@
 const BEARER_PREFIX = "bearer ";
-// `${VAR}` sent literally by clients when the env var behind a committed
-// MCP config header is unset — treat as "no credential", not as a bad key.
+// Clients send `${VAR}` literally when the env var is unset: no credential, not a bad key.
 const UNEXPANDED_PLACEHOLDER = /^\$\{[^}]*\}$/;
 
-/**
- * Reads the caller's credential: `Authorization: Bearer <token>` first,
- * then the optional fallback header (e.g. `x-api-key`). Returns `null`
- * when no usable credential was presented.
- */
+/** `Authorization: Bearer <token>` first, then the fallback header; `null` without a usable credential. */
 export function extractBearerToken(
 	headers: Headers,
 	fallbackHeader?: string,

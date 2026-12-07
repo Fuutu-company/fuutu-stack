@@ -3,10 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const record = vi.hoisted(() => vi.fn());
 const recordStrict = vi.hoisted(() => vi.fn());
 
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => ({ record, recordStrict }),
-}));
+// Admin rows as `{ action, ...input }`; generic `api.*` capture rows are out of scope here.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: async (id: string, input?: object) => {
+				if (!id.startsWith("api.")) await record(asRow(id, input));
+			},
+			recordStrict: (id: string, input?: object) =>
+				recordStrict(asRow(id, input)),
+		},
+	};
+});
 
 const { recordAdminAction, recordAdminActionStrict, runAuditedAdminAction } =
 	await import("../modules/admin/audit");
@@ -35,10 +47,12 @@ describe("recordAdminAction", () => {
 			action: "admin.user.ban",
 			userId: "admin-1",
 			organizationId: null,
+			targetType: "user",
+			targetId: "user-2",
 			// Forwarding headers are untrusted without TRUST_PROXY_HEADERS.
 			ip: null,
 			userAgent: "Mozilla/5.0",
-			metadata: { targetUserId: "user-2", reason: "Chargeback fraud" },
+			details: { targetUserId: "user-2", reason: "Chargeback fraud" },
 		});
 	});
 
@@ -50,7 +64,7 @@ describe("recordAdminAction", () => {
 			reason: "Customer asked by ticket",
 		});
 		const event = record.mock.calls[0]?.[0];
-		expect(event.metadata).toEqual({
+		expect(event.details).toEqual({
 			targetUserId: "user-2",
 			reason: "Customer asked by ticket",
 			changedFields: ["email", "emailVerified"],
@@ -58,7 +72,7 @@ describe("recordAdminAction", () => {
 		expect(JSON.stringify(event)).not.toContain("@");
 	});
 
-	it("records an org target in metadata, keeping organizationId null", async () => {
+	it("records an org target in the details, keeping organizationId null", async () => {
 		await recordAdminAction(context, {
 			action: "admin.org.rename",
 			targetOrganizationId: "org-1",
@@ -66,7 +80,9 @@ describe("recordAdminAction", () => {
 		expect(record).toHaveBeenCalledWith(
 			expect.objectContaining({
 				organizationId: null,
-				metadata: { targetOrganizationId: "org-1" },
+				targetType: "organization",
+				targetId: "org-1",
+				details: { targetOrganizationId: "org-1" },
 			}),
 		);
 	});
@@ -84,17 +100,16 @@ describe("recordAdminAction", () => {
 			action: "admin.user.impersonate_stop",
 			userId: "admin-1",
 			organizationId: null,
+			targetType: "user",
+			targetId: "user-2",
 			ip: null,
 			userAgent: null,
-			metadata: { targetUserId: "user-2" },
+			details: { targetUserId: "user-2" },
 		});
 	});
 });
 
-/**
- * No impersonation or irreversible support action without a persisted row:
- * these rows go through `recordStrict`, which rejects when the sink fails.
- */
+// No irreversible support action without a persisted row.
 describe("recordAdminActionStrict", () => {
 	it("writes the same row strictly", async () => {
 		await recordAdminActionStrict(context, {
@@ -105,10 +120,12 @@ describe("recordAdminActionStrict", () => {
 		expect(recordStrict).toHaveBeenCalledWith({
 			action: "admin.user.impersonate_start",
 			userId: "admin-1",
+			targetType: "user",
+			targetId: "user-2",
 			organizationId: null,
 			ip: null,
 			userAgent: "Mozilla/5.0",
-			metadata: { targetUserId: "user-2", reason: "Ticket 42" },
+			details: { targetUserId: "user-2", reason: "Ticket 42" },
 		});
 		expect(record).not.toHaveBeenCalled();
 	});

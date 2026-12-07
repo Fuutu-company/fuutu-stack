@@ -1,12 +1,6 @@
 /**
- * @fuutu/payments — server-side barrel.
- *
- * Importing this entry pulls env validation, the DB client, and provider
- * SDKs — it is for server code only (API procedures, auth hooks, webhook
- * routes). Client components must import from the leaf subpaths instead:
- *   `@fuutu/payments/config`  — paymentsConfig, PLANS, LIMITS, CREDITS
- *   `@fuutu/payments/plans`   — buildPricingTiers()
- *   `@fuutu/payments/features`— feature/limit helpers
+ * Server-only barrel (pulls env, DB and provider SDKs). Client code imports
+ * `@fuutu/payments/config`, `/plans` or `/features` instead.
  */
 
 export {
@@ -16,7 +10,9 @@ export {
 	type CheckoutDecision,
 	type CheckoutRequest,
 	getPlanSubscription,
+	getProviderPlanSubscription,
 	isAddonPlan,
+	planIdOfPurchase,
 	RESUME_INSTEAD,
 } from "./billing-policy";
 export {
@@ -34,6 +30,7 @@ export {
 	isPaymentsEnabled,
 	LIMITS,
 	type LimitValue,
+	type MemberUsageVisibility,
 	type PaymentProviderId,
 	type PaymentsConfig,
 	PLAN_IDS,
@@ -49,10 +46,21 @@ export {
 	TIER_ORDER,
 } from "./config";
 export { getPlanIdForProductId } from "./config.server";
+export {
+	buildCreditSources,
+	type CreditSources,
+	isPerSeatLed,
+	loadCreditSources,
+	memberShareOf,
+	metersLedBy,
+	seatsOfSource,
+} from "./credit-sources";
 export { createCustomerForUser } from "./customers";
 export {
 	type Entitlement,
 	type EntitlementScope,
+	type EntitlementSource,
+	entitlementFromSources,
 	getOrgEntitlement,
 	getUserEntitlement,
 	hasFeature,
@@ -90,6 +98,47 @@ export {
 	planIdToTier,
 } from "./features";
 export {
+	assignableManualPlans,
+	assignManualPlan,
+	describeManualPlanChange,
+	getManualPlan,
+	isManualBillingEnabled,
+	listManualPlans,
+	ManualBillingError,
+	type ManualBillingErrorCode,
+	type ManualPlan,
+	type ManualPlanChange,
+	type ManualPlanMetadata,
+	removeManualPlan,
+	updateManualPlan,
+} from "./manual-billing";
+export {
+	type CreditGrant,
+	type CreditSourceInput,
+	creditGrantValue,
+	highestTier,
+	type MergedCredit,
+	mergeCredits,
+	mergeFeatureIds,
+	mergeLimits,
+	mostGenerous,
+	type PlanSourceKind,
+	pickDisplaySource,
+} from "./merge";
+export {
+	getOrganizationQuota,
+	type OrganizationQuota,
+} from "./organization-quota";
+export {
+	ensureCreditsBeforeConsume,
+	ensurePlanCredits,
+	getPlanCreditBalanceSummary,
+	type PlanCreditBalanceSummary,
+	type PlanCreditsOwner,
+	type PlanCreditsState,
+	planPeriodEnd,
+} from "./plan-credits";
+export {
 	checkLimit,
 	getPlanLimit,
 	type LimitCheckResult,
@@ -97,6 +146,7 @@ export {
 	type ResolvedPlan,
 	resolveActivePlan,
 } from "./plan-resolver";
+export { resolvePlanSources } from "./plan-sources";
 export {
 	type BuildPricingTiersOptions,
 	type BuiltPricingTier,

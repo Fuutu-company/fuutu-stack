@@ -3,7 +3,6 @@
 		"list": {
 			"title": "Organizations",
 			"create": "Create organization",
-			"createHeading": "New organization",
 			"name": "Organization name",
 			"namePlaceholder": "Acme Inc.",
 			"submit": "Create",
@@ -16,7 +15,18 @@
 			"slugPlaceholder": "acme-inc",
 			"pendingInvitations": "Pending invitations",
 			"acceptInvitation": "Accept invitation",
-			"createDisabled": "Organization creation is disabled. Accept a pending invitation or ask an administrator to invite you."
+			"createDisabled": "Organization creation is disabled. Accept a pending invitation or ask an administrator to invite you.",
+			"limitReachedTitle": "Organization limit reached",
+			"limitReached": "You own {owned, plural, one {# organization} other {# organizations}}, the most your account can create. To create another, delete one you own or transfer its ownership to a teammate. Organizations you only joined don't count.",
+			"membershipLimitReached": "You belong to the most organizations allowed — this limit counts organizations you joined, too. Leave one to create another.",
+			"leave": "Leave",
+			"leaveAria": "Leave {org}",
+			"leaveConfirmTitle": "Leave {org}?",
+			"leaveConfirmDescription": "You lose access to {org}. Your API keys for it are revoked; an admin can invite you again. This cannot be undone.",
+			"leaveCta": "Leave organization",
+			"leaveCancel": "Cancel",
+			"leaveOnlyOwner": "You are the only owner of {org}. Make someone else an owner before you leave.",
+			"leaveFailed": "Could not leave {org}. Please try again."
 		},
 		"settings": {
 			"general": "General",
@@ -24,6 +34,7 @@
 			"name": "Name",
 			"members": "Members",
 			"invitePlaceholder": "teammate@company.com",
+			"inviteEmailLabel": "Email address to invite",
 			"roleMember": "Member",
 			"roleAdmin": "Admin",
 			"roleOwner": "Owner",
@@ -37,9 +48,26 @@
 			"removeMember": "Remove",
 			"pendingInvitations": "Pending invitations",
 			"cancelInvite": "Cancel invite",
+			"removeMemberTitle": "Remove {name} from the organization?",
+			"removeMemberDescription": "They lose access to this organization right away. You can invite them again later.",
+			"removeMemberConfirm": "Remove member",
+			"cancelInviteTitle": "Cancel the invitation for {email}?",
+			"cancelInviteDescription": "The link in the invitation email stops working. You can invite them again later.",
+			"cancelInviteConfirm": "Yes, cancel invite",
+			"keepInvite": "Keep invitation",
 			"seatLimitReached": "Seat limit reached ({seats, plural, one {# seat} other {# seats}})",
 			"seatLimitHint": "Remove a member or cancel a pending invitation to free a seat, or upgrade your plan.",
 			"seatLimitCta": "Upgrade plan",
+			"inviteAlreadyInvited": "This email already has a pending invitation.",
+			"inviteAlreadyMember": "This person is already a member of the organization.",
+			"inviteInvalidRole": "This role does not exist.",
+			"inviteRoleNotAllowed": "You can't invite someone with this role.",
+			"inviteNotAllowed": "You don't have permission to invite members.",
+			"inviteLimitReached": "Too many pending invitations. Cancel one before inviting more.",
+			"inviteInvalidEmail": "Enter a valid email address.",
+			"inviteSent": "Invitation sent to {email}.",
+			"memberRemoved": "{name} was removed from the organization.",
+			"inviteCancelled": "Invitation for {email} cancelled.",
 			"danger": "Danger zone",
 			"deleteOrg": "Delete organization",
 			"deleteTitle": "Delete this organization?",
@@ -51,20 +79,21 @@
 			"billingUpgrade": "Upgrade plan",
 			"billingCurrentPlan": "Current plan",
 			"billingNoPlan": "No active subscription",
-			"billingNoPlanHint": "Choose a plan below to get started.",
 			"billingManagePortal": "Manage billing",
 			"billingPortalHint": "Update payment method, download invoices, or cancel.",
 			"billingCurrent": "Current plan",
 			"billingChoosePlan": "Choose a plan",
 			"billingChoosePlanHint": "Upgrade or downgrade anytime. Your organization will be billed for the new plan.",
+			"billingReadOnly": "Only members who manage the organization's billing can change the plan.",
 			"credits": "Credits",
 			"auditLog": {
 				"title": "Audit log",
-				"filterAll": "All events",
-				"filterMember": "Member changes",
-				"filterBilling": "Billing",
-				"filterSettings": "Settings",
-				"filterAuth": "Authentication"
+				"retentionNote": "Events of the last {days, plural, one {# day} other {# days}} — your plan's audit log retention.",
+				"upgrade": {
+					"title": "Audit log is part of a paid plan",
+					"description": "Upgrade to see who changed what in this organization — members, roles, billing and settings.",
+					"cta": "View plans"
+				}
 			},
 			"apiKeys": {
 				"title": "API keys",
@@ -85,11 +114,26 @@
 				"uploading": "Uploading…",
 				"remove": "Remove logo",
 				"removing": "Removing…",
-				"hint": "PNG, JPG or WebP. Max 5 MB.",
+				"hint": "PNG, JPG, WebP, GIF or AVIF. Max 5 MB.",
 				"saved": "Logo updated.",
 				"failed": "Could not update logo.",
-				"tooLarge": "File is too large. Maximum 5 MB."
+				"tooLarge": "File is too large. Maximum 5 MB.",
+				"unreadable": "This file could not be read. If it is in a cloud folder (OneDrive, iCloud), download it first and try again.",
+				"unsupported": "This file type is not supported. Use PNG, JPG, WebP, GIF or AVIF."
 			}
+		},
+		"create": {
+			"title": "Create organization",
+			"description": "A shared space for your team, with its own members, plan and settings.",
+			"slug": "URL",
+			"slugHint": "Lowercase letters, digits and dashes — /organizations/{slug}",
+			"logo": "Logo (optional)",
+			"uploadLogo": "Upload logo",
+			"removeLogo": "Remove",
+			"logoHint": "PNG, JPG, WebP, GIF or AVIF, up to 5 MB. You can change it later in Settings.",
+			"logoFailed": "The organization was created, but the logo could not be uploaded. Add it in Settings > General.",
+			"quota": "This will be organization {next} of {limit} you own.",
+			"submit": "Create and open"
 		}
 	}
 }

@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Re-imports modules after vi.resetModules(): slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-// App-owned env shapes (`../app-env`) are merged into every env surface:
-// server vars into @fuutu/env/saas only, client vars into all of them.
+// Server vars merge into @fuutu/env/saas only, client vars into every surface.
 vi.mock("../app-env", async () => {
 	const { z } = await import("zod");
 	return {

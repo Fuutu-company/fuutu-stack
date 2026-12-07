@@ -11,8 +11,7 @@ interface LegalPageProps {
 	params: Promise<{ locale: string; slug: string }>;
 }
 
-// Unlisted slugs are a plain 404 — even when the list is empty, where an
-// on-demand not-found render would turn the static route dynamic (500).
+// With an empty list, an on-demand not-found render would make the route dynamic (500).
 export const dynamicParams = false;
 
 export function generateStaticParams() {

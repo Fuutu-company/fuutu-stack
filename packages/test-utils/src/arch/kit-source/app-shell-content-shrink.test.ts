@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The app-shell content column is a flex child of the sidebar provider. A
- * flex item defaults to `min-width: auto`, so without `min-w-0` it grows to
- * its widest child and wide tables overflow the page instead of scrolling
- * inside their own `overflow-x-auto` container.
- */
+// A flex item defaults to `min-width: auto`: without `min-w-0` wide tables overflow the page.
 const LAYOUT = join(
 	import.meta.dirname,
 	"../../../../../apps/saas/src/modules/app/layouts/dashboard-layout.tsx",

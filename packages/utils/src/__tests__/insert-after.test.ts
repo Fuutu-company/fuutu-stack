@@ -55,8 +55,7 @@ describe("insertAfter", () => {
 	});
 
 	it("places a later extra on an anchor before extras chained onto earlier ones", () => {
-		// y anchors on the extra x; z shares x's anchor a and goes directly
-		// behind x (the last extra placed on a), i.e. in front of y.
+		// z shares x's anchor, so it lands behind x and in front of x's chained y.
 		expect(
 			insertAfter(
 				["a", "b"],

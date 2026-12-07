@@ -1,19 +1,11 @@
 /**
- * Drain resolution — picks evlog drain adapter(s) from LOG_DRAIN env var.
- *
- * evlog always has console output on by default (pretty in dev, structured
- * JSON in prod). The drains here are *additional* destinations — cloud
- * services (Sentry, Axiom) or local persistence (fs, memory).
- *
- * To swap evlog for another logging library, replace this file with drains
- * that target the new library's adapter API. The rest of @fuutu/logs
- * (createLogger, createAuditLogger, createError, useLogger) stays the same.
+ * Extra evlog drains from `LOG_DRAIN`, on top of console output.
+ * Docs: observability/logging/drains
  */
 import type { DrainContext, DrainFn } from "evlog";
 import { type DrainId, logsConfig } from "./config";
 
-// evlog drain adapters — lazy imports so missing credentials don't crash
-// packages that only need console logging.
+// Lazy imports so missing credentials don't crash console-only packages.
 type AdapterDrainFn = (ctx: DrainContext | DrainContext[]) => Promise<void>;
 
 async function loadDrain(id: DrainId): Promise<DrainFn | null> {
@@ -40,8 +32,6 @@ async function loadDrain(id: DrainId): Promise<DrainFn | null> {
 			break;
 		}
 	}
-	// Adapter accepts DrainContext | DrainContext[]; our DrainFn expects
-	// single DrainContext. Wrap to narrow the type.
 	if (!adapter) return null;
 	return ((ctx: DrainContext) => adapter(ctx)) as DrainFn;
 }
@@ -49,18 +39,7 @@ async function loadDrain(id: DrainId): Promise<DrainFn | null> {
 let cachedDrains: DrainFn[] | null = null;
 let drainPromise: Promise<DrainFn[]> | null = null;
 
-/**
- * Resolve all configured drains. Drains are loaded lazily (dynamic import)
- * so that packages which only use console logging never pull in
- * `evlog/sentry`, `evlog/axiom`, etc.
- *
- * Async — callers must await it, otherwise drains silently never attach.
- * The in-flight promise is shared so concurrent calls trigger one load.
- * If no extra drains are configured, resolves to an empty array — evlog's
- * built-in console output handles it. If resolution itself throws, the
- * in-flight promise is cleared so the next call retries (same pattern as
- * `initLogs` in server.ts).
- */
+/** Must be awaited, or drains silently never attach. A failed load is retried on the next call. */
 export function resolveDrains(): Promise<DrainFn[]> {
 	if (cachedDrains) return Promise.resolve(cachedDrains);
 	if (!drainPromise) {
@@ -93,28 +72,17 @@ export function resolveDrains(): Promise<DrainFn[]> {
 	return drainPromise;
 }
 
-/**
- * Force drain re-resolution (for tests).
- */
+/** Tests only. */
 export function resetDrains(): void {
 	cachedDrains = null;
 	drainPromise = null;
 }
 
-/**
- * Multi-drain combiner — fans out to all drains in parallel.
- * Used when passing a single drain fn to evlog's initLogger.
- */
+/** Fans out to all drains in parallel. */
 export function combineDrains(drains: DrainFn[]): DrainFn | undefined {
 	if (drains.length === 0) return undefined;
-	// Always wrap — even a single drain gets failure isolation so a
-	// throwing drain can't propagate back into evlog's emit path.
-	// Self-diagnostics go through console — the failing drains can't
-	// report themselves. Warn once per drain so a broken drain is
-	// visible without spamming every event. Limitation: evlog's own
-	// drain adapters swallow delivery failures internally, so this
-	// warn-once only fires for custom drains or adapter bugs — a dying
-	// Sentry backend will not surface here.
+	// Always wrap, so a throwing drain can't break evlog's emit path. Warns once
+	// per drain via console; evlog's own adapters swallow delivery failures.
 	const warned = new Set<number>();
 	return (async (ctx: DrainContext) => {
 		const results = await Promise.allSettled(drains.map((d) => d(ctx)));

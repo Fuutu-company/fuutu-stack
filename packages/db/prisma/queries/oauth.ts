@@ -1,23 +1,13 @@
 import { db } from "../client";
 
-/**
- * MCP OAuth (`@better-auth/oauth-provider`) clients, consents and tokens.
- * Writes that the provider performs itself (registration, consent, token
- * issuance) stay in Better Auth; these cover what the provider lacks:
- * complete revocation, the connected-apps listing and stale-client cleanup.
- */
-
+// What `@better-auth/oauth-provider` lacks: complete revocation, connected apps and stale-client cleanup.
 type OAuthClientOwnership = {
 	userId: string | null;
 	referenceId: string | null;
 	skipConsent: boolean | null;
 };
 
-/**
- * A client nobody vouches for: no owning user or reference (org) — i.e.
- * registered through open dynamic client registration — and not marked
- * trusted (`skipConsent`) by an admin. Its name and URIs are self-asserted.
- */
+/** Registered through open dynamic registration and not marked trusted: its name and URIs are self-asserted. */
 export const isUnverifiedOAuthClient = (client: OAuthClientOwnership) =>
 	!client.userId && !client.referenceId && client.skipConsent !== true;
 
@@ -47,11 +37,10 @@ export type OAuthConnectedApp = {
 	name: string | null;
 	uri: string | null;
 	unverified: boolean;
-	/** Earliest consent the user gave this client. */
 	grantedAt: Date;
 	/** Union of the scopes granted across the user's consents. */
 	scopes: string[];
-	/** Organizations the consents were given in (consent `referenceId`). */
+	/** Consent `referenceId`s. */
 	organizations: string[];
 };
 
@@ -118,12 +107,7 @@ export async function listOAuthConnectedApps(
 	return [...apps.values()];
 }
 
-/**
- * Disconnects a client from a user: every consent (all organizations),
- * refresh token and stored access token of that user+client, atomically.
- * Already-issued JWT access tokens are stateless and stay valid until they
- * expire (`accessTokenExpiresIn`).
- */
+/** Removes all consents and tokens of a user+client atomically; issued JWT access tokens stay valid until they expire. */
 export async function revokeOAuthClientAccess(
 	userId: string,
 	clientId: string,
@@ -141,12 +125,7 @@ export async function revokeOAuthClientAccess(
 	};
 }
 
-/**
- * Revokes every OAuth refresh and stored access token of a user — or of
- * one of their clients (password change, "revoke all sessions", consent
- * deletion). Consents stay: reconnecting needs a new authorization in the
- * user's browser session.
- */
+/** Revokes a user's OAuth tokens (optionally one client's); consents stay, so reconnecting needs a browser authorization. */
 export async function revokeOAuthTokensForUser(
 	userId: string,
 	clientId?: string,
@@ -162,11 +141,7 @@ export async function revokeOAuthTokensForUser(
 	};
 }
 
-/**
- * Deletes unverified (owner-less, see `isUnverifiedOAuthClient`) clients
- * created before `createdBefore` that never got a consent or a token —
- * leftovers of open dynamic client registration.
- */
+/** Deletes unverified clients that never got a consent or token (open registration leftovers). */
 export const deleteStaleUnownedOAuthClients = (createdBefore: Date) =>
 	db.oauthClient.deleteMany({
 		where: {

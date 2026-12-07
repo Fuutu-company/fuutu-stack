@@ -4,11 +4,7 @@ import type { LookupFunction } from "node:net";
 
 export type PinnedPostResult = { status: number; body: string };
 
-/**
- * Read a response body with a hard byte cap — buffering the full body
- * before truncating would leave worker memory unbounded. Leaving the loop
- * destroys the stream as soon as the cap is hit.
- */
+// Hard byte cap while reading: buffering first would leave memory unbounded.
 async function readCappedBody(
 	res: IncomingMessage,
 	maxBytes: number,
@@ -29,10 +25,8 @@ async function readCappedBody(
 }
 
 /**
- * POST through `node:http(s)` with a caller-supplied `lookup`, so the
- * socket connects only to an address that lookup approved (no second,
- * unchecked DNS resolution as with `fetch`). Never follows redirects.
- * `timeoutMs` covers connect, response and body.
+ * POST via `node:http(s)` with the caller's `lookup`, so the socket reaches only
+ * an approved address (`fetch` would resolve again). Never follows redirects.
  */
 export function pinnedPost(
 	url: URL,

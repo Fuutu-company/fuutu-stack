@@ -9,9 +9,7 @@ type VideoPlayerProps = {
 	hoverPlay?: boolean;
 	rounded?: string;
 	className?: string;
-	/** Accessible label for the play state of the toggle button. */
 	playLabel?: string;
-	/** Accessible label for the pause state of the toggle button. */
 	pauseLabel?: string;
 };
 
@@ -29,7 +27,7 @@ export function VideoPlayer({
 	const [playing, setPlaying] = useState(false);
 	const [hovered, setHovered] = useState(false);
 
-	// Tracks mount state so async play() resolutions can't set state after unmount
+	// Async play() must not set state after unmount.
 	useEffect(() => {
 		mountedRef.current = true;
 		return () => {
@@ -37,7 +35,7 @@ export function VideoPlayer({
 		};
 	}, []);
 
-	// Auto-play on mount (muted required by browsers)
+	// Browsers allow autoplay only muted.
 	useEffect(() => {
 		const video = videoRef.current;
 		if (!video || !autoPlay) return;
@@ -54,7 +52,6 @@ export function VideoPlayer({
 		};
 	}, [autoPlay]);
 
-	// Hover-to-play
 	useEffect(() => {
 		const video = videoRef.current;
 		if (!video || !hoverPlay) return;
@@ -77,8 +74,7 @@ export function VideoPlayer({
 		};
 	}, [hovered, hoverPlay]);
 
-	// Pause when hoverPlay is disabled mid-hover — the hover effect above
-	// early-returns on !hoverPlay, so the transition is handled here
+	// hoverPlay turned off mid-hover: the effect above early-returns, so pause here.
 	const prevHoverPlay = useRef(hoverPlay);
 	useEffect(() => {
 		const wasEnabled = prevHoverPlay.current;
@@ -126,7 +122,7 @@ export function VideoPlayer({
 				className="block size-full object-cover"
 			/>
 
-			{/* Play/pause button — always visible for manual, fade-in on hover for auto/hover modes */}
+			{/* Play/pause */}
 			{(!showControls || showOverlay) && (
 				<div className="absolute inset-0 flex items-end justify-start p-3">
 					<button

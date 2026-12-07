@@ -8,7 +8,7 @@ function Breadcrumb({
 	label = "Breadcrumb",
 	...props
 }: React.ComponentProps<"nav"> & {
-	/** Accessible label for the nav landmark — the default is an English fallback for framework-agnostic use; pass a localized value. */
+	/** The default is an English fallback; pass a localized value. */
 	label?: string;
 }) {
 	return <nav data-slot="breadcrumb" aria-label={label} {...props} />;
@@ -89,7 +89,6 @@ function BreadcrumbEllipsis({
 	label,
 	...props
 }: React.ComponentProps<"span"> & {
-	/** Accessible label for the ellipsis affordance. */
 	label?: string;
 }) {
 	return (

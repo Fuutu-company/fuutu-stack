@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * "Copy Markdown" / `.mdx` of an OpenAPI page: an agent pasting it must get
- * the operation itself — method, path, parameters, request and response
- * schemas, and the component schemas they reference — not just the title.
- */
+// An agent pasting an OpenAPI page's Markdown must get the operation and its schemas, not just the title.
 
 const { openapiLLMText } = await import(
 	"../../../../apps/docs/src/lib/openapi-llm-text"

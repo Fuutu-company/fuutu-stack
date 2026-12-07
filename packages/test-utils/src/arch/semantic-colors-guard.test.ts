@@ -2,11 +2,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: app UI uses semantic color tokens, never Tailwind palette
- * colors, and `warning` / `info` are fills, never text.
- */
-
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const SCAN_DIRS = [
 	"apps/saas/src",
@@ -22,7 +17,6 @@ const PALETTE_CLASS =
 	/\b(bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|shadow|divide)-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}/;
 const STATUS_TEXT = /\btext-(warning|info)(?!-foreground)(?![\w-])/;
 
-/** Gradient text (`bg-clip-text` + `text-transparent`) or a `from|via|to-primary` gradient stop. */
 const GRADIENT =
 	/(?=.*\bbg-clip-text\b)(?=.*\btext-transparent\b)|(?<![\w-])(from|via|to)-primary\b/;
 const GRADIENT_HINT =

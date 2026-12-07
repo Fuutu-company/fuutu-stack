@@ -6,11 +6,6 @@ import { defaultLocale, locales } from "@/i18n/config";
 import type { DocsSitemapRoute } from "@/lib/extensions";
 import { source } from "@/lib/source";
 
-/**
- * Build a locale-prefixed URL. The docs app uses
- * `localePrefix: "as-needed"` — i.e. the default locale is served
- * without prefix and every other locale lives under `/<locale>/...`.
- */
 function localeUrl(base: string, locale: string, path: string): string {
 	if (locale === defaultLocale) return `${base}${path}`;
 	return `${base}/${locale}${path}`;
@@ -24,7 +19,6 @@ function alternates(base: string, path: string) {
 	return { languages };
 }
 
-/** The kit values of one entry with the app's (`appDocs.sitemap`) over them. */
 function withAppValues(route: DocsSitemapRoute) {
 	const app = appDocs.sitemap?.(route) ?? {};
 	return {
@@ -47,7 +41,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		priority: 1,
 	} as const;
 
-	// Home page — one entry per locale with hreflang alternates
 	if (i18nConfig.enabled) {
 		for (const locale of locales) {
 			entries.push({
@@ -63,13 +56,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		});
 	}
 
-	// Docs pages — all pages from the source (MDX + OpenAPI)
 	if (i18nConfig.enabled) {
 		for (const locale of locales) {
 			for (const page of source.getPages(locale)) {
-				// `page.url` already contains the locale prefix for
-				// non-default locales — rebuild the path from slugs so
-				// `localeUrl` can prefix each locale exactly once.
+				// `page.url` already carries the locale prefix; rebuild from slugs to prefix once.
 				const path = `/docs${page.slugs.length > 0 ? `/${page.slugs.join("/")}` : ""}`;
 				entries.push({
 					url: localeUrl(base, locale, path),

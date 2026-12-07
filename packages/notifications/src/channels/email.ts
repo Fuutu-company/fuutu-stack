@@ -6,21 +6,13 @@ import type { NotificationChannelHandler } from "../types";
 
 const log = createLogger({ scope: "notifications:email" });
 
-/**
- * Email channel — resolves the recipient address (and display name /
- * locale) from the user record when not provided explicitly in `data`.
- * An explicit `data.email` always wins, letting callers override the
- * recipient (e.g. billing contact). The user lookup is skipped only when
- * both `email` and `name` are provided.
- */
+/** Resolves recipient, name and locale from the user unless given; an explicit `data.email` wins. */
 export const emailChannel: NotificationChannelHandler = {
 	channel: "email",
 	async send(userId, type, title, body, data) {
 		let email = typeof data?.email === "string" ? data.email : undefined;
 		let name = typeof data?.name === "string" ? data.name : undefined;
-		// Stored user-supplied locale tags are sanitized with isKnownLocale:
-		// dormant-but-real locales (bundles wired, not routable) are kept,
-		// garbage tags are dropped.
+		// Stored locale tags are user-supplied: keep known locales, drop garbage.
 		let locale: string | undefined =
 			typeof data?.locale === "string" && isKnownLocale(data.locale)
 				? data.locale

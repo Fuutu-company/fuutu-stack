@@ -10,6 +10,8 @@ vi.mock("@fuutu/db", () => ({
 	getUnreadCount: vi.fn(),
 	markRead: vi.fn(),
 	markAllRead: vi.fn(),
+	markUnread: vi.fn(),
+	deleteNotification: vi.fn(),
 }));
 
 vi.mock("@fuutu/ai", () => ({
@@ -22,6 +24,8 @@ const {
 	getUnreadCount,
 	markRead,
 	markAllRead,
+	markUnread,
+	deleteNotification,
 } = await import("@fuutu/db");
 
 const authenticatedContext = makeSession<Context>(makeUser());
@@ -254,6 +258,98 @@ describe("notifications.markAllRead", () => {
 			call(notificationsRouter.markAllRead, undefined, {
 				context: unauthenticatedContext,
 			}),
+		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+	});
+});
+
+describe("notifications.markUnread", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("marks an owned notification as unread", async () => {
+		vi.mocked(markUnread).mockResolvedValue(true);
+
+		const result = await call(
+			notificationsRouter.markUnread,
+			{ id: "n-1" },
+			{ context: authenticatedContext },
+		);
+
+		expect(markUnread).toHaveBeenCalledWith("n-1", "user-1");
+		expect(result).toEqual({ success: true });
+	});
+
+	it("throws NOT_FOUND when the notification is missing or not owned", async () => {
+		vi.mocked(markUnread).mockResolvedValue(false);
+
+		await expect(
+			call(
+				notificationsRouter.markUnread,
+				{ id: "n-404" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+	});
+
+	it("throws UNAUTHORIZED when unauthenticated", async () => {
+		await expect(
+			call(
+				notificationsRouter.markUnread,
+				{ id: "n-1" },
+				{ context: unauthenticatedContext },
+			),
+		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+	});
+});
+
+describe("notifications.dismiss", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("deletes an owned notification", async () => {
+		vi.mocked(deleteNotification).mockResolvedValue(true);
+
+		const result = await call(
+			notificationsRouter.dismiss,
+			{ id: "n-1" },
+			{ context: authenticatedContext },
+		);
+
+		expect(deleteNotification).toHaveBeenCalledWith("n-1", "user-1");
+		expect(result).toEqual({ success: true });
+	});
+
+	it("throws NOT_FOUND when the notification is missing or not owned", async () => {
+		vi.mocked(deleteNotification).mockResolvedValue(false);
+
+		await expect(
+			call(
+				notificationsRouter.dismiss,
+				{ id: "n-404" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+	});
+
+	it("rejects an empty id", async () => {
+		await expect(
+			call(
+				notificationsRouter.dismiss,
+				{ id: "" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBeDefined();
+	});
+
+	it("throws UNAUTHORIZED when unauthenticated", async () => {
+		await expect(
+			call(
+				notificationsRouter.dismiss,
+				{ id: "n-1" },
+				{ context: unauthenticatedContext },
+			),
 		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 	});
 });

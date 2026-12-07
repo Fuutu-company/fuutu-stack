@@ -7,7 +7,6 @@ import { workflowJob } from "./workflow-job";
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf-8");
 
-/** Workflows a clone gets switched off, with the variable that turns each on. */
 const SWITCHED = [
 	{ file: "ci.yml", flag: "FUUTU_CI_ENABLED" },
 	{ file: "maintenance.yml", flag: "FUUTU_CI_ENABLED" },
@@ -20,12 +19,7 @@ const jobNames = (workflow: string) => {
 	return [...jobs.matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1] as string);
 };
 
-/**
- * A switched-off workflow must request no runner: a job GitHub cannot start
- * (private repo without Actions minutes, blocked billing) fails the whole
- * run. With every job skipped the run ends "skipped". So no job may run
- * because a switch is off, and every root job runs only when it is on.
- */
+/** A job GitHub cannot start (no Actions minutes) fails the whole run; all jobs skipped ends "skipped". */
 describe("disabled workflows request no runner", () => {
 	for (const { file, flag } of SWITCHED) {
 		const workflow = read(`.github/workflows/${file}`);

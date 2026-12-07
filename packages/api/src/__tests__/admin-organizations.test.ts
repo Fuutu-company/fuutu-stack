@@ -5,8 +5,6 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// ─── Mocks ───────────────────────────────────────────────────────────────────
-
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
 }));
@@ -43,18 +41,39 @@ vi.mock("@fuutu/payments/config.server", () => ({
 		({ prod_pro: "pro", prod_ent: "enterprise" })[productId],
 }));
 
+const payments = vi.hoisted(() => ({
+	ensurePlanCredits: vi.fn(),
+	getOrgEntitlement: vi.fn(),
+}));
+vi.mock("@fuutu/payments", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments")>()),
+	ensurePlanCredits: payments.ensurePlanCredits,
+	getOrgEntitlement: payments.getOrgEntitlement,
+}));
+
 const audit = vi.hoisted(() => {
 	const record = vi.fn();
 	// Strict rows land in `record` too, so order assertions see every row.
 	return { record, recordStrict: vi.fn((event: unknown) => record(event)) };
 });
-vi.mock("@fuutu/logs", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@fuutu/logs")>()),
-	createAuditLogger: () => audit,
-}));
+// Admin rows as `{ action, ...input }`; generic `api.*` capture rows are out of scope here.
+vi.mock("@fuutu/logs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@fuutu/logs")>();
+	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
+	return {
+		...actual,
+		audit: {
+			...actual.audit,
+			record: async (id: string, input?: object) => {
+				if (!id.startsWith("api.")) await audit.record(asRow(id, input));
+			},
+			recordStrict: (id: string, input?: object) =>
+				audit.recordStrict(asRow(id, input)),
+		},
+	};
+});
 
-// Records every rate-limit bucket checked — proves each procedure is wired
-// to its endpoint budget.
+// Records every rate-limit bucket checked, to prove each procedure's endpoint budget.
 const rateLimit = vi.hoisted(() => ({ keys: [] as string[] }));
 vi.mock("@fuutu/utils/rate-limit", async (importOriginal) => {
 	const actual =
@@ -80,8 +99,6 @@ const db = await import("@fuutu/db");
 const { dispatchEvent } = await import("@fuutu/webhooks");
 const { adminRouter } = await import("../modules/admin/router");
 const { openApiHandler } = await import("../orpc/handler");
-
-// ─── Fixtures ────────────────────────────────────────────────────────────────
 
 const ADMIN_ID = "admin-1";
 const ORG_ID = "org-1";
@@ -160,7 +177,13 @@ beforeEach(() => {
 	vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 		id: ORG_ID,
 		purchases: [],
+		creditBalances: [],
 	} as never);
+	payments.ensurePlanCredits.mockResolvedValue({ unlimitedMeters: [] });
+	payments.getOrgEntitlement.mockResolvedValue({
+		planId: "free",
+		hasManual: false,
+	});
 	vi.mocked(db.getOrganizationById).mockResolvedValue(ORG as never);
 	vi.mocked(db.getOrganizationMemberForAdmin).mockResolvedValue(MEMBER);
 	vi.mocked(db.adminRenameOrganization).mockResolvedValue({
@@ -202,10 +225,7 @@ beforeEach(() => {
 
 const orgs = adminRouter.organizations;
 
-/**
- * Every admin.organizations procedure, with an input the admin happy path
- * accepts. `endpoint` is the rate-limit budget it must draw from.
- */
+/** Every admin.organizations procedure with a valid input and its rate-limit `endpoint`. */
 const ORG_PROCEDURES = [
 	{ name: "list", procedure: orgs.list, input: {}, endpoint: "adminRead" },
 	{
@@ -262,8 +282,6 @@ const ORG_PROCEDURES = [
 		endpoint: "adminMutation",
 	},
 ] as const;
-
-// ─── Access matrix ──────────────────────────────────────────────────────────
 
 describe.each(ORG_PROCEDURES)("admin.organizations access: $name", (entry) => {
 	// `call` is typed per procedure; the table erases that on purpose.
@@ -334,8 +352,6 @@ describe.each(ORG_PROCEDURES)("admin.organizations access: $name", (entry) => {
 	});
 });
 
-// ─── Audit shape ────────────────────────────────────────────────────────────
-
 function lastAudit() {
 	return audit.record.mock.calls.at(-1)?.[0];
 }
@@ -347,13 +363,11 @@ function expectAudit(action: string, metadata: Record<string, unknown>) {
 		userId: ADMIN_ID,
 		// Customer org audit pages must not list support actions.
 		organizationId: null,
-		metadata,
+		details: metadata,
 	});
 	// Ids only — the audit log outlives the user row.
-	expect(JSON.stringify(event?.metadata)).not.toContain("@");
+	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
-
-// ─── Reads ──────────────────────────────────────────────────────────────────
 
 describe("admin.organizations.list", () => {
 	it("passes search, sort and pagination and maps each subscription to its plan", async () => {
@@ -472,6 +486,22 @@ describe("admin.organizations.list", () => {
 });
 
 describe("admin.organizations.get", () => {
+	it("accepts any organization id the database can hold", async () => {
+		const organizationId =
+			"it_org_e12081f8-ef26-480f-a564-5943da7da7f7_074d8a83-aeb4-4edc-9341-d3f18a3b6505";
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: organizationId,
+			purchases: [],
+			creditBalances: [],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(organizationId);
+	});
+
 	it("returns the detail with each purchase mapped to its plan", async () => {
 		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
 			id: ORG_ID,
@@ -479,6 +509,7 @@ describe("admin.organizations.get", () => {
 				{ id: "pur-1", priceId: "price_pro", productId: "prod_pro" },
 				{ id: "pur-2", priceId: "topup", productId: "topup" },
 			],
+			creditBalances: [],
 		} as never);
 		const detail = await call(
 			orgs.get,
@@ -489,6 +520,134 @@ describe("admin.organizations.get", () => {
 		expect(detail.purchases.map((p) => p.planId)).toEqual(["pro", null]);
 	});
 
+	// Plan credits are granted lazily, so the admin read grants a due period first.
+	it("grants the held plans' due credits before it reads the balances", async () => {
+		await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.ensurePlanCredits).toHaveBeenCalledWith({
+			organizationId: ORG_ID,
+		});
+		const granted = payments.ensurePlanCredits.mock.invocationCallOrder[0];
+		const read = vi.mocked(db.adminGetOrganizationDetail).mock
+			.invocationCallOrder[0];
+		expect(granted).toBeLessThan(read ?? 0);
+	});
+
+	it("still answers when the plan grant fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.id).toBe(ORG_ID);
+	});
+
+	it("marks the meters the held plans grant as unlimited", async () => {
+		payments.ensurePlanCredits.mockResolvedValue({
+			unlimitedMeters: ["documents"],
+		});
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "ai_tokens", recurringGranted: 500, recurringConsumed: 0 },
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances.map((c) => [c.meterKey, c.unlimited])).toEqual(
+			[
+				["ai_tokens", false],
+				["documents", true],
+			],
+		);
+	});
+
+	it("marks no meter unlimited when the plan read fails", async () => {
+		payments.ensurePlanCredits.mockRejectedValue(new Error("db down"));
+		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+			id: ORG_ID,
+			purchases: [],
+			creditBalances: [
+				{ meterKey: "documents", recurringGranted: 50, recurringConsumed: 0 },
+			],
+		} as never);
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(detail.creditBalances).toEqual([
+			{
+				meterKey: "documents",
+				recurringGranted: 50,
+				recurringConsumed: 0,
+				unlimited: false,
+			},
+		]);
+	});
+
+	it("carries the plan the organization is on — a manual Pro plan, not Free", async () => {
+		payments.getOrgEntitlement.mockResolvedValue({
+			planId: "pro",
+			hasManual: true,
+		});
+		const detail = await call(
+			orgs.get,
+			{ organizationId: ORG_ID },
+			{ context: adminContext() },
+		);
+		expect(payments.getOrgEntitlement).toHaveBeenCalledWith(ORG_ID);
+		expect(detail.plan).toEqual({ planId: "pro", hasManual: true });
+	});
+
+	it("a timed plan past its end shows as expired, not as cancelling at period end", async () => {
+		vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+		try {
+			vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue({
+				id: ORG_ID,
+				purchases: [
+					{
+						id: "ended",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-05-31T23:59:59Z"),
+					},
+					{
+						id: "running",
+						status: "SCHEDULED_CANCEL",
+						provider: "manual",
+						priceId: "manual:pro",
+						productId: null,
+						currentPeriodEnd: new Date("2026-06-30T23:59:59Z"),
+					},
+				],
+				creditBalances: [],
+			} as never);
+			const detail = await call(
+				orgs.get,
+				{ organizationId: ORG_ID },
+				{ context: adminContext() },
+			);
+			expect(detail.purchases.map((p) => [p.id, p.status])).toEqual([
+				["ended", "EXPIRED"],
+				["running", "SCHEDULED_CANCEL"],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("returns 404 for an unknown organization", async () => {
 		vi.mocked(db.adminGetOrganizationDetail).mockResolvedValue(null);
 		await expect(
@@ -496,8 +655,6 @@ describe("admin.organizations.get", () => {
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
 });
-
-// ─── rename ─────────────────────────────────────────────────────────────────
 
 describe("admin.organizations.rename", () => {
 	it("renames (slug untouched), dispatches organization.updated and audits", async () => {
@@ -521,6 +678,10 @@ describe("admin.organizations.rename", () => {
 			targetOrganizationId: ORG_ID,
 			reason: REASON,
 			changedFields: ["name"],
+		});
+		expect(lastAudit()).toMatchObject({
+			targetLabel: "Acme Inc",
+			changes: { name: { from: "Acme", to: "Acme Inc" } },
 		});
 	});
 
@@ -569,8 +730,6 @@ describe("admin.organizations.rename", () => {
 	});
 });
 
-// ─── updateMemberRole ───────────────────────────────────────────────────────
-
 describe("admin.organizations.updateMemberRole", () => {
 	const input = {
 		organizationId: ORG_ID,
@@ -598,6 +757,9 @@ describe("admin.organizations.updateMemberRole", () => {
 			targetUserId: "user-2",
 			reason: REASON,
 			changedFields: ["role"],
+		});
+		expect(lastAudit()?.changes).toEqual({
+			role: { from: "member", to: "admin" },
 		});
 	});
 
@@ -650,8 +812,6 @@ describe("admin.organizations.updateMemberRole", () => {
 		expect(support.supportSetMemberRole).not.toHaveBeenCalled();
 	});
 });
-
-// ─── removeMember ───────────────────────────────────────────────────────────
 
 describe("admin.organizations.removeMember", () => {
 	const input = { organizationId: ORG_ID, memberId: "mem-2", reason: REASON };
@@ -731,8 +891,6 @@ describe("admin.organizations.removeMember", () => {
 	});
 });
 
-// ─── transferOwnership ──────────────────────────────────────────────────────
-
 describe("admin.organizations.transferOwnership", () => {
 	const input = { organizationId: ORG_ID, memberId: "mem-2", reason: REASON };
 
@@ -784,8 +942,6 @@ describe("admin.organizations.transferOwnership", () => {
 		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 });
-
-// ─── resendInvitation ───────────────────────────────────────────────────────
 
 describe("admin.organizations.resendInvitation", () => {
 	const input = { organizationId: ORG_ID, invitationId: "inv-1" };
@@ -856,8 +1012,6 @@ describe("admin.organizations.resendInvitation", () => {
 	});
 });
 
-// ─── cancelInvitation ───────────────────────────────────────────────────────
-
 describe("admin.organizations.cancelInvitation", () => {
 	const input = { organizationId: ORG_ID, invitationId: "inv-1" };
 
@@ -913,8 +1067,6 @@ describe("admin.organizations.cancelInvitation", () => {
 	});
 });
 
-// ─── delete ─────────────────────────────────────────────────────────────────
-
 describe("admin.organizations.delete", () => {
 	const input = {
 		organizationId: ORG_ID,
@@ -942,7 +1094,7 @@ describe("admin.organizations.delete", () => {
 		await expect(
 			call(orgs.delete, input, { context: adminContext() }),
 		).rejects.toMatchObject({ code: "BAD_GATEWAY", status: 502 });
-		// Audited before the delete started; the failed row says nothing came of it.
+		// Audited before the delete; the failed row says nothing came of it.
 		expect(audit.record.mock.calls.map(([event]) => event.action)).toEqual([
 			"admin.org.delete",
 			"admin.org.delete_failed",
@@ -1027,11 +1179,8 @@ describe("admin.organizations.delete", () => {
 	});
 });
 
-// ─── Permission per procedure ───────────────────────────────────────────────
-
 describe("admin.organizations permissions", () => {
-	// Every admin holds all three today, so only the declaration shows a
-	// procedure asking for the wrong one (e.g. delete behind UPDATE).
+	// Every admin holds all three today, so only the declaration shows a wrong one.
 	const PROCEDURE_DIR = join(
 		import.meta.dirname,
 		"../modules/admin/organizations/procedures",
@@ -1056,8 +1205,6 @@ describe("admin.organizations permissions", () => {
 		expect(declared).toEqual([permission]);
 	});
 });
-
-// ─── Wire (OpenAPI) ─────────────────────────────────────────────────────────
 
 describe("OpenAPI routes", () => {
 	const wireContext = () => ({

@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { orgCan } from "../../../rbac/src/index";
 
-/**
- * App-owned sidebar + breadcrumb extensions (`apps/saas/src/app-navigation.ts`)
- * merged by the kit's nav-config / breadcrumbs. The app file is mocked so
- * each test controls the extras; empty extras must reproduce the kit lists.
- */
+const SAAS = join(import.meta.dirname, "../../../../apps/saas");
+
+// The app file is mocked so each test controls the extras; empty extras must reproduce the kit lists.
 
 const extras = vi.hoisted(() => ({
 	appOrgSettingsNavItems: [] as unknown[],
@@ -15,15 +16,18 @@ const extras = vi.hoisted(() => ({
 
 vi.mock("../../../../apps/saas/src/app-navigation", () => extras);
 
-// Platform-group extras live in their own app-owned file.
 const mainExtras = vi.hoisted(() => ({
 	appMainNavItems: [] as unknown[],
 }));
 vi.mock("../../../../apps/saas/src/app-main-nav", () => mainExtras);
 
-// Kit demo flags, fixed: an app that switches the demo modules off keeps
-// these tests meaningful.
-const flags = vi.hoisted(() => ({ aiChat: true, crm: true, webhooks: true }));
+// Kit demo flags, fixed: an app that switches the demo modules off keeps these tests meaningful.
+const flags = vi.hoisted(() => ({
+	aiChat: true,
+	crm: true,
+	webhooks: true,
+	organizationsMode: "on" as "off" | "on" | "forced",
+}));
 vi.mock("@fuutu/config", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/config")>();
 	return {
@@ -47,12 +51,18 @@ const { buildBreadcrumbs } = await import(
 	"../../../../apps/saas/src/modules/app/components/breadcrumbs"
 );
 
+// Resolved from the app — this package does not depend on @fuutu/payments.
+const { paymentsConfig } = (await import(
+	createRequire(join(SAAS, "package.json")).resolve("@fuutu/payments/config")
+)) as typeof import("../../../payments/src/config");
+
 const keys = (items: { titleKey: string }[]) => items.map((i) => i.titleKey);
 
 beforeEach(() => {
 	flags.aiChat = true;
 	flags.crm = true;
 	flags.webhooks = true;
+	flags.organizationsMode = "on";
 	mainExtras.appMainNavItems = [];
 	extras.appOrgSettingsNavItems = [];
 	extras.appAccountNavItems = [];
@@ -60,30 +70,62 @@ beforeEach(() => {
 	extras.appBreadcrumbLabels = {};
 });
 
-/** Stand-in for a lucide icon component. */
 const Icon = () => null;
 const urls = (items: { url: string }[]) => items.map((i) => i.url);
 
 describe("main nav (Platform group)", () => {
 	it("keeps the kit list when there are no extras", () => {
-		expect(keys(nav.getMainItems(null))).toEqual([
-			"dashboard",
-			"aiChat",
-			"crm",
-			"notifications",
-		]);
-		expect(urls(nav.getMainItems(null))).toEqual([
-			"/dashboard",
-			"/chat",
-			"/crm",
-			"/notifications",
-		]);
+		// CRM is org-only.
+		expect(keys(nav.getMainItems(null))).toEqual(["dashboard", "aiChat"]);
+		expect(urls(nav.getMainItems(null))).toEqual(["/dashboard", "/chat"]);
 		expect(urls(nav.getMainItems("acme"))).toEqual([
 			"/organizations/acme/dashboard",
 			"/organizations/acme/chat",
 			"/organizations/acme/crm",
-			"/notifications",
 		]);
+	});
+
+	it("has no notifications item: the inbox lives in the bell dropdown", () => {
+		expect(urls(nav.getMainItems(null))).not.toContain("/notifications");
+		expect(urls(nav.getMainItems("acme"))).not.toContain("/notifications");
+	});
+
+	it("an item anchored on the former notifications key is appended", () => {
+		mainExtras.appMainNavItems = [
+			{
+				titleKey: "agents",
+				icon: Icon,
+				segment: "agents",
+				after: "notifications",
+			},
+		];
+		expect(keys(nav.getMainItems(null))).toEqual([
+			"dashboard",
+			"aiChat",
+			"agents",
+		]);
+		expect(keys(nav.getMainItems("acme"))).toEqual([
+			"dashboard",
+			"aiChat",
+			"crm",
+			"agents",
+		]);
+	});
+
+	// Switching personal ↔ org must not move shared items.
+	it("keeps every shared kit item at the same index in both contexts", () => {
+		const personal = keys(nav.getMainItems(null));
+		const inOrg = keys(nav.getMainItems("acme"));
+		// `notifications` stays a reserved key without a sidebar item (the inbox lives in the bell).
+		const shared = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
+			.filter(([key, scope]) => scope === "both" && personal.includes(key))
+			.map(([key]) => key);
+		for (const key of shared) {
+			expect(inOrg.indexOf(key), key).toBe(personal.indexOf(key));
+		}
+		expect(inOrg.slice(0, shared.length)).toEqual(
+			personal.slice(0, shared.length),
+		);
 	});
 
 	it("drops the demo modules whose flag is off; an anchor on them appends", () => {
@@ -92,11 +134,7 @@ describe("main nav (Platform group)", () => {
 		mainExtras.appMainNavItems = [
 			{ titleKey: "agents", icon: Icon, segment: "agents", after: "crm" },
 		];
-		expect(keys(nav.getMainItems(null))).toEqual([
-			"dashboard",
-			"notifications",
-			"agents",
-		]);
+		expect(keys(nav.getMainItems(null))).toEqual(["dashboard", "agents"]);
 	});
 
 	it("an org-segment item resolves under the current org and is hidden outside org routes", () => {
@@ -122,10 +160,15 @@ describe("main nav (Platform group)", () => {
 		expect(urls(nav.getMainItems(null))).toEqual([
 			"/dashboard",
 			"/chat",
-			"/crm",
-			"/releases",
-			"/notifications",
 			"/reports",
+			"/releases",
+		]);
+		expect(urls(nav.getMainItems("acme"))).toEqual([
+			"/organizations/acme/dashboard",
+			"/organizations/acme/chat",
+			"/organizations/acme/crm",
+			"/releases",
+			"/organizations/acme/reports",
 		]);
 		const inOrg = nav.getMainItems("acme");
 		expect(inOrg.find((i) => i.titleKey === "reports")?.url).toBe(
@@ -182,6 +225,105 @@ describe("main nav (Platform group)", () => {
 			{ titleKey: "crm", icon: Icon, segment: "x" },
 		];
 		expect(() => nav.getMainItems(null)).toThrow(/duplicate key "crm"/);
+		expect(() => nav.getMainItems("acme")).toThrow(/duplicate key "crm"/);
+	});
+});
+
+describe("main nav — personal vs organization scope", () => {
+	it("declares a scope for every kit item; CRM is organization-only", () => {
+		expect(nav.KIT_MAIN_NAV_SCOPES).toEqual({
+			dashboard: "both",
+			aiChat: "both",
+			crm: "organization",
+			notifications: "both",
+		});
+	});
+
+	it("isInNavScope: personal and organization exclude each other, both is everywhere", () => {
+		expect(nav.isInNavScope("both", false)).toBe(true);
+		expect(nav.isInNavScope("both", true)).toBe(true);
+		expect(nav.isInNavScope("personal", false)).toBe(true);
+		expect(nav.isInNavScope("personal", true)).toBe(false);
+		expect(nav.isInNavScope("organization", false)).toBe(false);
+		expect(nav.isInNavScope("organization", true)).toBe(true);
+	});
+
+	it("never offers an org-only kit item on personal routes, always inside an org", () => {
+		const orgOnly = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
+			.filter(([, scope]) => scope === "organization")
+			.map(([key]) => key);
+		expect(orgOnly).toContain("crm");
+		const personal = nav.getMainItems(null);
+		for (const key of orgOnly) {
+			expect(keys(personal)).not.toContain(key);
+		}
+		expect(keys(nav.getMainItems("acme"))).toEqual(
+			expect.arrayContaining(orgOnly),
+		);
+		for (const url of urls(personal)) {
+			expect(url).not.toMatch(/^\/organizations\//);
+		}
+	});
+
+	it('an app item with scope "organization" shows only inside an org', () => {
+		mainExtras.appMainNavItems = [
+			{
+				titleKey: "projects",
+				icon: Icon,
+				segment: "projects",
+				scope: "organization",
+				after: "dashboard",
+			},
+		];
+		expect(keys(nav.getMainItems(null))).not.toContain("projects");
+		const inOrg = nav.getMainItems("acme");
+		expect(keys(inOrg).slice(0, 2)).toEqual(["dashboard", "projects"]);
+		expect(inOrg[1]?.url).toBe("/organizations/acme/projects");
+	});
+
+	it('an app item with scope "personal" shows only outside an org', () => {
+		mainExtras.appMainNavItems = [
+			{
+				titleKey: "journal",
+				icon: Icon,
+				segment: "journal",
+				scope: "personal",
+			},
+			{ titleKey: "help", icon: Icon, href: "/help", scope: "personal" },
+		];
+		expect(urls(nav.getMainItems(null))).toEqual(
+			expect.arrayContaining(["/journal", "/help"]),
+		);
+		const inOrg = keys(nav.getMainItems("acme"));
+		expect(inOrg).not.toContain("journal");
+		expect(inOrg).not.toContain("help");
+	});
+
+	it("an orgSegment item is organization-scoped; segment and href default to both", () => {
+		type Item = Parameters<typeof nav.appMainNavScope>[0];
+		const scopeOf = (item: object) => nav.appMainNavScope(item as Item);
+		expect(scopeOf({ titleKey: "a", icon: Icon, orgSegment: "a" })).toBe(
+			"organization",
+		);
+		expect(scopeOf({ titleKey: "b", icon: Icon, segment: "b" })).toBe("both");
+		expect(scopeOf({ titleKey: "c", icon: Icon, href: "/c" })).toBe("both");
+		expect(
+			scopeOf({ titleKey: "d", icon: Icon, href: "/d", scope: "personal" }),
+		).toBe("personal");
+	});
+
+	it("does not leak the scope into the rendered item", () => {
+		mainExtras.appMainNavItems = [
+			{ titleKey: "projects", icon: Icon, segment: "p", scope: "both" },
+		];
+		const item = nav
+			.getMainItems("acme")
+			.find((i) => i.titleKey === "projects");
+		expect(item).toEqual({
+			titleKey: "projects",
+			url: "/organizations/acme/p",
+			icon: Icon,
+		});
 	});
 });
 
@@ -354,6 +496,61 @@ describe("org settings — replaces", () => {
 	});
 });
 
+describe("org settings — by role (settings-sections registry)", () => {
+	const canFor =
+		(role: string) =>
+		(permission: Parameters<typeof orgCan>[1]): boolean =>
+			orgCan(role, permission);
+	const without = (list: string[], ...drop: string[]) =>
+		list.filter((key) => !drop.includes(key));
+	const all = () =>
+		keys(nav.getOrgSettingsItems("acme", true, canFor("owner")));
+
+	// A member uses the app, never configures it.
+	it("a member sees no org settings item (the group is not rendered)", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("member"))),
+		).toEqual([]);
+	});
+
+	it("an admin sees every section but the danger zone", () => {
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toEqual(without(all(), "danger"));
+	});
+
+	it("an owner sees every section, danger zone last", () => {
+		expect(all()[0]).toBe("general");
+		expect(all().at(-1)).toBe("danger");
+		expect(all()).toEqual(expect.arrayContaining(["general", "auditLog"]));
+	});
+
+	it("replacing a kit item the role hides drops a replacement without its own permission", () => {
+		extras.appOrgSettingsNavItems = [
+			{ titleKey: "keys", segment: "keys", replaces: "apiKeys" },
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).toEqual([]);
+	});
+
+	it("an app item gated by a section permission follows the role", () => {
+		extras.appOrgSettingsNavItems = [
+			{
+				titleKey: "invoicesExport",
+				segment: "invoices-export",
+				permission: "view:org-settings-billing",
+			},
+		];
+		expect(
+			keys(nav.getOrgSettingsItems("acme", false, canFor("member"))),
+		).not.toContain("invoicesExport");
+		expect(
+			keys(nav.getOrgSettingsItems("acme", true, canFor("admin"))),
+		).toContain("invoicesExport");
+	});
+});
+
 describe("org settings — webhooks flag", () => {
 	it("org settings show Webhooks while the flag is on", () => {
 		const items = nav.getOrgSettingsItems("acme", true);
@@ -378,6 +575,26 @@ describe("org settings — webhooks flag", () => {
 		expect(on[on.indexOf("webhooks") + 1]).toBe("usage");
 		flags.webhooks = false;
 		expect(keys(nav.getOrgSettingsItems("acme", true)).at(-1)).toBe("usage");
+	});
+});
+
+describe("account settings — personal credits", () => {
+	// Kit default, set here: an app may ship credits off.
+	const creditsEnabled = paymentsConfig.creditsEnabled;
+	beforeEach(() => {
+		paymentsConfig.creditsEnabled = true;
+	});
+	afterAll(() => {
+		paymentsConfig.creditsEnabled = creditsEnabled;
+	});
+
+	it("lists the personal Credits item with organizations on", () => {
+		expect(keys(nav.getAccountItems())).toContain("credits");
+	});
+
+	it("hides it in forced organizations mode", () => {
+		flags.organizationsMode = "forced";
+		expect(keys(nav.getAccountItems())).not.toContain("credits");
 	});
 });
 
@@ -460,7 +677,6 @@ describe("account + admin extras", () => {
 });
 
 describe("no overview items", () => {
-	// A group's trigger is not a page: no item links to the group root itself.
 	it("no group lists a self-link to its own root path", () => {
 		const groups = [
 			{
@@ -485,7 +701,6 @@ describe("no overview items", () => {
 });
 
 describe("plain sub-items", () => {
-	// Sub-items render identically: no item carries an area (no marker dot).
 	it("no kit item in any group carries an area", () => {
 		const all = [
 			...nav.getOrgSettingsItems("acme", true, () => true),
@@ -591,10 +806,9 @@ describe("breadcrumb extras", () => {
 });
 
 describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.ts)", () => {
-	// A colliding key throws while the sidebar renders — every app page
-	// would fail. This catches it in CI instead, incl. gated-off items.
+	// A colliding key throws while the sidebar renders, so every app page would fail.
 	const KIT_KEYS = {
-		appMainNavItems: ["dashboard", "aiChat", "crm", "notifications"],
+		appMainNavItems: ["dashboard", "aiChat", "crm"],
 		appOrgSettingsNavItems: [
 			"general",
 			"members",
@@ -609,6 +823,7 @@ describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.t
 			"profile",
 			"security",
 			"sessions",
+			"activity",
 			"billing",
 			"credits",
 			"apiKeys",

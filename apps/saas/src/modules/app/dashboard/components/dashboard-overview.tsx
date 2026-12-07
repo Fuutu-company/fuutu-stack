@@ -2,34 +2,25 @@
 
 import { useFullOrganization } from "@app/organizations/use-full-organization";
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
-import { Button, Card, PageHeader, Skeleton } from "@fuutu/ui";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
+import { Button, Card, PageHeader } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CloudAlert, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { canSeeOrgSettingsSection } from "@/modules/app/organizations/settings-sections";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
+import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
-import { MakeItYours } from "./make-it-yours";
 import { PlanUsage } from "./plan-usage";
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = { userId: string; role: string };
 
 export interface DashboardOverviewProps {
-	/** First name for the greeting; null falls back to a plain welcome. */
 	firstName: string | null;
 	userId: string;
-	/** Set on the organization dashboard; null for the personal one. */
 	orgSlug: string | null;
 }
 
@@ -55,9 +46,9 @@ export function DashboardOverview({
 	const memberRole = (org?.members as Member[] | undefined)?.find(
 		(m) => m.userId === userId,
 	)?.role;
-	const canInvite = memberRole
-		? hasOrgPermission(ac, toOrgRole(memberRole), PERMISSIONS.INVITE_MEMBER)
-		: false;
+	const can = (permission: KnownPermission) => orgCan(memberRole, permission);
+	const canInvite =
+		can(PERMISSIONS.INVITE_MEMBER) && canSeeOrgSettingsSection("members", can);
 
 	const scopeLabel = org?.name ?? t("scopePersonal");
 	const description = data
@@ -68,7 +59,7 @@ export function DashboardOverview({
 		: null;
 
 	return (
-		<div className="space-y-6">
+		<div className="space-y-6" data-testid="dashboard-overview">
 			<PageHeader
 				title={
 					firstName ? t("greeting", { name: firstName }) : t("greetingNoName")
@@ -76,9 +67,10 @@ export function DashboardOverview({
 				description={
 					description ??
 					(overview.isError ? null : (
+						// Inline (inside a <p>), so a span with `motion-skeleton`, not a <Skeleton> div.
 						<span
 							aria-hidden="true"
-							className="inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle"
+							className="motion-skeleton inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle motion-reduce:animate-none"
 						/>
 					))
 				}
@@ -107,14 +99,13 @@ export function DashboardOverview({
 					}}
 				/>
 			) : data ? (
-				<div className="grid gap-4 lg:grid-cols-12">
+				<div className="motion-reveal grid gap-4 lg:grid-cols-12">
 					<div className="lg:col-span-12">
-						<AreaKpis data={data} orgSlug={orgSlug} />
+						<AreaKpis data={data} orgSlug={orgSlug} can={can} />
 					</div>
 					<ActivityChart days={data.activity.days} />
 					<HappeningNow feed={data.feed} />
 					<PlanUsage data={data} />
-					<MakeItYours />
 				</div>
 			) : (
 				<DashboardSkeleton />
@@ -123,7 +114,7 @@ export function DashboardOverview({
 	);
 }
 
-function DashboardLoadError({
+export function DashboardLoadError({
 	retrying,
 	onRetry,
 }: {
@@ -156,21 +147,5 @@ function DashboardLoadError({
 				{t("loadErrorRetry")}
 			</Button>
 		</Card>
-	);
-}
-
-function DashboardSkeleton() {
-	return (
-		<div aria-hidden="true" className="grid gap-4 lg:grid-cols-12">
-			<div className="grid gap-4 md:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
-				{Array.from({ length: 4 }).map((_, i) => (
-					<Skeleton key={i} className="h-40 rounded-2xl" />
-				))}
-			</div>
-			<Skeleton className="h-96 rounded-2xl lg:col-span-8" />
-			<Skeleton className="h-96 rounded-2xl lg:col-span-4" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
-			<Skeleton className="h-64 rounded-2xl lg:col-span-6" />
-		</div>
 	);
 }

@@ -3,17 +3,21 @@
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
 import {
-	assignableOrgRoles,
-	canChangeMemberRole,
-	hasOrgPermission,
-	ORG_POLICY,
 	ORG_ROLE_HIERARCHY,
-	OrgAccessControl,
-	type OrgRole,
+	orgCan,
+	orgRoles,
 	PERMISSIONS,
 	toOrgRole,
 } from "@fuutu/rbac";
 import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
 	Button,
 	Card,
 	CardContent,
@@ -24,26 +28,28 @@ import {
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
+	useButtonStatus,
 } from "@fuutu/ui";
 import { Mail, Sparkles, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
+	invitationRefusalKey,
 	planGateMessage,
 	type SeatLimit,
 	seatLimitFromError,
 } from "@/lib/api-error";
+import { MembersSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
+import { orgRoleLabel } from "./org-role-label";
 import {
 	useFullOrganization,
 	useInvalidateOrganization,
 } from "./use-full-organization";
 
 const log = createLogger({ scope: "org-members" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -67,43 +73,52 @@ type FullOrg = {
 	invitations?: Invitation[];
 };
 
+type PendingConfirm =
+	| { kind: "removeMember"; memberId: string; name: string }
+	| { kind: "cancelInvite"; invitationId: string; email: string };
+
 export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const t = useTranslations();
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const loading = orgQuery.isPending;
 	const invalidateOrganization = useInvalidateOrganization();
 	const load = () => invalidateOrganization(slug);
 	const [inviteEmail, setInviteEmail] = useState("");
-	const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
+	const [inviteRole, setInviteRole] = useState("member");
 	const [inviting, setInviting] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
-	// Set from the server's PAYMENT_REQUIRED answer — seats are never
-	// pre-counted here; the auth seat hook is the single source of truth.
+	// From the server's PAYMENT_REQUIRED answer: seats are never pre-counted here.
+	// Removing a member or cancelling an invitation clears it.
 	const [seatLimit, setSeatLimit] = useState<SeatLimit | null>(null);
+	const seatLimitHintId = useId();
 	const [busy, setBusy] = useState<string | null>(null);
+	// Outlives `confirmOpen`, so the dialog keeps its text while it closes.
+	const [confirm, setConfirmState] = useState<PendingConfirm | null>(null);
+	const [confirmOpen, setConfirmOpen] = useState(false);
+	const setConfirm = (next: PendingConfirm) => {
+		setConfirmState(next);
+		setConfirmOpen(true);
+	};
+	const inviteStatus = useButtonStatus(
+		inviting,
+		inviteError === null && seatLimit === null,
+	);
 
 	const currentUserId = session?.user?.id;
 	const currentUserRole = org?.members?.find(
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const canManageMembers = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.INVITE_MEMBER,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.INVITE_MEMBER)
 		: false;
-	const actorRole = toOrgRole(currentUserRole);
-	// Same permission the updateRole procedure checks server-side.
+	// Same permission the updateRole procedure checks.
 	const canChangeRoles = currentUserRole
-		? hasOrgPermission(ac, actorRole, PERMISSIONS.ORGANIZATION.UPDATE)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.UPDATE)
 		: false;
-	// The API returns members in storage order, which is not stable — sort so
-	// the list never reshuffles between loads: highest role first, then email.
+	// Storage order isn't stable: sort so the list never reshuffles.
 	const members = org?.members
 		? [...org.members].sort(
 				(a, b) =>
@@ -115,22 +130,38 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	const ownerCount =
 		org?.members?.filter((m) => toOrgRole(m.role) === "owner").length ?? 0;
 
-	function roleOptionsFor(m: Member): OrgRole[] {
-		const current = toOrgRole(m.role);
-		if (!canChangeRoles || m.userId === currentUserId) return [];
-		// The last owner keeps the role — an org always needs one.
-		if (current === "owner" && ownerCount <= 1) return [];
-		const options = assignableOrgRoles(actorRole).filter((role) =>
-			canChangeMemberRole(actorRole, current, role),
-		);
-		return options.some((role) => role !== current) ? options : [];
+	// Same rules as the invite / updateRole procedures.
+	function roleOptionsFor(m: Member): string[] {
+		if (!canChangeRoles || !currentUserRole || m.userId === currentUserId) {
+			return [];
+		}
+		// The last owner keeps the role: an org always needs one.
+		if (toOrgRole(m.role) === "owner" && ownerCount <= 1) return [];
+		const options = orgRoles().assignable(currentUserRole, m.role);
+		if (!options.some((role) => role !== m.role)) return [];
+		// The select shows the current role even when the actor may not assign it.
+		return options.includes(m.role) ? options : [m.role, ...options];
 	}
+	// Invite: member-ranked roles the actor may hand out (owners are never invited from here).
+	const inviteRoles = currentUserRole
+		? orgRoles()
+				.assignable(currentUserRole)
+				.filter((role) => role !== "owner")
+		: [];
 
-	const roleLabel: Record<string, string> = {
-		owner: t("organizations.settings.roleOwner"),
-		admin: t("organizations.settings.roleAdmin"),
-		member: t("organizations.settings.roleMember"),
-	};
+	const roleLabel = (role: string) => orgRoleLabel(t, role);
+	// Mirrors the remove procedure: never an owner; below owner only ranks whose app-role grants the actor holds too.
+	function canRemove(m: Member): boolean {
+		if (!canManageMembers || !currentUserRole) return false;
+		const target = toOrgRole(m.role);
+		if (target === "owner") return false;
+		if (toOrgRole(currentUserRole) === "owner") return true;
+		return (
+			ORG_ROLE_HIERARCHY.indexOf(target) <
+				ORG_ROLE_HIERARCHY.indexOf(toOrgRole(currentUserRole)) &&
+			orgRoles().covers(currentUserRole, m.role)
+		);
+	}
 
 	async function invite(e: React.FormEvent) {
 		e.preventDefault();
@@ -144,6 +175,9 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				email: inviteEmail,
 				role: inviteRole,
 			});
+			toast.success(
+				t("organizations.settings.inviteSent", { email: inviteEmail }),
+			);
 			setInviteEmail("");
 			await load();
 		} catch (e) {
@@ -151,15 +185,25 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 			const limit = seatLimitFromError(e);
 			if (limit) {
 				setSeatLimit(limit);
+				toast.error(
+					t("organizations.settings.seatLimitReached", {
+						seats: limit.seatsTotal,
+					}),
+				);
 			} else {
-				setInviteError(planGateMessage(e, t, "organizations.settings.failed"));
+				const refusalKey = invitationRefusalKey(e);
+				setInviteError(
+					refusalKey
+						? t(refusalKey)
+						: planGateMessage(e, t, "organizations.settings.failed"),
+				);
 			}
 		} finally {
 			setInviting(false);
 		}
 	}
 
-	async function removeMember(memberId: string) {
+	async function removeMember(memberId: string, name: string) {
 		if (!org) return;
 		setBusy(memberId);
 		setActionError(null);
@@ -168,6 +212,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 				organizationId: org.id,
 				memberIdOrEmail: memberId,
 			});
+			toast.success(t("organizations.settings.memberRemoved", { name }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -178,8 +223,8 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function changeRole(m: Member, role: OrgRole) {
-		if (!org || toOrgRole(m.role) === role) return;
+	async function changeRole(m: Member, role: string) {
+		if (!org || m.role === role) return;
 		setBusy(m.id);
 		setActionError(null);
 		try {
@@ -200,13 +245,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
-	async function cancelInvite(id: string) {
+	async function cancelInvite(id: string, email: string) {
 		setBusy(id);
 		setActionError(null);
 		try {
 			await orpc.organizations.invitations.revoke.call({
 				invitationId: id,
 			});
+			toast.success(t("organizations.settings.inviteCancelled", { email }));
 			setSeatLimit(null);
 			await load();
 		} catch (e) {
@@ -217,9 +263,19 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 		}
 	}
 
+	function confirmPending() {
+		if (!confirm) return;
+		if (confirm.kind === "removeMember") {
+			void removeMember(confirm.memberId, confirm.name);
+		} else void cancelInvite(confirm.invitationId, confirm.email);
+		setConfirmOpen(false);
+	}
+
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<MembersSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -227,7 +283,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.members")}
@@ -243,7 +299,7 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 										seats: seatLimit.seatsTotal,
 									})}
 								</p>
-								<p className="font-medium text-xs">
+								<p id={seatLimitHintId} className="font-medium text-xs">
 									{t("organizations.settings.seatLimitHint")}
 								</p>
 							</div>
@@ -259,16 +315,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 						<form onSubmit={invite} className="flex flex-col gap-3 sm:flex-row">
 							<Input
 								type="email"
+								aria-label={t("organizations.settings.inviteEmailLabel")}
 								placeholder={t("organizations.settings.invitePlaceholder")}
 								value={inviteEmail}
 								onChange={(e) => setInviteEmail(e.target.value)}
 								required
 								className="flex-1"
 							/>
-							<Select
-								value={inviteRole}
-								onValueChange={(v) => setInviteRole(v as "member" | "admin")}
-							>
+							<Select value={inviteRole} onValueChange={setInviteRole}>
 								<SelectTrigger
 									aria-label={t("organizations.settings.roleSelectLabel")}
 									className="sm:w-32"
@@ -276,19 +330,22 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="member">
-										{t("organizations.settings.roleMember")}
-									</SelectItem>
-									<SelectItem value="admin">
-										{t("organizations.settings.roleAdmin")}
-									</SelectItem>
+									{inviteRoles.map((role) => (
+										<SelectItem key={role} value={role}>
+											{roleLabel(role)}
+										</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
-							<Button type="submit" disabled={inviting || !inviteEmail}>
-								<Mail className="mr-2 size-4" />
-								{inviting
-									? t("organizations.settings.sending")
-									: t("organizations.settings.sendInvite")}
+							<Button
+								type="submit"
+								status={inviteStatus}
+								pendingLabel={t("organizations.settings.sending")}
+								disabled={!inviting && (!inviteEmail || seatLimit !== null)}
+								aria-describedby={seatLimit ? seatLimitHintId : undefined}
+							>
+								<Mail className="size-4" />
+								{t("organizations.settings.sendInvite")}
 							</Button>
 						</form>
 					)}
@@ -322,15 +379,14 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													{memberName}
 												</p>
 												<p className="break-all text-muted-foreground text-xs">
-													{m.user?.email} ·{" "}
-													{roleLabel[toOrgRole(m.role)] ?? m.role}
+													{m.user?.email} · {roleLabel(m.role)}
 												</p>
 											</div>
 											<div className="flex shrink-0 items-center gap-2">
 												{roleOptions.length > 0 && (
 													<Select
-														value={toOrgRole(m.role)}
-														onValueChange={(v) => changeRole(m, toOrgRole(v))}
+														value={m.role}
+														onValueChange={(v) => changeRole(m, v)}
 														disabled={busy === m.id}
 													>
 														<SelectTrigger
@@ -345,17 +401,23 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 														<SelectContent>
 															{roleOptions.map((role) => (
 																<SelectItem key={role} value={role}>
-																	{roleLabel[role]}
+																	{roleLabel(role)}
 																</SelectItem>
 															))}
 														</SelectContent>
 													</Select>
 												)}
-												{canManageMembers && toOrgRole(m.role) !== "owner" && (
+												{canRemove(m) && (
 													<Button
 														variant="ghost"
 														size="sm"
-														onClick={() => removeMember(m.id)}
+														onClick={() =>
+															setConfirm({
+																kind: "removeMember",
+																memberId: m.id,
+																name: memberName,
+															})
+														}
 														disabled={busy === m.id}
 													>
 														<UserMinus className="size-4" />
@@ -390,14 +452,20 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 													{i.email}
 												</p>
 												<p className="text-muted-foreground text-xs">
-													{roleLabel[toOrgRole(i.role)] ?? i.role}
+													{roleLabel(i.role)}
 												</p>
 											</div>
 											{canManageMembers && (
 												<Button
 													variant="ghost"
 													size="sm"
-													onClick={() => cancelInvite(i.id)}
+													onClick={() =>
+														setConfirm({
+															kind: "cancelInvite",
+															invitationId: i.id,
+															email: i.email,
+														})
+													}
 													disabled={busy === i.id}
 												>
 													{t("organizations.settings.cancelInvite")}
@@ -410,6 +478,39 @@ export function OrgSettingsMembers({ slug }: { slug: string }) {
 					)}
 				</CardContent>
 			</Card>
+
+			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteTitle", {
+										email: confirm.email,
+									})
+								: t("organizations.settings.removeMemberTitle", {
+										name: confirm?.name ?? "",
+									})}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteDescription")
+								: t("organizations.settings.removeMemberDescription")}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.keepInvite")
+								: t("common.cancel")}
+						</AlertDialogCancel>
+						<AlertDialogAction variant="destructive" onClick={confirmPending}>
+							{confirm?.kind === "cancelInvite"
+								? t("organizations.settings.cancelInviteConfirm")
+								: t("organizations.settings.removeMemberConfirm")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

@@ -9,7 +9,6 @@ import { memberNotFound, organizationIdSchema } from "../shared";
 
 const transferOwnershipInput = z.object({
 	organizationId: organizationIdSchema,
-	/** The member who becomes the owner. */
 	memberId: adminIdSchema,
 	reason: reasonSchema,
 });

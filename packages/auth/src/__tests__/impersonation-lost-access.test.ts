@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * An impersonation whose admin lost the permission ends for good: its
- * session row is deleted, so restoring the admin's role does not revive
- * it, and only the detector that deleted the row audits.
- */
-
+// The row is deleted, so restoring the admin's role does not revive it; only the deleting detector audits.
 const store = vi.hoisted(() => ({
 	sessions: new Map<string, { id: string; userId: string }>(),
 	adminRole: "admin",
@@ -54,7 +49,6 @@ const SESSION = {
 	createdAt: new Date(),
 };
 
-/** What a request with the session cookie resolves to: the row, if any. */
 const lookup = async () =>
 	store.sessions.has(SESSION.id) ? { session: SESSION } : null;
 

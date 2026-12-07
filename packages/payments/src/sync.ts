@@ -1,19 +1,7 @@
 /**
- * WebhookSync — shared, provider-agnostic business logic.
- *
- * Takes normalized `ProviderEvent[]` (from `provider.parseWebhook()`) and
- * mutates the `Purchase` table. This is the ONE place where webhook events
- * become database state, regardless of which provider emitted them.
- *
- * Key rules (extracted from real-world Creem/Stripe/Polar webhook handling):
- *   - Protected statuses: a renewal event must not undo a scheduled_cancel
- *   - Old subscriptions are canceled when a new one activates for the same
- *     owner — unless the policy keeps them (add-ons stack, see billing-policy)
- *   - checkout.completed for one-time purchases creates a Purchase directly
- *   - checkout.completed for subscriptions is handled by subscription.activated
- *   - subscription.canceled respects currentPeriodEnd (scheduled_cancel if future)
- *   - Event failures propagate so the HTTP handler returns 5xx and the
- *     provider retries — a swallowed error is a silently dropped event
+ * Turns normalized provider events into Purchase rows — the one place webhook
+ * events become DB state. Failures propagate so the provider retries.
+ * Docs: payments/webhooks
  */
 
 import {
@@ -41,17 +29,24 @@ import {
 	updatePurchase,
 	upsertInvoiceByProviderId,
 } from "@fuutu/db";
-import { createLogger } from "@fuutu/logs";
+import { type AuditEventIdInput, audit, createLogger } from "@fuutu/logs";
 import { dispatchEvent, type WebhookEventType } from "@fuutu/webhooks";
 import { z } from "zod";
 import { getPlanSubscription, shouldSupersede } from "./billing-policy";
-import { CREDIT_TOPUPS, CREDITS, type PlanId } from "./config";
+import {
+	CREDIT_TOPUPS,
+	CREDITS,
+	MANUAL_PROVIDER_ID,
+	type PlanId,
+} from "./config";
 import {
 	getCreditTopupPriceId,
 	getOneTimePlanPriceIds,
 	getPlanIdForProductId,
 } from "./config.server";
+import { loadCreditSources, metersLedBySubscription } from "./credit-sources";
 import { notifyPurchaseChanged } from "./extensions";
+import { creditGrantValue } from "./merge";
 import { resolvePaymentProviderById } from "./resolve";
 import {
 	type PaymentProvider,
@@ -69,16 +64,9 @@ const log = createLogger({ scope: "payments:sync" });
 const DEFAULT_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Statuses that must not be overwritten by an activation-type event.
- * Three classes:
- *   - Terminal (CANCELED, EXPIRED): a real resubscribe creates a new
- *     subscriptionId — a late activation must never resurrect a dead sub.
- *   - User-intent (SCHEDULED_CANCEL): a renewal must not undo a scheduled
- *     cancel; un-cancel arrives via subscription.updated, or as a
- *     same-period ACTIVE activation (Creem resume, see isResumeTransition).
- *   - Recoverable (PAST_DUE, PAUSED): payment recovery / resume arrives as
- *     subscription.activated or subscription.renewed — blocking it would
- *     keep a paying customer gated out forever (see RECOVERABLE_STATUSES).
+ * Statuses an activation-type event may not overwrite: terminal (a late
+ * activation must not resurrect a dead sub), SCHEDULED_CANCEL (a renewal must
+ * not undo it), PAST_DUE/PAUSED (they recover only via RECOVERABLE_STATUSES).
  */
 const PROTECTED_STATUSES: PurchaseStatusLiteral[] = [
 	"SCHEDULED_CANCEL",
@@ -88,21 +76,11 @@ const PROTECTED_STATUSES: PurchaseStatusLiteral[] = [
 	"EXPIRED",
 ];
 
-/**
- * Protected statuses that subscription.activated / subscription.renewed
- * may transition out of: PAST_DUE recovers when the retried payment
- * succeeds, PAUSED when the subscription resumes. checkout.completed is
- * a stale creation signal and never recovers an existing subscription.
- */
+/** Protected statuses activated/renewed may leave; checkout.completed never does. */
 const RECOVERABLE_STATUSES: PurchaseStatusLiteral[] = ["PAST_DUE", "PAUSED"];
 
-/** Statuses that count as "active" for feature gating. */
 const ACTIVE_STATUSES: PurchaseStatusLiteral[] = ["ACTIVE", "TRIALING"];
 
-/**
- * Map a ProviderEventType to the default PurchaseStatus when the event
- * payload doesn't carry an explicit status.
- */
 const DEFAULT_STATUS_FOR_TYPE: Partial<
 	Record<ProviderEventType, PurchaseStatusLiteral>
 > = {
@@ -119,19 +97,19 @@ const DEFAULT_STATUS_FOR_TYPE: Partial<
 };
 
 /**
- * Process an array of normalized provider events and update the Purchase
- * table accordingly. Idempotent — re-processing the same event is safe
- * because we look up by provider+subscriptionId (subscriptions) or
- * provider+checkoutEventId (one-time checkouts) before mutating.
- *
- * Throws an AggregateError when any event failed — the webhook handler
- * turns that into a 5xx so the provider retries the delivery instead of
- * treating silently-dropped events as acknowledged.
+ * Applies normalized provider events to the Purchase table. Idempotent; throws
+ * an AggregateError on any failure so the webhook returns 5xx and the provider retries.
  */
 export async function processWebhookEvents(
 	providerId: string,
 	events: ProviderEvent[],
 ): Promise<void> {
+	// Manual plans are written by ./manual-billing, never by an event.
+	if (providerId === MANUAL_PROVIDER_ID) {
+		throw new Error(
+			`[payments] "${MANUAL_PROVIDER_ID}" is not a payment provider — events are rejected`,
+		);
+	}
 	const failures: Error[] = [];
 	for (const event of events) {
 		try {
@@ -161,10 +139,7 @@ async function processSingleEvent(
 	const { type, subscriptionId, productId, metadata } = event;
 	const metadataUserId = extractId(metadata, "user_id");
 	const metadataOrgId = extractId(metadata, "organization_id");
-	// Owner XOR: exactly one owner column may be set on Purchase/credit
-	// rows (DB CHECK constraint). When both ids arrive in checkout metadata
-	// the organization owns the billing relationship — user_id stays in
-	// metadata for attribution.
+	// Owner XOR (DB CHECK): with both ids, the organization owns the purchase.
 	const organizationId = metadataOrgId ? metadataOrgId : null;
 	const userId = organizationId ? null : metadataUserId;
 
@@ -182,23 +157,16 @@ async function processSingleEvent(
 		return;
 	}
 
-	// One-time purchase — checkout.completed without a subscription, or an
-	// explicit one_time.purchased event (the event type is authoritative,
-	// even when a provider echoes a subscriptionId on the payload).
+	// The event type is authoritative, even when a provider echoes a subscriptionId.
 	const isOneTimePurchase =
 		type === "one_time.purchased" ||
 		(type === "checkout.completed" && !subscriptionId);
-	// Route on the flag alone — a productId-less one-time event hits
-	// handleOneTimePurchase's own warn instead of the misleading
-	// "subscription event without subscriptionId" branch below.
 	if (isOneTimePurchase) {
 		await handleOneTimePurchase(providerId, event, userId, organizationId);
 		return;
 	}
 
-	// checkout.completed with subscriptionId but no productId —
-	// the subscription.created event will follow and create the purchase.
-	// Skip this event to avoid creating a purchase without productId.
+	// subscription.activated follows and creates the purchase.
 	if (type === "checkout.completed" && subscriptionId && !productId) {
 		log.info(
 			"checkout.completed with subscription, waiting for subscription.activated",
@@ -209,7 +177,6 @@ async function processSingleEvent(
 		return;
 	}
 
-	// Subscription events require a subscriptionId
 	if (!subscriptionId) {
 		log.warn("subscription event without subscriptionId, skipping", { type });
 		return;
@@ -223,11 +190,8 @@ async function processSingleEvent(
 	if (existing) {
 		const userIdToSet =
 			!existing.userId && !existing.organizationId && userId ? userId : null;
-		// The stored owner is authoritative — renewal/invoice events often
-		// carry no user_id metadata, so fall back to the purchase row.
-		// Divergent metadata of the other owner type must never merge in:
-		// credit rows enforce a single owner (assertSingleOwner), so an org-owned
-		// purchase keeps userId null (and vice versa).
+		// The stored owner is authoritative (renewals often lack metadata); never merge
+		// in the other owner type — credit rows are owner-XOR.
 		const resolvedUserId =
 			existing.userId ?? (existing.organizationId ? null : userId);
 		const resolvedOrganizationId =
@@ -243,8 +207,7 @@ async function processSingleEvent(
 		);
 		const storedStatus = existing.status as PurchaseStatusLiteral;
 		const nowStatus = writtenStatus ?? storedStatus;
-		// The subscription ended (canceled, expired — an unpaid trial too):
-		// its unused recurring credits go with it.
+		// The subscription ended: its unused recurring credits go with it.
 		if (
 			writtenStatus !== undefined &&
 			TERMINAL_STATUSES.includes(writtenStatus) &&
@@ -257,8 +220,8 @@ async function processSingleEvent(
 				"subscription_ended",
 			);
 		}
-		// First payment cleared (Stripe `incomplete` → active after SEPA/ACH):
-		// the supersede and the credit grant skipped at creation run now.
+		// First payment cleared (Stripe incomplete → active after SEPA/ACH): run the
+		// supersede and credit grant skipped at creation.
 		const becameActive =
 			writtenStatus !== undefined &&
 			ACTIVE_STATUSES.includes(writtenStatus) &&
@@ -279,33 +242,20 @@ async function processSingleEvent(
 				resolvedOrganizationId,
 			);
 		}
-		// Invoice-backed events (Stripe invoice.paid / invoice.payment_failed)
-		// persist an Invoice row. Runs after the purchase update and also
-		// covers the protected-status early return inside it. An
-		// invoice-backed event arriving before the purchase exists is skipped
-		// above — the next invoice event converges the table.
+		// Stripe invoice events persist an Invoice row, also when the status was protected.
 		if (event.invoice) {
 			await recordProviderInvoice(providerId, event.invoice, {
 				userId: resolvedUserId,
 				organizationId: resolvedOrganizationId,
-				// Invoice.userId is required even for org-owned purchases —
-				// attribution falls back to the user_id kept in the purchase's
-				// checkout metadata.
+				// Invoice.userId is required: org purchases attribute to the checkout's user_id.
 				attributionUserId: extractId(
 					isRecord(existing.metadata) ? existing.metadata : undefined,
 					"user_id",
 				),
 			});
 		}
-		// Redelivered activation: re-attempt the recurring credit grant.
-		// The original delivery may have created the purchase but failed
-		// the grant (which propagates as 5xx and triggers a provider retry).
-		// grantCreditsForSubscription skips meters whose balance already
-		// matches, so a successful first delivery is a no-op here.
-		// Protected statuses are excluded: updateExistingPurchase keeps a
-		// dead subscription dead, so a late renewal/activation must not
-		// top up credits on a plan the owner no longer holds.
-		// An unpaid row (INCOMPLETE) gets none either.
+		// Redelivery: retry the grant, which a first delivery may have failed; matching
+		// meters are skipped. Never for protected or unpaid rows.
 		if (
 			!becameActive &&
 			isSubscriptionActivationType(type) &&
@@ -322,7 +272,6 @@ async function processSingleEvent(
 		return;
 	}
 
-	// New subscription — create the Purchase row
 	if (isSubscriptionActivationType(type)) {
 		await createNewSubscriptionPurchase(
 			providerId,
@@ -332,8 +281,6 @@ async function processSingleEvent(
 		);
 	}
 }
-
-// ─── Handlers ─────────────────────────────────────────────────────────────────
 
 async function handleOneTimePurchase(
 	providerId: string,
@@ -348,12 +295,8 @@ async function handleOneTimePurchase(
 		return;
 	}
 
-	// Idempotency: the provider event id is stored in
-	// purchase.checkoutEventId, backed by a partial unique index on
-	// (provider, checkoutEventId) — a redelivered
-	// checkout.completed must not create a second Purchase. The dedup
-	// lookup runs BEFORE the owner-metadata check: the stored row
-	// supplies the owner when a redelivery carries none.
+	// Dedup on the (provider, checkoutEventId) unique index, before the owner
+	// check: the stored row supplies the owner when a redelivery carries none.
 	const eventId = event.eventId ?? null;
 	if (eventId) {
 		const existing = await getPurchaseByCheckoutEventId(providerId, eventId);
@@ -374,8 +317,7 @@ async function handleOneTimePurchase(
 	}
 
 	if (!userId && !organizationId) {
-		// An ownerless purchase is rejected by assertSingleOwner and
-		// useless downstream — skip instead of retrying a poisoned event.
+		// Ownerless rows fail assertSingleOwner: skip rather than retry a poisoned event.
 		log.error("checkout.completed without owner metadata, skipping", {
 			productId: event.productId,
 		});
@@ -395,8 +337,7 @@ async function handleOneTimePurchase(
 			userId,
 			organizationId,
 			currentPeriodEnd: event.currentPeriodEnd ?? null,
-			// The payment reference names this purchase in a later refund
-			// or dispute (`payment.reversed`).
+			// Lets a later payment.reversed find this purchase.
 			metadata: event.paymentRef
 				? { ...event.metadata, [PURCHASE_PAYMENT_REF_KEY]: event.paymentRef }
 				: event.metadata,
@@ -405,9 +346,8 @@ async function handleOneTimePurchase(
 		purchaseId = purchase.id;
 	} catch (err) {
 		if (isUniqueViolation(err)) {
-			// A concurrent redelivery won the race — treat as duplicate and
-			// still attempt the grant against the winning purchase: it may
-			// have committed the row but failed the grant before its 5xx.
+			// A concurrent redelivery won: retry the grant on its row, which may have
+			// failed before its 5xx.
 			const winner = eventId
 				? await getPurchaseByCheckoutEventId(providerId, eventId)
 				: null;
@@ -425,8 +365,7 @@ async function handleOneTimePurchase(
 				await notifyStoredPurchaseOwner(winner, userId, organizationId);
 				return;
 			}
-			// Not the dedup race — a violation on another constraint, or no
-			// eventId to attribute it. Propagate → 5xx → provider retries.
+			// Another constraint, or no eventId: propagate so the provider retries.
 			throw err;
 		}
 		throw err;
@@ -446,8 +385,7 @@ async function handleOneTimePurchase(
 		provider: providerId,
 	});
 
-	// Grant top-up credits if this product is a credit package. Failures
-	// propagate — dedup above makes the provider's retry safe.
+	// Failures propagate; dedup above makes the retry safe.
 	await grantTopUpCreditsForPurchase(event, userId, organizationId, purchaseId);
 
 	await notifyPurchaseChanged(userId, organizationId);
@@ -479,12 +417,10 @@ async function createNewSubscriptionPurchase(
 	}
 	const status =
 		event.status ?? DEFAULT_STATUS_FOR_TYPE[event.type] ?? "ACTIVE";
-	// Only a paid (or trialing) subscription replaces the old plan and
-	// grants credits — an unpaid one (INCOMPLETE) does both once it turns
-	// ACTIVE/TRIALING (see `becameActive`).
+	// Only a paid or trialing subscription supersedes and grants; INCOMPLETE does
+	// both once it turns active (becameActive).
 	const grants = ACTIVE_STATUSES.includes(status);
 
-	// Cancel old active subscriptions for the same owner (upgrade scenario)
 	if (grants) {
 		await cancelOldSubscriptionsForOwner(
 			{ ...event, productId: event.productId },
@@ -518,8 +454,6 @@ async function createNewSubscriptionPurchase(
 		provider: providerId,
 	});
 
-	// Save the provider customer ID on the org or user so the portal
-	// and other customer-scoped API calls can resolve it.
 	const customerId = event.customerId ?? null;
 	if (customerId) {
 		if (organizationId) {
@@ -537,9 +471,7 @@ async function createNewSubscriptionPurchase(
 		organizationId,
 	});
 
-	// Grant recurring credits for the new subscription. Failures propagate
-	// so the provider retries — the redelivery path above re-attempts the
-	// grant against the already-created purchase.
+	// Failures propagate; the redelivery path retries the grant.
 	if (grants) {
 		await grantCreditsForSubscription(event, userId, organizationId);
 	}
@@ -547,14 +479,7 @@ async function createNewSubscriptionPurchase(
 	await notifyPurchaseChanged(userId, organizationId);
 }
 
-/**
- * Persist a provider invoice to the `invoice` table. Keyed on
- * `<providerId>:<invoice.id>` so a redelivered invoice event refreshes
- * the row instead of duplicating it. Only fires for providers whose
- * webhooks carry an invoice object (Stripe); invoices for one-time
- * purchases are not emitted by Stripe checkout payment mode, so the
- * table effectively covers subscription invoices.
- */
+/** Upserts by `<providerId>:<invoice.id>` so a redelivery refreshes the row. Only Stripe sends invoices. */
 async function recordProviderInvoice(
 	providerId: string,
 	invoice: ProviderInvoiceData,
@@ -566,8 +491,7 @@ async function recordProviderInvoice(
 ): Promise<void> {
 	const userId = owner.userId ?? owner.attributionUserId;
 	if (!userId) {
-		// Invoice.userId is a required column — without an attributable
-		// user there is no valid row to write. Log rather than retry.
+		// Invoice.userId is required: log rather than retry.
 		log.warn("invoice event without attributable user, skipping", {
 			providerInvoiceId: invoice.id,
 			organizationId: owner.organizationId,
@@ -601,15 +525,12 @@ async function updateExistingPurchase(
 	organizationId: string | null,
 	userIdToSet: string | null = null,
 ): Promise<PurchaseStatusLiteral | undefined> {
-	// Protected statuses: don't let a renewal event undo a scheduled cancel
 	const currentStatusLit = stored.status as PurchaseStatusLiteral;
 	const isProtected = PROTECTED_STATUSES.includes(currentStatusLit);
 
-	// A canceled subscription keeps the rest of its period only when the
-	// stored row grants access for it (ACTIVE, or SCHEDULED_CANCEL inside
-	// its period): a trial has no paid period, an unpaid PAST_DUE/PAUSED
-	// one must not get it for free (Creem's canceled payload still carries
-	// a future period end). A scheduled cancel leaves an unpaid row as is.
+	// A canceled sub keeps its period only if the row granted access for it: no
+	// free period for a trial or an unpaid PAST_DUE/PAUSED row (Creem still sends
+	// a future period end).
 	let resolvedStatus = event.status ?? DEFAULT_STATUS_FOR_TYPE[event.type];
 	if (event.type === "subscription.canceled") {
 		const keepsPeriod =
@@ -638,9 +559,7 @@ async function updateExistingPurchase(
 		resolvedStatus = undefined;
 	}
 
-	// An older period end never overwrites a newer one (Stripe invoice.paid
-	// carries the billed period, a late event an older one) — unless the
-	// event switches the plan, which may shorten the period.
+	// A late event never moves the period end back, except on a plan switch.
 	let periodEnd = isOlderPeriodEnd(event, stored)
 		? undefined
 		: event.currentPeriodEnd;
@@ -672,14 +591,11 @@ async function updateExistingPurchase(
 			stored.currentPeriodEnd,
 		))
 	) {
-		// Keep the protected status — an activation-type event does not
-		// transition terminal or user-intent states.
 		log.info("keeping protected status on activation-type event", {
 			purchaseId,
 			currentStatus: currentStatusLit,
 			eventType: event.type,
 		});
-		// Still update period end and product if present
 		await updatePurchase({
 			id: purchaseId,
 			...(userIdToSet && { userId: userIdToSet }),
@@ -701,8 +617,7 @@ async function updateExistingPurchase(
 	});
 	log.info("updated purchase", { purchaseId, status: resolvedStatus });
 
-	// Reset recurring credits on renewal. Failures propagate so the
-	// provider retries — redelivery re-runs this idempotent reset.
+	// Failures propagate; the reset is idempotent on redelivery.
 	if (event.type === "subscription.renewed" && event.currentPeriodEnd) {
 		await resetCreditsOnRenewal(event, userId, organizationId);
 	}
@@ -719,23 +634,24 @@ async function updateExistingPurchase(
 			status: resolvedStatus,
 			provider: providerId,
 		},
+		{
+			planId: {
+				from: planIdOf(stored.productId),
+				to: planIdOf(event.productId ?? stored.productId),
+			},
+			status: {
+				from: stored.status ?? null,
+				to: resolvedStatus ?? stored.status ?? null,
+			},
+		},
 	);
 	return resolvedStatus;
 }
 
 /**
- * Cancel the owner's other active subscriptions that the new activation
- * supersedes (`shouldSupersede`: plans replace each other, add-ons stack,
- * `registerSupersedePolicy` overrides).
- *
- * Provider first, then DB. When the provider cancel fails, the DB row
- * stays ACTIVE: the customer is still billed for it, and marking it
- * CANCELED would hide a live charge. The provider's own cancel webhook
- * converges the row once it is canceled there (retry, portal or by
- * hand); plan resolution meanwhile prefers the newest subscription. A
- * subscription whose provider this install cannot resolve (removed
- * after a switch) can never be canceled or reported back here — it is
- * marked CANCELED with a warning to cancel it at that provider manually.
+ * Cancels the owner's subscriptions the new one supersedes (`shouldSupersede`).
+ * Provider first, then DB: if the provider cancel fails the row stays ACTIVE,
+ * since the customer is still billed; the provider's cancel webhook converges it.
  */
 async function cancelOldSubscriptionsForOwner(
 	activatedEvent: ProviderEvent & { productId: string },
@@ -765,7 +681,9 @@ async function cancelOldSubscriptionsForOwner(
 			old.type !== "SUBSCRIPTION" ||
 			!old.subscriptionId ||
 			old.subscriptionId === newSubscriptionId ||
-			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral)
+			!ACTIVE_STATUSES.includes(old.status as PurchaseStatusLiteral) ||
+			// Manual plans are never superseded; an admin ends them.
+			old.provider === MANUAL_PROVIDER_ID
 		) {
 			continue;
 		}
@@ -787,9 +705,8 @@ async function cancelOldSubscriptionsForOwner(
 			continue;
 		}
 
-		// Cancel through the provider that owns the old subscription —
-		// after a provider switch it is not the active one, and sending
-		// its id to the new provider cancels nothing (or the wrong sub).
+		// Cancel via the old sub's own provider: after a switch the active one would
+		// cancel nothing or the wrong sub.
 		const provider = resolvePaymentProviderById(old.provider);
 		if (!provider) {
 			log.warn(
@@ -802,8 +719,6 @@ async function cancelOldSubscriptionsForOwner(
 			);
 		} else {
 			try {
-				// Cancel at the provider first — otherwise the customer
-				// keeps getting billed for the old subscription.
 				await provider.cancelSubscription(old.subscriptionId, {
 					mode: "immediate",
 				});
@@ -813,10 +728,8 @@ async function cancelOldSubscriptionsForOwner(
 					provider: provider.id,
 				});
 			} catch (err) {
-				// The cancel may have failed because the subscription is
-				// already gone at the provider (Creem answers non-2xx then)
-				// — that row may close. Anything else: still billed, keep
-				// the row truthful.
+				// Creem answers non-2xx for an already-ended sub, which may close. Otherwise
+				// it is still billed: keep the row ACTIVE.
 				if (await isEndedAtProvider(provider, old.subscriptionId)) {
 					log.info("old subscription already ended at provider", {
 						oldSubscriptionId: old.subscriptionId,
@@ -848,9 +761,7 @@ async function cancelOldSubscriptionsForOwner(
 				newSubscriptionId,
 			});
 		} catch (err) {
-			// CRITICAL: Provider cancel succeeded but DB update failed.
-			// The provider's cancel webhook normally converges the row;
-			// until then the DB still shows it as active.
+			// The provider's cancel webhook normally converges the row.
 			log.error(
 				"CRITICAL: failed to mark old subscription as canceled in DB after provider cancel succeeded",
 				{
@@ -864,24 +775,10 @@ async function cancelOldSubscriptionsForOwner(
 	}
 }
 
-/** Credit-event reason of a refund or dispute. */
 const PAYMENT_REVERSED = "payment_reversed";
 
-/**
- * A refund or dispute took the payment back (`payment.reversed`).
- * Subscription: canceled at the provider now (a refund does not stop
- * future charges), row CANCELED, unused recurring credits revoked unless
- * another subscription of the owner grants access. When the provider
- * cancel fails and the subscription still bills there, the delivery fails
- * so the provider retries. One-time purchase (by `paymentRef`): row
- * CANCELED — a lifetime plan stops granting — and the unused rest of its
- * top-up package revoked. Unknown references are logged and acked.
- */
-/**
- * How long a reversal for a purchase not stored yet is retried: providers
- * do not order events, so a fast refund or dispute can arrive before the
- * checkout that creates the purchase. Older ones are acknowledged.
- */
+// Providers don't order events: a fast refund can precede its checkout, so an
+// unmatched reversal is retried this long.
 const EARLY_REVERSAL_RETRY_MS = 24 * 60 * 60 * 1000;
 
 /** Throws (→ non-2xx → redelivery) while an unmatched reversal is recent. */
@@ -895,6 +792,11 @@ function retryEarlyReversal(event: ProviderEvent): void {
 	);
 }
 
+/**
+ * Refund or dispute: cancel the subscription at the provider (a refund doesn't
+ * stop future charges), or close a one-time purchase found by paymentRef; then
+ * revoke the unused credits. Unknown references are acked.
+ */
 async function handlePaymentReversed(
 	providerId: string,
 	event: ProviderEvent,
@@ -940,6 +842,13 @@ async function handlePaymentReversed(
 					subscriptionId: event.subscriptionId,
 					status: "CANCELED",
 					provider: providerId,
+				},
+				{
+					planId: {
+						from: planIdOf(row.productId ?? row.priceId),
+						to: planIdOf(row.productId ?? row.priceId),
+					},
+					status: { from: row.status, to: "CANCELED" },
 				},
 			);
 		}
@@ -989,11 +898,7 @@ async function handlePaymentReversed(
 	});
 }
 
-/**
- * Revoke the owner's unused recurring credits — unless another of their
- * subscriptions still grants access (credit balances are per owner, not
- * per subscription).
- */
+/** Credit balances are per owner, so they stay while another subscription grants access. */
 async function revokeCreditsUnlessOtherAccess(
 	endedSubscriptionId: string,
 	userId: string | null,
@@ -1013,13 +918,7 @@ async function revokeCreditsUnlessOtherAccess(
 	await revokeRecurringCredits({ ...owner, reason });
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * True only when the provider positively reports the subscription as
- * CANCELED/EXPIRED. No status capability, a failing lookup or any other
- * status → false (treat as still billed).
- */
+/** True only if the provider positively reports CANCELED/EXPIRED; anything else counts as billed. */
 async function isEndedAtProvider(
 	provider: PaymentProvider,
 	subscriptionId: string,
@@ -1038,11 +937,7 @@ async function isEndedAtProvider(
 	}
 }
 
-/**
- * Product of an update event for both columns — `productId` is what plan
- * resolution reads, so a plan switch inside one subscription (Creem
- * product switch, Stripe price change) must move it with `priceId`.
- */
+/** Plan resolution reads productId, so a plan switch inside one subscription must move it with priceId. */
 function productFields(
 	event: ProviderEvent,
 ): { productId: string; priceId: string } | Record<string, never> {
@@ -1075,20 +970,10 @@ function isSubscriptionActivationType(type: ProviderEventType): boolean {
 const TERMINAL_STATUSES: PurchaseStatusLiteral[] = ["CANCELED", "EXPIRED"];
 
 /**
- * Whether an event revives a subscription, and whether it may:
- * - a terminal row (CANCELED, EXPIRED) leaves its status only for
- *   ACTIVE/TRIALING, and only when the provider confirms that status — a
- *   real resubscribe creates a new subscriptionId, but Creem retries a
- *   failed charge after `subscription.expired` and grants access again on
- *   `subscription.paid`/`active`. A locally canceled, superseded row stays
- *   CANCELED: the provider reports it canceled.
- * - a PAST_DUE row goes back to ACTIVE/TRIALING on subscription.updated
- *   only when the provider confirms that status — updates arrive late
- *   (provider retries, hours after the failed charge); recovery otherwise
- *   comes with a payment signal, an activation-type event (Creem
- *   subscription.paid/active, Stripe invoice.paid, Polar
- *   subscription.active).
- * Fails closed: a failed or missing lookup blocks the revival.
+ * Whether a late event may revive a row; the provider must confirm the status.
+ * Terminal → ACTIVE/TRIALING: Creem retries a failed charge after expiry and
+ * re-grants. PAST_DUE → active on subscription.updated: updates arrive hours
+ * late. Fails closed.
  */
 async function lateRevival(
 	providerId: string,
@@ -1116,13 +1001,9 @@ async function lateRevival(
 }
 
 /**
- * True when a PAST_DUE event must not downgrade the row: it grants access
- * (ACTIVE, TRIALING, or SCHEDULED_CANCEL inside its period) and the
- * provider still reports it granting. Stripe can deliver invoice.paid
- * before a delayed payment_failed, with the same or no period end —
- * without the check a paying customer loses access for a whole period.
- * Only a provider without a status lookup downgrades unchecked; a failed
- * lookup throws, so the delivery fails and the provider redelivers.
+ * A PAST_DUE event must not downgrade a granting row the provider still reports
+ * granting: Stripe can send invoice.paid before a delayed payment_failed.
+ * A failed lookup throws so the provider redelivers.
  */
 async function isLatePastDue(
 	providerId: string,
@@ -1138,22 +1019,17 @@ async function isLatePastDue(
 	return status !== undefined && GRANTING_STATUSES.includes(status);
 }
 
-/** Statuses the provider reports for a subscription that still grants access. */
 const GRANTING_STATUSES: PurchaseStatusLiteral[] = [
 	"ACTIVE",
 	"TRIALING",
 	"SCHEDULED_CANCEL",
 ];
 
-/** Providers already warned about a lookup they cannot make (once each). */
 const unconfiguredLookupWarned = new Set<string>();
 
 /**
- * The provider's live status; `undefined` when the provider cannot tell:
- * no status lookup, or a configuration error (missing API key — the
- * adapters throw `WebhookConfigError`; payments off) that a redelivery
- * would hit forever. Any other failed lookup (network, 5xx, timeout)
- * throws, so the delivery fails and the provider redelivers.
+ * Live provider status; undefined when it cannot tell (no lookup, or a config
+ * error a redelivery would hit forever). Other failures throw so the provider redelivers.
  */
 async function providerStatus(
 	providerId: string,
@@ -1210,12 +1086,7 @@ function isOlderPeriodEnd(
 	);
 }
 
-/**
- * True when an activation-type event is a real recovery signal for the
- * stored status — payment recovered from PAST_DUE or subscription resumed
- * from PAUSED. checkout.completed is excluded: on an existing purchase it
- * is a stale creation signal, not a state transition.
- */
+/** checkout.completed on an existing purchase is a stale creation signal, not a recovery. */
 function isRecoveryTransition(
 	type: ProviderEventType,
 	currentStatus: PurchaseStatusLiteral,
@@ -1227,14 +1098,9 @@ function isRecoveryTransition(
 }
 
 /**
- * True when an activation is a resumed scheduled cancel, not a renewal:
- * Creem answers a resume with `subscription.active` (Stripe and Polar
- * send `subscription.updated`, which is never blocked). Only an explicit
- * ACTIVE status for the stored period qualifies — a renewal moves the
- * period end — and the provider must confirm ACTIVE: a redelivered
- * activation from before the cancel looks the same. Lookup errors, a
- * provider without `getSubscriptionStatus` or any other status keep the
- * scheduled cancel.
+ * Creem answers a resume with subscription.active: an ACTIVE event for the
+ * stored period end (a renewal moves it) that the provider confirms. A
+ * redelivered pre-cancel activation looks the same, so lookup failure keeps the cancel.
  */
 async function isResumeTransition(
 	providerId: string,
@@ -1268,18 +1134,21 @@ async function isResumeTransition(
 	}
 }
 
-/**
- * Emit a `WEBHOOK_EVENTS` event to subscribed endpoints. Best-effort:
- * a dispatch failure must not fail the provider-event mutation — the
- * billing state is authoritative, delivery problems surface in the
- * delivery worker and retries.
- */
+/** Best-effort: billing state is authoritative; delivery problems surface in the delivery worker. */
 async function emitWebhookEvent(
 	event: WebhookEventType,
 	userId: string | null,
 	organizationId: string | null,
 	payload: Record<string, unknown>,
+	auditChanges?: BillingAuditChanges,
 ): Promise<void> {
+	await recordBillingAudit(
+		event,
+		userId,
+		organizationId,
+		payload,
+		auditChanges,
+	);
 	try {
 		await dispatchEvent({
 			event,
@@ -1295,12 +1164,69 @@ async function emitWebhookEvent(
 	}
 }
 
-/**
- * Get the product/price ID of the active plan purchase for a user or
- * organization: the access-gating subscription first, else an ACTIVE
- * one-time purchase of a `billingType: "one_time"` plan (lifetime).
- * Returns null if neither exists.
- */
+const BILLING_AUDIT_EVENTS: Partial<
+	Record<WebhookEventType, { id: AuditEventIdInput; target: string }>
+> = {
+	"invoice.paid": { id: "billing.invoice.paid", target: "purchase" },
+	"subscription.created": {
+		id: "billing.subscription.created",
+		target: "subscription",
+	},
+	// A customer-requested cancel is audited by the API; the provider's
+	// confirmation is a plain update.
+	"subscription.updated": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+	"subscription.canceled": {
+		id: "billing.subscription.updated",
+		target: "subscription",
+	},
+};
+
+type BillingAuditChanges = {
+	planId?: { from: string | null; to: string | null };
+	status?: { from: string | null; to: string | null };
+};
+
+const planIdOf = (productId: unknown): string | null =>
+	typeof productId === "string"
+		? (getPlanIdForProductId(productId) ?? null)
+		: null;
+
+/** The provider is the actor; userId keeps a personal purchase in its owner's activity. Never throws. */
+async function recordBillingAudit(
+	event: WebhookEventType,
+	userId: string | null,
+	organizationId: string | null,
+	payload: Record<string, unknown>,
+	changes?: BillingAuditChanges,
+): Promise<void> {
+	const mapped = BILLING_AUDIT_EVENTS[event];
+	if (!mapped) return;
+	const targetId =
+		mapped.target === "purchase" ? payload.purchaseId : payload.subscriptionId;
+	try {
+		await audit.record(mapped.id, {
+			userId: organizationId ? null : userId,
+			organizationId,
+			actorType: "provider",
+			actorId: typeof payload.provider === "string" ? payload.provider : null,
+			targetType: mapped.target,
+			targetId: typeof targetId === "string" ? targetId : null,
+			details: {
+				planId: changes?.planId?.to ?? planIdOf(payload.productId),
+				status: payload.status,
+				provider: payload.provider,
+			},
+			changes,
+		});
+	} catch {
+		// Audit must never fail a billing sync.
+	}
+}
+
+/** Active plan product id: the gating subscription, else a lifetime one-time plan purchase. */
 export async function getActivePlanId(
 	userId?: string | null,
 	organizationId?: string | null,
@@ -1322,26 +1248,47 @@ export async function getActivePlanId(
 	return lifetime ? (lifetime.productId ?? lifetime.priceId) : null;
 }
 
-/**
- * Numeric credit grants for a plan — "unlimited" meters have no numeric
- * balance and are skipped (they are gated by plan, not by a counter).
- */
-function numericGrantsForPlan(planId: PlanId): Record<string, number> {
-	const planCredits = CREDITS[planId];
+/** "unlimited" meters have no numeric balance and are skipped. */
+function numericGrantsForPlan(
+	planId: PlanId,
+	seats = 1,
+): Record<string, number> {
+	const planCredits = CREDITS[planId] ?? {};
 	const grants: Record<string, number> = {};
 	for (const [meterKey, grant] of Object.entries(planCredits)) {
-		if (typeof grant === "number" && grant > 0) {
-			grants[meterKey] = grant;
+		const value = creditGrantValue(grant, seats);
+		if (typeof value === "number" && value > 0) {
+			grants[meterKey] = value;
 		}
 	}
 	return grants;
 }
 
-/**
- * Grant recurring credits when a subscription is activated.
- * Looks up the plan from the product/price ID, then grants credits
- * for all meters configured for that plan.
- */
+/** Meters this subscription leads among the owner's plans (./credit-sources); null → its own plan applies. */
+async function metersLedByEvent(
+	event: ProviderEvent,
+	userId: string | null,
+	organizationId: string | null,
+): Promise<{ led: Set<string>; amounts: Record<string, number> } | null> {
+	if (!event.subscriptionId) return null;
+	const owner: PurchaseOwner | null = organizationId
+		? { organizationId }
+		: userId
+			? { userId }
+			: null;
+	if (!owner) return null;
+	const state = await loadCreditSources(owner);
+	const led = metersLedBySubscription(state, event.subscriptionId);
+	if (!led) return null;
+	// The merged amounts carry `{ perSeat }` grants resolved to seats.
+	const amounts: Record<string, number> = {};
+	for (const key of led) {
+		const amount = state.merged[key]?.amount;
+		if (typeof amount === "number" && amount > 0) amounts[key] = amount;
+	}
+	return { led, amounts };
+}
+
 async function grantCreditsForSubscription(
 	event: ProviderEvent,
 	userId: string | null,
@@ -1349,7 +1296,6 @@ async function grantCreditsForSubscription(
 ): Promise<void> {
 	if (!event.productId || (!userId && !organizationId)) return;
 
-	// Find the plan ID from the product/price ID (checks runtime map + env vars)
 	const planId = getPlanIdForProductId(event.productId);
 	if (!planId) {
 		log.info("no plan match for product ID, skipping credit grant", {
@@ -1360,14 +1306,15 @@ async function grantCreditsForSubscription(
 
 	const periodEnd =
 		event.currentPeriodEnd ?? new Date(Date.now() + DEFAULT_PERIOD_MS);
+	const leading = await metersLedByEvent(event, userId, organizationId);
 
-	for (const [meterKey, grant] of Object.entries(
-		numericGrantsForPlan(planId),
+	for (const [meterKey, planGrant] of Object.entries(
+		numericGrantsForPlan(planId, event.units ?? 1),
 	)) {
-		// Idempotency: activation events are redelivered on retry. Skip
-		// meters whose balance already reflects this exact grant — the
-		// set-absolute write would be harmless, but the ledger must not
-		// record a duplicate credit_event per redelivery.
+		// Another held plan grants more of this meter — it leads, not us.
+		if (leading && !leading.led.has(meterKey)) continue;
+		const grant = leading?.amounts[meterKey] ?? planGrant;
+		// Skip meters already at this grant: redeliveries must not add duplicate credit_events.
 		const existing = await getCreditBalance({
 			userId: userId ?? undefined,
 			organizationId: organizationId ?? undefined,
@@ -1396,11 +1343,6 @@ async function grantCreditsForSubscription(
 	});
 }
 
-/**
- * Reset recurring credit balances on subscription renewal.
- * Delegates to @fuutu/credits — a single transaction that also applies
- * the new plan's grants when the product maps to a plan.
- */
 async function resetCreditsOnRenewal(
 	event: ProviderEvent,
 	userId: string | null,
@@ -1411,13 +1353,27 @@ async function resetCreditsOnRenewal(
 	const planId = event.productId
 		? getPlanIdForProductId(event.productId)
 		: undefined;
-	const newGranted = planId ? numericGrantsForPlan(planId) : undefined;
+	const leading = await metersLedByEvent(event, userId, organizationId);
+	const led = leading?.led;
+	const planGrants = planId
+		? numericGrantsForPlan(planId, event.units ?? 1)
+		: undefined;
+	// Only meters this subscription leads renew; per-seat grants use the current seat count.
+	const newGranted =
+		planGrants && leading
+			? Object.fromEntries(
+					Object.entries(planGrants)
+						.filter(([key]) => leading.led.has(key))
+						.map(([key, value]) => [key, leading.amounts[key] ?? value]),
+				)
+			: planGrants;
 
 	await resetRecurringCredits({
 		userId: userId ?? undefined,
 		organizationId: organizationId ?? undefined,
 		newPeriodEnd: new Date(event.currentPeriodEnd),
 		newGranted,
+		...(led && { meterKeys: [...led] }),
 	});
 
 	log.info("reset credits on renewal", { userId, organizationId });
@@ -1427,10 +1383,6 @@ const TopupMetadataSchema = z.object({
 	topup_id: z.string().min(1),
 });
 
-/**
- * Notify purchase-changed handlers for an already-stored purchase — the
- * stored owner is authoritative, same resolution as the top-up re-grant.
- */
 async function notifyStoredPurchaseOwner(
 	purchase: { userId: string | null; organizationId: string | null },
 	userId: string | null,
@@ -1442,16 +1394,7 @@ async function notifyStoredPurchaseOwner(
 	);
 }
 
-/**
- * Re-attempt the top-up grant against an already-stored purchase
- * (deduplicated redelivery or a create that lost the unique race).
- * The grant is idempotent via the unique index on
- * credit_package.purchaseId — a previous delivery may have created the
- * purchase but failed the grant. The stored owner is authoritative: a
- * redelivery with divergent/missing owner metadata must grant to the
- * same owner the purchase was created for, and metadata of the other
- * owner type must never merge in (credit rows are owner-XOR).
- */
+/** Retries the top-up grant on a stored purchase (idempotent per purchaseId); the stored owner wins. */
 async function grantTopUpCreditsForStoredPurchase(
 	purchase: {
 		id: string;
@@ -1475,13 +1418,8 @@ async function grantTopUpCreditsForStoredPurchase(
 }
 
 /**
- * Grant top-up credits for a one-time purchase.
- *
- * Top-up detection relies on the `topup_id` echoed back in checkout
- * metadata. The grant amount and meter are re-derived from the
- * `CREDIT_TOPUPS` catalog — never from echoed metadata, which a forged
- * checkout could inflate — and the paid product must match the package's
- * configured price id. Unknown or mismatched top-ups are logged and skipped.
+ * Amount and meter come from CREDIT_TOPUPS, never from echoed metadata a forged
+ * checkout could inflate; the paid product must match the package's price id.
  */
 async function grantTopUpCreditsForPurchase(
 	event: ProviderEvent,
@@ -1493,7 +1431,6 @@ async function grantTopUpCreditsForPurchase(
 
 	const parsed = TopupMetadataSchema.safeParse(event.metadata);
 	if (!parsed.success) {
-		// Not a credit top-up purchase — skip silently
 		return;
 	}
 
@@ -1507,9 +1444,7 @@ async function grantTopUpCreditsForPurchase(
 		return;
 	}
 
-	// The paid product must be the one configured for this package —
-	// otherwise a cheap purchase echoing a bigger package's topup_id would
-	// be granted the bigger amount.
+	// Otherwise a cheap product echoing a bigger package's topup_id gets the bigger amount.
 	const expectedProductId = getCreditTopupPriceId(topup.id);
 	if (!expectedProductId || expectedProductId !== event.productId) {
 		log.error("top-up product does not match its package, skipping grant", {

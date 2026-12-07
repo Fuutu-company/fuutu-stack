@@ -51,7 +51,8 @@ function makeBalance(overrides: Record<string, unknown> = {}) {
 		meterKey: "ai_tokens",
 		recurringGranted: 100,
 		recurringConsumed: 0,
-		recurringPeriodEnd: new Date("2026-02-01"),
+		// A live period — an ended one is not spendable.
+		recurringPeriodEnd: new Date("2099-02-01"),
 		...overrides,
 	};
 }
@@ -76,6 +77,9 @@ function makeTx(overrides: {
 		creditPackage: {
 			findMany: vi.fn().mockResolvedValue(overrides.packages ?? []),
 			updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+			findUniqueOrThrow: vi
+				.fn()
+				.mockResolvedValue({ expiresAt: null, revokedAt: null }),
 		},
 		creditEvent: {
 			create: vi.fn().mockResolvedValue({ id: "evt-1" }),
@@ -91,10 +95,7 @@ async function runTx(tx: unknown) {
 	);
 }
 
-/**
- * Minimal evaluator for the creditBalance CAS guard — lets the mocked
- * updateMany decide whether the stored row would match, like Postgres.
- */
+/** Lets the mocked updateMany decide whether the stored row matches the CAS guard, like Postgres. */
 const matchesBalanceWhere = (
 	balance: { recurringGranted: number; recurringPeriodEnd: Date },
 	where: { OR?: Record<string, unknown>[] } & Record<string, unknown>,
@@ -145,8 +146,7 @@ describe("credit idempotency", () => {
 			const tx = makeTx({ balances: [resetBalance] });
 			await runTx(tx);
 
-			// First delivery applies the reset; the redelivery finds the row
-			// already at newPeriodEnd and the WHERE guard rejects the update.
+			// The redelivery finds the row at newPeriodEnd and the WHERE guard rejects it.
 			tx.creditBalance.updateMany
 				.mockResolvedValueOnce({ count: 1 })
 				.mockResolvedValueOnce({ count: 0 });
@@ -211,8 +211,7 @@ describe("credit idempotency", () => {
 		});
 
 		it("applies a reset carrying the same periodEnd but a different grant", async () => {
-			// Plan-change renewal: equal periodEnd, different newGranted —
-			// the grant must not be silently dropped.
+			// Plan change: equal periodEnd, different newGranted; the grant must not be dropped.
 			const periodEnd = new Date("2026-03-01");
 			const balance = makeBalance({
 				recurringGranted: 100,
@@ -242,8 +241,7 @@ describe("credit idempotency", () => {
 				}),
 			);
 			expect(tx.creditEvent.create).toHaveBeenCalledTimes(1);
-			// The returned row must reflect the applied reset, not the
-			// pre-update snapshot.
+			// Must reflect the applied reset, not the pre-update snapshot.
 			expect(result).toEqual([
 				{ ...balance, recurringConsumed: 0, recurringGranted: 300 },
 			]);
@@ -349,11 +347,8 @@ describe("credit idempotency", () => {
 		});
 
 		it("skips an out-of-order grant carrying an older periodEnd", async () => {
-			// The stored row already reflects the NEWER period and has
-			// consumption. A stale redelivery (older periodEnd, different
-			// amount — the classic webhook retry) must be rejected by the
-			// CAS guard; applying it would regress recurringPeriodEnd and
-			// re-zero recurringConsumed, re-spending consumed credits.
+			// A stale redelivery (older periodEnd) must be rejected: applying it would re-zero
+			// recurringConsumed and re-spend consumed credits.
 			const balance = makeBalance({
 				recurringGranted: 300,
 				recurringConsumed: 40,
@@ -379,8 +374,7 @@ describe("credit idempotency", () => {
 		});
 
 		it("applies a same-period grant carrying a different amount", async () => {
-			// Plan change inside the same period: equal periodEnd, different
-			// amount — same semantics as resetRecurringBalancesTx.
+			// Plan change inside the same period, as in resetRecurringBalancesTx.
 			const periodEnd = new Date("2026-03-01");
 			const balance = makeBalance({
 				recurringGranted: 100,
@@ -409,8 +403,7 @@ describe("credit idempotency", () => {
 
 	describe("consumeCreditsTx idempotencyKey", () => {
 		it("returns the recorded result snapshot verbatim on a dedup hit", async () => {
-			// Balance state deliberately disagrees with the snapshot — the
-			// replay must return the recorded response, not a recomputed one.
+			// The replay must return the recorded response, not a recomputed one.
 			const balance = makeBalance({ recurringConsumed: 99 });
 			const keyedEvent = {
 				id: "evt-9",
@@ -456,8 +449,7 @@ describe("credit idempotency", () => {
 		});
 
 		it("writes the idempotencyKey on exactly one event of a multi-source consume", async () => {
-			// recurringRemaining 10 + topup 40 → two events; only the first
-			// carries the key or a second keyed insert would self-violate.
+			// Two events; only the first carries the key, or a second keyed insert would self-violate.
 			const balance = makeBalance({ recurringConsumed: 90 });
 			const pkg = {
 				id: "pkg-1",

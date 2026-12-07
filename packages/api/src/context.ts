@@ -18,41 +18,27 @@ export type CreateContextOptions = {
 
 export const API_KEY_HEADER = "x-api-key";
 
-/**
- * An `x-api-key`-authenticated request. `organizationId` set means the key
- * is org-scoped — it may only act on that org (enforced in runAuthorize
- * and the org-access helpers), never on user-scoped resources.
- */
+/** An API-key-authenticated request; with `organizationId` the key may act only on that org. */
 export type ApiKeyAuth = {
 	id: string;
 	organizationId: string | null;
+	/** Empty = unscoped full credential. */
+	scopes?: readonly string[];
 };
 
 type SessionResult = Awaited<ReturnType<typeof auth.api.getSession>>;
 
-/**
- * The Prisma user row carries the same columns Better Auth exposes on
- * `session.user` (id, email, role, banned, …). Procedures only read
- * `context.session.user`, so a `{ user }` shape is sufficient — the nested
- * `session` object is never dereferenced for API-key requests.
- */
+// Procedures only read `context.session.user`; the nested session is never read for API keys.
 const toApiKeySession = (
 	user: NonNullable<SessionResult>["user"],
 ): SessionResult => ({ user }) as SessionResult;
 
-// The Prisma user row is the same table Better Auth exposes — structural
-// superset/subset differences (Date vs ISO fields) are irrelevant at
-// runtime, so the single localized cast is safe.
 const asSessionUser = (user: unknown): NonNullable<SessionResult>["user"] =>
 	user as NonNullable<SessionResult>["user"];
 
 const BEARER_PREFIX = "bearer ";
 
-/**
- * The API-key credential of a request: `Authorization: Bearer futu_sk_…`
- * (same precedence as requireApiKey / MCP), else `x-api-key`. Other bearer
- * tokens are not API keys and are left to their own handlers.
- */
+// `Bearer futu_sk_…` first (same as requireApiKey / MCP), else `x-api-key`; other bearers are not API keys.
 const extractApiKey = (headers: Headers): string | null => {
 	const authorization = headers.get("authorization");
 	if (authorization?.toLowerCase().startsWith(BEARER_PREFIX)) {
@@ -62,18 +48,14 @@ const extractApiKey = (headers: Headers): string | null => {
 	return headers.get(API_KEY_HEADER);
 };
 
-/**
- * A scoped key is only valid on the surfaces of its scopes — oRPC/REST
- * needs `api`. Unscoped keys are full credentials (documented default).
- */
+// oRPC/REST needs the `api` scope; unscoped keys are full credentials.
 const isAllowedOnApi = (scopes: readonly string[]): boolean =>
 	scopes.length === 0 || scopes.includes(API_SCOPE);
 
 export async function createContext({ context }: CreateContextOptions) {
 	const headers = context.req.raw.headers as Headers;
 	let session = await auth.api.getSession({ headers });
-	// A support impersonation ends after authConfig.admin.impersonationMinutes
-	// even though Better Auth still holds the session row and cookies.
+	// Impersonation ends after `impersonationMinutes` even though Better Auth still holds the session.
 	if (session && isImpersonationExpired(session.session)) {
 		await endExpiredImpersonation(session.session);
 		session = null;
@@ -87,23 +69,19 @@ export async function createContext({ context }: CreateContextOptions) {
 
 	if (!session) {
 		const rawKey = extractApiKey(headers);
-		// A presented key costs a DB lookup before the oRPC rate limit can
-		// run — failed checks are counted per client IP; an IP over the
-		// budget gets 429 from publicProcedure.
+		// A key costs a DB lookup before the oRPC rate limit runs, so failed checks are throttled per IP.
 		const attempt = rawKey ? await throttlePreAuth(headers, "orpc") : null;
 		if (attempt?.limited) {
 			preAuthRateLimited = {
 				retryAfter: Number(attempt.limited.headers.get("retry-after") ?? "1"),
 			};
 		} else if (rawKey && attempt) {
-			// Owner ban, org membership and admin-scope role are re-checked
-			// on every request (verifyApiKeyCredential) — fail closed.
+			// Owner ban, membership and admin-scope role are re-checked on every request.
 			const verified = await attempt.verify(() =>
 				verifyApiKeyCredential(rawKey),
 			);
 			if (verified && isAllowedOnApi(verified.apiKey.scopes)) {
-				// Same `api` feature gate as requireApiKey; the key stays
-				// unauthenticated and publicProcedure answers 402.
+				// Same `api` feature gate as requireApiKey; publicProcedure answers 402.
 				apiKeyUpgradeRequired = await findMissingScopeFeature(
 					verified.apiKey.organizationId,
 					API_SCOPE,
@@ -113,6 +91,7 @@ export async function createContext({ context }: CreateContextOptions) {
 					apiKey = {
 						id: verified.apiKey.id,
 						organizationId: verified.apiKey.organizationId,
+						scopes: verified.apiKey.scopes,
 					};
 				}
 			}
@@ -127,7 +106,7 @@ export async function createContext({ context }: CreateContextOptions) {
 	};
 }
 
-/** Set when a presented key came from an IP over its failed-check budget (seconds until retry). */
+/** Set when a presented key came from an IP over its failed-check budget. */
 export type PreAuthRateLimited = { retryAfter: number };
 
 export type Context = {
@@ -136,12 +115,7 @@ export type Context = {
 	apiKey: ApiKeyAuth | null;
 	/** Set when a presented API key is valid but its `api` scope is plan-gated. */
 	apiKeyUpgradeRequired?: MissingScopeFeature | null;
-	/** Set when a presented API key was refused by the pre-auth throttle. */
 	preAuthRateLimited?: PreAuthRateLimited | null;
-	/**
-	 * Response headers of the current call, injected by oRPC's
-	 * `ResponseHeadersPlugin` (orpc/handler.ts) — e.g. Better Auth
-	 * Set-Cookie headers for impersonation. Absent under `call()`.
-	 */
+	/** Response headers from oRPC's `ResponseHeadersPlugin`; absent under `call()`. */
 	resHeaders?: Headers;
 };

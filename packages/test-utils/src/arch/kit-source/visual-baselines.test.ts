@@ -4,22 +4,15 @@ import { describe, expect, it } from "vitest";
 import { i18nConfig } from "../../../../i18n/config";
 
 /**
- * Orphaned visual baselines: a committed PNG that no visual spec writes any
- * more (page or test removed, locale disabled, a viewport the project no
- * longer shoots). Playwright never deletes snapshots, so these linger and
- * look like current renders. This guard catches the ones the file name
- * gives away; the CI baseline update and `pnpm test:visual:local --update`
- * delete exactly those (visual-prune.mjs, same rules). A shot whose test
- * skips itself (feature off, other project class) is not visible by name —
- * delete its baseline with the change that skips it.
+ * Orphaned baselines by file name (Playwright never deletes snapshots). A shot whose test skips itself
+ * is not visible by name: delete its baseline with the change that skips it.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const APPS = ["saas", "marketing"] as const;
 const LOCALES = Object.keys(i18nConfig.locales);
 
-// Same parser and rules as tooling/scripts/visual-prune.mjs — what this
-// guard rejects is exactly what the CI and local update runs delete.
+// Same rules as visual-prune.mjs: what this rejects is exactly what the update runs delete.
 const lib = await import("../../../../../tooling/scripts/visual-local-lib.mjs");
 const parse = lib.parseBaseline;
 

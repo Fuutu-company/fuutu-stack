@@ -3,8 +3,6 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// ─── Mocks ───────────────────────────────────────────────────────────────────
-
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 
 vi.mock("@fuutu/auth", () => ({
@@ -64,8 +62,6 @@ vi.mock("@fuutu/utils/rate-limit", async (importOriginal) => {
 const db = await import("@fuutu/db");
 const { adminRouter } = await import("../modules/admin/router");
 
-// ─── Fixtures ────────────────────────────────────────────────────────────────
-
 const ADMIN_ID = "admin-1";
 const RUN_AT = new Date("2026-06-01T12:00:00Z");
 const admin = makeUser({ id: ADMIN_ID, role: "admin" });
@@ -120,8 +116,6 @@ beforeEach(() => {
 		)) as never);
 });
 
-// ─── Access matrix ──────────────────────────────────────────────────────────
-
 describe("admin.system.status access", () => {
 	it("rejects unauthenticated callers with 401", async () => {
 		await expect(status(makeSession<Context>(null))).rejects.toMatchObject({
@@ -152,8 +146,6 @@ describe("admin.system.status access", () => {
 		expect(rateLimit.keys).toContain(`adminRead:${ADMIN_ID}`);
 	});
 });
-
-// ─── Payload ────────────────────────────────────────────────────────────────
 
 describe("admin.system.status payload", () => {
 	it("reports the database ping", async () => {
@@ -220,6 +212,26 @@ describe("admin.system.status payload", () => {
 		});
 	});
 
+	it("marks the console mail and mock AI providers as development, not just unconfigured", async () => {
+		envOverrides.values = { EMAIL_PROVIDER: "console", AI_PROVIDER: "mock" };
+		const { providers } = await status();
+		expect(providers.find((p) => p.domain === "mail")).toMatchObject({
+			provider: "console",
+			configured: false,
+			development: true,
+		});
+		expect(providers.find((p) => p.domain === "ai")).toMatchObject({
+			provider: "mock",
+			configured: false,
+			development: true,
+		});
+		// Disabled (noop) and real providers are not development providers.
+		envOverrides.values = { EMAIL_PROVIDER: "noop", AI_PROVIDER: "noop" };
+		for (const p of (await status()).providers) {
+			expect(p, p.domain).not.toHaveProperty("development");
+		}
+	});
+
 	it("never returns a secret value", async () => {
 		envOverrides.values = {
 			EMAIL_PROVIDER: "resend",
@@ -264,6 +276,20 @@ describe("admin.system.status payload", () => {
 			expect(["boolean", "string"]).toContain(typeof feature.value);
 		}
 		expect(features.map((f) => f.key)).toContain("organizationsMode");
+	});
+
+	it("lists credit meters without a purchasable top-up package", async () => {
+		envOverrides.values = {
+			CREDITS_AI_TOKENS_100K_PRICE_ID: "price_ai",
+			CREDITS_AI_TOKENS_500K_PRICE_ID: undefined,
+			CREDITS_API_CALLS_50K_PRICE_ID: undefined,
+		};
+		const { topups } = await status();
+		// ai_tokens has a priced package; api_calls has none priced and
+		// documents has no package at all.
+		expect(topups.metersWithoutTopup).toEqual(["api_calls", "documents"]);
+		// Env var names and price IDs stay out of the payload.
+		expect(JSON.stringify(topups)).not.toMatch(/price_ai|PRICE_ID/);
 	});
 
 	it("reports the app and kit version", async () => {

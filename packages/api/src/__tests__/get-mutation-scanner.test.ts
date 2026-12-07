@@ -1,16 +1,7 @@
 /**
- * GET-mutation scanner — a procedure declared `method: "GET"` counts as a
- * read everywhere: the router policy skips its rate-limit and
- * sensitive-prefix checks, the CSRF origin guard skips it, and Lax cookies
- * ride along on a cross-site top-level GET (`<a href>`). One that writes
- * would be a one-click CSRF. This static scan fails when a GET procedure
- * file imports or calls something that writes.
- *
- * Writes are recognised by name: identifiers imported from `@fuutu/*`
- * packages and `auth.api.<endpoint>` calls whose name starts with a
- * mutating verb (`createX`, `deleteX`, `revokeX`, …). Make it a POST /
- * PATCH / DELETE — or, for a genuine read that matches by name, list the
- * file in GET_MUTATION_EXCEPTIONS with the reason.
+ * A GET procedure skips rate limits and the CSRF guard, and Lax cookies ride along on cross-site GETs,
+ * so one that writes is a one-click CSRF. Writes are recognised by a mutating verb in imported names;
+ * a genuine read that matches goes in GET_MUTATION_EXCEPTIONS.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -18,7 +9,6 @@ import { describe, expect, it } from "vitest";
 
 const API_MODULES_DIR = join(import.meta.dirname, "..", "modules");
 
-/** Module-relative file → why its matching names do not write. */
 const GET_MUTATION_EXCEPTIONS: Readonly<Record<string, string>> = {};
 
 const MUTATING_VERBS = [
@@ -92,24 +82,18 @@ function findTsFiles(dir: string): string[] {
 	return results;
 }
 
-/** Packages whose exports never write application data. */
 const NON_WRITER_PACKAGES: ReadonlySet<string> = new Set(["@fuutu/logs"]);
 
-/**
- * True when the file declares an oRPC procedure with `method: "GET"` in a
- * `.route({ ... })` call — not an outbound request's `method: "GET"`.
- */
+// In a `.route({ ... })` call, not an outbound request's `method: "GET"`.
 function isGetProcedure(source: string): boolean {
 	return /\.route\(\s*\{(?:[^{}]|\{[^{}]*\})*?\bmethod:\s*"GET"/.test(source);
 }
 
-/** Names imported (values, not types) from `@fuutu/*` packages. */
 function fuutuImports(source: string): string[] {
 	const names: string[] = [];
 	const re = /import\s*\{([^}]*)\}\s*from\s*"(@fuutu\/[^"]+)"/g;
 	for (const match of source.matchAll(re)) {
 		if (/^\s*import\s+type\b/.test(match[0])) continue;
-		// Logger factories (`createLogger`) are not data writers.
 		if (NON_WRITER_PACKAGES.has(match[2] ?? "")) continue;
 		for (const raw of (match[1] ?? "").split(",")) {
 			const name = raw.trim();
@@ -120,7 +104,6 @@ function fuutuImports(source: string): string[] {
 	return names;
 }
 
-/** `auth.api.<endpoint>` calls. */
 function authApiCalls(source: string): string[] {
 	return [...source.matchAll(/\bauth\.api\.(\w+)/g)].map((m) => m[1] ?? "");
 }

@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaymentProvider, ProviderEvent } from "../types";
 
-// Kit catalog fixture plus one add-on plan (`proSeats`, a seat pack that
-// stacks on `pro`) — the kit catalog ships none to exercise.
+// Kit fixture plus add-on plans; the kit catalog ships none.
 vi.mock("../config", async (importOriginal) => {
 	const actual = {
 		...(await importOriginal<typeof import("../config")>()),
@@ -21,7 +20,6 @@ vi.mock("../config", async (importOriginal) => {
 			showInMarketing: false,
 			priceIdEnvVars: { month: "PAYMENTS_PRO_SEATS_PRICE_ID" },
 		},
-		// One-time add-on (e.g. a lifetime boost on top of pro).
 		proBoost: {
 			amount: 900,
 			currency: "usd",
@@ -32,7 +30,6 @@ vi.mock("../config", async (importOriginal) => {
 			showInMarketing: false,
 			priceIdEnvVars: { month: "PAYMENTS_PRO_BOOST_PRICE_ID" },
 		},
-		// One-time base plan (lifetime access).
 		lifetime: {
 			tier: "pro",
 			amount: 29900,
@@ -75,6 +72,7 @@ const mockGetActiveSubscriptionsForOwner = vi.fn();
 const mockGetActiveOneTimePlanPurchase = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,
 	getPurchaseByProviderSubscriptionId: vi.fn().mockResolvedValue(null),
@@ -224,6 +222,38 @@ describe("activation supersedes other subscriptions (default policy)", () => {
 			{ mode: "immediate" },
 		);
 		expect(canceledIds()).toEqual(["purchase_sub_old"]);
+	});
+});
+
+describe("manual plans are never superseded or synced", () => {
+	it("a provider activation leaves an admin-assigned plan untouched, even under a supersede-everything policy", async () => {
+		registerSupersedePolicy(() => true);
+		mockGetPurchasesByOrganizationId.mockResolvedValue([
+			{
+				...stored("manual_abc", "manual:pro"),
+				provider: "manual",
+				productId: null,
+				priceId: "manual:pro",
+			},
+			stored("sub_old", "price_pro"),
+		]);
+
+		await processWebhookEvents("creem", [activation("sub_new", "price_pro")]);
+
+		expect(provider.current?.cancelSubscription).toHaveBeenCalledTimes(1);
+		expect(provider.current?.cancelSubscription).toHaveBeenCalledWith(
+			"sub_old",
+			{ mode: "immediate" },
+		);
+		expect(canceledIds()).toEqual(["purchase_sub_old"]);
+	});
+
+	it('events under the reserved "manual" provider id are rejected before any write', async () => {
+		await expect(
+			processWebhookEvents("manual", [activation("sub_x", "price_pro")]),
+		).rejects.toThrow(/not a payment provider/);
+		expect(mockCreatePurchase).not.toHaveBeenCalled();
+		expect(mockUpdatePurchase).not.toHaveBeenCalled();
 	});
 });
 
@@ -388,7 +418,6 @@ describe("plan resolution with a stacked add-on", () => {
 	});
 
 	it("a one-time add-on is no lifetime plan once its base is gone", async () => {
-		// Base canceled: no access-gating subscription left.
 		mockGetActiveSubscriptionForOrganization.mockResolvedValue(null);
 		mockGetActiveOneTimePlanPurchase.mockImplementation(
 			async (_owner: unknown, productIds: string[]) =>

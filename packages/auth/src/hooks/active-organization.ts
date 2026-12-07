@@ -1,16 +1,6 @@
 /**
- * Remember the user's active organization across sign-ins.
- *
- * Better Auth keeps `activeOrganizationId` on the session only, so a new
- * sign-in always started in the personal workspace. These helpers back two
- * database hooks:
- *  - `session.update.before` → `persistActiveOrganizationChange`: the org
- *    plugin switches orgs via `updateSession({ activeOrganizationId })`
- *    (set-active, create, delete, leave), so a write carrying that key is
- *    an org switch and is mirrored to `user.lastActiveOrganizationId`.
- *  - `session.create.before` → `restoreActiveOrganization`: a fresh session
- *    starts in that org again, if the user is still a member.
- * Both are best-effort: a failure must never break sign-in or switching.
+ * Better Auth keeps `activeOrganizationId` on the session only; these mirror org switches to the user
+ * and restore the org on the next sign-in. Best-effort: never breaks sign-in or switching.
  */
 import {
 	getUserById,

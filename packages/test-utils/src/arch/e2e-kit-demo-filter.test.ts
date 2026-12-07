@@ -4,13 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Kit demo E2E specs. Marketing specs tagged `@kit-demo` assert the kit's
- * own demo (landing hero, tour, screenshots, visual baselines): a buyer who
- * replaces the landing page fails them, so they run only with
- * `FUUTU_KIT_SOURCE=1` — kit CI sets it in the kit repository, like
- * `test:kit-source` for the guards. Everything else keeps running.
- */
+// `@kit-demo` specs assert the kit's own demo, so they run only with `FUUTU_KIT_SOURCE=1` (kit CI).
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const lib = await import("../../../../tooling/scripts/playwright-excluded.mjs");
@@ -64,7 +58,6 @@ describe("marketing demo specs", () => {
 		"cli.js",
 	);
 
-	/** Spec files Playwright would run, one per listed test line. */
 	const listedFiles = (kitSource: boolean): Set<string> => {
 		const env: NodeJS.ProcessEnv = { ...process.env, CI: "1" };
 		delete env.FUUTU_KIT_SOURCE;

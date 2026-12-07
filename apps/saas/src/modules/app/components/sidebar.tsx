@@ -21,29 +21,37 @@ import {
 import { LocaleSwitcher } from "@shared/components/locale-switcher";
 import { Palette, Shield } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { isFocusedRoute } from "./focus-routes";
 import { ADMIN_PATH, getAdminItems } from "./nav-config";
 import { NavGroup } from "./nav-group";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 import { OrgSwitcher } from "./org-switcher";
+import { useShellPathname, useShellPreview } from "./shell-preview";
 import { ThemeToggle } from "./theme-toggle";
 
 const ac = new SystemAccessControl(SYSTEM_POLICY);
 
-export function AppSidebar() {
+export function AppSidebar({
+	initialSeesAdmin = false,
+}: {
+	/** First-paint hint, so the Administration group doesn't pop in and move the Account group. */
+	initialSeesAdmin?: boolean;
+} = {}) {
 	const t = useTranslations();
+	const preview = useShellPreview();
 	const { data: session } = authClient.useSession();
-	const user = session?.user as UserWithRole | undefined;
+	const user = preview
+		? preview.user
+		: (session?.user as UserWithRole | undefined);
 	const userIsAdmin = user
 		? userHasPermission(ac, user, PERMISSIONS.VIEW_ADMIN)
-		: false;
+		: !preview && initialSeesAdmin;
 	const { isMobile, setOpenMobile } = useSidebar();
-	const pathname = usePathname();
+	const pathname = useShellPathname();
 
-	// Auto-close the mobile sidebar after every navigation.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger
 	useEffect(() => {
 		if (isMobile) {
@@ -51,10 +59,12 @@ export function AppSidebar() {
 		}
 	}, [pathname, isMobile, setOpenMobile]);
 
+	if (isFocusedRoute(pathname)) return null;
+
 	return (
 		<Sidebar collapsible="icon" variant="floating">
 			<SidebarHeader>
-				{/* Static app logo + name — name hidden when sidebar collapsed to icon */}
+				{/* Name hidden when collapsed to icons */}
 				<Link href="/dashboard" className="flex items-center gap-2.5 px-2 py-2">
 					<BrandLogo
 						size="md"
@@ -66,7 +76,7 @@ export function AppSidebar() {
 					</span>
 				</Link>
 
-				{/* Org switcher — below app logo, only in org mode */}
+				{/* Org mode only */}
 				{config.features.organizationsMode !== "off" && <OrgSwitcher />}
 			</SidebarHeader>
 			<SidebarContent>
@@ -102,7 +112,7 @@ export function AppSidebar() {
 				)}
 			</SidebarContent>
 			<SidebarFooter>
-				{/* Locale + theme — mobile only, above user profile */}
+				{/* Mobile only */}
 				<div className="flex items-center justify-between gap-1 px-2 py-1 md:hidden">
 					<LocaleSwitcher />
 					<ThemeToggle />

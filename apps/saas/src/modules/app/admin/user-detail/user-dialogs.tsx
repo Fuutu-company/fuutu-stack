@@ -12,10 +12,11 @@ import {
 	SelectValue,
 } from "@fuutu/ui";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { client } from "@/utils/orpc";
 import { useAdminAction } from "../admin-action";
+import { soleOwnedOrganizationNames } from "../admin-error";
 import { ActionDialog, isReasonValid, ReasonField } from "./action-dialog";
 import type { AdminUserDetailData } from "./types";
 
@@ -260,7 +261,7 @@ export function ImpersonateDialog({ ctx, onClose }: DialogProps) {
 				reason: reason.trim(),
 			}),
 		successKey: "userDetail.toast.impersonating",
-		// New session cookies: a full navigation, not a client transition.
+		// New session cookies: a full navigation.
 		navigatesAway: true,
 		onSuccess: () => window.location.assign("/dashboard"),
 	});
@@ -284,6 +285,7 @@ export function ImpersonateDialog({ ctx, onClose }: DialogProps) {
 
 export function DeleteDialog({ ctx, onClose }: DialogProps) {
 	const t = useTranslations("admin.userDetail.dialog.delete");
+	const format = useFormatter();
 	const router = useRouter();
 	const [reason, setReason] = useState("");
 	const [confirmEmail, setConfirmEmail] = useState("");
@@ -300,6 +302,15 @@ export function DeleteDialog({ ctx, onClose }: DialogProps) {
 			}),
 		successKey: "userDetail.toast.deleted",
 		onSuccess: () => router.replace("/admin/users"),
+		errorMessage: (error) => {
+			const organizations = soleOwnedOrganizationNames(error);
+			return organizations
+				? t("soleOwner", {
+						count: organizations.length,
+						organizations: format.list(organizations, { type: "conjunction" }),
+					})
+				: null;
+		},
 	});
 
 	return (

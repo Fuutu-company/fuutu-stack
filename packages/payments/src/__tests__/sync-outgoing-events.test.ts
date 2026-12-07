@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderEvent } from "../types";
 
-// A provider retry after a failed purchase-changed handler (or any later
-// step) takes the dedup/update path, which never emits subscription.created
-// or invoice.paid — so the outgoing event must leave with the purchase row.
+// A retry takes the dedup/update path, which never emits: the event must
+// leave with the purchase row.
 const mockCreatePurchase = vi.fn();
 const mockGetPurchaseByProviderSubscriptionId = vi.fn();
 const mockGetPurchaseByCheckoutEventId = vi.fn();
@@ -101,7 +100,6 @@ describe("processWebhookEvents — outgoing events survive a failed handler", ()
 			}),
 		);
 
-		// Provider redelivery: the purchase now exists → update path.
 		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
 			id: "purchase_1",
 			status: "ACTIVE",
@@ -138,7 +136,6 @@ describe("processWebhookEvents — outgoing events survive a failed handler", ()
 			expect.objectContaining({ event: "invoice.paid", userId: "user_1" }),
 		);
 
-		// Redelivery: dedup by checkout event id.
 		mockGetPurchaseByCheckoutEventId.mockResolvedValue({
 			id: "purchase_1",
 			userId: "user_1",

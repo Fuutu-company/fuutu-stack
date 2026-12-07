@@ -4,27 +4,22 @@ import { accessGatingWhere } from "./purchase";
 import { roleListIncludes, roleListMatches } from "./role-list";
 import { withSerializationRetry } from "./transaction";
 
-/**
- * System-admin (support back office) reads and writes. Every select is
- * explicit: credentials — password hashes, session tokens, OAuth tokens,
- * TOTP secrets, API-key hashes — never leave this module.
- */
-
+// Every select is explicit: credentials never leave this module.
 const activeBan = (now: Date): Prisma.UserWhereInput => ({
 	banned: true,
 	OR: [{ banExpires: null }, { banExpires: { gt: now } }],
 });
 
-/** Complement of `activeBan` — spelled out because NOT over NULL columns drops rows. */
+/** Spelled out because NOT over NULL columns drops rows. */
 const noActiveBan = (now: Date): Prisma.UserWhereInput => ({
 	OR: [{ banned: null }, { banned: false }, { banExpires: { lte: now } }],
 });
 
 export type AdminUserFilters = {
-	/** Email or name (contains, case-insensitive) or exact user id. */
+	/** Email or name (contains) or exact user id. */
 	q?: string;
 	role?: "admin" | "user";
-	/** Active bans only — an expired temporary ban counts as not banned. */
+	/** Active bans only; an expired temporary ban counts as not banned. */
 	banned?: boolean;
 	emailVerified?: boolean;
 	now?: Date;
@@ -89,15 +84,9 @@ export const adminListUsers = (params: AdminUserListParams) => {
 export const adminCountUsers = (filters: AdminUserFilters) =>
 	db.user.count({ where: adminUserWhere(filters) });
 
-/** Live sessions shown on the user detail (newest first, capped). */
 const DETAIL_SESSION_LIMIT = 50;
 
-/**
- * Everything support needs about one user — auth methods as booleans and
- * counts, sessions without tokens, API keys by prefix. `null` when the
- * user does not exist.
- */
-/** Purchase columns support sees — no provider metadata or customer ids. */
+/** No provider metadata or customer ids. */
 const purchaseSummary = {
 	id: true,
 	type: true,
@@ -116,13 +105,7 @@ const NEWEST_FIRST: Prisma.PurchaseOrderByWithRelationInput[] = [
 	{ id: "asc" },
 ];
 
-/**
- * Profile, sign-in methods, live sessions, API keys, personal purchases
- * and credits of one user, plus each organization they belong to with
- * its purchases and the subscription that gates its access (newest
- * first, like `getActiveSubscriptionForOrganization`) — billing usually
- * sits on the org, not the user. `null` when unknown.
- */
+/** One user for support, including their orgs' gating subscriptions (billing usually sits on the org); `null` when unknown. */
 export async function adminGetUserDetail(id: string, now: Date = new Date()) {
 	const [user, passwordAccounts] = await Promise.all([
 		db.user.findUnique({
@@ -206,7 +189,7 @@ export async function adminGetUserDetail(id: string, now: Date = new Date()) {
 				},
 			},
 		}),
-		// Which accounts carry a password — the hash itself is never selected.
+		// The password hash itself is never selected.
 		db.account.findMany({
 			where: { userId: id, password: { not: null } },
 			select: { id: true },
@@ -249,10 +232,7 @@ export type AdminUserDetail = NonNullable<
 	Awaited<ReturnType<typeof adminGetUserDetail>>
 >;
 
-/**
- * Role and ban state straight from the database — system-admin guards
- * must not trust the (up to 5 minutes) cookie-cached session.
- */
+/** Read from the database: admin guards must not trust the cookie-cached session. */
 export const getUserAccessState = (id: string) =>
 	db.user.findUnique({
 		where: { id },
@@ -266,7 +246,7 @@ export const getUserAccessState = (id: string) =>
 		},
 	});
 
-/** Users holding the system `admin` role — for the last-admin guard. */
+/** For the last-admin guard. */
 export const countAdminUsers = () =>
 	db.user.count({ where: roleListMatches("admin") });
 
@@ -276,11 +256,7 @@ export type AdminSetSystemRoleResult =
 	| { status: "last_admin" }
 	| { status: "updated"; previousRole: string | null };
 
-/**
- * Sets a user's system role. Demoting an admin checks that another admin
- * remains in the same Serializable transaction — two admins demoting each
- * other at once cannot both pass (`last_admin`).
- */
+/** Serializable: two admins demoting each other at once cannot both pass (`last_admin`). */
 export const adminSetSystemRole = (input: {
 	userId: string;
 	role: "admin" | "user";
@@ -313,10 +289,7 @@ export const adminSetSystemRole = (input: {
 		),
 	);
 
-/**
- * Organizations the user owns alone (no other owner) — deleting the user
- * would leave them without an owner.
- */
+/** Organizations the user owns alone. */
 export async function listSoleOwnedOrganizations(userId: string) {
 	const rows = await db.member.findMany({
 		where: { userId, ...roleListMatches("owner") },
@@ -341,7 +314,7 @@ export async function listSoleOwnedOrganizations(userId: string) {
 		.map(({ organization: { id, name, slug } }) => ({ id, name, slug }));
 }
 
-/** True when another user already signs in with `email` (case-insensitive). */
+/** Case-insensitive. */
 export async function isEmailTaken(
 	email: string,
 	exceptUserId?: string,
@@ -356,10 +329,7 @@ export async function isEmailTaken(
 	return existing !== null;
 }
 
-/**
- * Ends one session of `userId` by session id — tokens never round-trip
- * through the client. Returns the number of sessions removed (0 or 1).
- */
+/** Ends one session by id, so tokens never round-trip through the client. Returns 0 or 1. */
 export async function adminRevokeUserSession(input: {
 	userId: string;
 	sessionId: string;
@@ -370,10 +340,7 @@ export async function adminRevokeUserSession(input: {
 	return count;
 }
 
-/**
- * True while the session row of `userId` exists — read from the database,
- * not the (up to 5 minutes) cookie-cached session.
- */
+/** Read from the database, not the cookie-cached session. */
 export async function isUserSessionLive(input: {
 	userId: string;
 	sessionId: string;
@@ -385,11 +352,7 @@ export async function isUserSessionLive(input: {
 	return row !== null;
 }
 
-/**
- * Ends every impersonation session `adminUserId` started — they belong to
- * the impersonated users, so revoking the admin's own sessions misses
- * them. Returns the number of sessions removed.
- */
+/** Impersonation sessions belong to the impersonated users, so revoking the admin's own sessions misses them. */
 export async function deleteSessionsImpersonatedBy(
 	adminUserId: string,
 ): Promise<number> {
@@ -399,10 +362,7 @@ export async function deleteSessionsImpersonatedBy(
 	return count;
 }
 
-/**
- * Turns two-factor authentication off: deletes the TOTP secrets and
- * backup codes and clears `twoFactorEnabled`. Returns the removed rows.
- */
+/** Deletes TOTP secrets and backup codes and clears `twoFactorEnabled`. Returns the removed rows. */
 export async function adminResetTwoFactor(userId: string): Promise<number> {
 	const [removed] = await db.$transaction([
 		db.twoFactor.deleteMany({ where: { userId } }),

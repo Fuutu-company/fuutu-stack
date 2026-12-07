@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { roleListMatches } from "./role-list";
 
 export const getOrganizationBySlug = (slug: string) =>
 	db.organization.findUnique({ where: { slug } });
@@ -6,11 +7,7 @@ export const getOrganizationBySlug = (slug: string) =>
 export const getOrganizationById = (id: string) =>
 	db.organization.findUnique({ where: { id } });
 
-/**
- * Org + members (with member email) — used by org-access resolution for
- * API-key contexts, where Better Auth endpoints can't resolve a session
- * from `x-api-key` headers.
- */
+/** Org with members, for API-key contexts where Better Auth cannot resolve a session. */
 export const getOrganizationWithMembers = (id: string) =>
 	db.organization.findUnique({
 		where: { id },
@@ -22,10 +19,7 @@ export const getOrganizationWithMembers = (id: string) =>
 		},
 	});
 
-/**
- * One member of an organization, matched by member id, user id or user
- * email — a bounded lookup for member mutations (no full member list).
- */
+/** One member by member id, user id or email, without loading the full member list. */
 export const findOrganizationMember = async (
 	organizationId: string,
 	idOrUserIdOrEmail: string,
@@ -82,12 +76,7 @@ export const findPendingInvitation = (email: string) =>
 		select: { id: true },
 	});
 
-/**
- * Invite-bound lookup: the pending invitation must exist by id AND match
- * the signing-up email (case-insensitive) — binds `/sign-up/email` to the
- * exact invite token so an invitee's link can't be reused for another
- * address.
- */
+/** Binds sign-up to the exact invite: id AND email must match, so a link cannot be reused for another address. */
 export const findPendingInvitationById = (id: string, email: string) =>
 	db.invitation.findFirst({
 		where: {
@@ -102,10 +91,7 @@ export const findPendingInvitationById = (id: string, email: string) =>
 export const countOrganizationMembers = (organizationId: string) =>
 	db.member.count({ where: { organizationId } });
 
-/**
- * Pending, unexpired invitations for an org — seat-limit checks count
- * these as reserved seats (same filter shape as findPendingInvitation).
- */
+/** Pending, unexpired invitations; seat-limit checks count them as reserved seats. */
 export const countPendingInvitations = (organizationId: string) =>
 	db.invitation.count({
 		where: {
@@ -121,11 +107,33 @@ export const isOrganizationMember = async (
 ): Promise<boolean> =>
 	(await db.member.count({ where: { userId, organizationId } })) > 0;
 
-/**
- * The user's member role in an org, or `null` when they are not a member —
- * API-key verification re-checks this on every request so a removed
- * member's org keys stop working immediately.
- */
+/** Whether `email` once accepted an invite, to tell "you lost access" from "no such org". */
+export const hasAcceptedInvitation = async (input: {
+	email: string;
+	organizationId: string;
+}): Promise<boolean> =>
+	(await db.invitation.count({
+		where: {
+			organizationId: input.organizationId,
+			email: { equals: input.email, mode: "insensitive" },
+			status: "accepted",
+		},
+	})) > 0;
+
+/** Which of `userIds` are current members (whose IP and user agent the org log may show). */
+export const listOrganizationMemberUserIds = async (
+	organizationId: string,
+	userIds: readonly string[],
+): Promise<Set<string>> => {
+	if (userIds.length === 0) return new Set();
+	const rows = await db.member.findMany({
+		where: { organizationId, userId: { in: [...userIds] } },
+		select: { userId: true },
+	});
+	return new Set(rows.map((row) => row.userId));
+};
+
+/** The user's member role, or `null`; API-key checks re-read it per request so removed members lose access immediately. */
 export const getOrganizationMemberRole = async (
 	organizationId: string,
 	userId: string,
@@ -144,7 +152,7 @@ export type UserMembership = {
 	role: string;
 };
 
-/** Every org the user belongs to, with their member role in it. */
+/** Every org the user belongs to, with their role. */
 export const listMembershipsForUser = async (
 	userId: string,
 ): Promise<UserMembership[]> => {
@@ -159,18 +167,54 @@ export const listMembershipsForUser = async (
 	return members.map(({ role, organization }) => ({ ...organization, role }));
 };
 
+export type OrganizationCard = UserMembership & {
+	logo: string | null;
+	memberCount: number;
+};
+
+/** The user's organizations for the personal home: identity, role and member count. */
+export const listOrganizationCardsForUser = async (
+	userId: string,
+): Promise<OrganizationCard[]> => {
+	const members = await db.member.findMany({
+		where: { userId },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: {
+			role: true,
+			organization: {
+				select: {
+					id: true,
+					name: true,
+					slug: true,
+					logo: true,
+					_count: { select: { members: true } },
+				},
+			},
+		},
+	});
+	return members.map(({ role, organization }) => ({
+		id: organization.id,
+		name: organization.name,
+		slug: organization.slug,
+		logo: organization.logo ?? null,
+		role,
+		memberCount: organization._count.members,
+	}));
+};
+
+/** Created and joined orgs. */
 export const countOrganizationsForUser = (userId: string) =>
 	db.organization.count({ where: { members: { some: { userId } } } });
 
+/** Orgs the user owns: what `LIMITS.<plan>.organizations` counts. */
+export const countOwnedOrganizationsForUser = (userId: string) =>
+	db.organization.count({
+		where: { members: { some: { userId, ...roleListMatches("owner") } } },
+	});
+
 /**
- * Pending invitations addressed to an email — the no-org landing/onboarding
- * surfaces list these so invitees can accept without any membership yet.
- * Better Auth's list-user-invitations endpoint 403s for org-less users,
- * so this is queried server-side and passed down as props.
- *
- * Verified emails only (`emailVerified: true` — the type makes callers
- * check): anyone can sign up with an invited address, and the listed ids
- * are enough to accept. Unverified, the list is empty.
+ * Pending invitations for an email (Better Auth's endpoint 403s for org-less users).
+ * Verified emails only: anyone can sign up with an invited address, and the ids suffice to accept.
  */
 export const listPendingInvitationsForUser = async (user: {
 	email: string;
@@ -190,4 +234,16 @@ export const listPendingInvitationsForUser = async (user: {
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
+};
+
+/** Oldest owner member, the "creator" org plan grants are capped by; `null` without one. */
+export const getOrganizationOwnerUserId = async (
+	organizationId: string,
+): Promise<string | null> => {
+	const member = await db.member.findFirst({
+		where: { organizationId, ...roleListMatches("owner") },
+		orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+		select: { userId: true },
+	});
+	return member?.userId ?? null;
 };

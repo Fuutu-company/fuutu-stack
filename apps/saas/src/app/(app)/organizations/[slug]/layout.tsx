@@ -1,5 +1,8 @@
 import type { PropsWithChildren } from "react";
-import { requireOrgMembership } from "@/lib/auth-server";
+import {
+	requireOrgMembership,
+	requireOrgSettingsGate,
+} from "@/lib/auth-server";
 
 interface Props {
 	params: Promise<{ slug: string }>;
@@ -10,9 +13,9 @@ export default async function OrganizationLayout({
 	params,
 }: PropsWithChildren<Props>) {
 	const { slug } = await params;
-	// Defense in depth: org-scoped oRPC procedures enforce membership
-	// server-side — this keeps the org shell (dashboard, chat, crm,
-	// invoices) from rendering at all for non-members.
+	// Procedures enforce membership too; this keeps the org shell from rendering.
 	await requireOrgMembership(slug);
+	// Settings sections the role may not view: a real 307 to the org home, above loading.tsx.
+	await requireOrgSettingsGate();
 	return <>{children}</>;
 }

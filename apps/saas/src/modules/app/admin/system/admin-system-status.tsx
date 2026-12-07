@@ -1,9 +1,16 @@
 "use client";
 
-import { Badge, Button, Card, CardContent, Skeleton } from "@fuutu/ui";
+import { Badge, Button, Card, CardContent } from "@fuutu/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed, CircleX, RefreshCw } from "lucide-react";
+import {
+	CircleCheck,
+	CircleDashed,
+	CircleX,
+	FlaskConical,
+	RefreshCw,
+} from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { AdminSystemSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import type { AdminSystemStatusData } from "./types";
 
@@ -124,6 +131,11 @@ function ProvidersCard({ data }: { data: AdminSystemStatusData }) {
 									<CircleCheck aria-hidden="true" />
 									{t("configured")}
 								</Badge>
+							) : p.development ? (
+								<Badge variant="secondary">
+									<FlaskConical aria-hidden="true" />
+									{t("development")}
+								</Badge>
 							) : (
 								<Badge className={WARNING}>
 									<CircleDashed aria-hidden="true" />
@@ -224,6 +236,38 @@ function CronCard({ data }: { data: AdminSystemStatusData }) {
 	);
 }
 
+function TopupsCard({ data }: { data: AdminSystemStatusData }) {
+	const t = useTranslations("admin.system.topups");
+	const meters = data.topups.metersWithoutTopup;
+	return (
+		<SectionCard title={t("title")} description={t("description")}>
+			{meters.length === 0 ? (
+				<Badge className={SUCCESS}>
+					<CircleCheck aria-hidden="true" />
+					{t("allConfigured")}
+				</Badge>
+			) : (
+				<ul className="space-y-3" data-testid="admin-topup-setup">
+					{meters.map((meter) => (
+						<li
+							key={meter}
+							className="flex flex-col items-start gap-2 rounded-lg border px-4 py-3 text-sm sm:flex-row sm:gap-3"
+						>
+							<Badge className={WARNING}>
+								<CircleDashed aria-hidden="true" />
+								<span className="font-mono">{meter}</span>
+							</Badge>
+							<span className="wrap-anywhere min-w-0 text-muted-foreground">
+								{t("missing", { meter })}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+		</SectionCard>
+	);
+}
+
 function FeaturesCard({ data }: { data: AdminSystemStatusData }) {
 	const t = useTranslations("admin.system.features");
 	return (
@@ -281,15 +325,14 @@ export function AdminSystemStatus() {
 	const data = query.data;
 	if (!data) {
 		return (
-			<div className="space-y-6" aria-busy="true">
-				<Skeleton className="h-28 w-full" />
-				<Skeleton className="h-72 w-full" />
+			<div aria-busy="true">
+				<AdminSystemSkeleton />
 			</div>
 		);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<div className="flex justify-end">
 				<Button
 					variant="outline"
@@ -307,6 +350,7 @@ export function AdminSystemStatus() {
 			</div>
 			<ProvidersCard data={data} />
 			<CronCard data={data} />
+			<TopupsCard data={data} />
 			<FeaturesCard data={data} />
 		</div>
 	);

@@ -6,7 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting a feature! Please describe what you'd like and why.
+        Thanks for suggesting a feature!
+        **Please use the [Fuutu Community Hub](https://app.fuutustack.com/community) first** — search, vote or start a topic there. This GitHub template is the fallback.
+        Otherwise, please describe what you'd like and why.
         Community: sign in at https://app.fuutustack.com (Support).
   - type: textarea
     id: problem

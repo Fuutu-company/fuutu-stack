@@ -85,8 +85,7 @@ describe("assertSecondFactorForNewAccountLink", () => {
 	};
 
 	it("refuses linking a new provider account to a 2FA user on the OAuth callback", async () => {
-		// The refused session alone would leave the attacker's provider
-		// account linked — usable once the victim turns 2FA off.
+		// The refused session alone would leave the attacker's provider account linked.
 		await expect(link("/callback/:id", true).promise).rejects.toMatchObject({
 			url: `${ERROR_PAGE}?error=${TWO_FACTOR_REQUIRED}`,
 		});

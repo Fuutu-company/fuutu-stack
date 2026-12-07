@@ -6,6 +6,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
+import { requireOrganizationWhenForced } from "../../../../orpc/organization-required";
 import {
 	denyImpersonation,
 	permissionProcedure,
@@ -36,9 +37,9 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		method: "POST",
 		path: "/chat/messages/stream",
 		tags: ["Chat"],
-		summary: "Stream AI response",
+		summary: "Stream AI response (text only)",
 		description:
-			"Saves the user message, streams the AI response, and saves the full AI response after streaming completes. Event stream: one `message` event per text chunk (JSON string data), then `done`. An org conversation requires current membership of the organization. Billed on the `ai_tokens` credit meter (the conversation's organization, else the user); 402 when the meter blocks.",
+			'Deprecated — use `POST /chat/messages/send` (tools, reasoning, attachments, edit, regenerate). Saves the user message, streams the AI response, and saves the full AI response after streaming completes. Event stream: one `message` event per text chunk (JSON string data), then `done`. An org conversation requires current membership of the organization; forced organizations mode answers a personal conversation 403 (`data.reason: "organization_required"`). Billed on the `ai_tokens` credit meter (the conversation\'s organization, else the user); 402 when the meter blocks.',
 	})
 	.input(streamMessageSchema)
 	.output(eventIterator(z.string()))
@@ -60,10 +61,9 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 			PERMISSIONS.CHAT.CREATE,
 			context,
 		);
+		requireOrganizationWhenForced(conversation.organizationId);
 
-		// getConversation returned the newest 50 messages descending. Keep
-		// the newest ones that fit the prompt cap next to the new message,
-		// then reverse back to chronological order for the provider.
+		// Newest messages that fit the prompt cap, back in chronological order.
 		let historyBudget = aiConfig.maxPromptChars - input.content.length;
 		const newestFirst = [];
 		for (const m of conversation.messages) {
@@ -98,7 +98,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		const promptTokens = estimateTokens(
 			messages.map((m) => m.content).join(""),
 		);
-		const spend = await assertAiCredits(owner, promptTokens);
+		const spend = await assertAiCredits(owner, promptTokens, context.user.id);
 
 		const userMessage = await addMessage(
 			input.conversationId,
@@ -119,9 +119,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		const userId = context.user.id;
 		const userMessageId = userMessage.id;
 
-		// An async generator: oRPC sends it as an event stream (one text
-		// chunk per event). The reply is saved and billed once the stream
-		// ends — also partially when it fails or the client disconnects.
+		// Saved and billed once the stream ends, also partially on failure or disconnect.
 		async function* reply(): AsyncGenerator<string, void, undefined> {
 			let fullResponse = "";
 			try {
@@ -146,6 +144,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 					idempotencyKey: `chat-reply:${userMessageId}`,
 					reason: "chat.messages.stream",
 					spend,
+					actorUserId: userId,
 				});
 			}
 		}

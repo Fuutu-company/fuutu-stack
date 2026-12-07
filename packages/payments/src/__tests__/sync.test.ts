@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
 }));
 
-// Mock @fuutu/db — we're testing the sync logic, not DB writes
 const mockCreatePurchase = vi.fn();
 const mockUpdatePurchase = vi.fn();
 const mockGetPurchaseByProviderSubscriptionId = vi.fn();
@@ -25,6 +23,7 @@ const mockGetCreditBalance = vi.fn(
 );
 
 vi.mock("@fuutu/db", () => ({
+	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,
 	getPurchaseByProviderSubscriptionId: mockGetPurchaseByProviderSubscriptionId,
@@ -40,13 +39,11 @@ vi.mock("@fuutu/db", () => ({
 	setPaymentsCustomerId: vi.fn(),
 	setOrganizationPaymentsCustomerId: vi.fn(),
 	upsertInvoiceByProviderId: mockUpsertInvoiceByProviderId,
-	// Real implementation — the sync layer relies on P2002 detection to
-	// recover from find-then-create races on unique indexes.
+	// Real implementation: the sync recovers from unique-index races via P2002.
 	isUniqueViolation: (err: unknown) =>
 		err instanceof Error && "code" in err && err.code === "P2002",
 }));
 
-// Mock @fuutu/credits — sync delegates credit mutations to its public API
 const mockGrantRecurringCredits = vi.fn();
 const mockGrantTopUpCredits = vi.fn();
 const mockResetRecurringCredits = vi.fn();
@@ -81,8 +78,7 @@ vi.mock("@fuutu/env/saas", () => ({
 	},
 }));
 
-// Providers by id for the provider status lookups (resume confirmation);
-// empty = no provider resolves, like the unknown "test-provider" id.
+// Providers by id for status lookups; empty = none resolves.
 const providers = vi.hoisted(() => ({
 	byId: {} as Record<string, unknown>,
 }));
@@ -129,8 +125,7 @@ describe("processWebhookEvents", () => {
 
 		await processWebhookEvents(PROVIDER_ID, [makeSubscriptionEvent()]);
 
-		// Owner XOR: when both ids arrive in metadata, the organization owns
-		// the billing relationship (user_id stays in metadata only).
+		// Owner XOR: with both ids the organization owns the purchase.
 		expect(mockCreatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({
 				type: "SUBSCRIPTION",
@@ -163,9 +158,7 @@ describe("processWebhookEvents", () => {
 	});
 
 	it("subscription.updated with a new product id updates productId and priceId", async () => {
-		// Plan switch inside one subscription (Creem portal product switch,
-		// Stripe price change): plan resolution reads productId first, so a
-		// stale productId would keep the old plan.
+		// Plan switch inside one subscription: a stale productId would keep the old plan.
 		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
 			id: "purchase_1",
 			status: "ACTIVE",
@@ -235,7 +228,6 @@ describe("processWebhookEvents", () => {
 			makeSubscriptionEvent({ type: "subscription.renewed", status: "ACTIVE" }),
 		]);
 
-		// Should NOT set status to ACTIVE — keeps SCHEDULED_CANCEL
 		expect(mockUpdatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: "purchase_1",
@@ -330,7 +322,6 @@ describe("processWebhookEvents", () => {
 			},
 		]);
 
-		// checkout.completed with subscriptionId is treated as subscription activation
 		expect(mockCreatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({
 				type: "SUBSCRIPTION",
@@ -358,14 +349,12 @@ describe("processWebhookEvents", () => {
 			}),
 		]);
 
-		// Old subscription should be canceled
 		expect(mockUpdatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: "old_purchase",
 				status: "CANCELED",
 			}),
 		);
-		// New purchase should be created
 		expect(mockCreatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({
 				subscriptionId: "sub_new",
@@ -436,7 +425,7 @@ describe("processWebhookEvents", () => {
 			]),
 		).rejects.toThrow("1 webhook event(s) failed");
 
-		// The second event was still processed despite the first failing
+		// The second event still runs after the first fails.
 		expect(mockUpdatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({ id: "purchase_2" }),
 		);
@@ -482,8 +471,7 @@ describe("processWebhookEvents", () => {
 	});
 
 	it("grants top-up credits to the stored purchase owner on a deduplicated redelivery", async () => {
-		// A redelivery carrying divergent owner metadata must still grant to
-		// the owner recorded on the purchase — not to event metadata.
+		// Divergent redelivery metadata must still grant to the stored owner.
 		mockGetPurchaseByCheckoutEventId.mockResolvedValue({
 			id: "purchase_dup",
 			userId: null,
@@ -539,9 +527,7 @@ describe("processWebhookEvents", () => {
 	});
 
 	it("grants top-up credits to the winning purchase when create loses a redelivery race", async () => {
-		// A concurrent redelivery committed first — createPurchase throws
-		// P2002. The grant must target the winning row (a prior attempt may
-		// have inserted the purchase but failed the grant), not be skipped.
+		// A concurrent redelivery won (P2002): the grant must target the winning row.
 		mockGetPurchaseByCheckoutEventId
 			.mockResolvedValueOnce(null)
 			.mockResolvedValueOnce({
@@ -578,8 +564,7 @@ describe("processWebhookEvents", () => {
 		const uniqueErr = Object.assign(new Error("unique"), { code: "P2002" });
 		mockCreatePurchase.mockRejectedValueOnce(uniqueErr);
 
-		// A P2002 on a different constraint is not a dedup race — it must
-		// propagate so the provider retries instead of dropping the event.
+		// Another constraint is no dedup race: propagate so the provider retries.
 		await expect(
 			processWebhookEvents(PROVIDER_ID, [
 				{
@@ -601,8 +586,7 @@ describe("processWebhookEvents", () => {
 		const uniqueErr = Object.assign(new Error("unique"), { code: "P2002" });
 		mockCreatePurchase.mockRejectedValueOnce(uniqueErr);
 
-		// Without an eventId there is no dedup key to look up — the
-		// violation is unattributable and must propagate.
+		// Without an eventId the violation is unattributable and must propagate.
 		await expect(
 			processWebhookEvents(PROVIDER_ID, [
 				{
@@ -713,11 +697,8 @@ describe("processWebhookEvents", () => {
 		},
 	);
 
-	// A late subscription.updated (a delivery retried hours later, sent
-	// before the cancel or the failed charge) must never restore access:
-	// terminal statuses stay terminal, and PAST_DUE recovers only on a
-	// payment signal (Creem subscription.paid/active, Stripe invoice.paid,
-	// Polar subscription.active — all activation-type events).
+	// A late subscription.updated must never restore access: terminal stays
+	// terminal, PAST_DUE recovers only on a payment signal.
 	it.each([
 		["CANCELED", "ACTIVE"],
 		["CANCELED", "SCHEDULED_CANCEL"],
@@ -746,7 +727,6 @@ describe("processWebhookEvents", () => {
 			const call = mockUpdatePurchase.mock.calls[0]?.[0];
 			expect(call).toBeDefined();
 			expect(call.status).toBeUndefined();
-			// The rest of the update still lands.
 			expect(call.quantity).toBe(4);
 		},
 	);
@@ -790,8 +770,7 @@ describe("processWebhookEvents", () => {
 			expect(mockUpdatePurchase).toHaveBeenCalledWith(
 				expect.objectContaining({ id: "purchase_1", status: "ACTIVE" }),
 			);
-			// Mid-period recovery must not re-grant plan credits — the stored
-			// protected status still gates the grant re-attempt.
+			// Mid-period recovery must not re-grant plan credits.
 			expect(mockGrantRecurringCredits).not.toHaveBeenCalled();
 		},
 	);
@@ -819,8 +798,7 @@ describe("processWebhookEvents", () => {
 			expect(mockUpdatePurchase).toHaveBeenCalledWith(
 				expect.objectContaining({ id: "purchase_1", status: "ACTIVE" }),
 			);
-			// Period-boundary recovery: a renewed-after-dunning carries a new
-			// periodEnd and runs the normal renewal reset.
+			// A renewal after dunning carries a new period and resets normally.
 			expect(mockResetRecurringCredits).toHaveBeenCalledWith(
 				expect.objectContaining({
 					userId: "user_123",
@@ -944,8 +922,7 @@ describe("processWebhookEvents", () => {
 			},
 		]);
 
-		// Even with a subscriptionId on the payload, the event type is
-		// authoritative — the purchase is ONE_TIME, never SUBSCRIPTION.
+		// The event type is authoritative even with a subscriptionId.
 		expect(mockCreatePurchase).toHaveBeenCalledWith(
 			expect.objectContaining({ type: "ONE_TIME" }),
 		);
@@ -1082,8 +1059,7 @@ describe("processWebhookEvents", () => {
 			}),
 		]);
 
-		// Grant ran against the existing purchase — a failed first delivery
-		// (which propagates as 5xx) is recovered by the provider's retry.
+		// Re-attempted on the existing purchase: recovers a failed first delivery.
 		expect(mockGrantRecurringCredits).toHaveBeenCalledTimes(2);
 	});
 
@@ -1112,8 +1088,7 @@ describe("processWebhookEvents", () => {
 			}),
 		]);
 
-		// ai_tokens balance already matches the grant → skipped;
-		// api_calls balance missing → granted.
+		// ai_tokens already matches → skipped; api_calls missing → granted.
 		expect(mockGrantRecurringCredits).toHaveBeenCalledTimes(1);
 		expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
 			expect.objectContaining({ meterKey: "api_calls", amount: 50_000 }),
@@ -1121,12 +1096,8 @@ describe("processWebhookEvents", () => {
 	});
 
 	it("skips an invoice.paid renewal that arrives before subscription.created, then converges", async () => {
-		// Stripe does not guarantee webhook ordering — invoice.paid (mapped to
-		// subscription.renewed) may be delivered before
-		// customer.subscription.created. The early event has no purchase row
-		// and no productId/owner metadata, so it is skipped rather than
-		// creating a purchase without a product or owner. The subscription
-		// event then converges state normally.
+		// Stripe doesn't order webhooks: an early invoice.paid without a purchase,
+		// product or owner is skipped; the subscription event converges state.
 		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
 
 		await processWebhookEvents(PROVIDER_ID, [
@@ -1142,7 +1113,6 @@ describe("processWebhookEvents", () => {
 		expect(mockCreatePurchase).not.toHaveBeenCalled();
 		expect(mockGrantRecurringCredits).not.toHaveBeenCalled();
 
-		// The real subscription.activated converges the state.
 		mockGetPurchasesByOrganizationId.mockResolvedValue([]);
 		mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
 		await processWebhookEvents(PROVIDER_ID, [
@@ -1155,11 +1125,8 @@ describe("processWebhookEvents", () => {
 	});
 
 	it("orders subscription_grant before period_reset when invoice.paid follows creation", async () => {
-		// Stripe delivers customer.subscription.created and the first
-		// invoice.paid nearly simultaneously. The grant must land before the
-		// renewal reset — a period_reset can never precede its
-		// subscription_grant in the ledger. (A duplicate reset for the same
-		// period is additionally CAS-guarded inside resetRecurringCreditsTx.)
+		// Near-simultaneous created + first invoice.paid: a period_reset must never
+		// precede its subscription_grant in the ledger.
 		mockGetPurchaseByProviderSubscriptionId
 			.mockResolvedValueOnce(null)
 			.mockResolvedValueOnce({
@@ -1287,10 +1254,8 @@ describe("processWebhookEvents", () => {
 		await processWebhookEvents(PROVIDER_ID, [topupEvent]);
 		await processWebhookEvents(PROVIDER_ID, [topupEvent]);
 
-		// Only one Purchase row — the dedup lookup short-circuits the second.
 		expect(mockCreatePurchase).toHaveBeenCalledTimes(1);
-		// The grant is re-attempted against the SAME purchaseId — a no-op at
-		// the DB level via the credit_package(purchaseId) unique index.
+		// Re-attempted on the same purchaseId — a no-op via the unique index.
 		expect(mockGrantTopUpCredits).toHaveBeenCalledTimes(2);
 		expect(mockGrantTopUpCredits).toHaveBeenNthCalledWith(
 			2,
@@ -1736,8 +1701,7 @@ describe("status guards for late or out-of-order events", () => {
 	it.each(["CANCELED", "EXPIRED"] as const)(
 		"a provider canceled webhook leaves a %s row CANCELED, never SCHEDULED_CANCEL",
 		async (storedStatus) => {
-			// e.g. a superseded row canceled locally, then the provider's
-			// canceled webhook with a period end still in the future.
+			// e.g. a superseded row canceled locally, then a canceled webhook with a future period end.
 			stored(storedStatus);
 			await processWebhookEvents(PROVIDER_ID, [
 				makeSubscriptionEvent({
@@ -1823,7 +1787,6 @@ describe("status guards for late or out-of-order events", () => {
 			}),
 		]);
 		expect(writtenStatus()).toBeUndefined();
-		// Nor does the older period end roll the stored one back.
 		expect(mockUpdatePurchase.mock.calls[0]?.[0]).not.toHaveProperty(
 			"currentPeriodEnd",
 		);
@@ -1862,8 +1825,7 @@ describe("status guards for late or out-of-order events", () => {
 	] as const)(
 		"a provider configuration error (%s) counts as no lookup: past_due downgrades, no throw",
 		async (_name, makeError) => {
-			// E2E and misconfigured deployments have no API key — the error is
-			// not transient, so redelivery would fail forever.
+			// No API key (E2E, misconfig) is not transient: redelivery would fail forever.
 			stored("ACTIVE", STORED_PERIOD_END);
 			getSubscriptionStatus.mockRejectedValue(makeError());
 			await processWebhookEvents(PROVIDER_ID, [
@@ -1942,8 +1904,7 @@ describe("status guards for late or out-of-order events", () => {
 		expect(writtenStatus()).toBe("PAST_DUE");
 	});
 
-	// Cancelling an unpaid subscription must not hand out the rest of the
-	// period for free: only a row that grants access keeps it.
+	// Canceling an unpaid subscription must not give the rest of the period away.
 	it.each(["PAST_DUE", "PAUSED", "INCOMPLETE"] as const)(
 		"a canceled %s subscription is CANCELED, even with a future period end (Creem)",
 		async (status) => {
@@ -1961,7 +1922,6 @@ describe("status guards for late or out-of-order events", () => {
 
 	it("a revoked PAST_DUE Polar subscription is CANCELED (canceled with endsAt ahead)", async () => {
 		stored("PAST_DUE", STORED_PERIOD_END);
-		// Polar subscription.canceled without cancelAtPeriodEnd.
 		await processWebhookEvents(PROVIDER_ID, [
 			makeSubscriptionEvent({
 				type: "subscription.canceled",
@@ -2062,5 +2022,130 @@ describe("status guards for late or out-of-order events", () => {
 			}),
 		]);
 		expect(written().currentPeriodEnd).toEqual(monthly);
+	});
+});
+
+const leadershipDb = await import("@fuutu/db");
+const leadershipCredits = (await import("../config")).CREDITS as Record<
+	string,
+	Record<string, unknown>
+>;
+
+describe("credits with several held plans — a subscription grants only the meters it leads", () => {
+	const db = leadershipDb;
+	const credits = leadershipCredits;
+	const kitFree = structuredClone(credits.free ?? {});
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetCreditBalance.mockReset().mockResolvedValue(null);
+		mockGrantRecurringCredits.mockReset();
+		mockResetRecurringCredits.mockReset();
+		// The free baseline grants more api_calls (2M) than pro (50k): free leads that meter.
+		credits.free = { ...kitFree, api_calls: 2_000_000 };
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
+			id: "purchase_1",
+			subscriptionId: "sub_123",
+			provider: PROVIDER_ID,
+			status: "ACTIVE",
+			productId: "test-pro-price",
+			priceId: "test-pro-price",
+			currentPeriodEnd: null,
+			quantity: 1,
+		} as never);
+	});
+	afterEach(() => {
+		credits.free = kitFree;
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockReset();
+	});
+
+	it("activation grants the meters the subscription leads and skips one another plan leads", async () => {
+		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
+		mockGetPurchasesByOrganizationId.mockResolvedValue([]);
+		mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
+
+		await processWebhookEvents(PROVIDER_ID, [
+			makeSubscriptionEvent({ productId: "test-pro-price" }),
+		]);
+
+		expect(mockGrantRecurringCredits).toHaveBeenCalledTimes(1);
+		expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
+			expect.objectContaining({ meterKey: "ai_tokens", amount: 500_000 }),
+		);
+	});
+
+	it("a per-seat grant follows the billed seats on activation and renewal", async () => {
+		// 3,000 × 5 seats = 15,000 > free (10,000), so pro leads.
+		const kitPro = credits.pro ?? {};
+		credits.pro = { ...kitPro, ai_tokens: { perSeat: 3_000 } };
+		vi.mocked(db.getActiveSubscriptionForOrganization).mockResolvedValue({
+			id: "purchase_1",
+			subscriptionId: "sub_123",
+			provider: PROVIDER_ID,
+			status: "ACTIVE",
+			productId: "test-pro-price",
+			priceId: "test-pro-price",
+			currentPeriodEnd: null,
+			quantity: 5,
+		} as never);
+		try {
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue(null);
+			mockGetPurchasesByOrganizationId.mockResolvedValue([]);
+			mockCreatePurchase.mockResolvedValue({ id: "purchase_1" });
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({ productId: "test-pro-price", units: 5 }),
+			]);
+			expect(mockGrantRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ meterKey: "ai_tokens", amount: 15_000 }),
+			);
+
+			mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+				id: "purchase_1",
+				status: "ACTIVE",
+				organizationId: "org_123",
+			});
+			await processWebhookEvents(PROVIDER_ID, [
+				makeSubscriptionEvent({
+					type: "subscription.renewed",
+					productId: "test-pro-price",
+					units: 5,
+					currentPeriodEnd: new Date("2027-01-01"),
+				}),
+			]);
+			expect(mockResetRecurringCredits).toHaveBeenCalledWith(
+				expect.objectContaining({ newGranted: { ai_tokens: 15_000 } }),
+			);
+		} finally {
+			credits.pro = kitPro;
+		}
+	});
+
+	it("renewal resets only the led meters (a lazily granted meter keeps its period)", async () => {
+		mockGetPurchaseByProviderSubscriptionId.mockResolvedValue({
+			id: "purchase_1",
+			status: "ACTIVE",
+			organizationId: "org_123",
+		});
+
+		await processWebhookEvents(PROVIDER_ID, [
+			makeSubscriptionEvent({
+				type: "subscription.renewed",
+				productId: "test-pro-price",
+				currentPeriodEnd: new Date("2027-01-01"),
+			}),
+		]);
+
+		expect(mockResetRecurringCredits).toHaveBeenCalledWith(
+			expect.objectContaining({
+				organizationId: "org_123",
+				newGranted: { ai_tokens: 500_000 },
+			}),
+		);
+		const call = mockResetRecurringCredits.mock.calls[0]?.[0] as
+			| { meterKeys: string[] }
+			| undefined;
+		const meterKeys = call?.meterKeys;
+		expect(meterKeys).toContain("ai_tokens");
+		expect(meterKeys).not.toContain("api_calls");
 	});
 });

@@ -15,7 +15,9 @@ else
   fi
   DIFF=$(git diff --name-only "$BEFORE" HEAD)
 fi
-if echo "$DIFF" | grep -qvE '\.(md|png|jpe?g|svg|webp|gif|ico|mp4|woff2?|ttf)$|(^|/)(README|CHANGELOG|LICENSE)(\.md)?$'; then
+# Here-string, not `echo | grep -q`: grep -q exits at the first match, the
+# writer then dies of SIGPIPE and pipefail would turn a match into "no match".
+if grep -qvE '\.(md|png|jpe?g|svg|webp|gif|ico|mp4|woff2?|ttf)$|(^|/)(README|CHANGELOG|LICENSE)(\.md)?$' <<<"$DIFF"; then
   echo "code=true" >> "$GITHUB_OUTPUT"
 else
   echo "code=false" >> "$GITHUB_OUTPUT"

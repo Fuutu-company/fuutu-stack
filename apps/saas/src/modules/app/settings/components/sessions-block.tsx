@@ -5,6 +5,7 @@ import { Badge, Button } from "@fuutu/ui";
 import { Monitor, Smartphone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { ListSkeleton } from "@/modules/app/components/skeletons";
 
 type Session = {
 	id: string;
@@ -87,13 +88,13 @@ export function SessionsBlock() {
 				</Button>
 			</div>
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<ListSkeleton rows={2} action />
 			) : sessions.length === 0 ? (
-				<p className="text-muted-foreground text-sm">
+				<p className="motion-reveal text-muted-foreground text-sm">
 					{t("settings.sessions.none")}
 				</p>
 			) : (
-				<ul className="divide-y overflow-hidden rounded-xl border">
+				<ul className="motion-reveal divide-y overflow-hidden rounded-xl border">
 					{sessions.map((s) => {
 						const ua = s.userAgent ?? "";
 						const isMobile = /iPhone|Android|Mobile/i.test(ua);

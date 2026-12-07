@@ -3,12 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: GET procedures receive their input from the query string,
- * where every value is a string. `z.number()` / `z.boolean()` reject
- * `?page=2` with 400 on the REST (OpenAPI) surface. Use
- * `z.coerce.number()` (safe for RPC numbers too) — and never
- * `z.coerce.boolean()` ("false" → true); use `z.stringbool()` for
- * REST-only booleans.
+ * GET input comes from the query string, so `z.number()` rejects `?page=2` on REST. Use `z.coerce.number()`,
+ * never `z.coerce.boolean()` ("false" → true); `z.stringbool()` for booleans.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");

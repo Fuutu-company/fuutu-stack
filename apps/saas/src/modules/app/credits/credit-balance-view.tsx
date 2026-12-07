@@ -4,59 +4,75 @@ import { createLogger } from "@fuutu/logs";
 import {
 	AreaIcon,
 	Badge,
-	Button,
 	Card,
 	CardContent,
 	PageHeader,
 	Progress,
-	Skeleton,
 } from "@fuutu/ui";
 import { Coins } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { CreditsSkeleton } from "@/modules/app/components/route-skeletons";
 
 import { orpc } from "@/utils/orpc";
-import { TopUpSection } from "./topup-section";
+import { formatCreditAmount } from "./credit-amount";
+import { CreditEventAmount, CreditEventLabel } from "./credit-event-label";
+import { CreditPackagesSummary } from "./credit-packages-summary";
+import { TopUpDialog } from "./topup-dialog";
+import { useTopupPackages } from "./use-topup-packages";
+import { useTopupReturn } from "./use-topup-return";
 
 const log = createLogger({ scope: "credit-balance-view" });
 
 type BalanceResult = Awaited<ReturnType<typeof orpc.credits.balance.call>>;
 type HistoryResult = Awaited<ReturnType<typeof orpc.credits.history.call>>;
 
-/** `showHeader={false}` when a parent page (the settings tabs) owns the title. */
 export function CreditBalanceView({
 	showHeader = true,
 }: {
 	showHeader?: boolean;
 }) {
 	const t = useTranslations("credits");
+	const format = useFormatter();
 	const locale = useLocale();
 	const [balances, setBalances] = useState<BalanceResult["balances"]>([]);
 	const [history, setHistory] = useState<HistoryResult["events"]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const [balanceRes, historyRes] = await Promise.all([
-				orpc.credits.balance.call({}),
-				orpc.credits.history.call({}),
-			]);
-			setBalances(balanceRes.balances ?? []);
-			setHistory(historyRes.events ?? []);
-		} catch (err) {
-			log.warn("credits fetch failed", { err });
-			setError(t("loadError"));
-		} finally {
-			setLoading(false);
-		}
-	}, [t]);
+	// `silent`: refresh in place without the skeleton.
+	const load = useCallback(
+		async (silent = false) => {
+			if (!silent) setLoading(true);
+			setError(null);
+			try {
+				const [balanceRes, historyRes] = await Promise.all([
+					orpc.credits.balance.call({}),
+					orpc.credits.history.call({}),
+				]);
+				setBalances(balanceRes.balances ?? []);
+				setHistory(historyRes.events ?? []);
+			} catch (err) {
+				log.warn("credits fetch failed", { err });
+				setError(t("loadError"));
+			} finally {
+				setLoading(false);
+			}
+		},
+		[t],
+	);
 
 	useEffect(() => {
 		void load();
 	}, [load]);
+
+	const topupPackages = useTopupPackages();
+	useTopupReturn(() => void load(true));
+
+	const meterLabel = (balance: BalanceResult["balances"][number]) =>
+		t.has(`meters.${balance.meterKey}`)
+			? t(`meters.${balance.meterKey}`)
+			: balance.label;
 
 	const header = showHeader && (
 		<PageHeader variant="compact" title={t("title")} />
@@ -71,17 +87,14 @@ export function CreditBalanceView({
 						{error}
 					</div>
 				) : (
-					<div className="grid gap-6 md:grid-cols-2">
-						<Skeleton className="h-56 rounded-2xl" />
-						<Skeleton className="h-56 rounded-2xl" />
-					</div>
+					<CreditsSkeleton />
 				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			{header}
 
 			{balances.length === 0 ? (
@@ -101,77 +114,65 @@ export function CreditBalanceView({
 											<Coins />
 										</AreaIcon>
 										<div>
-											<p className="font-medium">
-												{t.has(`meters.${balance.meterKey}`)
-													? t(`meters.${balance.meterKey}`)
-													: balance.label}
-											</p>
+											<p className="font-medium">{meterLabel(balance)}</p>
 											<p className="text-muted-foreground text-xs">
-												{t("total")}: {t("remaining", { count: balance.total })}
+												{balance.unlimited
+													? t("unlimited")
+													: `${t("total")}: ${t("remaining", { count: format.number(balance.total) })}`}
 											</p>
 										</div>
 									</div>
 									<Badge variant="secondary">
-										{balance.total} {balance.unit}
+										{balance.unlimited
+											? t("unlimited")
+											: formatCreditAmount(
+													t,
+													locale,
+													balance.unit,
+													balance.total,
+												)}
 									</Badge>
 								</div>
 
-								<div className="space-y-2">
-									<div className="flex items-center justify-between text-sm">
-										<span className="text-muted-foreground">
-											{t("recurring")}
-										</span>
-										<span className="font-medium">
-											{t("of", {
-												used: balance.recurring.consumed,
-												total: balance.recurring.granted,
-											})}
-										</span>
-									</div>
-									<Progress
-										value={
-											balance.recurring.granted > 0
-												? (balance.recurring.consumed /
-														balance.recurring.granted) *
-													100
-												: 0
-										}
-										className="h-2"
-										indicatorClassName="bg-area-ai-foreground"
-									/>
-								</div>
-
-								{balance.topups.packageCount > 0 && (
+								{!balance.unlimited && (
 									<div className="space-y-2">
 										<div className="flex items-center justify-between text-sm">
 											<span className="text-muted-foreground">
-												{t("topups")}
+												{t("recurring")}
 											</span>
 											<span className="font-medium">
-												{t("packages", { count: balance.topups.packageCount })}
+												{t("of", {
+													used: format.number(balance.recurring.consumed),
+													total: format.number(balance.recurring.granted),
+												})}
 											</span>
 										</div>
-										<div className="flex items-center justify-between text-sm">
-											<span className="text-muted-foreground">
-												{t("remainingLabel")}
-											</span>
-											<span className="font-medium">
-												{balance.topups.remaining} {balance.unit}
-											</span>
-										</div>
+										<Progress
+											value={
+												balance.recurring.granted > 0
+													? (balance.recurring.consumed /
+															balance.recurring.granted) *
+														100
+													: 0
+											}
+											className="h-2"
+											indicatorClassName="bg-area-ai-foreground"
+										/>
 									</div>
 								)}
 
-								<Button asChild className="w-full">
-									<a href="/choose-plan">{t("buyMore")}</a>
-								</Button>
+								<CreditPackagesSummary balance={balance} />
+
+								<TopUpDialog
+									meterKey={balance.meterKey}
+									meterLabel={meterLabel(balance)}
+									packages={topupPackages}
+								/>
 							</CardContent>
 						</Card>
 					))}
 				</div>
 			)}
-
-			<TopUpSection />
 
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">
@@ -185,22 +186,16 @@ export function CreditBalanceView({
 							{history.map((event) => (
 								<div
 									key={event.id}
+									data-testid="credit-event"
 									className="flex items-center justify-between rounded-xl bg-muted/60 p-3"
 								>
-									<div>
-										<p className="font-medium text-sm">
-											{t.has(`source.${event.source}`)
-												? t(`source.${event.source}`)
-												: event.source}
-										</p>
+									<div className="min-w-0">
+										<CreditEventLabel event={event} />
 										<p className="text-muted-foreground text-xs" data-volatile>
 											{new Date(event.createdAt).toLocaleString(locale)}
 										</p>
 									</div>
-									<Badge variant={event.amount > 0 ? "default" : "destructive"}>
-										{event.amount > 0 ? "+" : ""}
-										{event.amount}
-									</Badge>
+									<CreditEventAmount event={event} />
 								</div>
 							))}
 						</div>

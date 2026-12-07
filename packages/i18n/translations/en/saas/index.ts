@@ -1,5 +1,6 @@
 import admin from "./admin.json";
 import apiKeys from "./api-keys.json";
+import audit from "./audit.json";
 import auth from "./auth.json";
 import chat from "./chat.json";
 import credits from "./credits.json";
@@ -17,6 +18,7 @@ import webhooks from "./webhooks.json";
 export default {
 	...admin,
 	...apiKeys,
+	...audit,
 	...auth,
 	...chat,
 	...credits,

@@ -1,14 +1,6 @@
 import type { AnalyticsProvider } from "./types";
 
-/**
- * How an already-loaded provider script is stopped when consent is
- * withdrawn:
- * - `gate`: the provider's `installConsentGate` makes its script ask
- *   before every send.
- * - `reload`: the script cannot be told — <AnalyticsScript /> reloads the
- *   page, and the reloaded page injects no script without consent.
- * - `none`: the provider injects no script.
- */
+/** `gate`: the script asks before every send · `reload`: reload the page · `none`: no script. */
 export function consentWithdrawalStrategy(
 	provider: AnalyticsProvider,
 ): "gate" | "reload" | "none" {
@@ -17,10 +9,7 @@ export function consentWithdrawalStrategy(
 	return "none";
 }
 
-/**
- * True when consent went from granted to not granted while an ungated
- * provider script is injected — only a page reload removes it.
- */
+/** An ungated, injected script after withdrawal: only a reload removes it. */
 export function needsReloadOnConsentChange(
 	provider: AnalyticsProvider,
 	previous: boolean,

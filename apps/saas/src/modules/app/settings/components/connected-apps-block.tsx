@@ -8,10 +8,10 @@ import { Badge, Button } from "@fuutu/ui";
 import { PlugZap, ShieldAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { ListSkeleton } from "@/modules/app/components/skeletons";
 
 const log = createLogger({ scope: "settings-connected-apps" });
 
-/** OAuth clients (MCP) the user authorized — list + revoke. */
 export function ConnectedAppsBlock() {
 	const t = useTranslations();
 	const format = useFormatter();
@@ -75,13 +75,13 @@ export function ConnectedAppsBlock() {
 				</p>
 			)}
 			{loading ? (
-				<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+				<ListSkeleton rows={1} action />
 			) : apps.length === 0 ? (
-				<p className="text-muted-foreground text-sm">
+				<p className="motion-reveal text-muted-foreground text-sm">
 					{t("settings.connectedApps.none")}
 				</p>
 			) : (
-				<ul className="divide-y overflow-hidden rounded-xl border">
+				<ul className="motion-reveal divide-y overflow-hidden rounded-xl border">
 					{apps.map((app) => (
 						<li
 							key={app.clientId}

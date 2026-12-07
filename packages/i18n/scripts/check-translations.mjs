@@ -1,18 +1,8 @@
 #!/usr/bin/env node
 /**
- * Translation completeness checker.
- *
- * 1. Verifies every ENABLED locale (`i18nConfig.locales` in config.ts) contains
- *    every key. Folders under translations/ that are not enabled are dormant:
- *    reported as info, never checked, never an error.
- * 2. Warns about keys in translation files that are never referenced in source code.
- * 3. Cross-checks FEATURE_CATALOG IDs against payments.features translation keys,
- *    and every feature a rendered plan card lists against
- *    payments.plans.<id>.featureLabels (a missing label shows the raw id).
- * 4. Cross-checks CREDIT_METERS keys + CREDIT_TOPUPS ids against credits.* keys
- *    (and warns about stale credits.meters/credits.topup.packages keys).
- *
- * Run: node packages/i18n/scripts/check-translations.mjs
+ * Translation checker: every enabled locale has every key (disabled locale
+ * folders are only reported), unused keys warn, and plan features and credit
+ * meters/top-ups have labels.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -30,9 +20,7 @@ const translationsDir = resolve(__dirname, "../translations");
 
 let hasErrors = false;
 
-// ─── Collect and flatten translation keys ────────────────────────────────────
-
-/** Normalize path separators so endsWith() checks work on Windows too. */
+/** For endsWith() checks on Windows. */
 function toPosixPath(p) {
 	return p.split(sep).join("/");
 }
@@ -79,8 +67,6 @@ function loadLocaleKeys(locale) {
 	return merged;
 }
 
-// ─── Scan source files for translation key usage ──────────────────────────────
-
 const SKIP_DIRS = new Set([
 	"node_modules",
 	".next",
@@ -114,7 +100,7 @@ function collectSourceDirs() {
 	for (const base of ["apps", "packages"]) {
 		const baseDir = join(repoRoot, base);
 		for (const entry of readdirSync(baseDir)) {
-			// i18n itself defines the keys — its own sources don't count as usage
+			// i18n defines the keys; its own sources are not usage.
 			if (base === "packages" && entry === "i18n") continue;
 			const srcDir = join(baseDir, entry, "src");
 			try {
@@ -131,19 +117,13 @@ function extractUsedKeys() {
 	const keys = new Set();
 	const sourceDirs = collectSourceDirs();
 	const patterns = [
-		// Static: t("key"), t('key'), t(`key`) — plus t.has()/t.raw()/t.rich()
 		/\bt(?:\.(?:has|raw|rich))?\(["'`]([^"'`]+)["'`]/g,
 		/\bgetTranslations\(["'`]([^"'`]+)["'`]\)/g,
 		/\bgetTranslations\(\{[^}]*namespace:\s*["'`]([^"'`]+)["'`]/g,
 		/\buseTranslations\(["'`]([^"'`]+)["'`]\)/g,
-		// Template literals: t(`prefix.${var}`) → extract "prefix" as a used
-		// namespace. Fully dynamic keys (e.g. t.has(`source.${e}`) for
-		// credits.source.*) can only be resolved to their prefix — the leaf
-		// is unknowable statically, so unused-key stays warn-only.
+		// Dynamic keys resolve to their prefix only, so unused keys stay warn-only.
 		/\bt(?:\.(?:has|raw|rich))?\(`([^`${}]+)\.\$\{[^}]+\}`/g,
-		// Property access: messages.cron.subscriptionReminder.title, messages.nav.docs
 		/\bmessages\.([a-zA-Z0-9_.]+)/g,
-		// labelKey: "key" pattern in footer/navbar
 		/\blabelKey:\s*["'`]([^"'`]+)["'`]/g,
 	];
 	for (const dir of sourceDirs) {
@@ -161,8 +141,6 @@ function extractUsedKeys() {
 	}
 	return keys;
 }
-
-// ─── Main ─────────────────────────────────────────────────────────────────────
 
 const translationDirs = readdirSync(translationsDir)
 	.filter(
@@ -201,13 +179,11 @@ if (dormantLocales.length > 0) {
 }
 const localeKeys = new Map(locales.map((l) => [l, loadLocaleKeys(l)]));
 
-// Union of all keys across locales — every locale must contain every key.
 const allKnownKeys = new Set();
 for (const keys of localeKeys.values()) {
 	for (const k of keys.keys()) allKnownKeys.add(k);
 }
 
-// 1. Check every locale has all keys
 for (const [locale, keys] of localeKeys) {
 	const missing = [...allKnownKeys].filter((k) => !keys.has(k));
 	if (missing.length > 0) {
@@ -217,7 +193,6 @@ for (const [locale, keys] of localeKeys) {
 	}
 }
 
-// 2. Check for unused keys
 const usedKeys = extractUsedKeys();
 const allKeys = allKnownKeys;
 const unused = [];
@@ -238,8 +213,6 @@ if (unused.length > 0) {
 	console.warn(`\n⚠️  Potentially unused translation keys (${unused.length}):`);
 	for (const k of unused.sort()) console.warn(`   - ${k}`);
 }
-
-// ─── 3. Cross-check FEATURE_CATALOG against translations ─────────────────────
 
 function extractFeatureCatalog(source) {
 	const catalog = {};
@@ -312,7 +285,6 @@ if (configSrc !== null && !catalogMatch) {
 			continue;
 		}
 
-		// 3a. Group labels
 		for (const group of groups) {
 			if (!features.groups?.[group]) {
 				featureErrors.push(
@@ -321,7 +293,6 @@ if (configSrc !== null && !catalogMatch) {
 			}
 		}
 
-		// 3b. Feature labels
 		for (const [group, keys] of Object.entries(catalog)) {
 			const section = features[group];
 			if (!section || typeof section !== "object") {
@@ -339,7 +310,6 @@ if (configSrc !== null && !catalogMatch) {
 			}
 		}
 
-		// 3c. Plan featureLabels reference real feature IDs
 		if (plans) {
 			for (const [planId, plan] of Object.entries(plans)) {
 				const labels = plan.featureLabels;
@@ -354,14 +324,13 @@ if (configSrc !== null && !catalogMatch) {
 			}
 		}
 
-		// 3d. Every feature a rendered plan card lists has a label
+		// A missing label shows the raw feature id on the plan card.
 		if (planFeatures !== null) {
 			featureErrors.push(
 				...findMissingPlanFeatureLabels(planFeatures, plans, locale),
 			);
 		}
 
-		// 3e. No unknown sections
 		const knownSections = new Set([...groups, "groups", "tooltips"]);
 		for (const section of Object.keys(features)) {
 			if (!knownSections.has(section)) {
@@ -383,22 +352,13 @@ if (featureErrors.length > 0) {
 	console.log("\n✅ Feature translations match FEATURE_CATALOG.");
 }
 
-// ─── 4. Cross-check CREDIT_METERS + CREDIT_TOPUPS against translations ────────
-
-/** Remove `//` line and `/* … *\/` block comments (used for emptiness checks). */
 function stripComments(s) {
 	return s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
 }
 
 /**
- * Extract the top-level elements of the `[...]` array literal in
- * `export const NAME: T[] = [...]` as source strings.
- *
- * Scans bracket depth while skipping string literals ('…' "…" `…`,
- * honoring `\` escapes) and comments (//, /* *\/) so brackets and commas
- * inside them don't corrupt the split. A focused helper, not a TS parser.
- *
- * Returns the element list ([] for an empty array), or null if not found.
+ * Top-level elements of `export const NAME: T[] = [...]`, or null if not found.
+ * Skips strings and comments so their brackets and commas don't split. Not a TS parser.
  */
 function extractArrayElements(source, exportName) {
 	const match = source.match(
@@ -429,7 +389,6 @@ function extractArrayElements(source, exportName) {
 			continue;
 		}
 		if (state !== null) {
-			// Inside a string literal — '\' escapes the next character.
 			if (ch === "\\") i++;
 			else if (ch === state) state = null;
 			continue;
@@ -464,12 +423,7 @@ function extractArrayElements(source, exportName) {
 	return elements;
 }
 
-/**
- * Extract `field: "…"` values from extracted array elements.
- * Distinguishes three states: array not found (error), empty array
- * (legit — nothing to check), and elements lacking the field (error —
- * format drift the regex can't parse, must not silently pass).
- */
+/** Elements lacking the field are an error: format drift must not pass silently. */
 function extractFieldValues(elements, field, exportName, filePath) {
 	if (elements === null) {
 		return { error: `Could not extract ${exportName} from ${filePath}` };
@@ -554,7 +508,6 @@ if (meterKeys !== null || topupIds !== null) {
 			continue;
 		}
 
-		// 4a. Every configured meter has a label
 		for (const key of meterKeys ?? []) {
 			if (typeof credits.meters?.[key] !== "string") {
 				creditErrors.push(
@@ -563,7 +516,6 @@ if (meterKeys !== null || topupIds !== null) {
 			}
 		}
 
-		// 4b. Every configured top-up package has label and description
 		for (const id of topupIds ?? []) {
 			for (const field of ["label", "description"]) {
 				if (typeof credits.topup?.packages?.[id]?.[field] !== "string") {
@@ -574,8 +526,7 @@ if (meterKeys !== null || topupIds !== null) {
 			}
 		}
 
-		// 4c. Warn about stale keys: translations for meters/top-ups that
-		// no longer exist in config (leftovers after removing an entry).
+		// Stale keys: meters/top-ups removed from config.
 		if (meterKeys !== null) {
 			for (const key of Object.keys(credits.meters ?? {})) {
 				if (!meterKeys.includes(key)) {
@@ -616,7 +567,6 @@ if (creditWarnings.length > 0) {
 	for (const w of creditWarnings) console.warn(`   - ${w}`);
 }
 
-// Summary
 const totalKeys = allKnownKeys.size;
 
 console.log("\n📊 Translation summary:");

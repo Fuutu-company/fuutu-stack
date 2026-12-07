@@ -1,6 +1,7 @@
+import { LIMITS } from "@fuutu/payments/config";
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { organizationsRouter } from "../modules/organizations/router";
 
@@ -25,6 +26,7 @@ vi.mock("@fuutu/db", () => ({
 	getOrganizationBySlug: vi.fn(),
 	getInvitationOrganizationId: vi.fn(),
 	countOrganizationsForUser: vi.fn().mockResolvedValue(0),
+	countOwnedOrganizationsForUser: vi.fn().mockResolvedValue(0),
 	countOrganizationMembers: vi.fn().mockResolvedValue(0),
 	getActiveSubscriptionForUser: vi.fn().mockResolvedValue(null),
 	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
@@ -41,6 +43,9 @@ const {
 	getOrganizationBySlug,
 	getInvitationOrganizationId,
 	findOrganizationMember,
+	countOrganizationsForUser,
+	countOwnedOrganizationsForUser,
+	getActiveSubscriptionForOrganization,
 } = await import("@fuutu/db");
 
 const authenticatedContext = makeSession<Context>(makeUser());
@@ -269,17 +274,64 @@ describe("organizations.create", () => {
 			code: "FORBIDDEN",
 			status: 403,
 			message: "Organization limit reached",
+			// Better Auth counts every membership, LIMITS only owned orgs.
+			data: { reason: "membership_limit" },
 		});
 	});
 
-	it("passes other Better Auth errors through unchanged", async () => {
-		const taken = Object.assign(new Error("Organization already exists"), {
-			name: "APIError",
-			status: "BAD_REQUEST",
-			statusCode: 400,
-			body: { code: "ORGANIZATION_ALREADY_EXISTS" },
-		});
-		vi.mocked(auth.api.createOrganization).mockRejectedValue(taken);
+	it.each(["ORGANIZATION_ALREADY_EXISTS", "ORGANIZATION_SLUG_ALREADY_TAKEN"])(
+		"surfaces a taken slug (%s) as CONFLICT, not a 500",
+		async (code) => {
+			vi.mocked(auth.api.createOrganization).mockRejectedValue(
+				Object.assign(new Error("Organization already exists"), {
+					name: "APIError",
+					status: "BAD_REQUEST",
+					statusCode: 400,
+					body: { code },
+				}),
+			);
+
+			await expect(
+				call(
+					organizationsRouter.create,
+					{ name: "Acme", slug: "acme" },
+					{ context: authenticatedContext },
+				),
+			).rejects.toMatchObject({
+				code: "CONFLICT",
+				status: 409,
+				message: "Organization slug is taken",
+				// The create form puts the message on the slug field.
+				data: { reason: "slug_taken" },
+			});
+		},
+	);
+
+	// Two creates with one slug both pass Better Auth's slug check; the loser hits the unique index.
+	it("surfaces the slug index's unique violation (a create race) as CONFLICT, not a 500", async () => {
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(
+			Object.assign(
+				new Error(
+					"Unique constraint failed on the constraint: `organization_slug_key`",
+				),
+				{
+					name: "PrismaClientKnownRequestError",
+					code: "P2002",
+					meta: {
+						modelName: "Organization",
+						driverAdapterError: {
+							name: "DriverAdapterError",
+							cause: {
+								originalCode: "23505",
+								kind: "UniqueConstraintViolation",
+								constraint: { index: "organization_slug_key" },
+								table: "organization",
+							},
+						},
+					},
+				},
+			),
+		);
 
 		await expect(
 			call(
@@ -287,7 +339,50 @@ describe("organizations.create", () => {
 				{ name: "Acme", slug: "acme" },
 				{ context: authenticatedContext },
 			),
-		).rejects.toBe(taken);
+		).rejects.toMatchObject({
+			code: "CONFLICT",
+			status: 409,
+			message: "Organization slug is taken",
+			data: { reason: "slug_taken" },
+		});
+	});
+
+	it("passes another unique violation through unchanged", async () => {
+		const failed = Object.assign(
+			new Error("Unique constraint failed on the constraint: `member_pkey`"),
+			{
+				name: "PrismaClientKnownRequestError",
+				code: "P2002",
+				meta: { modelName: "Member" },
+			},
+		);
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(failed);
+
+		await expect(
+			call(
+				organizationsRouter.create,
+				{ name: "Acme", slug: "acme" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBe(failed);
+	});
+
+	it("passes other Better Auth errors through unchanged", async () => {
+		const failed = Object.assign(new Error("Failed to create organization"), {
+			name: "APIError",
+			status: "INTERNAL_SERVER_ERROR",
+			statusCode: 500,
+			body: { code: "FAILED_TO_CREATE_ORGANIZATION" },
+		});
+		vi.mocked(auth.api.createOrganization).mockRejectedValue(failed);
+
+		await expect(
+			call(
+				organizationsRouter.create,
+				{ name: "Acme", slug: "acme" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBe(failed);
 	});
 
 	it("rejects empty name", async () => {
@@ -312,6 +407,98 @@ describe("organizations.create", () => {
 				},
 			),
 		).rejects.toBeDefined();
+	});
+});
+
+// The cap counts owned orgs only. Set here so an app with other plan values runs these unchanged.
+const freeLimits = LIMITS.free as { organizations: unknown };
+const appFreeOrganizations = freeLimits.organizations;
+function useFreeOrgCap() {
+	freeLimits.organizations = 5;
+}
+function restoreFreeOrgCap() {
+	freeLimits.organizations = appFreeOrganizations;
+}
+
+describe("organizations.create — per-user organization cap", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		useFreeOrgCap();
+		vi.mocked(auth.api.createOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+	});
+	afterEach(restoreFreeOrgCap);
+
+	/** Owns `owned` orgs and belongs to `joined` more (one on Pro). */
+	function given({ owned, joined }: { owned: number; joined: number }) {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(owned);
+		vi.mocked(countOrganizationsForUser).mockResolvedValue(owned + joined);
+		vi.mocked(getActiveSubscriptionForOrganization).mockResolvedValue({
+			planId: "pro",
+		} as never);
+	}
+
+	const create = () =>
+		call(
+			organizationsRouter.create,
+			{ name: "Next", slug: "next" },
+			{ context: authenticatedContext },
+		);
+
+	it("lets a Pro-org member who owns one free org create another", async () => {
+		given({ owned: 1, joined: 1 });
+
+		await expect(create()).resolves.toEqual(orgFixture);
+		expect(countOwnedOrganizationsForUser).toHaveBeenCalledWith("user-1");
+		expect(auth.api.createOrganization).toHaveBeenCalledOnce();
+	});
+
+	it("does not count joined orgs against the cap", async () => {
+		given({ owned: 4, joined: 20 });
+
+		await expect(create()).resolves.toEqual(orgFixture);
+		expect(countOrganizationsForUser).not.toHaveBeenCalled();
+	});
+
+	it("rejects the sixth owned org with a clear FORBIDDEN", async () => {
+		given({ owned: 5, joined: 1 });
+
+		await expect(create()).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Limit exceeded (5/5)",
+		});
+		expect(auth.api.createOrganization).not.toHaveBeenCalled();
+	});
+});
+
+describe("organizations.quota", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		useFreeOrgCap();
+	});
+	afterEach(restoreFreeOrgCap);
+
+	it("reports owned orgs against the personal plan cap", async () => {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(2);
+
+		await expect(
+			call(organizationsRouter.quota, {}, { context: authenticatedContext }),
+		).resolves.toEqual({ owned: 2, limit: 5, canCreate: true });
+	});
+
+	it("reports canCreate false at the cap — the UI disables create", async () => {
+		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(5);
+
+		await expect(
+			call(organizationsRouter.quota, {}, { context: authenticatedContext }),
+		).resolves.toEqual({ owned: 5, limit: 5, canCreate: false });
+	});
+
+	it("throws UNAUTHORIZED when unauthenticated", async () => {
+		await expect(
+			call(organizationsRouter.quota, {}, { context: unauthenticatedContext }),
+		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 	});
 });
 
@@ -623,6 +810,147 @@ describe("organizations.members.invite", () => {
 		});
 	});
 
+	// Each Better Auth refusal must reach the client as a typed 4xx with `data.reason`, not a 500.
+	it.each([
+		{
+			baCode: "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "CONFLICT",
+			status: 409,
+			reason: "already_invited",
+		},
+		{
+			baCode: "USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "CONFLICT",
+			status: 409,
+			reason: "already_member",
+		},
+		{
+			baCode: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "role_not_allowed",
+		},
+		{
+			baCode: "YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "not_allowed",
+		},
+		{
+			baCode: "INVITATION_LIMIT_REACHED",
+			baStatus: "FORBIDDEN",
+			baStatusCode: 403,
+			code: "FORBIDDEN",
+			status: 403,
+			reason: "invitation_limit",
+		},
+		{
+			baCode: "INVALID_EMAIL",
+			baStatus: "BAD_REQUEST",
+			baStatusCode: 400,
+			code: "BAD_REQUEST",
+			status: 400,
+			reason: "invalid_email",
+		},
+	])(
+		"maps Better Auth $baCode to $code ($reason)",
+		async ({ baCode, baStatus, baStatusCode, code, status, reason }) => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+				orgFixture as never,
+			);
+			vi.mocked(auth.api.createInvitation).mockRejectedValue(
+				Object.assign(new Error("raw better-auth message"), {
+					name: "APIError",
+					status: baStatus,
+					statusCode: baStatusCode,
+					body: { code: baCode, message: "raw better-auth message" },
+				}),
+			);
+
+			const err = await call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			).catch((e: unknown) => e);
+
+			expect(err).toMatchObject({ code, status, data: { reason } });
+			expect((err as Error).message).not.toContain("raw better-auth message");
+		},
+	);
+
+	it("maps Better Auth's ROLE_NOT_FOUND (code only in the message) to BAD_REQUEST invalid_role", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(
+			Object.assign(new Error("ROLE_NOT_FOUND: billing"), {
+				name: "APIError",
+				status: "BAD_REQUEST",
+				statusCode: 400,
+				body: { message: "ROLE_NOT_FOUND: billing" },
+			}),
+		);
+
+		await expect(
+			call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			status: 400,
+			data: { reason: "invalid_role" },
+		});
+	});
+
+	it("maps any other Better Auth client error to its status with a generic message", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(
+			Object.assign(new Error("Team not found"), {
+				name: "APIError",
+				status: "BAD_REQUEST",
+				statusCode: 400,
+				body: { code: "TEAM_NOT_FOUND", message: "Team not found" },
+			}),
+		);
+
+		const err = await call(
+			organizationsRouter.members.invite,
+			{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+			{ context: authenticatedContext },
+		).catch((e: unknown) => e);
+
+		expect(err).toMatchObject({ code: "BAD_REQUEST", status: 400 });
+		expect((err as Error).message).not.toContain("Team not found");
+	});
+
+	it("lets a non-APIError failure through unchanged", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgFixture as never,
+		);
+		const boom = new Error("db down");
+		vi.mocked(auth.api.createInvitation).mockRejectedValue(boom);
+
+		await expect(
+			call(
+				organizationsRouter.members.invite,
+				{ organizationId: "org-1", email: "new@fuutu.local", role: "member" },
+				{ context: authenticatedContext },
+			),
+		).rejects.toBe(boom);
+	});
+
 	it("leaves the seat cap to the entitlement-based hook (no LIMITS pre-count)", async () => {
 		const { countOrganizationMembers } = await import("@fuutu/db");
 		vi.mocked(countOrganizationMembers).mockResolvedValue(999);
@@ -926,8 +1254,7 @@ describe("organizations.invitations.list", () => {
 		});
 	});
 
-	// Pending invitations carry invitee emails — only members who may
-	// invite see them.
+	// Pending invitations carry invitee emails.
 	it("rejects a plain member (needs INVITE_MEMBER)", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,

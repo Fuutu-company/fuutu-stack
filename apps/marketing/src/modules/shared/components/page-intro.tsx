@@ -4,15 +4,12 @@ import type { ReactNode } from "react";
 interface PageIntroProps {
 	title: ReactNode;
 	description?: ReactNode;
-	/** Rendered above the title (back link, badge). */
 	before?: ReactNode;
-	/** Rendered below the description (meta line, actions). */
 	children?: ReactNode;
 	align?: "left" | "center";
 	className?: string;
 }
 
-/** Display-size page header shared by every inner marketing page. */
 export function PageIntro({
 	title,
 	description,

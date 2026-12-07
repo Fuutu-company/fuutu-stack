@@ -36,12 +36,7 @@ function getClient(): Stripe {
 	return _client;
 }
 
-/**
- * Stripe requires absolute URLs. Env fallbacks are optional, so a
- * resolved value can be undefined — and a caller-supplied value can be
- * relative. Fail fast with a config error instead of letting the Stripe
- * API reject the request with a less actionable error.
- */
+// Fail fast with a config error instead of Stripe's less actionable rejection.
 function requireAbsoluteUrl(
 	url: string | null | undefined,
 	what: string,
@@ -59,16 +54,11 @@ function requireAbsoluteUrl(
 	return url;
 }
 
-/** Stripe's message for a change a canceled subscription refuses. */
 const CANCELED_SUBSCRIPTION = /\bcancel(l)?ed subscription\b/i;
 
 /**
- * A Stripe SDK error as a typed payments error: a rejected key (401/403)
- * is our configuration, a connection / API / rate-limit error
- * `unavailable`, `resource_missing` `not_found`, a change a canceled
- * subscription refuses `invalid_state`, anything else by its status.
- * Stripe's message goes to the log only. Errors not from Stripe pass
- * through unchanged.
+ * A Stripe SDK error as a typed payments error: 401/403 is our configuration,
+ * `resource_missing` is `not_found`. Stripe's message goes to the log only.
  */
 function stripeFailure(err: unknown, failure: string): unknown {
 	if (!(err instanceof Stripe.errors.StripeError)) return err;
@@ -99,7 +89,6 @@ function stripeFailure(err: unknown, failure: string): unknown {
 	});
 }
 
-/** Run one Stripe API call; its failure becomes a typed payments error. */
 async function stripeCall<T>(
 	failure: string,
 	run: (client: Stripe) => Promise<T>,
@@ -134,11 +123,7 @@ function mapStripeStatusToPurchaseStatus(
 	}
 }
 
-/**
- * Status of a live subscription, with a scheduled cancel
- * (`cancel_at_period_end`, or a `cancel_at` date as the customer portal
- * sets it) reported as SCHEDULED_CANCEL instead of ACTIVE/TRIALING.
- */
+/** A scheduled cancel (`cancel_at_period_end` or a portal `cancel_at`) reports SCHEDULED_CANCEL. */
 function stripeSubscriptionStatus(
 	subscription: Pick<
 		Stripe.Subscription,
@@ -154,26 +139,19 @@ function stripeSubscriptionStatus(
 		: status;
 }
 
-/**
- * Extract the invoice fields the sync layer persists from a Stripe
- * Invoice object. Returns undefined when the payload has no id — without
- * a provider invoice id there is no dedup key and every redelivery would
- * create a row.
- */
-/** Purchased units — a positive integer or nothing (same rule as Creem/Polar). */
 function toUnits(value: number | null | undefined): number | undefined {
 	return typeof value === "number" && Number.isInteger(value) && value > 0
 		? value
 		: undefined;
 }
 
+/** Undefined without an invoice id: no dedup key, every redelivery would add a row. */
 function toProviderInvoice(
 	invoice: Stripe.Invoice,
 	amountCents: number | null | undefined,
 ): ProviderInvoiceData | undefined {
 	if (!invoice.id) return undefined;
-	// Stripe "draft" invoices are internal pre-finalization states — map
-	// everything that isn't a final status to "open".
+	// Anything not final (e.g. "draft") maps to "open".
 	const status =
 		invoice.status === "paid" ||
 		invoice.status === "void" ||
@@ -196,9 +174,8 @@ function toProviderInvoice(
 
 async function parseStripeEvent(event: Stripe.Event): Promise<ProviderEvent[]> {
 	switch (event.type) {
-		// A delayed payment method (SEPA, ACH, Bacs) completes the session
-		// `unpaid`; the money arrives with async_payment_succeeded. Only a
-		// paid (or free) session grants — a missing status fails closed.
+		// Delayed methods (SEPA, ACH, Bacs) complete `unpaid` and pay via
+		// async_payment_succeeded. Only a paid or free session grants; no status fails closed.
 		case "checkout.session.completed":
 		case "checkout.session.async_payment_succeeded": {
 			const session = event.data.object as Stripe.Checkout.Session;
@@ -217,9 +194,8 @@ async function parseStripeEvent(event: Stripe.Event): Promise<ProviderEvent[]> {
 					? session.subscription
 					: (session.subscription?.id ?? null);
 			if (subscriptionId) {
-				// Subscription checkout — pass through so subscription.created
-				// handler picks it up. But we attach the session metadata so
-				// the sync layer can extract user_id / organization_id.
+				// Subscription checkout: subscription.created handles it; pass the session
+				// metadata along for the owner ids.
 				return [
 					{
 						type: "checkout.completed",
@@ -233,9 +209,8 @@ async function parseStripeEvent(event: Stripe.Event): Promise<ProviderEvent[]> {
 					},
 				];
 			}
-			// One-time payment — the session payload carries no productId, so
-			// resolve the purchased price via the session's line items. A
-			// Stripe API error propagates → non-2xx → Stripe retries.
+			// The session has no productId: resolve the price via its line items. An API
+			// error propagates so Stripe retries.
 			const client = getClient();
 			const lineItems = await client.checkout.sessions.listLineItems(
 				session.id,
@@ -289,7 +264,6 @@ async function parseStripeEvent(event: Stripe.Event): Promise<ProviderEvent[]> {
 					customerId: subscription.customer as string,
 					productId: subscription.items.data[0]?.price.id,
 					units: toUnits(subscription.items.data[0]?.quantity),
-					// A cancel scheduled for the period end must not read as ACTIVE.
 					status: stripeSubscriptionStatus(subscription),
 					currentPeriodEnd: subscription.items.data[0]?.current_period_end
 						? new Date(subscription.items.data[0].current_period_end * 1000)
@@ -362,8 +336,7 @@ async function parseStripeEvent(event: Stripe.Event): Promise<ProviderEvent[]> {
 			return [];
 		}
 
-		// A full refund or a dispute takes the payment back; a partial
-		// refund (goodwill, proration) does not end what it paid for.
+		// A partial refund (goodwill, proration) does not end what it paid for.
 		case "charge.refunded": {
 			const charge = event.data.object as Stripe.Charge;
 			if (!charge.refunded) return [];
@@ -395,11 +368,7 @@ function idOf(
 	return typeof value === "string" ? value : value.id;
 }
 
-/**
- * `payment.reversed` for a payment intent: of the subscription its
- * invoice bills, else of the one-time purchase it paid (`paymentRef`).
- * A Stripe API error propagates → non-2xx → Stripe retries.
- */
+/** The reversed subscription (via its invoice), else the one-time purchase. API errors propagate so Stripe retries. */
 async function reversalEvent(
 	eventId: string,
 	paymentIntent: string | null,
@@ -439,16 +408,14 @@ async function reversalEvent(
 	];
 }
 
-/** Stripe `event.created` (Unix seconds) as a Date. */
+/** Unix seconds as a Date. */
 function eventTime(created: number | undefined): Date | undefined {
 	return typeof created === "number" ? new Date(created * 1000) : undefined;
 }
 
 /**
- * End of the period a paid invoice starts: the latest line period (the
- * subscription line covers the new period). `invoice.period_end` is the
- * end of the period just billed — the fallback when the payload has no
- * lines.
+ * The latest line period end (the subscription line covers the new period);
+ * `invoice.period_end` is the period just billed — only the fallback.
  */
 function invoicePeriodEnd(invoice: Stripe.Invoice): number {
 	const lineEnds = (invoice.lines?.data ?? [])
@@ -472,22 +439,19 @@ export const stripePaymentProvider: SeatAwarePaymentProvider = {
 	async createCheckoutLink(input: CheckoutInput) {
 		const mode: "subscription" | "payment" =
 			input.metadata?.mode === "payment" ? "payment" : "subscription";
-		// Stripe metadata values must be strings; `mode` is a control key
-		// consumed here, not forwarded to Stripe.
+		// Stripe metadata values must be strings; `mode` is consumed here.
 		const metadata: Record<string, string> = {};
 		for (const [key, value] of Object.entries(input.metadata ?? {})) {
 			if (key === "mode" || value === undefined || value === null) continue;
 			metadata[key] = String(value);
 		}
-		// Owner keys after the caller metadata — they must win collisions so
-		// the signed webhook can't be pointed at a different billing owner.
+		// Owner keys last so caller metadata can't point the webhook at another owner.
 		if (input.userId) metadata.user_id = input.userId;
 		if (input.organizationId) metadata.organization_id = input.organizationId;
 		const sessionParams: Stripe.Checkout.SessionCreateParams = {
 			mode,
 			line_items: [{ price: input.priceId, quantity: input.seats ?? 1 }],
-			// Stripe requires absolute URLs — fall back to the app URL like
-			// Polar does, never to a relative "/".
+			// Fall back to the app URL, never a relative "/".
 			success_url: requireAbsoluteUrl(
 				input.successUrl ?? env.NEXT_PUBLIC_SAAS_URL,
 				"checkout success URL (input.successUrl or NEXT_PUBLIC_SAAS_URL)",
@@ -499,8 +463,7 @@ export const stripePaymentProvider: SeatAwarePaymentProvider = {
 			customer_email: input.customerEmail,
 			metadata,
 		};
-		// For subscriptions, also set metadata on the subscription itself
-		// so webhook events carry user_id / organization_id.
+		// Subscription metadata too, so its webhook events carry the owner ids.
 		if (mode === "subscription") {
 			sessionParams.subscription_data = {
 				metadata,
@@ -604,8 +567,7 @@ export const stripePaymentProvider: SeatAwarePaymentProvider = {
 			log.info("stripe webhook verified", { type: event.type });
 			return await parseStripeEvent(event);
 		} catch (err) {
-			// Classify by the SDK's typed error, not by message substring —
-			// any error mentioning "signature" would otherwise map to 401.
+			// By typed error, not message text: any "signature" message would map to 401.
 			if (err instanceof Stripe.errors.StripeSignatureVerificationError) {
 				log.warn("stripe webhook signature invalid", { err: err.message });
 				throw new WebhookSignatureError(`signature: ${err.message}`);
@@ -619,8 +581,7 @@ export const stripePaymentProvider: SeatAwarePaymentProvider = {
 		const subscription = await stripeCall("Failed to get subscription", (c) =>
 			c.subscriptions.retrieve(subscriptionId),
 		);
-		// Licensed prices always carry a quantity (default 1); a metered
-		// price has none and cannot count seats.
+		// A metered price has no quantity and cannot count seats.
 		const quantity = subscription.items.data[0]?.quantity;
 		if (quantity == null || quantity < 1) {
 			throw new Error(`Subscription ${subscriptionId} has no seat quantity`);

@@ -110,9 +110,7 @@ describe("MediaFrame expandable", () => {
 				imageAlt: "Dashboard",
 			}),
 		);
-		// full-area trigger: the expand button wraps the frame content
 		expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*><div/);
-		// no separate corner control
 		expect(html).not.toMatch(/aria-expanded="false"[^>]*class="[^"]*absolute/);
 	});
 
@@ -124,8 +122,7 @@ describe("MediaFrame expandable", () => {
 				videoSrc: "/video/demo.mp4",
 			}),
 		);
-		// frame content must not be nested inside a button (invalid HTML +
-		// click bubbling would toggle expand when pressing play)
+		// Nested in a button, pressing play would also toggle expand.
 		expect(html).not.toMatch(/<button[^>]*aria-expanded="false"[^>]*><div/);
 		expect(html).toMatch(/aria-expanded="false"[^>]*class="[^"]*absolute/);
 	});
@@ -152,8 +149,6 @@ describe("MediaFrame expandable", () => {
 				createElement("button", { type: "button" }, "inner-action"),
 			),
 		);
-		// the child button renders before the dedicated expand control —
-		// i.e. it is not nested inside the expand button
 		expect(html.indexOf("inner-action")).toBeLessThan(
 			html.indexOf('aria-expanded="false"'),
 		);

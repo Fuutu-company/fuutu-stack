@@ -91,8 +91,7 @@ describe("search.search", () => {
 			{ text: "member", organizationId: ORG_ID, collection: "notifications" },
 			{ context: authenticatedContext },
 		);
-		// collection is forced to audit-logs — org members must never read
-		// another user's notifications via the org path.
+		// Org members must never read another user's notifications via the org path.
 		expect(mockProvider.search).toHaveBeenCalledWith(
 			expect.objectContaining({
 				collection: "audit-logs",

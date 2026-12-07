@@ -1,12 +1,17 @@
+import { config } from "@fuutu/config";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { messagePattern } from "./kit-catalog";
+
+// With organizations on, `/dashboard` is the personal home and the overview lives on the org home.
+const ORGS_ON = config.features.organizationsMode !== "off";
 
 const AREAS = ["users", "billing", "ai", "api"] as const;
 
 for (const mode of [
 	{ name: "personal mode", path: "/dashboard", org: false },
 	{ name: "org mode", path: "/organizations/acme/dashboard", org: true },
-]) {
+].filter((m) => (ORGS_ON ? m.org : !m.org))) {
 	test.describe(`dashboard page — ${mode.name}`, () => {
 		test("loads without auth redirect and greets the user", async ({
 			page,
@@ -14,7 +19,10 @@ for (const mode of [
 			await page.goto(mode.path);
 			expect(page.url()).not.toMatch(/\/auth\/sign-in/);
 			await expect(
-				page.getByRole("heading", { level: 1, name: /welcome back,/i }),
+				page.getByRole("heading", {
+					level: 1,
+					name: mode.org ? /acme/i : /welcome back,/i,
+				}),
 			).toBeVisible({ timeout: 10_000 });
 		});
 
@@ -64,7 +72,6 @@ for (const mode of [
 								);
 								return {
 									top: Math.round(box.top),
-									// Value baseline as an offset from the tile's bottom edge.
 									valueOffset: Math.round(
 										box.bottom - (value?.getBoundingClientRect().bottom ?? 0),
 									),
@@ -75,9 +82,7 @@ for (const mode of [
 								};
 							}),
 						);
-					// Same offset in every tile, so tiles in one row line up.
 					expect(new Set(tiles.map((t) => t.valueOffset)).size).toBe(1);
-					// Captions never wrap; long copy is clamped to one line.
 					for (const tile of tiles) {
 						expect(tile.captionHeight).toBeLessThanOrEqual(
 							tile.captionLineHeight + 1,
@@ -87,7 +92,6 @@ for (const mode of [
 						expect(new Set(tiles.map((t) => t.top)).size).toBe(1);
 					}
 
-					// Structure, not copy: an overlong caption must not lift its value.
 					const offsets = await page
 						.locator('[data-slot="area-tile"]')
 						.evaluateAll((els) => {
@@ -200,27 +204,24 @@ for (const mode of [
 			}
 		});
 
-		test("Make it yours links to /design", async ({ page }) => {
+		test("shows no builder-facing branding card", async ({ page }) => {
 			await page.goto(mode.path);
-
-			const card = page.getByTestId("make-it-yours");
-			await expect(card).toBeVisible({ timeout: 10_000 });
-			await expect(card).toContainText("brand.css");
-			await expect(
-				card.getByRole("link", { name: /open design system/i }),
-			).toHaveAttribute("href", "/design");
-			await expect(
-				card.getByRole("link", { name: /theming guide/i }),
-			).toHaveAttribute("href", /\/docs\/guides\/theming/);
+			await expect(page.getByTestId("plan-usage")).toBeVisible({
+				timeout: 10_000,
+			});
+			const main = page.getByTestId(
+				mode.org ? "org-home" : "dashboard-overview",
+			);
+			await expect(main).toBeVisible();
+			await expect(main.getByText(/make it yours/i)).toHaveCount(0);
+			await expect(main.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+			await expect(main.locator('a[href="/design"]')).toHaveCount(0);
 		});
 	});
 }
 
 test.describe("dashboard page — overview load failure", () => {
-	/**
-	 * Fails `dashboard.overview` until `recover()` is called, then lets the
-	 * real requests through. Counts every overview request.
-	 */
+	/** Counts every overview request. */
 	async function failOverview(page: Page) {
 		const state = { failing: true, requests: 0 };
 		await page.route("**/api/rpc/dashboard/overview", async (route) => {
@@ -248,9 +249,9 @@ test.describe("dashboard page — overview load failure", () => {
 	}
 
 	for (const mode of [
-		{ name: "personal", path: "/dashboard" },
-		{ name: "org", path: "/organizations/acme/dashboard" },
-	]) {
+		{ name: "personal", path: "/dashboard", org: false },
+		{ name: "org", path: "/organizations/acme/dashboard", org: true },
+	].filter((m) => (ORGS_ON ? m.org : !m.org))) {
 		test(`${mode.name}: the error card's Try again reloads the overview`, async ({
 			page,
 		}) => {
@@ -283,7 +284,7 @@ test.describe("dashboard page — overview load failure", () => {
 		const pageErrors: Error[] = [];
 		page.on("pageerror", (err) => pageErrors.push(err));
 		const { state, recover } = await failOverview(page);
-		await page.goto("/dashboard");
+		await page.goto(ORGS_ON ? "/organizations/acme/dashboard" : "/dashboard");
 
 		const retry = page
 			.locator("[data-sonner-toast]")
@@ -303,6 +304,10 @@ test.describe("dashboard page — overview load failure", () => {
 
 test.describe("dashboard page — header actions", () => {
 	test("personal dashboard offers View organizations", async ({ page }) => {
+		test.skip(
+			ORGS_ON,
+			"With organizations on, /dashboard is the personal home",
+		);
 		await page.goto("/dashboard");
 		await expect(
 			page.getByRole("link", { name: /view organizations/i }),
@@ -316,5 +321,144 @@ test.describe("dashboard page — header actions", () => {
 		).toHaveAttribute("href", "/organizations/acme/settings/members", {
 			timeout: 10_000,
 		});
+	});
+});
+
+test.describe("personal home", () => {
+	test.skip(!ORGS_ON, "The personal home needs organizations on");
+
+	test("lists my organizations with plan and role, opening each one", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await expect(page.getByTestId("personal-home")).toBeVisible();
+		await expect(
+			page.getByRole("heading", { level: 1, name: /welcome back,/i }),
+		).toBeVisible();
+		const acme = page.getByTestId("org-card").filter({ hasText: /acme/i });
+		await expect(acme).toContainText(/owner|admin|member/i);
+		await expect(acme).toContainText(/members?/i);
+		await expect(
+			acme.getByRole("link", { name: /open acme/i }),
+		).toHaveAttribute("href", "/organizations/acme/dashboard");
+		await expect(page.locator('[data-slot="area-tile"]')).toHaveCount(0);
+	});
+
+	test("shows invitations, account security and the personal chat", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await expect(
+			page.getByRole("heading", { name: /pending invitations/i }),
+		).toBeVisible();
+		const security = page.getByTestId("account-security");
+		await expect(security).toContainText(/email verified/i);
+		await expect(security).toContainText(/active session/i);
+		await expect(
+			security.getByRole("link", { name: /manage security/i }),
+		).toHaveAttribute("href", "/settings?tab=security");
+		if (config.features.aiChat) {
+			await expect(
+				page.getByRole("link", { name: /open chat/i }),
+			).toHaveAttribute("href", "/chat");
+		}
+	});
+
+	test("shows no builder-facing branding card", async ({ page }) => {
+		await page.goto("/dashboard");
+		const home = page.getByTestId("personal-home");
+		await expect(home).toBeVisible();
+		await expect(home.getByText(/make it yours/i)).toHaveCount(0);
+		await expect(home.getByText(/brand\.css|setup-brand/)).toHaveCount(0);
+		await expect(home.locator('a[href="/design"]')).toHaveCount(0);
+	});
+
+	test("New organization opens the create dialog in place", async ({
+		page,
+	}) => {
+		await page.goto("/dashboard");
+		await page.getByRole("button", { name: /new organization/i }).click();
+		await expect(page.getByTestId("create-organization-dialog")).toBeVisible();
+		await expect(page).toHaveURL(/\/dashboard$/);
+	});
+});
+
+test.describe("organization home", () => {
+	test.skip(!ORGS_ON, "The organization home needs organizations on");
+
+	test("names the org, its plan and my role, and lists team and quick actions", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/dashboard");
+		const home = page.getByTestId("org-home");
+		await expect(home.getByRole("heading", { level: 1 })).toContainText(
+			/acme/i,
+		);
+		await expect(home).toContainText(
+			/plan · you · (owner|admin|member) · shared with your team/i,
+		);
+		// Other specs rename the seeded admin, so read the current name (again on retry).
+		const team = page.getByTestId("org-home-team");
+		await expect(async () => {
+			const session = (await (
+				await page.request.get("/api/auth/get-session?disableCookieCache=true")
+			).json()) as { user: { name: string } };
+			await page.reload();
+			await expect(team).toContainText(session.user.name, { timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
+		const actions = page.getByTestId("org-home-actions");
+		await expect(
+			actions.getByRole("link", { name: /organization settings/i }),
+		).toHaveAttribute("href", "/organizations/acme/settings/general");
+		await expect(
+			actions.getByRole("link", { name: /api keys/i }),
+		).toHaveAttribute("href", "/organizations/acme/settings/api-keys");
+	});
+
+	test("the org dashboard heading is named after the organization only", async ({
+		page,
+	}) => {
+		await page.goto("/organizations/acme/dashboard");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+			"Acme",
+			{ timeout: 10_000 },
+		);
+	});
+
+	test("Happening now tells org events in the audit log's words", async ({
+		page,
+	}) => {
+		const email = `qa-feed-${Date.now()}@fuutu.local`;
+		await page.goto("/organizations/acme/settings/members");
+		await page.getByPlaceholder(/teammate@company\.com/i).fill(email);
+		await page.getByRole("button", { name: /^invite$/i }).click();
+		const row = page
+			.getByRole("main")
+			.getByRole("listitem")
+			.filter({ hasText: email });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await row.getByRole("button", { name: /cancel invite/i }).click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /yes, cancel invite/i })
+			.click();
+		await expect(row).toHaveCount(0, { timeout: 10_000 });
+
+		// Audit rows are written in batches — reload until it is there.
+		const feed = page.getByTestId("happening-now");
+		await expect(async () => {
+			await page.goto("/organizations/acme/dashboard");
+			await expect(feed).toContainText(
+				messagePattern(
+					"saas/audit.json",
+					"audit.sentencesShort.org_invitation_canceled",
+				),
+				{ timeout: 2_000 },
+			);
+		}).toPass({ timeout: 20_000 });
+		await expect(feed).not.toContainText(
+			messagePattern("saas/dashboard.json", "dashboard.feed.kinds.auditOther"),
+		);
+		await expect(feed).not.toContainText(email);
 	});
 });

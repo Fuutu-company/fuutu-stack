@@ -4,12 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard: agents never force-push main or master (AGENTS.md §11). Claude Code
- * enforces it with a PreToolUse hook (`.claude/hooks/protect-main.mjs`);
- * force-pushing a feature branch stays allowed.
- */
-
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const HOOK = join(REPO_ROOT, ".claude", "hooks", "protect-main.mjs");
 

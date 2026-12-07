@@ -4,83 +4,139 @@ import {
 	Button,
 	DropdownMenu,
 	DropdownMenuContent,
-	DropdownMenuItem,
 	DropdownMenuLabel,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
+	Sheet,
+	SheetContent,
+	SheetDescription,
+	SheetTitle,
+	SheetTrigger,
 } from "@fuutu/ui";
-import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { orpc } from "@/utils/orpc";
+import { useEffect, useState } from "react";
+import { useShellPreview } from "@/modules/app/components/shell-preview";
+import { useNotifications } from "../lib/use-notifications";
+import { NotificationPanel } from "./notification-panel";
 
-export function NotificationBell() {
+/** Opens the bell once (old `/notifications` links). */
+export const OPEN_PARAM = "notifications";
+
+/** The mobile header is `md:hidden`. */
+const MOBILE_QUERY = "(max-width: 767px)";
+
+function useOpenFromUrl(
+	surface: "menu" | "sheet",
+	setOpen: (open: boolean) => void,
+	enabled = true,
+) {
+	useEffect(() => {
+		if (!enabled) return;
+		// Both headers mount a bell; only the visible one opens.
+		const mobile = window.matchMedia(MOBILE_QUERY).matches;
+		if ((surface === "sheet") !== mobile) return;
+		const url = new URL(window.location.href);
+		if (url.searchParams.get(OPEN_PARAM) !== "open") return;
+		url.searchParams.delete(OPEN_PARAM);
+		window.history.replaceState(window.history.state, "", url);
+		setOpen(true);
+	}, [surface, setOpen, enabled]);
+}
+
+/** `menu` = desktop dropdown, `sheet` = mobile bottom sheet; same panel. */
+export function NotificationBell({
+	surface = "menu",
+}: {
+	surface?: "menu" | "sheet";
+}) {
 	const t = useTranslations("notifications");
+	const tCommon = useTranslations("common");
+	const [open, setOpen] = useState(false);
+	// A `/design` shell preview shows its demo count and changes nothing.
+	const preview = useShellPreview();
+	const live = useNotifications({ open, enabled: !preview });
+	const notifications = preview
+		? {
+				...live,
+				unreadCount: preview.unreadNotifications ?? 0,
+				markRead: async () => {},
+				markUnread: async () => {},
+				markAllRead: async () => {},
+				dismiss: async () => {},
+			}
+		: live;
+	const { unreadCount } = notifications;
+	useOpenFromUrl(surface, setOpen, !preview);
+	const close = () => setOpen(false);
 
-	const unreadQuery = useQuery(
-		orpc.notifications.unreadCount.queryOptions({
-			input: {},
-			refetchInterval: 30000,
-		}),
+	const trigger = (
+		<Button
+			variant="ghost"
+			size="icon"
+			className="relative"
+			aria-label={
+				unreadCount > 0
+					? t("bellAriaUnread", { count: unreadCount })
+					: t("bellAria")
+			}
+		>
+			<Bell className="size-4" />
+			{unreadCount > 0 && (
+				<span
+					aria-hidden="true"
+					className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-bold text-[10px] text-primary-foreground"
+				>
+					{unreadCount > 9 ? t("moreThanNine") : unreadCount}
+				</span>
+			)}
+		</Button>
 	);
 
-	const listQuery = useQuery(
-		orpc.notifications.list.queryOptions({
-			input: { page: 1, limit: 5 },
-			refetchInterval: 30000,
-		}),
-	);
-
-	const unreadCount = unreadQuery.data?.count ?? 0;
-	const recentNotifications = listQuery.data?.items ?? [];
+	if (surface === "sheet") {
+		return (
+			<Sheet open={open} onOpenChange={setOpen}>
+				<SheetTrigger asChild>{trigger}</SheetTrigger>
+				<SheetContent
+					side="bottom"
+					closeLabel={tCommon("close")}
+					className="flex max-h-[85dvh] flex-col gap-0 p-0 pt-2"
+				>
+					<SheetDescription className="sr-only">
+						{t("unreadSummary", { count: unreadCount })}
+					</SheetDescription>
+					<NotificationPanel
+						surface="sheet"
+						notifications={notifications}
+						onNavigate={close}
+						title={
+							<SheetTitle className="font-bold font-heading text-base">
+								{t("title")}
+							</SheetTitle>
+						}
+					/>
+				</SheetContent>
+			</Sheet>
+		);
+	}
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="relative"
-					aria-label={t("bellAria")}
-				>
-					<Bell className="size-4" />
-					{unreadCount > 0 && (
-						<span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary font-bold text-[10px] text-primary-foreground">
-							{unreadCount > 9 ? t("moreThanNine") : unreadCount}
-						</span>
-					)}
-				</Button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="w-80">
-				<DropdownMenuLabel>{t("title")}</DropdownMenuLabel>
-				<DropdownMenuSeparator />
-				{recentNotifications.length === 0 ? (
-					<DropdownMenuItem disabled>{t("empty")}</DropdownMenuItem>
-				) : (
-					recentNotifications.map((notification) => (
-						<DropdownMenuItem
-							key={notification.id}
-							className="flex-col items-start gap-1 py-2"
-						>
-							<div className="flex w-full items-center gap-2">
-								<p className="flex-1 truncate font-medium text-sm">
-									{notification.title}
-								</p>
-								{notification.readAt === null && (
-									<span className="size-2 shrink-0 rounded-full bg-primary" />
-								)}
-							</div>
-							<p className="w-full truncate text-muted-foreground text-xs">
-								{notification.body}
-							</p>
-						</DropdownMenuItem>
-					))
-				)}
-				<DropdownMenuSeparator />
-				<DropdownMenuItem asChild>
-					<Link href="/notifications">{t("viewAll")}</Link>
-				</DropdownMenuItem>
+		<DropdownMenu open={open} onOpenChange={setOpen}>
+			<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+			<DropdownMenuContent
+				align="end"
+				aria-label={t("title")}
+				className="flex max-h-[min(36rem,var(--radix-dropdown-menu-content-available-height))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl p-0"
+			>
+				<NotificationPanel
+					surface="menu"
+					notifications={notifications}
+					onNavigate={close}
+					title={
+						<DropdownMenuLabel className="p-0 font-bold font-heading text-base">
+							{t("title")}
+						</DropdownMenuLabel>
+					}
+				/>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

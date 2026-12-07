@@ -3,12 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * `authConfig.organizations.organizationLimit` — the most organizations a
- * user may belong to and still create another one (Better Auth
- * `organizationLimit`). Unset keeps Better Auth's default: no cap.
- */
-
 const state = vi.hoisted(() => ({
 	override: null as { organizationLimit: number | undefined } | null,
 }));
@@ -85,5 +79,19 @@ describe("organizations per user", () => {
 		expect(await organizationLimit()).toBe(
 			authConfig.organizations.organizationLimit,
 		);
+	});
+
+	// Better Auth's cap counts joined orgs too and must never undercut the plan limit.
+	it("never sets a cap below a plan's organization limit", async () => {
+		const { authConfig } = await import("../config");
+		const { LIMITS } = await import("@fuutu/payments/config");
+		const cap = authConfig.organizations.organizationLimit;
+		if (cap === undefined) return;
+		for (const [planId, limits] of Object.entries(LIMITS)) {
+			if (typeof limits.organizations !== "number") continue;
+			expect(cap, `organizationLimit vs ${planId}`).toBeGreaterThan(
+				limits.organizations,
+			);
+		}
 	});
 });

@@ -1,7 +1,4 @@
-/**
- * Email palette: the light Tactile tokens from packages/config/brand.css as
- * literal hex values (mail clients do not support CSS variables or oklch).
- */
+/** Light brand tokens as hex: mail clients support neither CSS variables nor oklch. */
 export const MAIL_COLORS = {
 	page: "#f0f4f7",
 	card: "#ffffff",

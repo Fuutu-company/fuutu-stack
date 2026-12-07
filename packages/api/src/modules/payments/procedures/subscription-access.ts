@@ -7,7 +7,7 @@ import {
 	requireOrgPermissionAccess,
 } from "../../../orpc/org-access";
 
-/** 501 on disabled installs — the noop provider id would miss the lookup and masquerade as NOT_FOUND. */
+/** 501 on disabled installs; the noop provider would otherwise masquerade as NOT_FOUND. */
 export function assertPaymentsEnabled(): void {
 	if (!isPaymentsEnabled()) {
 		throw new ORPCError("NOT_IMPLEMENTED", {
@@ -16,17 +16,19 @@ export function assertPaymentsEnabled(): void {
 	}
 }
 
-/**
- * The caller may change `subscriptionId`: it exists at `provider`, and
- * belongs to the caller or to an org where they hold PAYMENT.UPDATE.
- * Returns the stored purchase.
- */
+/** The caller's subscription, or one of an org where they hold PAYMENT.UPDATE. */
 export async function requireSubscriptionAccess(
 	provider: PaymentProvider,
 	subscriptionId: string,
 	userId: string,
 	access: OrgAccessContext,
-): Promise<{ status: string; currentPeriodEnd: Date | null }> {
+): Promise<{
+	status: string;
+	currentPeriodEnd: Date | null;
+	organizationId: string | null;
+	productId: string | null;
+	priceId: string;
+}> {
 	const purchase = await getPurchaseByProviderSubscriptionId(
 		provider.id,
 		subscriptionId,

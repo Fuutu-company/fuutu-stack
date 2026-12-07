@@ -4,8 +4,7 @@ import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 
 export async function getUserLocale(): Promise<Locale> {
-	// cookies() throws outside request scope (build-time page-data collection,
-	// metadata-image routes) — fall back to the default locale there.
+	// cookies() throws outside request scope (build time, metadata-image routes).
 	try {
 		const cookieStore = await cookies();
 		return (
@@ -18,10 +17,7 @@ export async function getUserLocale(): Promise<Locale> {
 }
 
 export default getRequestConfig(async ({ requestLocale }) => {
-	// requestLocale comes from the [locale] URL segment; without it (e.g. root
-	// not-found), fall back to the locale cookie. Outside request scope
-	// (build-time, metadata-image routes) resolving it reads headers() and
-	// throws — treat as "no locale".
+	// Outside request scope reading requestLocale throws; treat that as "no locale".
 	let locale: Locale | undefined;
 	try {
 		locale = (await requestLocale) as Locale | undefined;
@@ -33,7 +29,6 @@ export default getRequestConfig(async ({ requestLocale }) => {
 		locale = await getUserLocale();
 	}
 
-	// Validation: if the locale is not supported, use the default
 	if (
 		!(Object.keys(i18nConfig.locales).includes(locale) && i18nConfig.enabled)
 	) {

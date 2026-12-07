@@ -1,12 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * An MCP request with a credential costs a DB lookup (API key) or a token
- * verification before the per-credential rate limit can run — so rejected
- * credentials (401) are counted per trusted client IP. Random-token floods
- * get 429 and stop reaching the lookup; valid credentials never consume
- * the budget. Without a trusted client IP nothing is throttled here.
- */
+// Rejected MCP credentials are counted per trusted client IP, before the lookup.
 
 const resolvePrincipal = vi.hoisted(() => vi.fn());
 

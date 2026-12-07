@@ -14,13 +14,6 @@ import {
 } from "./locales";
 import { FIRST_POST_SLUG } from "./posts";
 
-/**
- * Smoke tests for the marketing site.
- * Covers all pages, both locales, nav interactions, and responsive checks.
- * Designed to be stable — assertions check for element presence, not exact text,
- * so downstream kit users don't get false failures after customizing content.
- */
-
 const KIT_PAGES = [
 	{ path: "", name: "home" },
 	{ path: "/pricing", name: "pricing" },
@@ -32,7 +25,6 @@ const KIT_PAGES = [
 	{ path: "/legal/imprint", name: "imprint" },
 ] as const;
 
-/** Kit pages an app switched off (`appKitRoutes`) are asserted as gone below. */
 const PAGES = KIT_PAGES.filter(({ path }) => isKitPathEnabled(path));
 
 const SKIP_OFF = (route: KitRoute): [boolean, string] => [
@@ -40,13 +32,10 @@ const SKIP_OFF = (route: KitRoute): [boolean, string] => [
 	`${route} switched off in appKitRoutes`,
 ];
 
-/** The first published post's path — only when the blog is served. */
 const POST_PATHS =
 	FIRST_POST_SLUG && isKitRouteEnabled("blog")
 		? [`/blog/${FIRST_POST_SLUG}`]
 		: [];
-
-// ── Page load: both locales ─────────────────────────────────────────────
 
 test.describe("page loads — all pages, every enabled locale", () => {
 	for (const locale of LOCALES) {
@@ -61,8 +50,6 @@ test.describe("page loads — all pages, every enabled locale", () => {
 		}
 	}
 });
-
-// ── Default locale (en) — no prefix ─────────────────────────────────────
 
 test.describe("default locale routing", () => {
 	// next-intl detects the locale from Accept-Language; speak the default one.
@@ -95,8 +82,6 @@ test.describe("default locale routing", () => {
 		});
 	}
 });
-
-// ── Key content visibility ──────────────────────────────────────────────
 
 test.describe("key content visible", () => {
 	for (const locale of LOCALES) {
@@ -132,8 +117,6 @@ test.describe("key content visible", () => {
 	});
 });
 
-// ── Navigation interactions ─────────────────────────────────────────────
-
 test.describe("navigation", () => {
 	test("nav links are present and clickable", async ({ page }) => {
 		await page.goto("/");
@@ -147,8 +130,7 @@ test.describe("navigation", () => {
 	test("footer action buttons are named, non-submitting buttons", async ({
 		page,
 	}) => {
-		// App footer actions (`appFooter.actions`) render as buttons; the kit
-		// footer alone has none. Whatever the app adds must stay accessible.
+		// App footer actions render as buttons and must stay accessible.
 		await page.goto("/");
 		const buttons = page.locator("footer").first().locator("button");
 		for (const button of await buttons.all()) {
@@ -193,21 +175,57 @@ test.describe("navigation", () => {
 		test(`locale switcher toggles to ${locale}`, async ({ page }) => {
 			await page.goto("/");
 
-			// The locale button has aria-label "Switch language" and shows the current locale
 			const localeButton = page
 				.getByRole("button", { name: /switch language/i })
 				.first();
 			await expect(localeButton).toBeVisible();
 			await localeButton.click();
 
-			// Dropdown opens with one item per enabled locale — pick it by its label
-			const item = page.getByRole("menuitem", {
+			await expect(
+				page.getByRole("menuitemradio", { checked: true }),
+			).toHaveCount(1);
+			const item = page.getByRole("menuitemradio", {
 				name: new RegExp(localeLabel(locale), "i"),
 			});
 			await expect(item).toBeVisible();
+			await expect(item).toHaveAttribute("aria-checked", "false");
 			await item.click();
 			await page.waitForLoadState("domcontentloaded");
 			await expect(page).toHaveURL(new RegExp(`/${locale}`));
+		});
+	}
+
+	// Regression: the root layout sets <html lang> on the server only, so a
+	// client-side switch kept announcing the previous language.
+	for (const locale of OTHER_LOCALES) {
+		test(`<html lang> follows a client-side switch to ${locale} and back`, async ({
+			page,
+		}) => {
+			const html = page.locator("html");
+			const switchTo = async (target: string) => {
+				await page
+					.getByRole("button", { name: /switch language|sprache wechseln/i })
+					.first()
+					.click();
+				const name = new RegExp(localeLabel(target), "i");
+				await page
+					.getByRole("menuitem", { name })
+					.or(page.getByRole("menuitemradio", { name }))
+					.click();
+			};
+
+			await page.goto(`${localePrefix(DEFAULT_LOCALE)}/pricing`);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
+
+			await switchTo(locale);
+			await expect(page).toHaveURL(new RegExp(`/${locale}/pricing`));
+			await expect(html).toHaveAttribute("lang", locale);
+
+			await switchTo(DEFAULT_LOCALE);
+			await expect(page).toHaveURL(
+				new RegExp(`${localePrefix(DEFAULT_LOCALE)}/pricing$`),
+			);
+			await expect(html).toHaveAttribute("lang", DEFAULT_LOCALE);
 		});
 	}
 
@@ -248,8 +266,6 @@ test.describe("navigation", () => {
 		expect(errors).toEqual([]);
 	});
 });
-
-// ── Responsive: mobile viewport ─────────────────────────────────────────
 
 test.describe("responsive — mobile viewport", () => {
 	test("home page renders on mobile without horizontal scroll", async ({
@@ -307,8 +323,6 @@ test.describe("responsive — mobile viewport", () => {
 	});
 });
 
-// ── Landing hero ────────────────────────────────────────────────────────
-
 test.describe("landing hero", { tag: "@kit-demo" }, () => {
 	for (const locale of LOCALES) {
 		test(`${locale}: hero headline renders the highlight mark`, async ({
@@ -364,8 +378,6 @@ test.describe("landing hero", { tag: "@kit-demo" }, () => {
 	});
 });
 
-// ── Responsive: tablet viewport ─────────────────────────────────────────
-
 test.describe("responsive — tablet viewport", () => {
 	test("home page renders on tablet without horizontal scroll", async ({
 		page,
@@ -382,8 +394,6 @@ test.describe("responsive — tablet viewport", () => {
 		expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
 	});
 });
-
-// ── SEO endpoints ───────────────────────────────────────────────────────
 
 test.describe("SEO endpoints", () => {
 	test("/sitemap.xml returns XML", async ({ request }) => {
@@ -404,8 +414,6 @@ test.describe("SEO endpoints", () => {
 	});
 });
 
-// ── Metadata: generateMetadata works on all pages ───────────────────────
-
 test.describe("page metadata", () => {
 	for (const { path, name } of PAGES) {
 		test(`${name} page has title and description meta`, async ({ request }) => {
@@ -417,8 +425,6 @@ test.describe("page metadata", () => {
 		});
 	}
 });
-
-// ── SEO defaults: no app sitemap exclusions, no robots meta ─────────────
 
 test.describe("SEO defaults", () => {
 	const paths = [...PAGES.map(({ path }) => path), ...POST_PATHS];
@@ -478,8 +484,6 @@ test.describe("canonical and hreflang", () => {
 	}
 });
 
-// ── Audit regressions ───────────────────────────────────────────────────
-
 test.describe("audit regressions", () => {
 	test("pricing pages render no dead video demo buttons", async ({ page }) => {
 		test.skip(...SKIP_OFF("pricing"));
@@ -489,8 +493,6 @@ test.describe("audit regressions", () => {
 		}
 	});
 });
-
-// ── Security headers + kit fingerprint ──────────────────────────────────
 
 test.describe("security headers + kit fingerprint", () => {
 	test("X-Framework + security headers on landing", async ({ request }) => {
@@ -512,9 +514,7 @@ test.describe("security headers + kit fingerprint", () => {
 	}
 });
 
-// ── Kit pages switched off in `appKitRoutes` ────────────────────────────
-// Run only for a route the app switched off; in the kit's default config
-// every route is on and these are skipped.
+// Run only for a route the app switched off; skipped in the default config.
 
 test.describe("switched-off kit pages", () => {
 	for (const route of KIT_ROUTES) {
@@ -545,8 +545,6 @@ test.describe("switched-off kit pages", () => {
 	}
 });
 
-// ── Share images ────────────────────────────────────────────────────────
-
 test.describe("share images", () => {
 	for (const { path, name } of PAGES) {
 		test(`/${name} declares an og:image`, async ({ page }) => {
@@ -556,11 +554,12 @@ test.describe("share images", () => {
 	}
 
 	for (const path of POST_PATHS) {
-		test(`${path} uses its own opengraph-image route`, async ({ page }) => {
+		// Addressed without a locale prefix, which would redirect.
+		test(`${path} uses its own share image route`, async ({ page }) => {
 			await page.goto(path);
 			await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
 				"content",
-				/\/opengraph-image/,
+				new RegExp(`${path}/og$`),
 			);
 		});
 	}

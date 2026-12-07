@@ -6,10 +6,8 @@ import {
 	grantRecurringCreditsTx,
 } from "../../prisma/queries/credit-balance";
 
-// Requires a migrated database — the concurrency assertions rely on the
-// partial unique indexes declared in the Prisma schema.
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// Needs a migrated database: the concurrency assertions rely on the partial unique indexes.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"credit consume (integration)",
 	() => {
@@ -39,8 +37,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 		});
 
 		afterEach(async () => {
-			// creditEvent owner FKs are SetNull — delete events explicitly so
-			// orphaned owner-less rows never leak between runs.
+			// creditEvent owner FKs are SetNull, so delete events explicitly between runs.
 			await db.creditEvent.deleteMany({ where: { meterKey } });
 			await db.user.deleteMany({ where: { id: userId } });
 			await db.organization.deleteMany({ where: { id: organizationId } });
@@ -69,8 +66,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				),
 			);
 
-			// Losers either return ok:false (early sufficiency check) or reject
-			// (CAS lost) — never a partial or over-grant debit.
+			// Losers return ok:false or reject (CAS lost); never a partial or over-grant debit.
 			const succeeded = settled.filter(
 				(r) => r.status === "fulfilled" && r.value.ok,
 			);

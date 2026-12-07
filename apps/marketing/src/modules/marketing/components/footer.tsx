@@ -13,7 +13,6 @@ import { FOOTER_LINK_CLASS, FooterActionItem } from "./footer-action";
 
 const LINK_CLASS = FOOTER_LINK_CLASS;
 
-/** The four product areas as a 2×2 mark — the kit's signature in one glyph. */
 function AreaMark() {
 	return (
 		<span aria-hidden="true" className="grid grid-cols-2 gap-[3px]">

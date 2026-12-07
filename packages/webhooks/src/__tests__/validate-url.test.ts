@@ -187,7 +187,6 @@ describe("validateWebhookUrl", () => {
 	});
 });
 
-/** Runs the lookup the way `net.connect` does and returns what it answered. */
 function runLookup(
 	hostname: string,
 	options: { all?: boolean; family?: number },

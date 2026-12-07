@@ -3,11 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test (DESIGN.md, Iconography): icons stand on their own — plain
- * Lucide strokes in a text role or an area ink, never on a round or filled
- * chip. Flags a fixed-size, centered box with a radius and a fill — the
- * shape of an icon chip. Avatars (initials, org logos), counters and
- * buttons share that shape; they are listed below with the reason.
+ * DESIGN.md, Iconography: icons never sit on a round or filled chip. Flags a fixed-size, centered box
+ * with a radius and a fill; avatars, counters and buttons share that shape and are allowed below.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
@@ -18,23 +15,14 @@ const SCAN_DIRS = [
 	"packages/ui/src",
 ];
 
-/** A square box (size-N or aspect-square) … */
 const SQUARE = /\b(size-(\d+(\.\d+)?|\[[^\]]+\])|aspect-square)\b/;
-/** … centering its content … */
 const CENTERED = /\b(justify-center|place-items-center|place-content-center)\b/;
-/** … with a radius … */
 const ROUNDED = /\brounded(-(sm|md|lg|xl|2xl|3xl|full|\[[^\]]+\]))?\b/;
-/** … and a fill. */
 const FILLED = /(?<![\w:-])bg-(?!clip|transparent|none\b)[\w/[\].-]+/;
 
-/** `file:line` hits that are not icon chips, with the reason. */
 const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/app/components/org-switcher.tsx":
 		"organization avatar: logo or initial in the brand tile",
-	"apps/saas/src/modules/app/chat/components/chat-message-list.tsx":
-		"chat avatar with the assistant's initial",
-	"apps/saas/src/modules/app/chat/components/chat-message-bubble.tsx":
-		"chat avatar with initials",
 	"apps/saas/src/modules/app/design-system/components/design-header.tsx":
 		"numbered step marker (text, not an icon)",
 	"apps/saas/src/modules/app/onboarding/onboarding-wizard.tsx":
@@ -55,6 +43,10 @@ const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/auth/components/auth-sign-up.tsx":
 		"'last used' marker on the corner of a provider button",
 	"packages/ui/src/components/avatar.tsx": "avatar",
+	"apps/saas/src/components/ai-elements/model-selector.tsx":
+		"model avatar: the model's initials (text, not an icon)",
+	"apps/saas/src/components/ai-elements/sources.tsx":
+		"source number the reply cites (text, not an icon)",
 	"packages/ui/src/components/checkbox.tsx": "checkbox control",
 	"packages/ui/src/components/radio-group.tsx": "radio control",
 	"packages/ui/src/components/switch.tsx": "switch control",
@@ -76,7 +68,6 @@ function walk(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/** Every class string literal of a file ("…" inside className or cn()). */
 function classStrings(source: string): { text: string; line: number }[] {
 	const out: { text: string; line: number }[] = [];
 	const pattern = /"([^"\n]*)"/g;

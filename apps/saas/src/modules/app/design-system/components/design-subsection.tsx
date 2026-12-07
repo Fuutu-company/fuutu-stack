@@ -8,7 +8,6 @@ interface DesignSubsectionProps {
 	className?: string;
 }
 
-/** A titled block inside a design section (h3 + optional lead + content). */
 export function DesignSubsection({
 	title,
 	description,

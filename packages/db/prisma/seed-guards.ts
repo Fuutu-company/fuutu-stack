@@ -1,14 +1,8 @@
-/** Hosts a seed script may talk to: this machine. */
 export const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"];
 
-/**
- * The compose database service. Inside a deployed compose stack it is the
- * production database, so it counts as local only when the operator says
- * so (`FUUTU_ALLOW_SEED=1`, e.g. a local compose rehearsal).
- */
+/** Inside a deployed compose stack this is the production DB, so it is local only with `FUUTU_ALLOW_SEED=1`. */
 export const COMPOSE_DB_HOST = "postgres";
 
-/** Throw unless `value` is a URL whose host is local. */
 export function assertLocalHost(
 	value: string,
 	what: string,

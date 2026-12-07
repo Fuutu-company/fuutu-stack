@@ -8,22 +8,13 @@ type VerifiedKey = NonNullable<
 >;
 
 export type ApiKeyCredential = VerifiedKey & {
-	/** The owner's current member role in the key's org (org keys only). */
+	/** Org keys only. */
 	orgRole: string | null;
 };
 
 /**
- * The single verify path for every API-key surface — oRPC/REST context,
- * `requireApiKey` and the MCP principal. Re-checks the owner on every use
- * and fails closed (`null` → 401) when:
- *  - the key is unknown, revoked or expired, or its owner is gone
- *  - the owner is banned (a temporary ban only until `banExpires`)
- *  - the key carries an admin scope (`API_KEY_ADMIN_SCOPES`) and the owner
- *    is no longer a system admin
- *  - it is an org key and the owner is no longer a member of that org
- *
- * Surface-specific rules (which scope a surface needs, plan feature gates)
- * stay with the caller.
+ * The single verify path for every API-key surface. Re-checks the owner on every use and fails closed
+ * (`null`) for a banned owner, a lost membership or a former admin holding an admin scope.
  */
 export async function verifyApiKeyCredential(
 	rawKey: string,

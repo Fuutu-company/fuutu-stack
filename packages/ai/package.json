@@ -9,6 +9,9 @@
 		},
 		"./config": {
 			"default": "./src/config.ts"
+		},
+		"./chat": {
+			"default": "./src/chat/index.ts"
 		}
 	},
 	"scripts": {
@@ -21,6 +24,7 @@
 		"@ai-sdk/openai": "catalog:",
 		"@fuutu/env": "workspace:*",
 		"@fuutu/logs": "workspace:*",
+		"@openrouter/ai-sdk-provider": "catalog:",
 		"ai": "catalog:",
 		"zod": "catalog:"
 	},

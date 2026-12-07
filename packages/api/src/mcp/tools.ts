@@ -4,10 +4,7 @@ import { getOrganizationById, getUserById } from "@fuutu/db";
 import { defineMcpTool, McpToolError, requireScopes } from "@fuutu/mcp";
 import { z } from "zod";
 
-/**
- * Example tools shipped with the kit — one public, one authenticated.
- * Add your own with `defineMcpTool` and register them in `./index.ts`.
- */
+// Example tools; register your own in `./server.ts`.
 
 export const appInfoTool = defineMcpTool({
 	name: "app_info",
@@ -30,8 +27,7 @@ export const whoamiTool = defineMcpTool({
 	title: "Who am I",
 	description:
 		"Returns the authenticated caller: user, organization, organization role and granted scopes.",
-	// Name and email are OIDC `profile` / `email` claims: an OAuth token
-	// needs both grants. An API key's scopes are the key's own.
+	// An OAuth token needs both OIDC grants for name and email.
 	access: (principal) =>
 		principal.via === "api-key" || hasProfileAndEmail(principal),
 	input: z.object({}),

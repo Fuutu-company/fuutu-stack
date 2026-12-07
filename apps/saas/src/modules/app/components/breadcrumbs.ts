@@ -2,14 +2,12 @@ import { appBreadcrumbLabels } from "../../../app-navigation";
 import { ADMIN_HOME, ADMIN_PATH } from "./nav-config";
 
 export interface BreadcrumbSegment {
-	/** i18n key under navigation.breadcrumb.*, or null for dynamic labels */
 	labelKey: string | null;
-	/** Raw label for dynamic segments (e.g. the org name) */
 	label?: string;
 	href?: string;
 }
 
-/** Own entries only — `constructor` & co. must not match as a segment. */
+/** Own entries only: `constructor` & co. must not match. */
 function lookup(
 	map: Readonly<Record<string, string>>,
 	key: string,
@@ -66,14 +64,7 @@ const orgSettingsSubRoutes: Record<string, string> = {
 	"audit-log": "breadcrumb.auditLog",
 };
 
-/**
- * Breadcrumb trail for a SaaS path. Kit segments are labelled by the maps
- * above. App labels (`appBreadcrumbLabels`, `app-navigation.ts`) apply to
- * segments the kit leaves unlabelled only — never to a kit segment.
- * Segments nobody labels (ids), or labelled with an empty key, are skipped.
- * The org crumb shows `orgName`; the capitalized slug stands in until the
- * organization has loaded.
- */
+/** App labels apply only to segments the kit leaves unlabelled; unlabelled segments are skipped. */
 export function buildBreadcrumbs(
 	pathname: string,
 	tab: string | null,
@@ -82,7 +73,6 @@ export function buildBreadcrumbs(
 	const segments = pathname.split("/").filter(Boolean);
 	const crumbs: BreadcrumbSegment[] = [];
 
-	// Check if we're in an org route: /organizations/[slug]/...
 	const orgSlugIndex = segments.indexOf("organizations");
 	const inOrgRoute = orgSlugIndex !== -1 && orgSlugIndex + 1 < segments.length;
 
@@ -96,7 +86,6 @@ export function buildBreadcrumbs(
 		const href = `/${segments.slice(0, i + 1).join("/")}`;
 
 		if (key) {
-			// Groups have no overview page: the Admin crumb opens its first item.
 			crumbs.push({
 				labelKey: key,
 				href: href === ADMIN_PATH ? ADMIN_HOME : href,
@@ -112,7 +101,6 @@ export function buildBreadcrumbs(
 		) {
 			crumbs.push({ labelKey: "breadcrumb.orgDetail", href });
 		} else if (inOrgRoute && i === orgSlugIndex + 1) {
-			// Dynamic org segment
 			crumbs.push({
 				labelKey: null,
 				label: orgName || capitalize(segment),
@@ -129,7 +117,6 @@ export function buildBreadcrumbs(
 		}
 	}
 
-	// Add tab suffix for personal settings (still tab-based)
 	if (tab) {
 		const tabLabel = lookup(settingsTabMap, tab);
 		if (segments.includes("settings") && tabLabel) {

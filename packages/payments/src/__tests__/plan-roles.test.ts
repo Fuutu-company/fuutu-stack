@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Plan roles the kit UI derives from the catalog instead of plan-id
- * literals: the seat-priced plan (seat selector) and the free fallback
- * plan (orgs without a subscription). Run against an app-shaped catalog
- * with none of the kit ids, so a renamed catalog keeps working.
- */
+// Runs against an app-shaped catalog without the kit ids.
 
 const APP_PLANS = {
 	starter: {
@@ -75,6 +70,24 @@ describe("getSeatPlan()", () => {
 		const { team: _team, ...rest } = APP_PLANS;
 		catalog.plans = rest;
 		expect(getSeatPlan()).toBeUndefined();
+	});
+
+	// An assign-only seat plan must not show a seat selector.
+	it("for an owner kind, only a seat plan that owner may buy", () => {
+		catalog.plans = {
+			...APP_PLANS,
+			team: {
+				...APP_PLANS.team,
+				audience: { purchase: [], assign: ["organization"] },
+			},
+		};
+		expect(getSeatPlan("organization")).toBeUndefined();
+		catalog.plans = {
+			...APP_PLANS,
+			team: { ...APP_PLANS.team, audience: { purchase: ["organization"] } },
+		};
+		expect(getSeatPlan("organization")?.id).toBe("team");
+		expect(getSeatPlan("user")).toBeUndefined();
 	});
 });
 

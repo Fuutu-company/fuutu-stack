@@ -2,11 +2,7 @@ import { useEffect, useRef } from "react";
 
 const DEBOUNCE_MS = 300;
 
-/**
- * Commits the trimmed `draft` (e.g. a search box) after the user stops
- * typing, unless it already equals the `committed` value (the URL).
- * `onCommit` may change every render — only the latest one is called.
- */
+/** Only the latest `onCommit` is called; it may change every render. */
 export function useDebouncedCommit(
 	draft: string,
 	committed: string,

@@ -1,12 +1,6 @@
 #!/usr/bin/env node
-// Assemble the GitHub Pages site for visual reports (Pages source: "GitHub
-// Actions" — no gh-pages branch). Called by .github/workflows/pages.yml.
-//   1. Restore the live site from the latest `github-pages` artifact. First
-//      run only: fall back to a legacy gh-pages branch, if one exists.
-//   2. Add this run's reports: --add <dir>/<app>=<report-dir> (repeatable).
-//   3. Prune pr-<N>/ dirs of closed PRs.
-//   4. Regenerate the index pages (visual-pages-index.mjs).
-// Usage: node tooling/scripts/ci-pages-site.mjs --site <dir> [--add <dest>=<src>]...
+// Assembles the GitHub Pages site for visual reports (called by .github/workflows/pages.yml):
+// restore the live site, add this run's reports (--add <dir>/<app>=<report-dir>), prune closed PRs, regenerate the index.
 // Needs GH_TOKEN (actions:read, pull-requests:read) and GITHUB_REPOSITORY.
 
 import { execFileSync } from "node:child_process";
@@ -49,7 +43,6 @@ const sh = (script) => run("sh", ["-c", script], { stdio: "inherit" });
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
 
-// 1 · Restore -----------------------------------------------------------
 function restoreFromArtifact() {
 	const { artifacts = [] } = JSON.parse(
 		gh(`repos/${repo}/actions/artifacts?name=${ARTIFACT}&per_page=30`),
@@ -105,7 +98,6 @@ try {
 	meta = {};
 }
 
-// 2 · Add this run's reports ---------------------------------------------
 const now = new Date().toISOString();
 for (const spec of adds) {
 	const [dest, src] = spec.split("=");
@@ -124,7 +116,6 @@ for (const spec of adds) {
 	console.log(`added ${dest}`);
 }
 
-// 3 · Prune reports of closed PRs ----------------------------------------
 const prDirs = readdirSync(site, { withFileTypes: true })
 	.filter((d) => d.isDirectory() && /^pr-\d+$/.test(d.name))
 	.map((d) => d.name);
@@ -155,7 +146,6 @@ for (const dir of prDirs) {
 	} else kept.push(n);
 }
 
-// 4 · Index -----------------------------------------------------------------
 const prMeta = {};
 for (const n of kept) {
 	let info = {};

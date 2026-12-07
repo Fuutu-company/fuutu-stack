@@ -26,8 +26,7 @@ export default async function ResetPasswordPage({
 	searchParams: SearchParams;
 }) {
 	const params = await searchParams;
-	// Better Auth's link endpoint redirects here with `?token=` or
-	// `?error=INVALID_TOKEN`; a hand-made or reused link is checked too.
+	// A hand-made or reused link is checked too.
 	const usable = await resetLinkIsUsable(
 		{ token: param(params.token), error: param(params.error) },
 		isPasswordResetTokenValid,

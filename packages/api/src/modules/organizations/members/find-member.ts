@@ -9,11 +9,8 @@ export type OrgMemberRef = {
 };
 
 /**
- * Resolves the target of a member mutation by id, user id or email. The
- * org on the context comes from Better Auth's `getFullOrganization`, whose
- * member list is capped — a target beyond the cap is looked up in the DB
- * instead of being treated as a plain member (which would let an admin
- * demote or remove an owner of a large org).
+ * Resolves a member mutation's target. `getFullOrganization` caps its member list, so a target beyond
+ * it is read from the DB; otherwise an admin could demote or remove an owner of a large org.
  */
 export async function findOrgMember(
 	organizationId: string,

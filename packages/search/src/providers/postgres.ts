@@ -12,38 +12,18 @@ import type {
 } from "../types";
 
 /**
- * Postgres search provider — uses LIKE queries via @fuutu/db.
- *
- * v1: searches the `notification` and `audit_log` tables by title/action
- * and body/metadata. tsvector support can be added later without changing
- * the interface.
- *
- * Tenant scoping is enforced: a query without `userId` or
- * `organizationId` throws instead of leaking cross-tenant rows.
- * `notifications` is user-owned (requires `userId`); `audit-logs`
- * accepts either scope.
- *
- * Pagination is global: each collection contributes its most recent
- * `offset + limit` hits and the merged window is score-sorted — deep
- * matches beyond that window are not ranked. `offset` is capped by
- * `searchConfig.maxOffset` to bound the per-collection fetch size.
- *
- * Org-scoped queries (`organizationId` without `userId`) that do not
- * name a collection silently exclude user-owned notifications; passing
- * `collection: "notifications"` explicitly throws instead.
+ * Postgres LIKE search over notifications and audit logs. A query without
+ * `userId` or `organizationId` throws instead of leaking cross-tenant rows.
  */
 export const postgresProvider: SearchProvider = {
 	id: "postgres",
 
 	async search(query: SearchQuery): Promise<SearchResult[]> {
-		// Fail-loud input validation — same convention as @fuutu/credits;
-		// this package carries no zod dependency.
+		// Fail-loud validation: this package has no zod dependency.
 		if (typeof query.text !== "string" || query.text.trim().length === 0) {
 			throw new Error("SearchQuery.text must be a non-empty string");
 		}
 		const text = query.text.trim();
-		// `Math.max(1, …)` so a misconfigured `maxLimit: 0` can't shrink
-		// the valid range below the `min 1` floor.
 		const maxLimit = Math.max(1, searchConfig.maxLimit ?? 50);
 		const limit = query.limit ?? searchConfig.defaultLimit;
 		if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
@@ -66,9 +46,7 @@ export const postgresProvider: SearchProvider = {
 				? query.filters.action
 				: undefined;
 
-		// Nullish checks, not truthiness — `collection: ""` must fail both
-		// flags so the unknown-collection throw below catches it instead
-		// of silently searching all collections.
+		// Nullish, not truthy: `collection: ""` must not search everything.
 		const wantsNotifications =
 			query.collection == null || query.collection === "notifications";
 		const wantsAuditLogs =
@@ -79,8 +57,7 @@ export const postgresProvider: SearchProvider = {
 			);
 		}
 
-		// Audit-log scope — also the early tenant-scope guard: a query
-		// with neither id must never reach the db.
+		// Also the tenant guard: a query with neither id never reaches the db.
 		const auditScope: AuditLogSearchScope | undefined = query.userId
 			? { userId: query.userId }
 			: query.organizationId
@@ -91,8 +68,7 @@ export const postgresProvider: SearchProvider = {
 		}
 
 		const results: SearchResult[] = [];
-		// Fetch `offset + limit` per collection and paginate the merged
-		// result — per-collection skip would re-drop hits on later pages.
+		// Paginate the merged result; a per-collection skip would drop hits on later pages.
 		const fetchSize = offset + limit;
 
 		if (wantsNotifications) {
@@ -109,19 +85,16 @@ export const postgresProvider: SearchProvider = {
 						collection: "notifications",
 						title: n.title,
 						snippet: n.body.slice(0, 200),
-						// LIKE has no relevance ranking — a title match outranks a
-						// body-only match.
+						// LIKE has no ranking: a title match outranks a body match.
 						score: n.title.toLowerCase().includes(needle) ? 1 : 0.5,
 					});
 				}
 			} else if (query.collection === "notifications") {
-				// Org-scope caller explicitly asked for user-owned rows.
 				throw new Error(
 					"SearchQuery requires a userId scope to search notifications",
 				);
 			}
-			// Otherwise an org-scope query silently skips notifications —
-			// they are user-owned and never org-readable.
+			// Notifications are user-owned, never org-readable.
 		}
 
 		if (wantsAuditLogs) {
@@ -144,7 +117,6 @@ export const postgresProvider: SearchProvider = {
 			}
 		}
 
-		// Stable sort keeps per-collection order within score ties.
 		results.sort((a, b) => b.score - a.score);
 		return results.slice(offset, offset + limit);
 	},
@@ -153,7 +125,6 @@ export const postgresProvider: SearchProvider = {
 		_collection: string,
 		_documents: SearchDocument[],
 	): Promise<void> {
-		// Postgres stores data in its own tables — indexing is handled by
-		// the schema. This is a no-op for the Postgres provider.
+		// No-op: the data already lives in its own tables.
 	},
 };

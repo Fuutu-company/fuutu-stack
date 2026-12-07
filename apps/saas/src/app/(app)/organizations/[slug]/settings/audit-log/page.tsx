@@ -1,107 +1,80 @@
 import { auth } from "@fuutu/auth";
+import { auditConfig, orgAuditVisibleDays } from "@fuutu/logs";
+import { getOrgEntitlement } from "@fuutu/payments";
 import {
-	countAuditLogsByOrg,
-	findAuditLogsByOrg,
-	getOrganizationBySlug,
-} from "@fuutu/db";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Button,
+	PageHeader,
+} from "@fuutu/ui";
+import { Lock } from "lucide-react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { getSession } from "@/lib/auth-server";
-import type { AuditLogActionFilter } from "@/modules/app/audit-log/components/audit-log-filters";
-import { OrgAuditLogList } from "@/modules/app/audit-log/components/org-audit-log-list";
-
-const PAGE_SIZE = 20;
-
-// Org audit log is gated by policy permission (admin+ in ORG_POLICY),
-// not bare membership — mirrors the API-side enforcement model.
-const orgAC = new OrgAccessControl(ORG_POLICY);
+import {
+	requireOrgMembership,
+	requireOrgSettingsSection,
+} from "@/lib/auth-server";
+import { OrgAuditLog } from "@/modules/app/audit-log/components/org-audit-log";
 
 interface Props {
 	params: Promise<{ slug: string }>;
-	searchParams: Promise<{ filter?: string; page?: string }>;
 }
 
-export default async function OrgAuditLogPage({ params, searchParams }: Props) {
+export default async function OrgAuditLogPage({ params }: Props) {
 	const { slug } = await params;
-	const { filter: filterParam, page: pageParam } = await searchParams;
-
+	// The [slug] layout doesn't re-run on soft navigation.
+	await requireOrgMembership(slug);
+	const { org } = await requireOrgSettingsSection(slug, "auditLog");
 	const t = await getTranslations("organizations");
-	const tAdmin = await getTranslations("admin");
-	const tCommon = await getTranslations("common");
-
-	const session = await getSession();
-	if (!session) {
-		redirect("/auth/sign-in");
-	}
-
-	const org = await getOrganizationBySlug(slug);
-	if (!org) {
-		redirect("/organizations");
-	}
-
 	const fullOrg = await auth.api.getFullOrganization({
 		query: { organizationId: org.id },
 		headers: await headers(),
 	});
-	const member = fullOrg?.members?.find(
-		(m: { userId: string; role: string }) => m.userId === session.user.id,
-	);
-	if (
-		!member ||
-		!hasOrgPermission(orgAC, toOrgRole(member.role), PERMISSIONS.AUDIT_LOG.VIEW)
-	) {
-		redirect("/organizations");
+
+	const { limits } = await getOrgEntitlement(org.id);
+	const visibleDays = orgAuditVisibleDays(limits.auditLogDays);
+	if (visibleDays === false) {
+		return (
+			<div className="mx-auto max-w-4xl space-y-6">
+				<PageHeader variant="compact" title={t("settings.auditLog.title")} />
+				<Alert data-testid="audit-log-upgrade">
+					<Lock />
+					<AlertTitle>{t("settings.auditLog.upgrade.title")}</AlertTitle>
+					<AlertDescription className="space-y-3">
+						<p>{t("settings.auditLog.upgrade.description")}</p>
+						<Button asChild size="sm">
+							<Link href={`/organizations/${slug}/settings/billing`}>
+								{t("settings.auditLog.upgrade.cta")}
+							</Link>
+						</Button>
+					</AlertDescription>
+				</Alert>
+			</div>
+		);
 	}
-
-	const filter: AuditLogActionFilter =
-		filterParam === "member" ||
-		filterParam === "billing" ||
-		filterParam === "settings" ||
-		filterParam === "auth"
-			? filterParam
-			: "all";
-
-	const page = Math.max(1, Number(pageParam) || 1);
-	const action = filter === "all" ? undefined : filter;
-
-	const [items, total] = await Promise.all([
-		findAuditLogsByOrg(org.id, {
-			action,
-			take: PAGE_SIZE,
-			skip: (page - 1) * PAGE_SIZE,
-		}),
-		countAuditLogsByOrg(org.id, { action }),
-	]);
-
 	return (
-		<div className="mx-auto max-w-4xl">
-			<OrgAuditLogList
+		<div className="mx-auto max-w-5xl">
+			<OrgAuditLog
+				organizationId={org.id}
 				slug={slug}
-				logs={items}
-				total={total}
-				page={page}
-				pageSize={PAGE_SIZE}
-				filter={filter}
-				labels={{
-					title: t("settings.auditLog.title"),
-					empty: tAdmin("auditLogs.empty"),
-					colTime: tAdmin("auditLogs.col.time"),
-					colAction: tAdmin("auditLogs.col.action"),
-					colUser: tAdmin("auditLogs.col.user"),
-					colIp: tAdmin("auditLogs.col.ip"),
-					pageLabel: tAdmin("auditLogs.page", { page, total }),
-					prev: tAdmin("auditLogs.prev"),
-					next: tAdmin("auditLogs.next"),
-					notAvailable: tCommon("notAvailable"),
-				}}
+				title={t("settings.auditLog.title")}
+				retentionNote={
+					visibleDays === null
+						? undefined
+						: t("settings.auditLog.retentionNote", { days: visibleDays })
+				}
+				members={(fullOrg?.members ?? []).map(
+					(m: {
+						userId: string;
+						user?: { name?: string | null; email?: string };
+					}) => ({
+						userId: m.userId,
+						name: m.user?.name || m.user?.email || m.userId,
+					}),
+				)}
+				showIp={auditConfig.privacy.org.showIp}
 			/>
 		</div>
 	);

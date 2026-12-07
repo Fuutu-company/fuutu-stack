@@ -60,6 +60,10 @@ export default defineConfig({
 	workers: IS_CI ? 1 : 2,
 	reporter: IS_CI ? [["github"], ["html", { open: "never" }]] : "list",
 	use: {
+		// Motion off for every test (DESIGN.md §Motion): durations become
+		// zero, so assertions and screenshots never catch a frame in flight.
+		// A test about motion itself emulates "no-preference".
+		contextOptions: { reducedMotion: "reduce" },
 		baseURL: BASE_URL,
 		trace: "on-first-retry",
 		video: "retain-on-failure",

@@ -13,18 +13,10 @@ import { createPinnedLookup, validateWebhookUrl } from "./validate-url";
 const log = createLogger({ scope: "webhooks:deliver" });
 
 /**
- * Deliver a webhook event to an endpoint via HTTP POST.
- *
- * Sends the JSON payload with `X-Fuutu-Signature` (t=<timestamp>,v1=<hmac>),
- * `X-Fuutu-Timestamp`, `X-Fuutu-Event` (event type), and `X-Fuutu-Event-Id`
- * headers. The event ID is stable across retries — receivers should use it
- * as their deduplication key (delivery is at-least-once). The signature
- * covers only `timestamp.body`; the ID header is informational.
- * Validates the target URL — including DNS resolution — to prevent SSRF,
- * then connects only to an address re-checked at connect time (pinned
- * lookup, so DNS rebinding cannot swap in an internal IP), and never
- * follows redirects so a validated public endpoint can't bounce the
- * request to an internal address.
+ * POST a signed event. `X-Fuutu-Event-Id` is stable across retries: receivers
+ * dedup on it (at-least-once). SSRF: the URL is validated, the socket is pinned
+ * to the checked IP (no DNS rebinding) and redirects are never followed.
+ * Docs: webhooks
  */
 export async function deliverWebhook(
 	webhook: WebhookEndpoint,

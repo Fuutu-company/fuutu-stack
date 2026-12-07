@@ -1,20 +1,19 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { authConfig } from "../../../auth/src/config";
-
-/**
- * Server guards of the SaaS app (`apps/saas/src/lib/auth-server.ts`):
- * a temporary ban ends at `banExpires`, an impersonation session ends
- * after `authConfig.admin.impersonationMinutes` (signed out server-side),
- * the admin area is closed to impersonation sessions, and an org route
- * answers 404 to anyone who is not a member of that org.
- */
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const AUTH_SERVER = join(SAAS, "src/lib/auth-server.ts");
-// Modules are mocked by the path the app resolves them to — this package
-// does not depend on them itself.
+// Modules are mocked by the path the app resolves them to; this package does not depend on them.
 const resolveFromApp = createRequire(join(SAAS, "package.json")).resolve;
 
 class RedirectSignal extends Error {
@@ -36,10 +35,14 @@ const mocks = vi.hoisted(() => ({
 	endImpersonationIfAccessLost: vi.fn(),
 	getOrganizationBySlug: vi.fn(),
 	isOrganizationMember: vi.fn(),
+	getOrganizationMemberRole: vi.fn(),
 	getFullOrganization: vi.fn(),
 	requestPasswordResetCallback: vi.fn(),
 	getUserAccessState: vi.fn(),
 	isUserSessionLive: vi.fn(),
+	hasAcceptedInvitation: vi.fn(),
+	countOrganizationsForUser: vi.fn(),
+	listMembershipsForUser: vi.fn(),
 	pathname: "/dashboard",
 }));
 
@@ -47,8 +50,18 @@ type AuthServer = {
 	getSession: () => Promise<unknown>;
 	requireAuth: () => Promise<unknown>;
 	requireAdmin: () => Promise<unknown>;
+	requireOnboarded: () => Promise<unknown>;
+	requireUnfinishedOnboarding: () => Promise<unknown>;
+	requireOrg: () => Promise<unknown>;
 	requireOrgMembership: (slug: string) => Promise<{ org: { id: string } }>;
 	notFoundUnlessOrgMember: () => Promise<void>;
+	isForeignOrgRoute: () => Promise<boolean>;
+	requireOrgSettingsSection: (
+		slug: string,
+		key: string,
+	) => Promise<{ org: { id: string }; role: string }>;
+	redirectToFirstOrgSettingsSection: (slug: string) => Promise<never>;
+	requireOrgSettingsGate: () => Promise<void>;
 	isPasswordResetTokenValid: (token: string) => Promise<boolean>;
 };
 let authServer: AuthServer;
@@ -72,11 +85,14 @@ beforeAll(async () => {
 		endImpersonationIfAccessLost: mocks.endImpersonationIfAccessLost,
 	}));
 	vi.doMock(resolveFromApp("@fuutu/db"), () => ({
-		countOrganizationsForUser: vi.fn(),
+		countOrganizationsForUser: mocks.countOrganizationsForUser,
 		getOrganizationBySlug: mocks.getOrganizationBySlug,
 		isOrganizationMember: mocks.isOrganizationMember,
+		getOrganizationMemberRole: mocks.getOrganizationMemberRole,
 		getUserAccessState: mocks.getUserAccessState,
 		isUserSessionLive: mocks.isUserSessionLive,
+		hasAcceptedInvitation: mocks.hasAcceptedInvitation,
+		listMembershipsForUser: mocks.listMembershipsForUser,
 	}));
 	vi.doMock(resolveFromApp("next/headers"), () => ({
 		headers: async () =>
@@ -132,6 +148,8 @@ beforeEach(() => {
 	mocks.endImpersonationIfAccessLost.mockReset().mockResolvedValue(false);
 	mocks.getOrganizationBySlug.mockReset();
 	mocks.isOrganizationMember.mockReset();
+	mocks.hasAcceptedInvitation.mockReset().mockResolvedValue(false);
+	mocks.getOrganizationMemberRole.mockReset();
 	mocks.getFullOrganization.mockReset();
 	mocks.pathname = "/dashboard";
 });
@@ -278,7 +296,7 @@ describe("getSession", () => {
 		mocks.getSession.mockResolvedValue(current);
 		mocks.endImpersonationIfAccessLost.mockResolvedValue(true);
 		expect(await authServer.getSession()).toBeNull();
-		// Ends it (row deleted, audited once) — a restored role cannot revive it.
+		// A restored role cannot revive an ended impersonation.
 		expect(mocks.endImpersonationIfAccessLost).toHaveBeenCalledWith(
 			current.session,
 		);
@@ -373,9 +391,155 @@ async function outcome(run: () => Promise<unknown>): Promise<string> {
 	}
 }
 
+describe("requireOnboarded (the (app) layout gate)", () => {
+	// Layouts are not re-rendered on soft navigation: a pathname-based gate re-throws its cached
+	// redirect on /onboarding itself (endless `?_rsc=` loop). The gate answers by user state alone.
+	it("sends an unfinished user to /onboarding whatever the pathname", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: false }));
+		for (const pathname of ["/dashboard", "/onboarding", ""]) {
+			mocks.pathname = pathname;
+			expect(await redirectOf(authServer.requireOnboarded)).toBe("/onboarding");
+		}
+	});
+
+	it("lets a finished user in", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+
+	it("re-reads a stale cookie cache before redirecting", async () => {
+		mocks.getSession
+			.mockResolvedValueOnce(session({ onboardingComplete: false }))
+			.mockResolvedValueOnce(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireOnboarded)).toBeNull();
+	});
+});
+
+// A soft navigation renders the redirect target in the same request, so the query of `/dashboard?error=…`
+// would be lost: the guard sends the removed member straight into an org they still have.
+describe("requireOrgMembership (forced organizations, lost access)", () => {
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "forced";
+		mocks.getOrganizationBySlug.mockResolvedValue({
+			id: "org-acme",
+			name: "Acme",
+			slug: "acme",
+		});
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session(
+				{ onboardingComplete: true },
+				{ activeOrganizationId: "org-acme" },
+			),
+		);
+		mocks.listMembershipsForUser.mockReset();
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
+	it("goes straight to the org they still have, with the notice", async () => {
+		mocks.listMembershipsForUser.mockResolvedValue([
+			{ id: "org-own", slug: "own" },
+		]);
+		expect(
+			await redirectOf(() => authServer.requireOrgMembership("acme")),
+		).toBe("/organizations/own/dashboard?error=org-access-lost");
+	});
+
+	it("goes to the org picker with the notice when they have none", async () => {
+		mocks.listMembershipsForUser.mockResolvedValue([]);
+		expect(
+			await redirectOf(() => authServer.requireOrgMembership("acme")),
+		).toBe("/organizations?error=org-access-lost");
+	});
+});
+
+describe("requireOrg (forced organizations)", () => {
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "forced";
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		mocks.countOrganizationsForUser.mockReset().mockResolvedValue(0);
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
+	// Answers by user state alone (layouts are not re-rendered on soft navigation);
+	// /organizations and the account settings sit outside its layout (app-org-gate.test.ts).
+	it("sends a user without an organization to /organizations whatever the pathname", async () => {
+		for (const pathname of ["/dashboard", "/organizations", "/settings", ""]) {
+			mocks.pathname = pathname;
+			expect(await redirectOf(authServer.requireOrg)).toBe("/organizations");
+		}
+	});
+
+	it("lets a member of an organization in", async () => {
+		mocks.countOrganizationsForUser.mockResolvedValue(1);
+		mocks.pathname = "/dashboard";
+		expect(await redirectOf(authServer.requireOrg)).toBeNull();
+	});
+});
+
+describe("requireUnfinishedOnboarding (the /onboarding layout)", () => {
+	it("sends a finished user to the post-sign-in page", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBe(
+			authConfig.redirects.afterSignIn,
+		);
+	});
+
+	it("lets an unfinished user in", async () => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: false }));
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBeNull();
+	});
+
+	it("sends a signed-out visitor to sign-in", async () => {
+		mocks.getSession.mockResolvedValue(null);
+		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBe(
+			"/auth/sign-in",
+		);
+	});
+});
+
 const ACME = { id: "org-acme", name: "Acme", slug: "acme" };
 
 describe("requireOrgMembership", () => {
+	// "on" mode: a removed member lands on the personal /dashboard. The kit suite also runs in forced apps.
+	let features: { organizationsMode: string };
+	let mode: string;
+	beforeAll(async () => {
+		const mod = (await import(
+			/* @vite-ignore */ resolveFromApp("@fuutu/config")
+		)) as { config: { features: { organizationsMode: string } } };
+		features = mod.config.features;
+	});
+	beforeEach(() => {
+		mode = features.organizationsMode;
+		features.organizationsMode = "on";
+	});
+	afterEach(() => {
+		features.organizationsMode = mode;
+	});
+
 	beforeEach(() => {
 		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
 	});
@@ -383,8 +547,7 @@ describe("requireOrgMembership", () => {
 	it("answers 404 to a signed-in user who is not a member", async () => {
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 		mocks.isOrganizationMember.mockResolvedValue(false);
-		// Better Auth's getFullOrganization throws 403 for non-members — the
-		// org error boundary then showed "Something went wrong" in the shell.
+		// Better Auth's getFullOrganization throws 403 for non-members.
 		mocks.getFullOrganization.mockRejectedValue(new Error("FORBIDDEN"));
 		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
 			"404",
@@ -405,6 +568,70 @@ describe("requireOrgMembership", () => {
 		const result = await authServer.requireOrgMembership("acme");
 		expect(result.org).toEqual(ACME);
 	});
+
+	// A removed member still has the org as the session's (or last) active org; a stranger never does.
+	it("sends a removed member home with a notice instead of a bare 404", async () => {
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session({ onboardingComplete: true }, { activeOrganizationId: ACME.id }),
+		);
+		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
+			"redirect:/dashboard?error=org-access-lost",
+		);
+		mocks.getSession.mockResolvedValue(
+			session({ onboardingComplete: true, lastActiveOrganizationId: ACME.id }),
+		);
+		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
+			"redirect:/dashboard?error=org-access-lost",
+		);
+	});
+
+	it("reads past a cookie cache older than the org switch", async () => {
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		const cached = session({ onboardingComplete: true });
+		const fresh = session(
+			{ onboardingComplete: true, lastActiveOrganizationId: ACME.id },
+			{ activeOrganizationId: ACME.id },
+		);
+		mocks.getSession.mockImplementation(
+			async (input: { query?: { disableCookieCache?: boolean } }) =>
+				input.query?.disableCookieCache ? fresh : cached,
+		);
+		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
+			"redirect:/dashboard?error=org-access-lost",
+		);
+	});
+
+	// Better Auth clears the active org when a non-member asks for it; the accepted invitation still tells them apart.
+	it("recognises a removed member by the accepted invitation once the active org was cleared", async () => {
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.hasAcceptedInvitation.mockResolvedValue(true);
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
+			"redirect:/dashboard?error=org-access-lost",
+		);
+		expect(mocks.hasAcceptedInvitation).toHaveBeenCalledWith({
+			email: "ada@fuutu.local",
+			organizationId: ACME.id,
+		});
+	});
+
+	it("keeps the 404 for a non-member whose workspace is another org", async () => {
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session(
+				{ onboardingComplete: true, lastActiveOrganizationId: "org-other" },
+				{ activeOrganizationId: "org-other" },
+			),
+		);
+		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
+			"404",
+		);
+	});
 });
 
 describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () => {
@@ -417,6 +644,17 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 		mocks.isOrganizationMember.mockResolvedValue(false);
 		expect(await outcome(authServer.notFoundUnlessOrgMember)).toBe("404");
+	});
+
+	// Thrown in the shared (app) segment, the client would cache the redirect and loop on /dashboard.
+	it("lets a removed member through to the org layout, which sends them home", async () => {
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session({ onboardingComplete: true }, { activeOrganizationId: ACME.id }),
+		);
+		expect(await outcome(authServer.notFoundUnlessOrgMember)).toBe("rendered");
 	});
 
 	it("renders a member's org page", async () => {
@@ -437,8 +675,216 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 	});
 });
 
+// A notFound() thrown by the layout keeps the route's metadata, so the title comes from here.
+describe("isForeignOrgRoute (the app layout's 404 title)", () => {
+	beforeEach(() => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+	});
+
+	it("is true for another org's page", async () => {
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		expect(await authServer.isForeignOrgRoute()).toBe(true);
+	});
+
+	it("is true for an unknown org slug", async () => {
+		mocks.pathname = "/organizations/nope/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(null);
+		expect(await authServer.isForeignOrgRoute()).toBe(true);
+	});
+
+	it("is false for a member's org page and for a removed member", async () => {
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(true);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.getSession.mockResolvedValue(
+			session({ onboardingComplete: true }, { activeOrganizationId: ACME.id }),
+		);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+	});
+
+	it("is false outside an org and when signed out", async () => {
+		mocks.pathname = "/dashboard";
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+		mocks.pathname = "/organizations/acme/dashboard";
+		mocks.getSession.mockResolvedValue(null);
+		expect(await authServer.isForeignOrgRoute()).toBe(false);
+	});
+});
+
+describe("org settings sections (requireOrgSettingsSection)", () => {
+	// A plain member never configures the org: refused sections land on the org home.
+	const HOME = "/organizations/acme/dashboard";
+	const ADMIN_SECTIONS = [
+		"general",
+		"members",
+		"apiKeys",
+		"auditLog",
+		"danger",
+	] as const;
+
+	beforeEach(() => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(true);
+	});
+
+	it("sends a member who deep-links any settings section to the org home", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		for (const key of ADMIN_SECTIONS) {
+			expect(
+				await redirectOf(() =>
+					authServer.requireOrgSettingsSection("acme", key),
+				),
+			).toBe(HOME);
+		}
+	});
+
+	it("lets an admin into every section but the danger zone", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("admin");
+		for (const key of ADMIN_SECTIONS.filter((k) => k !== "danger")) {
+			expect(
+				await redirectOf(() =>
+					authServer.requireOrgSettingsSection("acme", key),
+				),
+			).toBeNull();
+		}
+		expect(
+			await redirectOf(() =>
+				authServer.requireOrgSettingsSection("acme", "danger"),
+			),
+		).toBe(HOME);
+	});
+
+	it("lets the owner into the danger zone", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("owner");
+		expect(
+			await redirectOf(() =>
+				authServer.requireOrgSettingsSection("acme", "danger"),
+			),
+		).toBeNull();
+	});
+
+	it("answers 404 to a non-member and for an unknown org", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue(null);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		expect(
+			await outcome(() =>
+				authServer.requireOrgSettingsSection("acme", "general"),
+			),
+		).toBe("404");
+		mocks.getOrganizationBySlug.mockResolvedValue(null);
+		expect(
+			await outcome(() =>
+				authServer.requireOrgSettingsSection("nobody", "general"),
+			),
+		).toBe("404");
+	});
+
+	it("re-reads the role on every call (a demoted admin is sent away)", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValueOnce("admin");
+		expect(
+			await redirectOf(() =>
+				authServer.requireOrgSettingsSection("acme", "general"),
+			),
+		).toBeNull();
+		mocks.getOrganizationMemberRole.mockResolvedValueOnce("member");
+		expect(
+			await redirectOf(() =>
+				authServer.requireOrgSettingsSection("acme", "general"),
+			),
+		).toBe(HOME);
+	});
+
+	it("the settings index lands on the first section the role sees, members on the org home", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		expect(
+			await redirectOf(() =>
+				authServer.redirectToFirstOrgSettingsSection("acme"),
+			),
+		).toBe(HOME);
+		// Admins keep landing on General.
+		mocks.getOrganizationMemberRole.mockResolvedValue("owner");
+		expect(
+			await redirectOf(() =>
+				authServer.redirectToFirstOrgSettingsSection("acme"),
+			),
+		).toBe("/organizations/acme/settings/general");
+	});
+});
+
+// The [slug] layout gate runs above every org loading.tsx, so a refusal is a real 307 before any HTML.
+describe("requireOrgSettingsGate ([slug] layout)", () => {
+	const HOME = "/organizations/acme/dashboard";
+
+	beforeEach(() => {
+		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
+		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
+		mocks.isOrganizationMember.mockResolvedValue(true);
+	});
+
+	it("redirects a member from every settings path to the org home", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		for (const pathname of [
+			"/organizations/acme/settings",
+			"/organizations/acme/settings/general",
+			"/organizations/acme/settings/members",
+			"/organizations/acme/settings/api-keys",
+			"/organizations/acme/settings/audit-log",
+			"/organizations/acme/settings/danger",
+		]) {
+			mocks.pathname = pathname;
+			expect(
+				await redirectOf(() => authServer.requireOrgSettingsGate()),
+				pathname,
+			).toBe(HOME);
+		}
+	});
+
+	it("lets an admin through and sends the settings index to General", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("admin");
+		mocks.pathname = "/organizations/acme/settings/members";
+		expect(
+			await redirectOf(() => authServer.requireOrgSettingsGate()),
+		).toBeNull();
+		mocks.pathname = "/organizations/acme/settings";
+		expect(await redirectOf(() => authServer.requireOrgSettingsGate())).toBe(
+			"/organizations/acme/settings/general",
+		);
+	});
+
+	it("leaves app use and unknown settings pages alone", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue("member");
+		for (const pathname of [
+			"/organizations/acme/dashboard",
+			"/organizations/acme/chat",
+			"/organizations/acme/settings/my-app-page",
+			"/organizations",
+			"/settings",
+		]) {
+			mocks.pathname = pathname;
+			expect(
+				await redirectOf(() => authServer.requireOrgSettingsGate()),
+				pathname,
+			).toBeNull();
+		}
+	});
+
+	it("answers 404 to a non-member", async () => {
+		mocks.getOrganizationMemberRole.mockResolvedValue(null);
+		mocks.isOrganizationMember.mockResolvedValue(false);
+		mocks.pathname = "/organizations/acme/settings/general";
+		expect(await outcome(() => authServer.requireOrgSettingsGate())).toBe(
+			"404",
+		);
+	});
+});
+
 describe("isPasswordResetTokenValid", () => {
-	/** Better Auth's GET /reset-password/:token answer (a redirect). */
 	const redirectTo = (location: string) =>
 		new Response(null, { status: 302, headers: { location } });
 

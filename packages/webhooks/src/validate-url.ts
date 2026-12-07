@@ -17,10 +17,7 @@ const defaultResolveHost: ResolveHost = async (hostname) => {
 
 type Hextets = [number, number, number, number, number, number, number, number];
 
-/**
- * Expand an IPv6 address (possibly compressed with `::`) into 8 hextets.
- * Returns null for non-IPv6 input.
- */
+/** Expand an IPv6 address into 8 hextets; null for non-IPv6 input. */
 function expandIPv6(host: string): Hextets | null {
 	if (!host.includes(":")) return null;
 	const v4Suffix = host.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
@@ -57,11 +54,7 @@ function expandIPv6(host: string): Hextets | null {
 	return hextets as Hextets;
 }
 
-/**
- * The IPv4 a connection to this IPv6 really reaches — IPv4-mapped
- * (::ffff:0:0/96) or well-known NAT64 (64:ff9b::/96) — so the IPv4
- * blocklist applies. Returns null when not embedded.
- */
+/** The IPv4 an IPv4-mapped or NAT64 address really reaches, so the IPv4 blocklist applies. */
 function embeddedIPv4(h: Hextets): string | null {
 	// ::ffff:a.b.c.d — IPv4-mapped IPv6
 	if (h[5] === 0xffff && h.slice(0, 5).every((x) => x === 0)) {
@@ -100,12 +93,7 @@ function isBlockedIPv4(host: string): boolean {
 	return false;
 }
 
-/**
- * Allowlist: only global unicast (2000::/3) passes, minus the ranges in it
- * that tunnel or are not globally routed. Everything outside 2000::/3 —
- * ::/128, ::1, IPv4-compatible ::/96, ::ffff:0:0:0/96, 100::/64,
- * 64:ff9b:1::/48, fc00::/7, fe80::/10, ff00::/8, reserved space — is blocked.
- */
+/** Allowlist: only global unicast (2000::/3), minus ranges that tunnel or aren't globally routed. */
 function isBlockedIPv6(host: string): boolean {
 	const h = expandIPv6(host);
 	if (!h) return false;
@@ -119,7 +107,6 @@ function isBlockedIPv6(host: string): boolean {
 	return false;
 }
 
-/** True for any address a webhook must not reach (IPv4 or IPv6). */
 export function isBlockedAddress(address: string): boolean {
 	const normalized = address.replace(/^\[|\]$/g, "").toLowerCase();
 	return isBlockedIPv4(normalized) || isBlockedIPv6(normalized);
@@ -127,10 +114,7 @@ export function isBlockedAddress(address: string): boolean {
 
 const BLOCKED_REASON = "private/reserved IP range blocked";
 
-/**
- * Resolve `hostname` and return its addresses — all of them public unless
- * `WEBHOOK_ALLOW_PRIVATE_URLS` is set. Throws otherwise.
- */
+/** All resolved addresses must be public unless `WEBHOOK_ALLOW_PRIVATE_URLS` is set. */
 async function resolvePublicAddresses(
 	hostname: string,
 	resolveHost: ResolveHost,
@@ -149,10 +133,8 @@ async function resolvePublicAddresses(
 }
 
 /**
- * `lookup` for `http(s).request`: resolves at connect time and only hands
- * `net.connect` addresses that pass the blocklist, so the socket reaches
- * exactly the IP that was checked — a DNS answer that flips to an internal
- * address after `validateWebhookUrl` (DNS rebinding) fails the connect.
+ * `lookup` for `http(s).request`: pins the socket to the checked IP, so a DNS
+ * answer that flips to an internal address later (rebinding) fails the connect.
  */
 export function createPinnedLookup(
 	resolveHost: ResolveHost = defaultResolveHost,
@@ -183,20 +165,10 @@ export function createPinnedLookup(
 }
 
 /**
- * Validate a webhook endpoint URL to prevent SSRF.
- *
- * Default: HTTPS only. The hostname — whether an IP literal or a DNS name —
- * must not resolve to any private/reserved address. Every resolved IP is
- * checked (a DNS name like `169.254.169.254.nip.io` can map a public-looking
- * host to an internal IP).
- *
- * Local testing: set `WEBHOOK_ALLOW_PRIVATE_URLS=1` to allow `http:` and
- * private/loopback targets (localhost, Docker service names, LAN IPs).
- * Deliberately an explicit opt-in env flag — never keyed on NODE_ENV, so a
- * production deploy missing NODE_ENV fails closed, not open.
- *
- * Callers: webhook registration procedures (fail-fast for the user) and the
- * delivery worker (fail-safe at send time, right before `fetch`).
+ * Validate a webhook URL against SSRF: HTTPS only, and every resolved IP must be
+ * public. `WEBHOOK_ALLOW_PRIVATE_URLS=1` allows http and private targets for local
+ * testing — an explicit flag, never NODE_ENV, so a missing NODE_ENV fails closed.
+ * Docs: webhooks
  */
 export async function validateWebhookUrl(
 	url: string,
@@ -217,17 +189,14 @@ export async function validateWebhookUrl(
 		return { valid: false, reason: "must use HTTP or HTTPS" };
 	}
 
-	// Explicit opt-in skips IP-range checks: local receivers (localhost,
-	// LAN, Docker networks) are legitimate targets during development.
+	// Opt-in for local receivers (localhost, LAN, Docker).
 	if (allowPrivate) {
 		return { valid: true };
 	}
 
-	// Normalize hostname: strip IPv6 brackets. Node's URL parser already
-	// canonicalizes IPv6 (e.g. [::ffff:127.0.0.1] → [::ffff:7f00:1]).
+	// Strip IPv6 brackets; Node's URL parser already canonicalizes IPv6.
 	const host = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
 
-	// IP literals — no DNS needed.
 	if (isBlockedAddress(host)) {
 		return { valid: false, reason: BLOCKED_REASON };
 	}
@@ -236,8 +205,7 @@ export async function validateWebhookUrl(
 		return { valid: true };
 	}
 
-	// DNS names: resolve and require EVERY address to be public. This covers
-	// wildcard DNS services (nip.io, sslip.io) and multi-record rebinding.
+	// Every address must be public: covers wildcard DNS (nip.io) and multi-record rebinding.
 	let addresses: string[];
 	try {
 		addresses = await resolveHost(host);

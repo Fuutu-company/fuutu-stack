@@ -21,10 +21,6 @@ import {
 } from "../../prisma/queries/audit-log";
 import { listInvoicesByUser } from "../../prisma/queries/invoice";
 
-// Owner-scope options used by the dashboard: an org member's own rows in
-// one org (org + user), and personal-only rows (organizationId = null).
-// The defaults stay unchanged for the existing endpoints.
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.mocked(db.auditLog.findMany).mockResolvedValue([] as never);
@@ -52,6 +48,16 @@ describe("listAuditLogs", () => {
 
 		expect(db.auditLog.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({ where: { userId: "u1" } }),
+		);
+	});
+
+	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
+		await listAuditLogs({ userId: "u1", withoutApiNet: true });
+
+		expect(db.auditLog.findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { userId: "u1", NOT: { eventId: { startsWith: "api." } } },
+			}),
 		);
 	});
 });
@@ -125,9 +131,32 @@ describe("personal-only owner filters", () => {
 			where: { userId: "u1", revokedAt: null },
 		});
 	});
+
+	it("countApiKeys and countOrgApiKeys with live leave out expired keys", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const now = new Date("2026-12-05T12:00:00Z");
+		vi.setSystemTime(now);
+		try {
+			await countApiKeys("u1", { personalOnly: true, live: true });
+			await countOrgApiKeys("org-1", { live: true });
+		} finally {
+			vi.useRealTimers();
+		}
+		const unexpired = [{ expiresAt: null }, { expiresAt: { gt: now } }];
+		expect(db.apiKey.count).toHaveBeenNthCalledWith(1, {
+			where: {
+				userId: "u1",
+				revokedAt: null,
+				organizationId: null,
+				OR: unexpired,
+			},
+		});
+		expect(db.apiKey.count).toHaveBeenNthCalledWith(2, {
+			where: { organizationId: "org-1", revokedAt: null, OR: unexpired },
+		});
+	});
 });
 
-// Scope filter for the contextual key lists (e.g. only `mcp` keys).
 describe("API key scope filter", () => {
 	beforeEach(() => vi.clearAllMocks());
 

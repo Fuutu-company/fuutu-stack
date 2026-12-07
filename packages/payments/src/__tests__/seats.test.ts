@@ -43,8 +43,7 @@ vi.mock("@fuutu/logs", () => ({
 	}),
 }));
 
-// Price → plan map, catalog-agnostic: "price-pro" is the first seat-based
-// plan in PLANS, "price-flat" the first paid plan without seat pricing.
+// Catalog-agnostic: "price-pro" is the first seat-based plan, "price-flat" the first flat paid one.
 vi.mock("../config.server", async () => {
 	const { PLANS } = await import("../config");
 	const entries = Object.entries(PLANS) as [
@@ -76,8 +75,7 @@ vi.mock("../resolve", () => ({
 				: null,
 }));
 
-// Pass-through spy: lets a test stand in for the plan-subscription lookup
-// (add-on filtering is covered in sync-supersede.test.ts).
+// Add-on filtering is covered in sync-supersede.test.ts.
 const mockGetPlanSubscription = vi.hoisted(() => vi.fn());
 vi.mock("../billing-policy", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../billing-policy")>();
@@ -122,8 +120,7 @@ describe("updateSeatsInOrganizationSubscription", () => {
 	});
 
 	it("syncs seats on the plan subscription, never on a newer add-on", async () => {
-		// The newest active row is an add-on (e.g. a seat pack) — seat sync
-		// must target the base plan's subscription.
+		// The newest row is an add-on: seat sync must target the base subscription.
 		mockGetActiveSubscriptionForOrganization.mockResolvedValue({
 			id: "purchase_addon",
 			provider: "test-provider",

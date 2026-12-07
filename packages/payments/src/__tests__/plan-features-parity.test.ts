@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlanId } from "../config";
 import { buildPricingTiers, type PlanTranslations } from "../plans";
 
-// Runs on the REAL catalog (no plan fixture): the check-translations
-// script parses this app's config.ts, so both sides must see the same
-// PLANS / FEATURE_CATALOG.
+// REAL catalog: check-translations parses this app's config.ts too.
 const mockTranslations = (id: PlanId): PlanTranslations => ({
 	name: id,
 	description: `${id} plan`,

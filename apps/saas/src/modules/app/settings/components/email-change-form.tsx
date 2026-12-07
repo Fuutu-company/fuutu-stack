@@ -2,7 +2,14 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import { Button, Field, FieldGroup, FieldLabel, Input } from "@fuutu/ui";
+import {
+	Button,
+	Field,
+	FieldGroup,
+	FieldLabel,
+	Input,
+	useButtonStatus,
+} from "@fuutu/ui";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -17,8 +24,12 @@ export function EmailChangeForm() {
 	const [newEmail, setNewEmail] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState<string | null>(null);
-	// Email changes need a verified current address (confirmation goes there).
+	// The confirmation goes to the current address, so it must be verified.
 	const [needsVerification, setNeedsVerification] = useState(false);
+	const submitStatus = useButtonStatus(
+		saving,
+		status === t("emailChange.sent"),
+	);
 	const pathname = usePathname();
 
 	async function sendVerification() {
@@ -52,8 +63,7 @@ export function EmailChangeForm() {
 		try {
 			const res = await authClient.changeEmail({
 				newEmail,
-				// The landing page reports success only once the session
-				// carries this address.
+				// The landing page reports success only once the session carries this address.
 				callbackURL: `/auth/verify-email-change?email=${encodeURIComponent(newEmail)}`,
 			});
 			if (res.error?.code === "SESSION_NOT_FRESH") {
@@ -114,8 +124,13 @@ export function EmailChangeForm() {
 				</Field>
 			</FieldGroup>
 			<div className="flex items-center gap-3">
-				<Button type="submit" disabled={saving || !newEmail.trim()}>
-					{saving ? t("emailChange.sending") : t("emailChange.submit")}
+				<Button
+					type="submit"
+					status={submitStatus}
+					pendingLabel={t("emailChange.sending")}
+					disabled={!saving && !newEmail.trim()}
+				>
+					{t("emailChange.submit")}
 				</Button>
 				{needsVerification && (
 					<Button

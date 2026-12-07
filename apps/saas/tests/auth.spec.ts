@@ -92,9 +92,7 @@ test.describe("auth flows", () => {
 		expect(passkeyFirst).toBe(true);
 	});
 
-	// A provider without credentials (or disabled in authConfig) is not
-	// registered by the server — its button must not render. Asserted against
-	// the live server instead of the env, so it holds in any environment.
+	// Asserted against the live server instead of the env, so it holds in any environment.
 	for (const [provider, label] of [
 		["google", "Sign in with Google"],
 		["github", "Sign in with GitHub"],
@@ -128,15 +126,84 @@ test.describe("auth flows", () => {
 	}
 });
 
-// The lastLoginMethod plugin remembers the method in a readable cookie; the
-// sign-in card marks that method with a "Last used" chip outside the
-// button, linked through aria-describedby so the button keeps its name.
+// Before hydration the browser submits natively; without `method="post"` the password lands in the URL.
+test.describe("credential forms before hydration", () => {
+	test.use({
+		storageState: { cookies: [], origins: [] },
+		javaScriptEnabled: false,
+	});
+
+	const SECRET = "NotInTheUrl!2345";
+
+	const FORMS: {
+		path: string;
+		fill: (page: import("@playwright/test").Page) => Promise<void>;
+		submit: RegExp;
+		secrets: string[];
+	}[] = [
+		{
+			path: "/auth/sign-in",
+			fill: async (page) => {
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+				await page.getByLabel("Password").fill(SECRET);
+			},
+			submit: /^sign in$/i,
+			secrets: [SECRET, "password="],
+		},
+		{
+			path: "/auth/sign-up",
+			fill: async (page) => {
+				await page.getByLabel(/name/i).fill("No Script");
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+				await page.getByLabel("Password", { exact: true }).fill(SECRET);
+				await page.getByLabel(/confirm password/i).fill(SECRET);
+			},
+			submit: /^sign up$/i,
+			secrets: [SECRET, "password="],
+		},
+		{
+			path: "/auth/forgot-password",
+			fill: async (page) => {
+				await page.getByLabel("Email").fill("nobody@fuutu.local");
+			},
+			submit: /send|reset/i,
+			secrets: ["nobody%40fuutu.local", "email="],
+		},
+	];
+
+	for (const form of FORMS) {
+		test(`${form.path}: a native submit keeps the fields out of the URL`, async ({
+			page,
+		}) => {
+			const urls: string[] = [];
+			page.on("request", (req) => urls.push(req.url()));
+			await page.goto(form.path);
+			await form.fill(page);
+			const navigation = page.waitForEvent(
+				"response",
+				(res) => res.request().isNavigationRequest() && res.url() !== "",
+			);
+			await page.getByRole("button", { name: form.submit }).click();
+			const response = await navigation;
+
+			expect(response.request().method()).toBe("POST");
+			// Safe without JavaScript: the page renders again, no error page.
+			expect(response.status()).toBeLessThan(400);
+			for (const url of [...urls, page.url()]) {
+				for (const secret of form.secrets) {
+					expect(url).not.toContain(secret);
+				}
+			}
+		});
+	}
+});
+
+// The chip sits outside the button, linked through aria-describedby, so the button keeps its name.
 test.describe("last used sign-in method", () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	const LAST_USED_COOKIE = "better-auth.last_used_login_method";
 
-	/** The chip sits on the button's top-right edge: above its top, flush right. */
 	async function expectChipOnTopRightEdge(
 		page: import("@playwright/test").Page,
 		button: import("@playwright/test").Locator,
@@ -223,7 +290,6 @@ test.describe("sign-up page links to sign-in", () => {
 		await expect(page.getByText(/^already have an account\?/i)).toBeVisible();
 		const link = page.getByRole("link", { name: "Sign in", exact: true });
 		await expect(link).toHaveAttribute("href", "/auth/sign-in");
-		// Underlined like the sign-in page's "Sign up" link.
 		await expect(link).toHaveCSS("text-decoration-line", "underline");
 		await link.click();
 		await expect(page).toHaveURL(/\/auth\/sign-in$/);
@@ -328,20 +394,19 @@ test.describe("signed-in visitors on sign-in and sign-up", () => {
 		});
 
 		await page.goto(target);
-		// Not Next's (always present) route announcer: the alert with a retry.
+		// Not Next's (always present) route announcer.
 		const alert = page
 			.getByRole("alert")
 			.filter({ has: page.getByRole("button", { name: /try again/i }) });
 		await expect(alert).toBeVisible({ timeout: 10_000 });
 		const retry = alert.getByRole("button", { name: /try again/i });
 		await expect(retry).toBeVisible();
-		// Hold still for a moment: a loop would keep navigating and re-checking.
+		// Hold still: a loop would keep navigating and re-checking.
 		await page.waitForTimeout(2_000);
 		expect(visited.filter((url) => url.includes("/auth/sign-in"))).toEqual([]);
 		await expect(page).toHaveURL(/\/auth\/accept-invitation\?id=/);
 		expect(sessionChecks).toBeLessThanOrEqual(2);
 
-		// Once the session endpoint answers, Try again resumes the normal flow.
 		failing = false;
 		await retry.click();
 		await expect(alert).toBeHidden();
@@ -356,5 +421,23 @@ test.describe("signed-in visitors on sign-in and sign-up", () => {
 		await expect(page).toHaveURL(/\/auth\/forgot-password$/);
 		await page.goto("/auth/two-factor");
 		await expect(page).toHaveURL(/\/auth\/two-factor$/);
+	});
+});
+
+test.describe("security activity", () => {
+	test("lists the user's own sign-ins under account settings", async ({
+		page,
+	}) => {
+		await page.goto("/settings?tab=activity");
+		const block = page.getByTestId("security-activity");
+		await expect(
+			block.getByRole("heading", { name: "Security activity" }),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(block.getByText(/signed in$/).first()).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(
+			page.getByRole("link", { name: "Activity", exact: true }).first(),
+		).toHaveAttribute("href", "/settings?tab=activity");
 	});
 });

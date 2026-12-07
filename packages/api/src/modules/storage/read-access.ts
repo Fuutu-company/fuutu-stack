@@ -15,12 +15,8 @@ import { memberHasOrgPermission } from "../../orpc/org-access";
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 
 /**
- * Per-object read authorization for `/image-proxy/<alias>/<key>`. Uploads
- * are keyed `<userId>/…` or `<orgId>/…` (storage procedures), so the first
- * key segment names the owner. An owner-only bucket's object is readable
- * by that user, by a member of that org with STORAGE.VIEW, or by a system
- * admin with ADMIN_ORGANIZATION.VIEW (support views of any org). A bucket
- * with `readAccess: "signed-in"` is readable by every signed-in user.
+ * Read authorization for `/image-proxy/<alias>/<key>`: the first key segment names the owner
+ * (user or org); `readAccess: "signed-in"` buckets are readable by every signed-in user.
  */
 export async function canReadStorageObject(input: {
 	alias: string;

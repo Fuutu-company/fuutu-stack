@@ -3,12 +3,11 @@ import type { PricingTier } from "./types";
 export const SEAT_MIN = 1;
 export const SEAT_MAX = 100;
 
-/** Clamp a seat count into the allowed [SEAT_MIN, SEAT_MAX] range. */
 export function clampSeatCount(value: number): number {
 	return Math.min(SEAT_MAX, Math.max(SEAT_MIN, Math.trunc(value)));
 }
 
-/** Total price in whole currency units for a per-seat price given in cents. */
+/** Whole currency units from a per-seat price in cents. */
 export function computeSeatTotal(
 	pricePerSeatCents: number,
 	seatCount: number,
@@ -16,17 +15,11 @@ export function computeSeatTotal(
 	return (pricePerSeatCents * seatCount) / 100;
 }
 
-/** Format a major-unit amount with two decimals (e.g. 19.9 → "19.90"). */
 export function formatAmount(value: number): string {
 	return value.toFixed(2);
 }
 
-/**
- * Format a major-unit amount as currency via `Intl.NumberFormat` in the
- * host-provided `locale` (this package is framework-agnostic; hosts inject
- * their app locale so SSR and client render identically). Falls back to
- * `<symbol><fixed-decimals>` when `currency` isn't a valid ISO 4217 code.
- */
+/** Host-injected `locale` keeps SSR and client identical; invalid ISO codes fall back to `<symbol><amount>`. */
 export function formatSeatPrice(
 	amount: number,
 	currency: string,
@@ -43,12 +36,7 @@ export function formatSeatPrice(
 	}
 }
 
-/**
- * Sanitize a caller-supplied href for rendering into `<a href>` / link
- * components. Allows relative paths, anchors, http(s), mailto and tel;
- * everything else (javascript:, data:, protocol-relative, …) falls back
- * to "#" so a misconfigured tier can't inject an unsafe URL.
- */
+/** Relative, anchor, http(s), mailto and tel only; anything else (javascript:, data:, //) becomes "#". */
 export function safeHref(href: string): string {
 	const value = href.trim();
 	if (value.startsWith("//")) return "#";
@@ -64,7 +52,6 @@ export function safeHref(href: string): string {
 		: "#";
 }
 
-/** Pick the singular/plural seat label for a count. */
 export function resolveSeatLabel(
 	seatCount: number,
 	labels: { seat: string; seats: string },
@@ -72,11 +59,7 @@ export function resolveSeatLabel(
 	return seatCount === 1 ? labels.seat : labels.seats;
 }
 
-/**
- * Resolve the displayed price + suffix for a tier.
- * `"—"` / `"-"` prices are custom (enterprise) tiers: the caller-supplied
- * `customLabel` wins, otherwise the raw placeholder is shown.
- */
+/** `"—"` / `"-"` prices are custom tiers: `customLabel` wins over the placeholder. */
 export function resolveTierDisplay(
 	tier: Pick<
 		PricingTier,

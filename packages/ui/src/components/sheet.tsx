@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Sheet component built on @radix-ui/react-dialog.
- *
- * Focus trap: Radix UI's Dialog primitive includes built-in focus management
- * and focus trap. No additional focus-trap logic needed.
- */
-
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
@@ -29,9 +22,7 @@ function SheetOverlay({
 	return (
 		<SheetPrimitive.Overlay
 			data-slot="sheet-overlay"
-			// bg-black/80 is a deliberate exception to the semantic-token rule:
-			// a modal scrim must stay dark in both themes — no overlay token
-			// exists in the 4-token theme and foreground/neutral invert in .dark.
+			// Raw black on purpose: the scrim must stay dark in both themes.
 			className={cn(
 				"data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/80 data-[state=closed]:animate-out data-[state=open]:animate-in",
 				className,
@@ -62,7 +53,6 @@ const sheetVariants = cva(
 
 type SheetContentProps = React.ComponentProps<typeof SheetPrimitive.Content> &
 	VariantProps<typeof sheetVariants> & {
-		/** Accessible label for the built-in close button. */
 		closeLabel?: string;
 	};
 

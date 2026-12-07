@@ -6,6 +6,7 @@
 		"profile": "Profil",
 		"organizations": "Organisationen",
 		"createOrganization": "Organisation erstellen",
+		"createOrganizationLimit": "Organisationslimit erreicht ({owned}/{limit})",
 		"members": "Mitglieder",
 		"organizationSettings": "Einstellungen",
 		"billing": "Abrechnung",
@@ -21,6 +22,7 @@
 		"crm": "CRM",
 		"security": "Sicherheit",
 		"sessions": "Sitzungen",
+		"activity": "Aktivität",
 		"upgradePlan": "Plan wechseln",
 		"upgradeToPro": "Auf Pro wechseln",
 		"account": "Konto",
@@ -61,6 +63,7 @@
 			"profile": "Profil",
 			"security": "Sicherheit",
 			"sessions": "Sitzungen",
+			"activity": "Aktivität",
 			"members": "Mitglieder",
 			"general": "Allgemein",
 			"billing": "Abrechnung",
@@ -78,6 +81,12 @@
 		},
 		"groupAccount": "Konto",
 		"accountSettings": "Kontoeinstellungen",
-		"credits": "Guthaben"
+		"credits": "Guthaben",
+		"createFirstOrganization": "Erste Organisation erstellen",
+		"createFirstOrganizationHint": "Arbeite an einem Ort mit deinem Team",
+		"joinOrganization": "Einer Organisation beitreten",
+		"joinOrganizationHint": "Nimm eine Einladung an",
+		"yourRole": "Du · {role}",
+		"chooseOrganization": "Organisation wählen"
 	}
 }

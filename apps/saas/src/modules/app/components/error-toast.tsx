@@ -5,10 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
-/**
- * Surfaces server-side auth redirects (`?error=forbidden`) as a toast.
- * Mounted once in the app layout; fires a single toast per param value.
- */
+/** One toast per `?error=` value from a server-side auth redirect. */
 export function ErrorToast() {
 	const t = useTranslations();
 	const searchParams = useSearchParams();
@@ -20,6 +17,8 @@ export function ErrorToast() {
 		shown.current = error;
 		if (error === "forbidden") {
 			toast.error(t("common.errors.forbidden"));
+		} else if (error === "org-access-lost") {
+			toast.error(t("common.errors.orgAccessLost"));
 		}
 	}, [error, t]);
 

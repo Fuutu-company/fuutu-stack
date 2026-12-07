@@ -62,17 +62,14 @@ const { updateUserProfile } = await import(
 	"../modules/users/procedures/update-user-profile"
 );
 const { chat } = await import("../modules/ai/procedures/chat");
+const { updateMemberAllowance } = await import(
+	"../modules/credits/procedures/update-member"
+);
 const { streamMessageProcedure } = await import(
 	"../modules/chat/messages/procedures/stream"
 );
 
-/**
- * Support may look around as the user, but never spend their money, mint
- * or revoke credentials, change who is in an organization or with which
- * role, rename it, touch its webhooks or delete it. Leaving an organization and
- * account/credential changes are blocked in Better Auth's hooks.before
- * (@fuutu/auth hooks/impersonation-guard).
- */
+// Support may look around as the user, never spend money, touch credentials or change the org.
 const DENIED = [
 	["apiKeys.create", createApiKeyProcedure, { name: "CI" }],
 	["apiKeys.revoke", revokeApiKeyProcedure, { id: "key-1" }],
@@ -128,6 +125,17 @@ const DENIED = [
 		{ id: "wh-1", organizationId: "org-1", url: "https://example.com/hook" },
 	],
 	["users.updateProfile", updateUserProfile, { name: "Renamed" }],
+	// Caps or raises a member's share of the org's credits.
+	[
+		"credits.updateMember",
+		updateMemberAllowance,
+		{
+			organizationId: "org-1",
+			userId: "user-2",
+			meterKey: "ai_tokens",
+			cap: 10,
+		},
+	],
 	// Spends the user's/org's AI credits at a paid provider.
 	["ai.chat", chat, { messages: [{ role: "user", content: "Hi" }] }],
 	[
@@ -153,7 +161,6 @@ describe.each(DENIED)("%s while impersonating", (_name, procedure, input) => {
 		).rejects.toMatchObject({
 			code: "FORBIDDEN",
 			message: "Not allowed while impersonating a user",
-			// The UI maps this code to its "not while impersonating" message.
 			data: { code: "IMPERSONATION_FORBIDDEN" },
 		});
 	});

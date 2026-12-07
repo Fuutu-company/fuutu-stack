@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	Button,
 	Card,
@@ -18,11 +12,13 @@ import {
 	FieldLabel,
 	Input,
 	PageHeader,
+	useButtonStatus,
 } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { planGateMessage } from "@/lib/api-error";
+import { OrgGeneralSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import { OrgLogoUpload } from "./components/org-logo-upload";
 import {
@@ -31,8 +27,6 @@ import {
 } from "./use-full-organization";
 
 const log = createLogger({ scope: "org-settings" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -52,23 +46,19 @@ export function OrgSettingsGeneral({ slug }: { slug: string }) {
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
 	const invalidateOrganization = useInvalidateOrganization();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const loading = orgQuery.isPending;
 	const [name, setName] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState<string | null>(null);
+	const saveStatus = useButtonStatus(saving, status === t("common.success"));
 
 	const currentUserId = session?.user?.id;
 	const currentUserRole = org?.members?.find(
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const canEdit = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.ORGANIZATION.UPDATE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.UPDATE)
 		: false;
 
 	const orgName = org?.name;
@@ -101,7 +91,9 @@ export function OrgSettingsGeneral({ slug }: { slug: string }) {
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<OrgGeneralSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -109,7 +101,7 @@ export function OrgSettingsGeneral({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.general")}
@@ -144,8 +136,13 @@ export function OrgSettingsGeneral({ slug }: { slug: string }) {
 						</FieldGroup>
 						{canEdit && (
 							<div className="flex items-center gap-3">
-								<Button type="submit" disabled={saving || !name.trim()}>
-									{saving ? t("common.saving") : t("common.save")}
+								<Button
+									type="submit"
+									status={saveStatus}
+									pendingLabel={t("common.saving")}
+									disabled={!saving && !name.trim()}
+								>
+									{t("common.save")}
 								</Button>
 								{status && (
 									<span className="text-muted-foreground text-sm">

@@ -60,7 +60,7 @@ describe("consentBannerVisible", () => {
 	it("is always true for consent-required providers", () => {
 		analyticsConfig.provider = "ga4";
 		expect(consentBannerVisible()).toBe(true);
-		// even when the banner override says hide — the gate needs it
+		// Even with the banner override off: the gate needs it.
 		analyticsConfig.showConsentBanner = false;
 		expect(consentBannerVisible()).toBe(true);
 	});
@@ -186,8 +186,7 @@ describe("trackEvent / trackPageview consent gate", () => {
 		setCookie(`${analyticsConfig.consentCookieName}=granted`);
 		trackEvent("a");
 		expect(spy).toHaveBeenCalledTimes(1);
-		// Consent withdrawn — next call must not reach the provider,
-		// even if its script is already loaded.
+		// Withdrawn: no call may reach the provider, even with its script loaded.
 		setCookie(`${analyticsConfig.consentCookieName}=denied`);
 		trackEvent("b");
 		expect(spy).toHaveBeenCalledTimes(1);
@@ -241,8 +240,7 @@ describe("analyticsCspOrigins", () => {
 
 describe("readConsentCookie robustness", () => {
 	it("reads the consent cookie despite malformed foreign cookies", () => {
-		// Regression: decoding the whole document.cookie string threw
-		// URIError when any unrelated cookie contained a bare "%".
+		// Regression: a bare "%" in an unrelated cookie threw URIError.
 		setCookie(`broken=%invalid; ${analyticsConfig.consentCookieName}=granted`);
 		expect(readConsentCookie()).toBe("granted");
 	});

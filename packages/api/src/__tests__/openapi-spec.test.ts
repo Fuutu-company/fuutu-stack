@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Minimal Better Auth spec: a path whose response refs a component schema
-// — the real generator emits `#/components/schemas/Session` etc.
+// A path whose response refs a component schema, like the real generator's.
 const betterAuthSpec = {
 	openapi: "3.1.1",
 	components: {

@@ -4,6 +4,7 @@ import { createLogger } from "@fuutu/logs";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { z } from "zod";
+import { audited } from "../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../orpc/procedures";
 import { withOrganizationAuthErrors } from "../auth-errors";
@@ -43,6 +44,7 @@ export const updateOrganization = authProcedure({
 			"Updates an organization's name and/or slug. Admin role required.",
 	})
 	.input(updateOrgSchema)
+	.use(audited.delegated("org.updated", "organizationHooks (@fuutu/auth)"))
 	.handler(async ({ input, context }) => {
 		const org = await withOrganizationAuthErrors(() =>
 			auth.api.updateOrganization({

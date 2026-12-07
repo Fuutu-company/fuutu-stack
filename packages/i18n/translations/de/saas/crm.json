@@ -1,15 +1,12 @@
 {
 	"crm": {
 		"title": "CRM",
-		"comingSoon": "Bald verfügbar",
 		"features": {
 			"contacts": "Kontaktverwaltung",
 			"pipeline": "Deal-Pipeline (Kanban)",
 			"activity": "Aktivitäts-Tracking",
 			"customFields": "Benutzerdefinierte Felder"
 		},
-		"notifyPlaceholder": "E-Mail für Updates",
-		"notifyButton": "Benachrichtigen",
 		"poweredBy": "Template-Modul",
 		"newContact": "Neuer Kontakt",
 		"newContactDescription": "Erstelle einen neuen Kontakt mit seinen Details.",
@@ -30,7 +27,6 @@
 		"statusLost": "Verloren",
 		"emptyContacts": "Noch keine Kontakte. Erstelle deinen ersten Kontakt, um zu beginnen.",
 		"emptyContactsCta": "Neuer Kontakt",
-		"noOrganization": "Wähle eine Organisation aus, um Kontakte zu verwalten.",
 		"loadOrgError": "Organisation konnte nicht geladen werden. Bitte erneut versuchen.",
 		"notProvided": "Nicht angegeben",
 		"editContactAria": "Kontakt bearbeiten",

@@ -1,19 +1,16 @@
 import type { Folder, Node, Root } from "fumadocs-core/page-tree";
 import type { ReactNode } from "react";
 
-/** One docs page as the docs home lists it. */
 export interface DocsSectionPage {
 	name: string;
 	url: string;
 	description?: string;
 }
 
-/** One sidebar section (a separator group or a top-level folder) with its pages. */
 export interface DocsSection {
 	key: string;
 	name: string;
 	icon?: ReactNode;
-	/** URL of the section's first page. */
 	href: string;
 	pageCount: number;
 	pages: DocsSectionPage[];
@@ -24,7 +21,7 @@ const text = (value: ReactNode): string | undefined =>
 		? String(value)
 		: undefined;
 
-/** Internal docs pages under `nodes`, in sidebar order (folder index first). */
+/** Sidebar order, folder index first. */
 function collectPages(nodes: readonly Node[]): DocsSectionPage[] {
 	const pages: DocsSectionPage[] = [];
 	for (const node of nodes) {
@@ -51,7 +48,6 @@ interface Group {
 	nodes: Node[];
 }
 
-/** Separator groups when the sidebar has separators, else one group per top-level folder. */
 function groupNodes(nodes: readonly Node[]): Group[] {
 	if (nodes.some((node) => node.type === "separator")) {
 		const groups: Group[] = [];
@@ -84,11 +80,7 @@ function groupNodes(nodes: readonly Node[]): Group[] {
 		.filter((group) => group.name);
 }
 
-/**
- * The sidebar's sections with their pages, read from the page tree so the
- * docs home never drifts from the sidebar. A single root folder is opened
- * while it holds folders or separators (a folder of pages is a section).
- */
+/** Read from the page tree so the docs home never drifts from the sidebar. */
 export function docsSections(tree: Root): DocsSection[] {
 	let nodes: readonly Node[] = tree.children;
 	while (nodes.length === 1 && nodes[0]?.type === "folder") {

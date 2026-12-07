@@ -33,8 +33,7 @@ export const sendVerificationEmailProcedure = systemAdminProcedure(
 				message: "Email is already verified",
 			});
 		}
-		// No headers: with the admin's session Better Auth would check the
-		// address against the admin's own email.
+		// No headers: with the admin's session Better Auth would check the admin's own email.
 		await withAuthErrors(() =>
 			auth.api.sendVerificationEmail({
 				body: {

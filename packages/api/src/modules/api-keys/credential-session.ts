@@ -2,11 +2,8 @@ import { authConfig } from "@fuutu/auth/config";
 import { ORPCError } from "@orpc/server";
 
 /**
- * An API key outlives the session that created it (and a password reset),
- * so only the proven owner of the account may mint one: with
- * `requireEmailVerification` off, an unverified account may belong to
- * someone who signed up with another person's address. `data.code`
- * matches Better Auth's guard so the UI can say why.
+ * A key outlives its session and a password reset, so only a verified owner may mint one: an
+ * unverified account may use someone else's address.
  */
 export function assertVerifiedEmail(user: {
 	emailVerified?: boolean | null;
@@ -18,12 +15,7 @@ export function assertVerifiedEmail(user: {
 	});
 }
 
-/**
- * Minting a key needs a recent sign-in (`authConfig.session.
- * freshSessionMaxAge`, like an email change or a new passkey): a stolen
- * session cookie alone must not turn into a credential that outlives the
- * session and a password reset.
- */
+/** Needs a recent sign-in: a stolen session cookie must not turn into a lasting credential. */
 export function assertFreshSession(
 	session: { createdAt: Date | string } | null | undefined,
 	now: number = Date.now(),

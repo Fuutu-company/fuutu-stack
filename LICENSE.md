@@ -285,7 +285,8 @@ A subscriber who exceeds the Eligibility Thresholds still requires a
 Fuutu Enterprise License under section 4.
 
 The public documentation tools of the Fuutu MCP server (documentation
-search and pages, changelog, update check) may be used without a key,
+search and pages, changelog, update check) may be used with a free Fuutu
+account, without a paid subscription,
 subject to fair-use rate limits. They are provided as-is and Fuutu may
 change, limit or discontinue them at any time.
 

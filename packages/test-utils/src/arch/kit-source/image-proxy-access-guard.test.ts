@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * `/image-proxy` must authorize every object, not just the session: the
- * route asks `canReadStorageObject` (`@fuutu/api`, unit-tested there)
- * and answers 404 before it streams anything from storage. The behaviour
- * is tested on the route itself in `../image-proxy-access.test.ts`.
- */
+// `/image-proxy` asks `canReadStorageObject` and answers 404 before it streams anything from storage.
 
 const ROUTE = join(
 	import.meta.dirname,

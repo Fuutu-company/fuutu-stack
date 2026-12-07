@@ -14,10 +14,11 @@ export type ProviderDomain =
 
 export type ProviderStatus = {
 	domain: ProviderDomain;
-	/** The active provider's id — never a URL or a credential. */
+	/** Never a URL or a credential. */
 	provider: string;
-	/** True when the provider can do real work with the credentials present. */
 	configured: boolean;
+	/** A development provider (mail `console`, AI `mock`) that works without credentials but does no real work. */
+	development?: true;
 };
 
 // Same defaults as the domain packages' resolvers.
@@ -80,7 +81,6 @@ const DRAIN_CREDENTIALS: Record<string, () => boolean> = {
 	axiom: () => present(env.AXIOM_TOKEN, env.AXIOM_DATASET),
 };
 
-/** Console is always on; extra drains count once their credentials exist. */
 function logsStatus(): ProviderStatus {
 	const drains = logsConfig.drains;
 	return {
@@ -90,11 +90,18 @@ function logsStatus(): ProviderStatus {
 	};
 }
 
-/**
- * Active provider and a "configured" flag per swappable domain. Only
- * ids and booleans leave this function: credentials, endpoints and DSNs
- * stay in the environment.
- */
+const DEVELOPMENT_PROVIDERS: Partial<Record<ProviderDomain, string>> = {
+	mail: "console",
+	ai: "mock",
+};
+
+function withDevelopment(status: ProviderStatus): ProviderStatus {
+	return DEVELOPMENT_PROVIDERS[status.domain] === status.provider
+		? { ...status, development: true }
+		: status;
+}
+
+/** Active provider and a "configured" flag per domain; only ids and booleans leave this function. */
 export function getProviderStatuses(): ProviderStatus[] {
 	const mail = env.EMAIL_PROVIDER ?? DEFAULT_MAIL_PROVIDER;
 	const payments = paymentsConfig.provider;
@@ -102,7 +109,7 @@ export function getProviderStatuses(): ProviderStatus[] {
 	const analytics =
 		env.NEXT_PUBLIC_ANALYTICS_PROVIDER ?? DEFAULT_ANALYTICS_PROVIDER;
 	const ai = aiConfig.provider;
-	return [
+	const statuses: ProviderStatus[] = [
 		{ domain: "mail", provider: mail, configured: mailConfigured(mail) },
 		{
 			domain: "payments",
@@ -122,4 +129,5 @@ export function getProviderStatuses(): ProviderStatus[] {
 		logsStatus(),
 		{ domain: "ai", provider: ai, configured: aiConfigured(ai) },
 	];
+	return statuses.map(withDevelopment);
 }

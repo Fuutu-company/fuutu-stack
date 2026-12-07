@@ -14,26 +14,36 @@
 		"granted": "Granted",
 		"expired": "Expired",
 		"expiresAt": "Expires {date}",
-		"neverExpires": "Never expires",
-		"packages": "from {count} packages",
+		"packages": "from {count, plural, one {# package} other {# packages}}",
 		"loadError": "Failed to load credits",
 		"noBalances": "No credit balances configured.",
+		"unlimited": "Unlimited",
 		"source": {
 			"recurring": "Monthly",
 			"topup": "Top-up",
 			"overage": "Overage",
 			"refund": "Refund",
 			"admin_grant": "Granted",
-			"reset": "Reset"
+			"reset": "Reset",
+			"unlimited": "Unlimited",
+			"plan_grant": "Plan allowance"
 		},
 		"meters": {
 			"ai_tokens": "AI Tokens",
 			"api_calls": "API Calls",
 			"documents": "Documents"
 		},
+		"units": {
+			"count": "{count, number}",
+			"tokens": "{count, plural, one {# token} other {# tokens}}",
+			"mb": "{count, number} MB",
+			"seconds": "{count, plural, one {# second} other {# seconds}}"
+		},
 		"topup": {
-			"title": "Buy more credits",
 			"description": "Top up your credit balance with one-time purchases",
+			"dialogTitle": "Buy {meter}",
+			"noPermission": "You don't have permission to buy credits. Ask an organization admin (owner or admin) to buy more.",
+			"success": "Thanks for your purchase! Your credits are added in a moment.",
 			"buy": "Buy",
 			"popular": "Popular",
 			"perPackage": "per package",
@@ -53,6 +63,46 @@
 					"description": "Top up your API call balance"
 				}
 			}
-		}
+		},
+		"members": {
+			"title": "Usage per member",
+			"description": "Credits each member used this period. Caps and shares limit one member; the organization's credits still limit everyone together.",
+			"mode": {
+				"pool": "Shared pool",
+				"perMember": {
+					"block": "Per member",
+					"shared": "Per member, then shared"
+				}
+			},
+			"resets": "Resets {date}",
+			"used": "{used} used",
+			"capBadge": "Cap {cap}",
+			"setCap": "Set cap",
+			"giveMore": "Give more",
+			"capHelp": "Most credits {email} may use per period. Leave empty to remove the cap.",
+			"giveMoreHelp": "{email}'s share for this period. It can only go up and resets with the next period.",
+			"capLabel": "Cap per period",
+			"shareLabel": "Share this period",
+			"invalidAmount": "Enter a whole number of 0 or more.",
+			"shareTooLow": "The share can only go up.",
+			"cancel": "Cancel",
+			"save": "Save",
+			"saved": "Allowance saved",
+			"saveError": "The allowance could not be saved.",
+			"shareTooHigh": "At most {max, number} — the organization's credits this period."
+		},
+		"manualGrant": {
+			"granted": "Credits from support · {category}",
+			"revoked": "Credits taken back · {category}",
+			"category": {
+				"support": "Support",
+				"goodwill": "Goodwill",
+				"refund": "Refund",
+				"promotion": "Promotion",
+				"other": "Other"
+			}
+		},
+		"usage": "Usage",
+		"fromSupport": "Credits from support"
 	}
 }

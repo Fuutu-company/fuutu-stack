@@ -1,18 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 import { test as base, expect } from "./fixtures";
 
-/**
- * Constant "now" for every visual test. Far enough in the future that
- * seeded data (relative to the real clock) is always in the past, so
- * derived states ("expired", "x ago") never flip between runs.
- */
+/** Far in the future, so seeded data is always in the past and "x ago" states never flip. */
 export const VISUAL_NOW = new Date("2030-01-01T12:00:00.000Z");
 
-/**
- * Attribute marking UI whose content depends on time, generated ids,
- * random seeds or data left behind by other tests. Every visual
- * screenshot masks `[data-volatile]` — see `expectVisual`.
- */
+/** UI whose content depends on time, ids or other tests' data; every screenshot masks it. */
 export const VOLATILE_SELECTOR = "[data-volatile]";
 
 const VOLATILE_PLACEHOLDER = "0000-00-00 00:00:00";
@@ -21,16 +13,11 @@ type PageOptions = NonNullable<
 	Parameters<ReturnType<typeof expect<Page>>["toHaveScreenshot"]>[0]
 >;
 type PageScreenshotOptions = Exclude<PageOptions, string>;
-/** Extra masks go on top of `[data-volatile]`. */
 type VisualOptions = Omit<PageScreenshotOptions, "mask"> & { mask?: Locator[] };
 
 /**
- * Visual-test `test`: deterministic clock, and every `[data-volatile]`
- * element keeps a constant placeholder as its text. Masking alone hides
- * the pixels but not the layout — a longer timestamp or user agent still
- * widens its table column and shifts everything beside it. The observer
- * (started after `load`, i.e. after hydration) also catches rows that
- * arrive late from client-side queries.
+ * Volatile elements also get a constant text: masking hides pixels, but a longer value still shifts
+ * the layout. The observer also catches rows that arrive late from client queries.
  */
 export const test = base.extend({
 	page: async ({ page }, use) => {
@@ -61,19 +48,14 @@ export const test = base.extend({
 
 export { expect };
 
-/**
- * Marks elements as volatile from the test side, for UI that cannot
- * carry the attribute itself.
- */
+/** For UI that cannot carry the attribute itself. */
 export async function markVolatile(locator: Locator) {
 	await locator.evaluateAll((els) => {
 		for (const el of els) el.setAttribute("data-volatile", "");
 	});
 }
 
-/**
- * The one way to take a screenshot in visual specs: masks every `[data-volatile]` element on top of caller-supplied masks.
- */
+/** The one way to take a screenshot in visual specs. */
 export async function expectVisual(
 	target: Page | Locator,
 	name: string,

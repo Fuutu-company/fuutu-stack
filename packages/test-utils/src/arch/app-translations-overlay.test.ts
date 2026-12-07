@@ -2,11 +2,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test: every locale folder carries the app-owned translation overlay
- * (`translations/<locale>/app/index.ts`) and the message loader merges it.
- */
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const TRANSLATIONS = join(ROOT, "packages/i18n/translations");
 

@@ -3,14 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * The sign-up verification link (`/verify-email`, no `requestType`) counts
- * only together with a session of the same user: a squatter who signed up
- * with someone else's address must not get the account verified by the
- * owner's click on the genuine mail. Real `auth` instance on an in-memory
- * database.
- */
-
+// A squatter must not get the account verified by the owner's click. Real `auth`, in-memory database.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -49,7 +42,12 @@ const sendEmail = vi.fn();
 vi.mock("../lib/email", () => ({
 	sendEmail: (...args: unknown[]) => sendEmail(...args),
 }));
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 }));

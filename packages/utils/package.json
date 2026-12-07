@@ -40,6 +40,15 @@
 		},
 		"./legal-links": {
 			"default": "./src/legal-links.ts"
+		},
+		"./signed-in-hint": {
+			"default": "./src/signed-in-hint.ts"
+		},
+		"./day-input": {
+			"default": "./src/day-input.ts"
+		},
+		"./review-label": {
+			"default": "./src/review-label.ts"
 		}
 	},
 	"dependencies": {

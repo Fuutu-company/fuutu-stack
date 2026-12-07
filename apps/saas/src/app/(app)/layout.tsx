@@ -1,26 +1,32 @@
 import { DashboardLayout } from "@app/layouts/dashboard-layout";
-import { Providers } from "@shared/providers";
+import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type { PropsWithChildren } from "react";
 import {
+	isForeignOrgRoute,
 	notFoundUnlessOrgMember,
 	requireOnboarded,
-	requireOrg,
 } from "@/lib/auth-server";
-import { notFoundIfFeatureOff } from "@/lib/feature-routes";
+import { isFeatureOffRoute, notFoundIfFeatureOff } from "@/lib/feature-routes";
+
+/**
+ * Next keeps the requested route's metadata for a layout `notFound()`, so
+ * the 404 gets its title here instead.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+	if (!(await isFeatureOffRoute()) && !(await isForeignOrgRoute())) return {};
+	const t = await getTranslations("common.notFound");
+	return { title: t("title"), description: t("description") };
+}
 
 export default async function AppLayout({ children }: PropsWithChildren) {
-	// Switched-off modules (config.features) 404 here, above every
-	// loading.tsx, so the status is a real 404.
+	// Above every loading.tsx, so the status is a real 404.
 	await notFoundIfFeatureOff();
-	// CRITICAL: Validate session with DB check + onboarding gate.
-	// `requireOnboarded` redirects unfinished users to `/onboarding`
-	// (skipping the redirect when already on that page → no loop).
+	// `/onboarding` lives outside this group, so no redirect loop.
 	await requireOnboarded();
-	// Forced-organizations gate — no-op unless organizationsMode is "forced".
-	await requireOrg();
-	// Another org's routes 404 here, before the shell renders.
+	// The forced-mode org gate is in `(auto-scope)/layout.tsx` (this layout is
+	// shared with /organizations). Other orgs' routes 404 here.
 	await notFoundUnlessOrgMember();
 
 	const locale = await getLocale();
@@ -28,9 +34,8 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 
 	return (
 		<NextIntlClientProvider locale={locale} messages={messages}>
-			<Providers>
-				<DashboardLayout>{children}</DashboardLayout>
-			</Providers>
+			{/* The root layout already mounts the client providers (one QueryClient). */}
+			<DashboardLayout>{children}</DashboardLayout>
 		</NextIntlClientProvider>
 	);
 }

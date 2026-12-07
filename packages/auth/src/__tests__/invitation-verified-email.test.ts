@@ -3,13 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Accepting, rejecting or reading an invitation by id needs a verified
- * session email (Better Auth `requireEmailVerificationOnInvitation`).
- * Without it, anyone who signs up with an invited address — unverified —
- * could accept the invitation and its role.
- */
-
+// Without a verified session email, anyone who signs up with an invited address could accept its role.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",

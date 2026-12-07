@@ -15,12 +15,7 @@ const LEGAL_ROUTES = [...new Set(legal.map((doc) => doc.slug))].map(
 	(slug) => `/legal/${slug}`,
 );
 
-/**
- * One entry per (path, routable locale): every enabled locale with hreflang
- * alternates, or only the unprefixed default locale while i18n is disabled.
- * `appMarketing.sitemapExclude` may drop entries, `appMarketing.sitemap`
- * override the kit's per-entry values.
- */
+/** One entry per path and routable locale; only the unprefixed default while i18n is off. */
 function entriesFor(
 	base: string,
 	route: Omit<SitemapRoute, "locale">,
@@ -49,7 +44,6 @@ function entriesFor(
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
-	// Pages the app switched off (`appKitRoutes`) are not listed.
 	const staticRoutes = KIT_STATIC_ROUTES.filter(isKitPathEnabled);
 	const base = env.NEXT_PUBLIC_MARKETING_URL ?? "https://fuutustack.com";
 	const now = new Date();
@@ -94,10 +88,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		);
 	}
 
-	// Changelog: no per-version entries — hash-fragment URLs are ignored by
-	// crawlers. The /changelog index is already covered by the static routes.
+	// No per-version changelog entries: crawlers ignore hash-fragment URLs.
 
-	// App pages (`appMarketing.sitemapRoutes`), after the kit routes.
 	const { sitemapRoutes } = appMarketing;
 	const appRoutes =
 		typeof sitemapRoutes === "function" ? sitemapRoutes() : sitemapRoutes;
@@ -107,7 +99,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		...visiblePosts.map((post) => `/blog/${post.slug}`),
 	]);
 	for (const route of appRoutes ?? []) {
-		// A switched-off kit path answers 404 — never list it.
 		if (!isKitPathEnabled(route.path)) continue;
 		if (listed.has(route.path)) {
 			throw new Error(

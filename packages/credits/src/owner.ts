@@ -1,11 +1,6 @@
 import type { z } from "zod";
 
-/**
- * Polymorphic-owner invariant for credit records: exactly one of
- * userId / organizationId must be set. The db query functions enforce
- * it too (assertSingleOwner) — validated here so bad input fails fast
- * with a clear message.
- */
+/** Exactly one of userId / organizationId; the DB layer checks too, this fails fast with a clear message. */
 export function ownerXorIssue(value: {
 	userId?: string | null;
 	organizationId?: string | null;

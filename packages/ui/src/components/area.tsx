@@ -37,11 +37,7 @@ interface AreaTileProps {
 	value: ReactNode;
 	description?: ReactNode;
 	icon?: ReactNode;
-	/**
-	 * For tiles side by side: one value line and one caption line (clamped,
-	 * full text in `title`; the row is reserved when there is no caption),
-	 * so every value in a row sits on the same baseline.
-	 */
+	/** Clamps to one value and one caption line so tiles in a row share a baseline. */
 	aligned?: boolean;
 	children?: ReactNode;
 	className?: string;
@@ -171,7 +167,7 @@ const BACKDROP_BACKGROUND = [
 	"var(--background)",
 ].join(", ");
 
-/** Static decorative layer of two soft area blobs; place inside a `relative` parent. */
+/** Place inside a `relative` parent. */
 export function AreaBackdrop({ className }: { className?: string }) {
 	return (
 		<div

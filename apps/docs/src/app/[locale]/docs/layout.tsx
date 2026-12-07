@@ -29,7 +29,6 @@ export default async function Layout({ children, params }: DocsLayoutProps) {
 			{...baseOptions()}
 			sidebar={{
 				...(SidebarBanner ? { banner: <SidebarBanner locale={locale} /> } : {}),
-				// Reopens the consent banner; renders nothing while it is off.
 				footer: (
 					<div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 self-start">
 						<LegalLinks locale={locale} className={PRIVACY_LINK_CLASS} />
@@ -39,7 +38,6 @@ export default async function Layout({ children, params }: DocsLayoutProps) {
 			}}
 			slots={{
 				languageSelect: { root: LanguageSelect, text: LanguageSelectText },
-				// Kit shell (floating sidebar card, header, grid) — app slots win.
 				container: DocsContainer,
 				header: DocsHeader,
 				sidebar: docsSidebarSlot,

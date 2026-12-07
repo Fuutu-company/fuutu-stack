@@ -3,6 +3,12 @@ import {
 	Button,
 	Checkbox,
 	Input,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+	InputGroupText,
+	InputGroupTextarea,
 	RadioGroup,
 	RadioGroupItem,
 	Select,
@@ -11,10 +17,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 	Slider,
+	Spinner,
 	Switch,
 	Textarea,
 } from "@fuutu/ui";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, ArrowUp, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { richCode } from "../design-section";
 import { DesignSubsection } from "../design-subsection";
@@ -65,7 +72,6 @@ export async function Controls() {
 	const badgeRows: MatrixRow[] = BADGE_VARIANTS.map((variant) => ({
 		id: variant,
 		label: variant,
-		// A badge is not interactive: hover, active and disabled do not apply.
 		cell: (state) =>
 			state === "default" || state === "focus" || state === "invalid" ? (
 				<Badge variant={variant} {...previewProps(state)}>
@@ -154,7 +160,7 @@ export async function Controls() {
 		{
 			id: "slider",
 			label: "Slider",
-			// The thumb is its own focus target, so only the real states apply.
+			// The thumb is its own focus target.
 			cell: (state) =>
 				state === "default" || state === "disabled" ? (
 					<Slider
@@ -164,6 +170,52 @@ export async function Controls() {
 						disabled={state === "disabled"}
 					/>
 				) : null,
+		},
+		{
+			id: "input-group",
+			label: "InputGroup",
+			cell: (state) => (
+				<InputGroup>
+					<InputGroupAddon>
+						<InputGroupText>https://</InputGroupText>
+					</InputGroupAddon>
+					<InputGroupInput
+						aria-label={t("inputGroup.aria")}
+						defaultValue={t("inputGroup.value")}
+						{...previewProps(state)}
+					/>
+				</InputGroup>
+			),
+		},
+		{
+			id: "input-group-textarea",
+			label: "InputGroupTextarea",
+			cell: (state) => (
+				<InputGroup>
+					<InputGroupTextarea
+						rows={2}
+						aria-label={t("inputGroup.textareaAria")}
+						placeholder={t("inputGroup.textareaPlaceholder")}
+						{...previewProps(state)}
+					/>
+					<InputGroupAddon align="block-end" className="justify-end">
+						<InputGroupButton
+							aria-label={t("inputGroup.send")}
+							size="icon-sm"
+							variant="default"
+							disabled={state === "disabled"}
+						>
+							<ArrowUp />
+						</InputGroupButton>
+					</InputGroupAddon>
+				</InputGroup>
+			),
+		},
+		{
+			id: "spinner",
+			label: "Spinner",
+			cell: (state) =>
+				state === "default" ? <Spinner aria-label={t("spinner.aria")} /> : null,
 		},
 	];
 

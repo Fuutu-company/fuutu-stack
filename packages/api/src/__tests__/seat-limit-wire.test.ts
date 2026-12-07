@@ -2,9 +2,7 @@ import { makeSession, makeUser } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// Mount the real invite procedure behind the real RPC handler — the
-// seat-limit code and data must survive serialization to the client,
-// not flatten into a generic 500.
+// The seat-limit code and data must survive serialization, not flatten into a 500.
 vi.mock("../orpc/router", async () => {
 	const { inviteMember } = await import(
 		"../modules/organizations/members/procedures/invite"

@@ -13,6 +13,7 @@ import { config } from "@fuutu/config";
 import { env } from "@fuutu/env/saas";
 import {
 	AuthCard,
+	type AuthCardProps,
 	Button,
 	Field,
 	FieldDescription,
@@ -28,6 +29,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { usePasswordPolicyTranslator } from "@/lib/password-policy";
+import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 const MARKETING_URL = env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3001";
 
@@ -36,11 +38,16 @@ const PASSWORD_POLICY = authConfig.passwordPolicy;
 export function AuthSignUp({
 	methods,
 	className,
+	titleAs,
 	...props
-}: React.ComponentProps<"div"> & { methods: AuthMethods }) {
+}: React.ComponentProps<"div"> & {
+	methods: AuthMethods;
+	titleAs?: AuthCardProps["titleAs"];
+}) {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const t = useTranslations("auth");
+	const inert = useIsPreview();
 	const translatePolicy = usePasswordPolicyTranslator();
 	const requirements = [
 		t("passwordPolicy.minLength", { min: PASSWORD_POLICY.minLength }),
@@ -55,25 +62,19 @@ export function AuthSignUp({
 	const redirectTo = getSafeRedirect(
 		redirectParam ?? authConfig.redirects.afterSignUp,
 	);
-	// Invitation-bound sign-up: when the redirect target is the
-	// accept-invitation page, forward its `id` as `invitationId` so the
-	// server-side invitation-only gate can bind the new account to that
-	// exact invite token. Parsed from the SANITIZED redirect — a crafted
-	// raw `?redirect=` pointing at an external accept-invitation lookalike
-	// must not inject an invitation id.
+	// Binds the new account to that invite for the invitation-only gate. Parsed
+	// from the SANITIZED redirect, so a crafted lookalike can't inject an id.
 	const invitationId = extractInvitationId(redirectTo);
-	// Forward the (sanitized) target to sign-in, mirroring its sign-up link.
 	const signInHref = redirectParam
 		? `/auth/sign-in?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-in";
+	// A signed OAuth request (MCP client sign-in): the verification link returns to its consent page.
+	const oauthQuery = searchParams.has("sig") ? searchParams.toString() : null;
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const hasSocial = methods.google || methods.github;
 
-	// Read the last used login method from the cookie set by the
-	// lastLoginMethod plugin — helps users pick the same provider again.
-	// Must be read client-side only (after mount) to avoid hydration
-	// mismatches — the cookie doesn't exist during SSR.
+	// After mount only: the cookie doesn't exist during SSR (hydration mismatch).
 	const [lastMethod, setLastMethod] = useState<string | null>(null);
 	useEffect(() => {
 		setLastMethod(authClient.getLastUsedLoginMethod());
@@ -104,17 +105,14 @@ export function AuthSignUp({
 		}
 
 		try {
-			// `invitationId` is consumed by the invitation-only sign-up gate
-			// (the /sign-up/email schema forwards unknown body keys); it is
-			// not a user field, so it lives outside the typed payload shape.
+			// Not a user field: the sign-up schema forwards unknown keys to the invitation gate.
 			const payload = {
 				email,
 				password,
 				name,
-				// Landing page of the verification link (sent when
-				// requireEmailVerification is on): the explicit target, e.g.
-				// an invitation, else redirects.afterEmailVerification.
-				callbackURL: getEmailVerificationRedirect(redirectParam),
+				callbackURL: getEmailVerificationRedirect(
+					oauthQuery ? `/auth/consent?${oauthQuery}` : redirectParam,
+				),
 				...(invitationId ? { invitationId } : {}),
 			};
 			const result = await authClient.signUp.email(payload);
@@ -134,6 +132,7 @@ export function AuthSignUp({
 	}
 
 	async function handleSocialSignIn(provider: "google" | "github") {
+		if (inert) return;
 		setIsLoading(true);
 		setError(null);
 
@@ -153,6 +152,7 @@ export function AuthSignUp({
 			title={t("signUpForm.title")}
 			description={t("signUpForm.subtitle", { appName: config.app.name })}
 			className={className}
+			titleAs={titleAs}
 			footer={
 				<>
 					{t("signUpForm.termsAgreement")}{" "}
@@ -176,7 +176,7 @@ export function AuthSignUp({
 			}
 			{...props}
 		>
-			<form onSubmit={handleSubmit}>
+			<form method="post" onSubmit={handleSubmit}>
 				<FieldGroup>
 					{error && (
 						<div className="rounded-lg bg-destructive/10 p-3 text-destructive text-sm">
@@ -348,7 +348,10 @@ export function AuthSignUp({
 
 					<FieldDescription className="text-center">
 						{t("hasAccount")}{" "}
-						<Link href={signInHref} className="underline underline-offset-4">
+						<Link
+							href={oauthQuery ? `/auth/sign-in?${oauthQuery}` : signInHref}
+							className="underline underline-offset-4"
+						>
 							{t("signUpForm.signInLink")}
 						</Link>
 					</FieldDescription>

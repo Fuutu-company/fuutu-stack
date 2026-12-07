@@ -1,3 +1,5 @@
+import type { LanguageModel } from "ai";
+import { createScriptedModel } from "../lib/scripted-model";
 import type {
 	AIChatOptions,
 	AIChatResponse,
@@ -5,15 +7,13 @@ import type {
 	AIProvider,
 } from "../types";
 
-/**
- * Noop AI provider — returns empty responses, never throws.
- *
- * Used in tests and for deploys that want to disable AI without configuring
- * credentials. `chat()` resolves to an empty assistant message; `stream()`
- * resolves to an empty byte stream.
- */
+/** Empty replies, never throws: disables AI without credentials. */
 export class NoopProvider implements AIProvider {
 	readonly id = "noop";
+
+	languageModel(_modelId?: string): LanguageModel {
+		return createScriptedModel("noop", () => ({ parts: [] }));
+	}
 
 	async chat(
 		_messages: AIMessage[],

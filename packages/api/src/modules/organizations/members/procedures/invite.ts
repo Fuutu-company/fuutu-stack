@@ -1,24 +1,29 @@
 import { auth } from "@fuutu/auth";
 import { createLogger } from "@fuutu/logs";
-import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { orgRoles, PERMISSIONS } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { audited } from "../../../../orpc/middleware/audit";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { authProcedure } from "../../../../orpc/procedures";
+import { toInvitationError } from "../../invitation-errors";
 import { toSeatLimitError } from "../../seat-limit-error";
+import { orgRoleNameSchema } from "../role-schema";
 
 const log = createLogger({ scope: "api:organizations" });
+
+type InvitationRole = NonNullable<
+	Parameters<typeof auth.api.createInvitation>[0]
+>["body"]["role"];
 
 const inviteMemberSchema = z.object({
 	organizationId: z.string().min(1),
 	email: z.string().email(),
-	role: z.enum(["owner", "admin", "member"]).default("member"),
+	role: orgRoleNameSchema.default("member"),
 });
 
-// No `limit` pre-flight: the seat cap is enforced by the auth
-// organizationHooks against Entitlement.seatsTotal (members + pending
-// invitations) and surfaced below as a typed PAYMENT_REQUIRED error.
+// No `limit` pre-flight: the auth organizationHooks enforce the seat cap.
 export const inviteMember = authProcedure({
 	org: { permission: PERMISSIONS.INVITE_MEMBER },
 	denyImpersonation: true,
@@ -34,10 +39,16 @@ export const inviteMember = authProcedure({
 			"Sends an invitation to join the organization. Admin role required. Can only invite at or below your own role level (owner can invite owner; admin can invite admin/member).",
 	})
 	.input(inviteMemberSchema)
+	.use(
+		audited.delegated(
+			"org.invitation.created",
+			"organizationHooks (@fuutu/auth)",
+		),
+	)
 	.handler(async ({ input, context }) => {
-		const actorRole = context.orgRole ?? "member";
-		const targetRole = toOrgRole(input.role);
-		if (!hasRoleAtLeast(actorRole, targetRole)) {
+		// Raw role: app roles never hand out a grant the actor lacks.
+		const actorRole = context.membership?.role ?? "member";
+		if (!orgRoles().canAssign(actorRole, null, input.role)) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot invite a member with a higher role than your own",
 			});
@@ -47,13 +58,14 @@ export const inviteMember = authProcedure({
 			invitation = await auth.api.createInvitation({
 				body: {
 					email: input.email,
-					role: input.role,
+					// Validated against kit + app role names; Better Auth's type only knows the kit roles.
+					role: input.role as InvitationRole,
 					organizationId: input.organizationId,
 				},
 				headers: context.headers,
 			});
 		} catch (e) {
-			throw toSeatLimitError(e) ?? e;
+			throw toSeatLimitError(e) ?? toInvitationError(e) ?? e;
 		}
 		try {
 			await dispatchEvent({

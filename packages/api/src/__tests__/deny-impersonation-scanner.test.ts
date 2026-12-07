@@ -1,13 +1,4 @@
-/**
- * Deny-impersonation scanner — static source scan, no runtime.
- *
- * Every mutation (route method other than GET; oRPC's default is POST)
- * under `modules/{payments,api-keys,webhooks,organizations,users,ai,chat}/**\/procedures/`
- * must reject impersonation sessions: `authProcedure({ denyImpersonation:
- * true })` or `.use(denyImpersonation)`. A new mutation in these modules
- * fails here until it is guarded or added to the allow-list below with a
- * reason. `deny-impersonation.test.ts` proves the guard rejects at runtime.
- */
+// Static scan: every mutation in the sensitive modules rejects impersonation or is allow-listed with a reason.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -56,7 +47,6 @@ function isProcedureFile(content: string): boolean {
 	return content.includes(".handler(");
 }
 
-/** A procedure without an explicit method is a POST in oRPC. */
 function isMutation(content: string): boolean {
 	const methods = [...content.matchAll(/\bmethod\s*:\s*"([A-Z]+)"/g)].map(
 		(match) => match[1],

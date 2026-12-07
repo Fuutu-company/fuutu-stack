@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -28,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { planGateMessage } from "@/lib/api-error";
+import { DangerSkeleton } from "@/modules/app/components/route-skeletons";
 import { orpc } from "@/utils/orpc";
 import {
 	useFullOrganization,
@@ -35,8 +30,6 @@ import {
 } from "./use-full-organization";
 
 const log = createLogger({ scope: "org-danger" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -57,7 +50,6 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
 	const invalidateOrganization = useInvalidateOrganization();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const loading = orgQuery.isPending;
 	const [busy, setBusy] = useState<string | null>(null);
@@ -68,11 +60,7 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const isOwner = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.ORGANIZATION.DELETE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.DELETE)
 		: false;
 
 	async function deleteOrg() {
@@ -94,7 +82,9 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 
 	if (loading) {
 		return (
-			<p className="text-muted-foreground text-sm">{t("common.loading")}</p>
+			<div className="space-y-6" aria-busy="true">
+				<DangerSkeleton />
+			</div>
 		);
 	}
 	if (!org) {
@@ -102,7 +92,7 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="motion-reveal space-y-6">
 			<PageHeader
 				variant="compact"
 				title={t("organizations.settings.danger")}
@@ -126,7 +116,10 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 					{isOwner && (
 						<AlertDialog>
 							<AlertDialogTrigger asChild>
-								<Button variant="destructive" disabled={busy === "__delete__"}>
+								<Button
+									variant="destructive"
+									status={busy === "__delete__" ? "pending" : "idle"}
+								>
 									{t("organizations.settings.deleteOrg")}
 								</Button>
 							</AlertDialogTrigger>

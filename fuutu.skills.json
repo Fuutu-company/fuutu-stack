@@ -57,6 +57,11 @@
 			"category": "workflow"
 		},
 		{
+			"name": "propose-to-fuutu",
+			"source": "repo",
+			"category": "workflow"
+		},
+		{
 			"name": "add-entity",
 			"source": "mcp",
 			"category": "blueprint"
@@ -90,6 +95,11 @@
 			"name": "setup-brand",
 			"source": "mcp",
 			"category": "design"
+		},
+		{
+			"name": "build-ai-chat",
+			"source": "repo",
+			"category": "blueprint"
 		}
 	]
 }

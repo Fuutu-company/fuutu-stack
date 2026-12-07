@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiConfig } from "../config";
 import type { Context } from "../context";
 import { apiKeysRouter } from "../modules/api-keys/router";
+import { pinCreateScopeGates } from "./create-scope-gates";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -39,6 +39,18 @@ vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
 }));
 
+// A plain org member holds no API_KEY permission; the non-manager rules (own keys only)
+// still apply to a custom role that uses org keys without managing them (`keyholder`).
+// Literal permission strings: importing rbac in this factory would load the mocked module.
+vi.mock("../../../rbac/src/app-org-roles", () => ({
+	appOrgRoles: {
+		keyholder: {
+			base: "member",
+			grants: ["view:api-key", "create:api-key", "update:api-key"],
+		},
+	},
+}));
+
 const {
 	createApiKeyWithinLimit,
 	listApiKeys,
@@ -62,7 +74,7 @@ const orgFixture = {
 	createdAt: new Date("2024-01-01"),
 	members: [
 		{ userId: "user-1", role: "owner", id: "member-1" },
-		{ userId: "user-2", role: "member", id: "member-2" },
+		{ userId: "user-2", role: "keyholder", id: "member-2" },
 	],
 	invitations: [],
 };
@@ -74,8 +86,22 @@ const formerMemberContext = makeSession<Context>(
 	makeUser({ id: "user-3", role: "user" }),
 );
 
+// A plain member holds no API_KEY permission, but keys they created earlier stay theirs to end.
+const plainMemberContext = makeSession<Context>(
+	makeUser({ id: "user-4", role: "user" }),
+);
+const orgWithPlainMember = {
+	...orgFixture,
+	members: [
+		...orgFixture.members,
+		{ userId: "user-4", role: "member", id: "member-4" },
+	],
+};
+
 const KEY_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_ID_404 = "00000000-0000-4000-8000-000000000404";
+
+pinCreateScopeGates();
 
 describe("apiKeys.create", () => {
 	beforeEach(() => {
@@ -156,7 +182,7 @@ describe("apiKeys.create", () => {
 	});
 
 	it("passes organizationId and expiresAt when provided", async () => {
-		const expiry = new Date("2025-12-31");
+		const expiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 		await call(
 			apiKeysRouter.create,
 			{ name: "Org Key", organizationId: "org-1", expiresAt: expiry },
@@ -170,6 +196,69 @@ describe("apiKeys.create", () => {
 			expiresAt: expiry,
 			max: 2,
 		});
+	});
+
+	describe("expiry and plan limit", () => {
+		// Own user: the file's other creates share user-1's rate limit.
+		const ownerContext = makeSession<Context>(makeUser({ id: "user-b10" }));
+
+		beforeEach(() => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+				...orgFixture,
+				members: [{ userId: "user-b10", role: "owner", id: "member-b10" }],
+			} as never);
+		});
+
+		it("rejects an expiry in the past", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "CI", expiresAt: new Date("2020-01-01") },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+		});
+
+		it("does not count expired keys toward the plan limit", async () => {
+			// Two keys on a two-key plan, one of them expired: only the live one counts.
+			const count = async (_owner: string, opts?: { live?: boolean }) =>
+				opts?.live ? 1 : 2;
+			// `as never`: the real ones return a PrismaPromise.
+			vi.mocked(countApiKeys).mockImplementation(count as never);
+			vi.mocked(countOrgApiKeys).mockImplementation(count as never);
+
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Personal" },
+					{ context: ownerContext },
+				),
+			).resolves.toMatchObject({ id: KEY_ID });
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Org", organizationId: "org-1", scopes: ["api"] },
+					{ context: ownerContext },
+				),
+			).resolves.toMatchObject({ id: KEY_ID });
+		});
+	});
+
+	it("does not count the user's org keys toward the personal plan limit", async () => {
+		// Two org keys, no personal key, on a two-key plan.
+		const count = async (_owner: string, opts?: { personalOnly?: boolean }) =>
+			opts?.personalOnly ? 0 : 2;
+		// `as never`: the real one returns a PrismaPromise.
+		vi.mocked(countApiKeys).mockImplementation(count as never);
+
+		await expect(
+			call(
+				apiKeysRouter.create,
+				{ name: "Personal" },
+				{ context: makeSession<Context>(makeUser({ id: "user-b4-4" })) },
+			),
+		).resolves.toMatchObject({ id: KEY_ID });
 	});
 
 	describe("with apiConfig.apiKeyMaxLifetimeDays", () => {
@@ -229,7 +318,28 @@ describe("apiKeys.create", () => {
 		});
 	});
 
-	it("allows org-level key creation by a member", async () => {
+	it("refuses org-level key creation by a plain member", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			...orgFixture,
+			members: [
+				orgFixture.members[0],
+				{ userId: "user-2", role: "member", id: "member-2" },
+			],
+		} as never);
+		await expect(
+			call(
+				apiKeysRouter.create,
+				{ name: "Org Key by Member", organizationId: "org-1" },
+				{ context: memberContext },
+			),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Insufficient permissions",
+		});
+		expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+	});
+
+	it("allows org-level key creation by a key-holding role", async () => {
 		const memberContext = makeSession<Context>(
 			makeUser({ id: "user-2", role: "user" }),
 		);
@@ -270,6 +380,66 @@ describe("apiKeys.create", () => {
 		expect(createApiKeyWithinLimit).toHaveBeenCalledWith(
 			expect.objectContaining({ scopes: ["api"] }),
 		);
+	});
+
+	describe("with apiConfig.apiKeyCreateScopeFeatures", () => {
+		// Own user: these calls must not spend user-1's mutation rate limit.
+		const ownerContext = makeSession<Context>(makeUser({ id: "user-gates" }));
+		pinCreateScopeGates({ api: "feature-on-no-plan" });
+		beforeEach(() => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+				...orgFixture,
+				members: [{ userId: "user-gates", role: "owner", id: "member-g" }],
+			} as never);
+		});
+
+		it("refuses a gated scope the org's plan lacks, at creation", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "API Key", organizationId: "org-1", scopes: ["api"] },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({
+				code: "FORBIDDEN",
+				data: { feature: "feature-on-no-plan" },
+			});
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+		});
+
+		it("refuses an unscoped org key, which carries every scope", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Full Key", organizationId: "org-1" },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+		});
+
+		it("still creates org keys with ungated scopes", async () => {
+			await call(
+				apiKeysRouter.create,
+				{ name: "MCP Key", organizationId: "org-1", scopes: ["mcp"] },
+				{ context: ownerContext },
+			);
+			expect(createApiKeyWithinLimit).toHaveBeenCalledTimes(1);
+		});
+
+		// A personal key is unscoped and has no plan, so it would bypass every gate.
+		it("refuses a personal key, which carries every scope without a plan", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Personal" },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({
+				code: "FORBIDDEN",
+				data: { feature: "feature-on-no-plan" },
+			});
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+		});
 	});
 
 	it("rejects scopes on a personal key (scopes are an org-key concept)", async () => {
@@ -460,6 +630,52 @@ describe("apiKeys.list", () => {
 		]);
 	});
 
+	it("lists a member only their own org keys (least privilege)", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: memberContext },
+		);
+
+		expect(listOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-2",
+		});
+		expect(countOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			userId: "user-2",
+		});
+	});
+
+	it("lists an owner every org key, or only their own with mine", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+		});
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1", mine: "true" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-1",
+		});
+	});
+
 	it("returns empty items when no keys exist", async () => {
 		vi.mocked(listApiKeys).mockResolvedValue([] as never);
 		vi.mocked(countApiKeys).mockResolvedValue(0);
@@ -563,6 +779,49 @@ describe("apiKeys.revoke", () => {
 			organizationId: "org-1",
 		});
 		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member may revoke an org key they created", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-4",
+			organizationId: "org-1",
+		} as never);
+		vi.mocked(revokeApiKey).mockResolvedValue({ id: KEY_ID } as never);
+
+		const result = await call(
+			apiKeysRouter.revoke,
+			{ id: KEY_ID },
+			{ context: plainMemberContext },
+		);
+
+		expect(revokeApiKey).toHaveBeenCalledWith(KEY_ID, {
+			organizationId: "org-1",
+		});
+		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member cannot revoke another member's org key", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-2",
+			organizationId: "org-1",
+		} as never);
+
+		await expect(
+			call(
+				apiKeysRouter.revoke,
+				{ id: KEY_ID },
+				{ context: plainMemberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(revokeApiKey).not.toHaveBeenCalled();
 	});
 
 	it("the creator cannot revoke an org key once they left the org", async () => {
@@ -732,6 +991,49 @@ describe("apiKeys.delete", () => {
 		expect(result).toEqual({ success: true });
 	});
 
+	it("a plain member may delete an org key they created", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-4",
+			organizationId: "org-1",
+		} as never);
+		vi.mocked(deleteApiKey).mockResolvedValue({ id: KEY_ID } as never);
+
+		const result = await call(
+			apiKeysRouter.delete,
+			{ id: KEY_ID },
+			{ context: plainMemberContext },
+		);
+
+		expect(deleteApiKey).toHaveBeenCalledWith(KEY_ID, {
+			organizationId: "org-1",
+		});
+		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member cannot delete another member's org key", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-2",
+			organizationId: "org-1",
+		} as never);
+
+		await expect(
+			call(
+				apiKeysRouter.delete,
+				{ id: KEY_ID },
+				{ context: plainMemberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(deleteApiKey).not.toHaveBeenCalled();
+	});
+
 	it("the creator cannot delete an org key once they left the org", async () => {
 		vi.mocked(getApiKey).mockResolvedValue({
 			id: KEY_ID,
@@ -780,9 +1082,7 @@ describe("apiKeys.delete", () => {
 	});
 });
 
-// A key that reached oRPC (scope `api` or unscoped) authenticates as its
-// owner — it must not be able to mint, revoke or delete keys, or a leaked
-// key could escalate (wider scopes) or entrench itself.
+// A leaked key must not escalate (wider scopes) or entrench itself.
 describe("API-key-authenticated callers cannot manage API keys", () => {
 	const orgKeyContext: Context = {
 		...authenticatedContext,

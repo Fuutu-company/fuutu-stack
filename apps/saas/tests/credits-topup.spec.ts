@@ -1,0 +1,218 @@
+import type { Page } from "@playwright/test";
+import { featureOff } from "./features";
+import { expect, test } from "./fixtures";
+
+// Package list and checkout are stubbed: price IDs depend on the environment and a real checkout leaves the app.
+
+// Wire shape of payments.topupPackages.list (oRPC RPC link).
+const PACKAGES = [
+	{
+		id: "ai_tokens_100k",
+		meterKey: "ai_tokens",
+		amount: 100_000,
+		displayPrice: "$10",
+		popular: true,
+	},
+	{
+		id: "ai_tokens_500k",
+		meterKey: "ai_tokens",
+		amount: 500_000,
+		displayPrice: "$40",
+	},
+	{
+		id: "api_calls_50k",
+		meterKey: "api_calls",
+		amount: 50_000,
+		displayPrice: "$5",
+	},
+];
+
+async function stubPackages(page: Page) {
+	await page.route("**/api/rpc/payments/topupPackages/list", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ json: { packages: PACKAGES } }),
+		}),
+	);
+}
+
+async function stubCheckout(page: Page): Promise<{ input: unknown }> {
+	const seen: { input: unknown } = { input: undefined };
+	await page.route("**/api/rpc/payments/topupCheckout/create", (route) => {
+		const body = route.request().postDataJSON() as {
+			json: { successUrl: string };
+		};
+		seen.input = body.json;
+		return route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ json: { url: body.json.successUrl } }),
+		});
+	});
+	return seen;
+}
+
+function meterCard(page: Page, meter: RegExp) {
+	return page
+		.locator("[data-slot='card']")
+		.filter({ has: page.getByText(meter) })
+		.filter({ has: page.getByRole("button", { name: "Buy more credits" }) });
+}
+
+test.describe("credits top-up dialog", () => {
+	test.skip(...featureOff("credits"));
+
+	test("shows only the clicked meter's packages", async ({ page }) => {
+		await stubPackages(page);
+		await page.goto("/settings?tab=credits");
+
+		await meterCard(page, /^AI Tokens$/)
+			.getByRole("button", { name: "Buy more credits" })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText("100K AI Tokens")).toBeVisible();
+		await expect(dialog.getByText("500K AI Tokens")).toBeVisible();
+		await expect(dialog.getByText("50K API Calls")).toHaveCount(0);
+		await page.keyboard.press("Escape");
+
+		await meterCard(page, /^API Calls$/)
+			.getByRole("button", { name: "Buy more credits" })
+			.click();
+		await expect(dialog.getByText("50K API Calls")).toBeVisible();
+		await expect(dialog.getByText(/AI Tokens$/)).toHaveCount(0);
+	});
+
+	test("the page no longer lists every package in its own section", async ({
+		page,
+	}) => {
+		await stubPackages(page);
+		await page.goto("/settings?tab=credits");
+		await expect(
+			page.getByRole("button", { name: "Buy more credits" }).first(),
+		).toBeVisible();
+		await expect(page.getByText("100K AI Tokens")).toHaveCount(0);
+		await expect(
+			page.getByRole("heading", { name: "Usage history" }),
+		).toBeVisible();
+	});
+
+	test("buying returns to the page with a success toast", async ({ page }) => {
+		await stubPackages(page);
+		const checkout = await stubCheckout(page);
+		await page.goto("/settings?tab=credits");
+
+		await meterCard(page, /^AI Tokens$/)
+			.getByRole("button", { name: "Buy more credits" })
+			.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Buy", exact: true })
+			.first()
+			.click();
+
+		await expect(page.getByText(/thanks for your purchase/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		expect(checkout.input).toMatchObject({
+			topupId: "ai_tokens_100k",
+			successUrl: "/settings?tab=credits&topup=success",
+			cancelUrl: "/settings?tab=credits",
+		});
+		// The flag is consumed — a reload must not toast again.
+		await expect(page).toHaveURL(/\/settings\?tab=credits$/);
+	});
+
+	test("an org owner buys for the organization", async ({ page, request }) => {
+		const org = (await (
+			await request.get("/api/organizations/acme")
+		).json()) as { id: string };
+		await stubPackages(page);
+		const checkout = await stubCheckout(page);
+		await page.goto("/organizations/acme/settings/credits");
+
+		await meterCard(page, /^AI Tokens$/)
+			.getByRole("button", { name: "Buy more credits" })
+			.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Buy", exact: true })
+			.first()
+			.click();
+
+		await expect(page.getByText(/thanks for your purchase/i)).toBeVisible({
+			timeout: 15_000,
+		});
+		expect(checkout.input).toMatchObject({
+			topupId: "ai_tokens_100k",
+			organizationId: org.id,
+			successUrl: "/organizations/acme/settings/credits?topup=success",
+		});
+	});
+
+	test("a meter without a purchasable package shows no button and no setup hint", async ({
+		page,
+	}) => {
+		// No package for "documents": end users get no button and no developer hint (operator information).
+		await stubPackages(page);
+		await page.goto("/settings?tab=credits");
+		await expect(
+			meterCard(page, /^AI Tokens$/).getByRole("button", {
+				name: "Buy more credits",
+			}),
+		).toBeVisible();
+		const documents = page
+			.locator("[data-slot='card']")
+			.filter({ has: page.getByText(/^Documents$/) });
+		await expect(documents).toBeVisible();
+		await expect(
+			documents.getByRole("button", { name: "Buy more credits" }),
+		).toHaveCount(0);
+		await expect(page.getByText(/CREDIT_TOPUPS|price ID/)).toHaveCount(0);
+		await expect(page.getByTestId("topup-not-configured")).toHaveCount(0);
+	});
+
+	test("the system admin sees meters without a top-up on /admin/system", async ({
+		page,
+	}) => {
+		await page.goto("/admin/system");
+		await expect(
+			page.getByRole("heading", { name: "Credit top-ups" }),
+		).toBeVisible({ timeout: 15_000 });
+	});
+
+	test("a plain org member buys no org credits: the credits section leads to the org home", async ({
+		browser,
+		baseURL,
+	}) => {
+		// The org's credits section and its top-up are for those who manage credits.
+		// The "who can buy" dialog remains for custom roles that see credits but may not pay.
+		const context = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		await context.addCookies([
+			{ name: "fuutu.consent.v1", value: "granted", url: baseURL },
+		]);
+		const page = await context.newPage();
+		try {
+			await page.goto("/auth/sign-in");
+			await page.getByLabel("Email").fill("member@fuutu.local");
+			await page.getByLabel("Password").fill("DevPassword!2345");
+			await page.getByRole("button", { name: "Sign in", exact: true }).click();
+			await page.waitForURL(/\/dashboard|\/onboarding/, { timeout: 30_000 });
+
+			await stubPackages(page);
+			await page.goto("/organizations/acme/settings/credits");
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			await expect(page.getByTestId("org-home")).toBeVisible({
+				timeout: 15_000,
+			});
+			await expect(
+				page.getByRole("button", { name: "Buy more credits" }),
+			).toHaveCount(0);
+		} finally {
+			await context.close();
+		}
+	});
+});

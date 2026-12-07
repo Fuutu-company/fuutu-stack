@@ -3,13 +3,10 @@ import { cn } from "../lib/utils";
 export type BrandLogoSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 
 export type BrandLogoProps = {
-	/** Visual size of the logo image itself */
 	size?: BrandLogoSize;
-	/** Extra className forwarded to the <img> */
 	className?: string;
-	/** Alt text — defaults to empty (use when logo is paired with a brand name) */
+	/** Empty by default: the logo is paired with a brand name. */
 	alt?: string;
-	/** Image source — defaults to "/logo.svg" served from the app's public dir */
 	src?: string;
 };
 

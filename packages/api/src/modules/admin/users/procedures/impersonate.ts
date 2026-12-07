@@ -44,8 +44,7 @@ export const impersonateUserProcedure = systemAdminProcedure(
 			});
 		}
 
-		// Audited first and strictly: no impersonation session may exist
-		// without its persisted row.
+		// Audited strictly first: no impersonation session may exist without its row.
 		const audited = { targetUserId: target.id, reason: input.reason };
 		await recordAdminActionStrict(context, {
 			action: "admin.user.impersonate_start",

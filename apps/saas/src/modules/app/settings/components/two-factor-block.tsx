@@ -12,12 +12,7 @@ import { planGateMessage } from "@/lib/api-error";
 type Setup = { totpURI: string; backupCodes: string[] };
 type Notice = "enabled" | "disabled" | null;
 
-/**
- * TOTP enrollment. Better Auth's `enable` only stores an UNVERIFIED secret —
- * `twoFactorEnabled` flips to true once `verifyTotp` accepts a code from the
- * authenticator, so the flow is: password → QR / setup key / backup codes →
- * code → enabled.
- */
+/** Better Auth's `enable` stores an UNVERIFIED secret; 2FA is on only after `verifyTotp`. */
 export function TwoFactorBlock() {
 	const t = useTranslations("settings.twoFactor");
 	const tRoot = useTranslations();
@@ -120,8 +115,7 @@ export function TwoFactorBlock() {
 			setCopied(true);
 			setTimeout(() => setCopied(false), 2000);
 		} catch {
-			// Clipboard can be blocked (permissions / insecure origin) — the
-			// key stays selectable in the read-only input.
+			// Clipboard can be blocked; the key stays selectable.
 		}
 	}
 
@@ -234,7 +228,7 @@ export function TwoFactorBlock() {
 						</div>
 					)}
 
-					<form onSubmit={verify} className="space-y-3">
+					<form method="post" onSubmit={verify} className="space-y-3">
 						<div>
 							<p className="font-medium text-sm">{t("verifyTitle")}</p>
 							<p className="text-muted-foreground text-xs">
@@ -258,8 +252,13 @@ export function TwoFactorBlock() {
 							</Field>
 						</FieldGroup>
 						<div className="flex gap-3">
-							<Button type="submit" disabled={isLoading || code.length !== 6}>
-								{isLoading ? t("verifying") : t("verify")}
+							<Button
+								type="submit"
+								status={isLoading ? "pending" : "idle"}
+								pendingLabel={t("verifying")}
+								disabled={!isLoading && code.length !== 6}
+							>
+								{t("verify")}
 							</Button>
 							<Button
 								type="button"

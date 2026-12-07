@@ -16,14 +16,7 @@ type JSCoverageEntry = {
 const COVERAGE_DIR = "coverage-v8/raw";
 let chunkIndex = 0;
 
-/**
- * Auto-accepts the analytics consent banner by setting localStorage
- * before any page loads. This prevents the banner from appearing
- * in screenshots and interfering with tests.
- *
- * When COVERAGE=1 is set, collects V8 JS coverage for every page navigation
- * and writes it to disk for aggregation in the global teardown.
- */
+/** Pre-accepts the consent banner so it stays out of screenshots; collects V8 coverage when COVERAGE=1. */
 export const test = base.extend({
 	page: async ({ page }, use) => {
 		await page.addInitScript(() => {
@@ -91,7 +84,6 @@ export async function flushCoverage() {
 		}
 	}
 
-	// Deduplicate by scriptId — same script may appear across navigations
 	const seen = new Set<string>();
 	const deduped = allEntries.filter((e) => {
 		if (seen.has(e.scriptId)) return false;
@@ -181,7 +173,6 @@ export async function flushCoverage() {
 		JSON.stringify(json, null, 2),
 	);
 
-	// Clean up raw chunks
 	rmSync(rawDir, { recursive: true, force: true });
 
 	process.stdout.write(
@@ -195,17 +186,7 @@ function formatBytes(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-/**
- * Scrolls through the entire page so lazy-loaded images (`loading="lazy"`)
- * load and late-mounting sections render before a full-page screenshot or
- * audit, then waits for running CSS animations to finish.
- *
- * Usage in visual tests:
- *   await page.goto("/en");
- *   await page.waitForLoadState("domcontentloaded");
- *   await scrollThroughPage(page);
- *   await expect(page).toHaveScreenshot(...);
- */
+/** Scrolls the whole page so lazy content loads, then waits for CSS animations to finish. */
 export async function scrollThroughPage(page: import("@playwright/test").Page) {
 	await page.evaluate(async () => {
 		const scroller = document.scrollingElement ?? document.documentElement;
@@ -216,9 +197,7 @@ export async function scrollThroughPage(page: import("@playwright/test").Page) {
 
 		let y = 0;
 		let stable = 0;
-		// Scroll in viewport steps until the bottom is reached twice in a
-		// row with an unchanged scrollHeight — lazy content can grow the
-		// page as it loads, so a single pass exits too early.
+		// Lazy content can grow the page, so stop only after two stable bottoms.
 		while (stable < 2) {
 			y += step;
 			window.scrollTo(0, y);
@@ -233,9 +212,7 @@ export async function scrollThroughPage(page: import("@playwright/test").Page) {
 		window.scrollTo(0, 0);
 	});
 
-	// Wait for in-flight animations to settle. Bounded — a stuck animation
-	// must not hang the test, `animations: "disabled"` still stabilizes the
-	// screenshot.
+	// Bounded: a stuck animation must not hang the test.
 	await page
 		.waitForFunction(
 			() => document.getAnimations().every((a) => a.playState === "finished"),

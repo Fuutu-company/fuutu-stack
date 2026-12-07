@@ -4,12 +4,7 @@ import type { CronJob } from "../types";
 // Re-imports modules after vi.resetModules(): slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-/**
- * Next.js may evaluate @fuutu/cron once per bundle (instrumentation, the
- * /api/cron route). A job registered in one bundle must be visible to the
- * runner in another — `vi.resetModules()` + re-import simulates a second
- * bundle evaluating the package.
- */
+// Next.js may load @fuutu/cron once per bundle; `vi.resetModules()` + re-import simulates a second bundle.
 
 vi.mock("@fuutu/webhooks", () => ({
 	processPendingDeliveries: vi.fn(),

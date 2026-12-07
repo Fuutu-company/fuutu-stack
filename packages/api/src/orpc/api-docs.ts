@@ -11,16 +11,12 @@ import {
 } from "./openapi-merge";
 import { router } from "./router";
 
-/** Docs paths below `/api`, as the Hono routes in `app.ts` mount them. */
 export type ApiDocsPath = "/docs" | "/spec.json";
 
-/** Browsers and CDNs may keep the docs this long (seconds). */
 const DOCS_MAX_AGE = 300;
 
 /**
- * The Scalar bundle `/api/docs` loads, pinned with Subresource Integrity —
- * a changed CDN file is refused instead of run. Bump both together; the
- * hash of `dist/browser/standalone.js` from the npm tarball:
+ * Scalar bundle pinned with Subresource Integrity, so a changed CDN file is refused. Bump both together:
  * `openssl dgst -sha384 -binary standalone.js | openssl base64 -A`.
  */
 export const SCALAR_SCRIPT = {
@@ -31,11 +27,7 @@ export const SCALAR_SCRIPT = {
 
 let spec: Promise<OpenAPI.Document> | null = null;
 
-/**
- * The merged OpenAPI document (oRPC procedures + Better Auth), built once
- * per process — it only changes with a deploy. The Better Auth part is
- * fetched once too (`openapi-merge.ts`), a failure included.
- */
+/** The merged OpenAPI document (oRPC + Better Auth), built once per process. */
 export function getApiSpec(): Promise<OpenAPI.Document> {
 	if (!spec) {
 		spec = buildApiSpec();
@@ -75,7 +67,7 @@ const escapeHtml = (value: string) =>
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;");
 
-/** JSON that cannot close the surrounding `<script>` (oRPC's escaping). */
+/** JSON that cannot close the surrounding `<script>`. */
 const jsonForScript = (value: unknown) =>
 	JSON.stringify(value)
 		.replace(/&/g, "\\u0026")
@@ -84,11 +76,7 @@ const jsonForScript = (value: unknown) =>
 		.replace(/>/g, "\\u003E")
 		.replace(/\//g, "\\u002F");
 
-/**
- * The sandboxed page has an opaque origin, where reading Web Storage
- * throws — Scalar keeps its UI settings there and would not start.
- * In-memory stand-ins, gone with the tab.
- */
+// The sandboxed page's opaque origin throws on Web Storage, which Scalar needs to start.
 const STORAGE_SHIM = `(() => {
 for (const name of ["localStorage", "sessionStorage"]) {
 const data = new Map();
@@ -104,7 +92,6 @@ Object.defineProperty(window, name, { value: storage, configurable: true });
 }
 })();`;
 
-/** The inline bootstrap script. Inline script hashes go into the docs CSP. */
 const scalarBootstrap = (spec: OpenAPI.Document) =>
 	`const scalarConfig = ${jsonForScript({ content: JSON.stringify(spec) })};
 Scalar.createApiReference("#app", scalarConfig);`;
@@ -134,12 +121,7 @@ function renderScalarHtml(
 `;
 }
 
-/**
- * Route-scoped CSP for `/api/docs` (the sitewide one in
- * `apps/saas/next.config.ts` skips this path). `sandbox` without
- * `allow-same-origin` runs the third-party UI at an opaque origin: no
- * access to the app's cookies, storage or same-origin API calls.
- */
+// `sandbox` without `allow-same-origin` keeps the third-party UI away from the app's cookies and storage.
 function docsCsp(html: string): string {
 	const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
 		(m) =>
@@ -162,11 +144,7 @@ function docsCsp(html: string): string {
 	].join("; ");
 }
 
-/**
- * Renders the reference UI and the spec file from the prebuilt document —
- * an empty router, so oRPC only wraps the spec instead of converting every
- * procedure's schemas again.
- */
+// Empty router: oRPC only wraps the prebuilt spec instead of converting every schema again.
 const referenceHandler = new OpenAPIHandler(
 	{},
 	{
@@ -186,8 +164,7 @@ type RenderedDocs = { body: string; contentType: string; csp?: string };
 const rendered = new Map<ApiDocsPath, Promise<RenderedDocs | null>>();
 
 async function renderApiDocs(path: ApiDocsPath): Promise<RenderedDocs | null> {
-	// The output does not depend on the request (servers is the relative
-	// `/api`), so a fixed origin renders the shared copy.
+	// The output does not depend on the request, so a fixed origin renders the shared copy.
 	const { matched, response } = await referenceHandler.handle(
 		new Request(`http://localhost/api${path}`),
 		{ prefix: "/api", context: {} },
@@ -207,8 +184,7 @@ export async function serveApiDocs(path: ApiDocsPath): Promise<Response> {
 	if (!docs) {
 		docs = renderApiDocs(path);
 		rendered.set(path, docs);
-		// A failed render (a bug, not input) is not kept — the next request
-		// tries again; the per-IP rate limit bounds the retries.
+		// A failed render is not cached; the per-IP rate limit bounds retries.
 		docs.catch(() => rendered.delete(path));
 	}
 	const result = await docs;

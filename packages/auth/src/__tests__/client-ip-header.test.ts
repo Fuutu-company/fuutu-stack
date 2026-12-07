@@ -37,10 +37,7 @@ describe("withClientIp", () => {
 	});
 
 	it("works for a request from another runtime (Next.js wraps the request)", async () => {
-		// Next hands Hono a wrapper whose private Request state is not
-		// readable: `new Request(wrapper, init)` throws "Cannot read private
-		// member #state". A Proxy that hides the Request prototype makes the
-		// constructor refuse it on every Node version the same way.
+		// Next's request wrapper makes `new Request(wrapper, init)` throw; a Proxy reproduces that on every Node version.
 		const inner = request({ [CLIENT_IP_HEADER]: "6.6.6.6" });
 		const wrapper = new Proxy(inner, {
 			getPrototypeOf: () => Object.prototype,

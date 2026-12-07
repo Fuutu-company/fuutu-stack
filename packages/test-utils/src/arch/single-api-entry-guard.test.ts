@@ -3,11 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: every `/api/*` request in apps/saas goes through the Hono app
- * (`app/api/[[...rest]]/route.ts`). A more specific Next route would win
- * over the catch-all and silently bypass Hono's middleware (CSRF origin
- * guard, CORS, fingerprint, request log) — the payments webhook used to be
- * mounted twice this way.
+ * Every `/api/*` request goes through the Hono catch-all: a more specific Next route would silently bypass
+ * its middleware (CSRF origin guard, CORS, request log).
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");

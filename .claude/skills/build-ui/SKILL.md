@@ -35,10 +35,12 @@ This skill uses the design that exists. Deriving a new one (more than one coordi
 - Facts on dashboards and landing pages are `AreaTile`s; a row of tiles passes `aligned`.
 - One column on phones, grids from `md`.
 - SaaS routes are flat (`/dashboard`, `/settings`); `(app)` is a route group, not a URL segment.
+- An org settings page is a section in `ORG_SETTINGS_SECTIONS` (`settings-sections.ts`) with a view permission, and its page calls `requireOrgSettingsSection`; app pages use `appOrgSettingsNavItems` with a `permission`. A plain member sees no settings: the `(app)` layout gate answers their settings URLs with a 307 to the org home, so member-facing features belong in app pages, never under settings.
 
 ## Components
 
 - Use the `@fuutu/ui` component instead of re-assembling its classes; shape, height and padding live in the component.
+- Date and time fields (`date`, `datetime-local`, `time`, `month`, `week`) always use `Input` from `@fuutu/ui`, never a raw `<input>`: it opens the picker on a click anywhere in the field (`date-input-guard`).
 - Variants by intent: `default` for the one primary action per view, `secondary` / `outline` for the rest, `ghost` in toolbars, `destructive` only for irreversible actions behind an alert dialog.
 - Lucide icons, `size-4` inside controls; icon-only buttons get an `aria-label` from the translations. Icons are plain strokes in a text role or area ink, never on a round or filled chip (`AreaIcon` for area-coloured icons).
 - Motion only through the utilities the components already carry, and it must respect `prefers-reduced-motion`.

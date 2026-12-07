@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@fuutu/auth/client";
+import { authConfig } from "@fuutu/auth/config";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -21,6 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { planGateMessage } from "@/lib/api-error";
 
 export function DeleteAccountBlock() {
@@ -29,8 +31,7 @@ export function DeleteAccountBlock() {
 	const [password, setPassword] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Passwordless accounts (social, magic link, passkey) confirm with a
-	// recent sign-in instead. Unknown until loaded: ask for the password.
+	// Passwordless accounts confirm with a recent sign-in. Unknown until loaded: ask for the password.
 	const [hasPassword, setHasPassword] = useState(true);
 
 	useEffect(() => {
@@ -59,15 +60,19 @@ export function DeleteAccountBlock() {
 				setError(
 					code === "SOLE_ORGANIZATION_OWNER"
 						? t("settings.danger.soleOwner")
-						: code === "SESSION_NOT_FRESH"
-							? t("settings.danger.reauthRequired")
-							: code === "SUBSCRIPTION_CANCELLATION_FAILED"
-								? t("settings.danger.subscriptionNotCancelled")
-								: planGateMessage(res.error, t, "settings.danger.failed"),
+						: code === "INVALID_PASSWORD"
+							? t("settings.danger.wrongPassword")
+							: code === "SESSION_NOT_FRESH"
+								? t("settings.danger.reauthRequired")
+								: code === "SUBSCRIPTION_CANCELLATION_FAILED"
+									? t("settings.danger.subscriptionNotCancelled")
+									: planGateMessage(res.error, t, "settings.danger.failed"),
 				);
 				return;
 			}
-			router.push("/");
+			// The root toaster outlives the navigation.
+			toast.success(t("settings.danger.deleted"));
+			router.push(authConfig.redirects.afterSignOut);
 			router.refresh();
 		} finally {
 			setIsLoading(false);

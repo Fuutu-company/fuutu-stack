@@ -248,7 +248,8 @@
 					"title": "Benutzer löschen",
 					"description": "Löscht {email} und alle Daten dauerhaft. Das kann nicht rückgängig gemacht werden.",
 					"confirmLabel": "Zur Bestätigung {email} eingeben",
-					"confirm": "Benutzer löschen"
+					"confirm": "Benutzer löschen",
+					"soleOwner": "Dieser Benutzer ist der einzige Owner {count, plural, one {der Organisation} other {der Organisationen}} {organizations}. Übertrage die Inhaberschaft oder lösche {count, plural, one {die Organisation} other {die Organisationen}} zuerst."
 				},
 				"revokeAll": {
 					"title": "Alle Sitzungen beenden",
@@ -335,7 +336,9 @@
 				"meter": "Zähler",
 				"remaining": "Verbleibend",
 				"remainingValue": "{remaining} von {granted}",
-				"resets": "Wird zurückgesetzt"
+				"resets": "Wird zurückgesetzt",
+				"summaryPlanNoSeats": "{members, plural, one {# Mitglied} other {# Mitglieder}} · Plan {plan}, ohne Sitzplatzabrechnung",
+				"unlimited": "Unbegrenzt"
 			},
 			"apiKeys": {
 				"empty": "Keine API-Schlüssel.",
@@ -425,6 +428,7 @@
 				"description": "Der aktive Anbieter pro Bereich. Zugangsdaten werden nie angezeigt.",
 				"configured": "Konfiguriert",
 				"notConfigured": "Nicht konfiguriert",
+				"development": "Entwicklung (Mock/Konsole)",
 				"domain": {
 					"mail": "E-Mail",
 					"payments": "Zahlungen",
@@ -457,6 +461,12 @@
 				"on": "An",
 				"off": "Aus"
 			},
+			"topups": {
+				"title": "Credit-Top-Ups",
+				"description": "Credit-Zähler ohne kaufbares Top-Up-Paket zeigen keinen „Mehr Guthaben kaufen“-Button.",
+				"allConfigured": "Jeder Credit-Zähler hat ein kaufbares Top-Up-Paket.",
+				"missing": "Für „{meter}“ hat kein Top-Up-Paket eine Preis-ID. Lege in CREDIT_TOPUPS (packages/payments/src/config.ts) ein Paket für diesen Zähler an und setze seine Preis-ID-Env-Variable (siehe .env.example)."
+			},
 			"versions": {
 				"title": "Versionen",
 				"app": "App-Version",
@@ -466,7 +476,7 @@
 		"auditLogs": {
 			"sinkNotice": {
 				"title": "Audit-Ereignisse werden nicht gespeichert",
-				"description": "Der Audit-Sink ist „console“ (Standard): Audit-Ereignisse, auch Support-Aktionen von Admins, landen nur im Server-Log. Setze LOG_AUDIT_SINK=db, um sie in der Datenbank zu speichern und hier aufzulisten."
+				"description": "LOG_AUDIT_SINK enthält nicht „db“: Audit-Ereignisse, auch Support-Aktionen von Admins, werden nicht in der Datenbank gespeichert. Entferne LOG_AUDIT_SINK (Standard „db,console“) oder setze es auf „db“, um sie zu speichern und hier aufzulisten."
 			},
 			"title": "Audit-Logs",
 			"col": {
@@ -493,8 +503,106 @@
 			"reason": "Grund: {reason}",
 			"prev": "Zurück",
 			"next": "Weiter",
-			"page": "Seite {page} · {total}"
+			"page": "Seite {page} · {total}",
+			"erase": {
+				"open": "Personendaten löschen",
+				"title": "Personendaten löschen",
+				"description": "Für einen Löschantrag: entfernt die E-Mail-Adresse und/oder Benutzer-ID einer Person aus Bezeichnungen, Details und Änderungen aller Audit-Einträge. Was wann passiert ist, bleibt erhalten.",
+				"email": "E-Mail-Adresse",
+				"emailPlaceholder": "person@beispiel.de",
+				"userId": "Benutzer-ID",
+				"userIdPlaceholder": "z. B. usr_…",
+				"subjectHint": "Gib eine E-Mail-Adresse, eine Benutzer-ID oder beides an.",
+				"invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+				"preview": "Betroffene Einträge anzeigen",
+				"previewing": "Wird gezählt…",
+				"confirmTitle": "Löschung bestätigen",
+				"affected": "{rows, plural, one {# Audit-Eintrag enthält} other {# Audit-Einträge enthalten}} diese Daten und {rows, plural, one {wird} other {werden}} geändert. Das lässt sich nicht rückgängig machen.",
+				"none": "Kein Audit-Eintrag enthält diese Daten — es gibt nichts zu löschen.",
+				"back": "Zurück",
+				"confirm": "Aus {rows, plural, one {# Eintrag} other {# Einträgen}} löschen",
+				"erasing": "Wird gelöscht…",
+				"done": "Personendaten aus {rows, plural, =0 {keinem Audit-Eintrag} one {# Audit-Eintrag} other {# Audit-Einträgen}} gelöscht."
+			}
 		},
-		"sections": {}
+		"sections": {},
+		"manualBilling": {
+			"customerNote": "Hinweis an den Kunden",
+			"customerNotePlaceholder": "Erscheint beim Kunden in den Abrechnungseinstellungen und in der Benachrichtigung.",
+			"customerNoteHint": "Optional. Der Kunde sieht ihn; die Begründung unten bleibt intern.",
+			"plan": {
+				"title": "Manueller Plan",
+				"hint": "Ein vom Support von Hand vergebener Plan. Kein Zahlungsanbieter, keine Verlängerung: Er endet zum Datum oder läuft, bis er entfernt wird.",
+				"none": "Kein manueller Plan.",
+				"assign": "Plan vergeben",
+				"change": "Ändern",
+				"end": "Plan beenden",
+				"plan": "Plan",
+				"manualBadge": "Manuell",
+				"endsAt": "Endet am",
+				"endsAtHint": "Der Zugang endet am Ende dieses Tages. Der Kunde wird {days, plural, one {# Tag} other {# Tage}} vorher erinnert.",
+				"endsAtPast": "Wähle heute oder ein späteres Datum.",
+				"unlimited": "Unbegrenzt",
+				"customerNote": "Hinweis an den Kunden",
+				"noNote": "—",
+				"reason": "Letzte Begründung",
+				"term": "Laufzeit",
+				"termUntil": "Bis zu einem Datum",
+				"termUnlimited": "Unbegrenzt",
+				"assignTitle": "Plan vergeben",
+				"assignDescription": "Gibt diesem Konto den Plan ohne Zahlung. Der Kunde wird benachrichtigt.",
+				"assignConfirm": "Plan vergeben",
+				"changeTitle": "Manuellen Plan ändern",
+				"changeDescription": "Plan wechseln, verlängern oder verkürzen oder zwischen Datum und unbegrenzt wechseln. Der Kunde wird benachrichtigt.",
+				"changeConfirm": "Änderungen speichern",
+				"endTitle": "Manuellen Plan beenden",
+				"endDescription": "Der Zugang zum Plan endet sofort. Von Hand vergebene Credits bleiben. Der Kunde wird benachrichtigt.",
+				"endConfirm": "Plan beenden"
+			},
+			"credits": {
+				"title": "Manuelle Credits",
+				"hint": "Vom Support von Hand vergebene Credits zusätzlich zum Plan. Sie werden nach den Credits des Plans verbraucht.",
+				"none": "Keine manuellen Credits.",
+				"grant": "Credits vergeben",
+				"meter": "Zähler",
+				"amount": "Menge",
+				"remaining": "Übrig",
+				"remainingValue": "{remaining} von {amount}",
+				"category": "Kategorie",
+				"expires": "Läuft ab",
+				"expiresPast": "Wähle heute oder ein späteres Datum.",
+				"status": "Status",
+				"actions": "Aktionen",
+				"noValue": "—",
+				"statusActive": "Aktiv",
+				"statusUsed": "Verbraucht oder abgelaufen",
+				"statusRevoked": "Zurückgenommen",
+				"revoke": "Zurücknehmen",
+				"validity": "Gültig",
+				"validityUntilUsed": "Bis verbraucht",
+				"validityUntilDate": "Bis zu einem Datum",
+				"validityUntilPeriodEnd": "Bis zum Ende des aktuellen Zeitraums",
+				"categoryValue": {
+					"support": "Support",
+					"goodwill": "Kulanz",
+					"refund": "Erstattung",
+					"promotion": "Aktion",
+					"other": "Sonstiges"
+				},
+				"grantTitle": "Credits vergeben",
+				"grantDescription": "Fügt diesem Konto Credits ohne Zahlung hinzu. Der Kunde wird benachrichtigt.",
+				"grantConfirm": "Credits vergeben",
+				"revokeTitle": "Credits zurücknehmen",
+				"revokeDescription": "Nimmt die {remaining} übrigen Credits zurück. Bereits verbrauchte Credits bleiben verbraucht. Der Kunde wird benachrichtigt.",
+				"revokeConfirm": "Zurücknehmen"
+			},
+			"toast": {
+				"planAssigned": "Plan vergeben.",
+				"planChanged": "Manueller Plan geändert.",
+				"planRemoved": "Manueller Plan beendet.",
+				"creditsGranted": "Credits vergeben.",
+				"creditsRevoked": "Credits zurückgenommen."
+			}
+		}
 	}
 }

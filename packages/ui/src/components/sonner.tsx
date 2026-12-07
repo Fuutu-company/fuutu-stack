@@ -1,23 +1,56 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { Toaster as Sonner } from "sonner";
+import { TOAST_STATUS_TOKENS, TOAST_TINT_PERCENT } from "../lib/toast-tint";
 
-type ToasterProps = React.ComponentProps<typeof Sonner>;
+type SonnerProps = React.ComponentProps<typeof Sonner>;
 
-const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
+type ToasterProps = Omit<SonnerProps, "theme"> & {
+	/** Required: Sonner's default follows the OS, not the app. */
+	theme: "light" | "dark";
+};
+
+const tint = (token: string, percent: number) =>
+	`color-mix(in srgb, var(--${token}) ${percent}%, var(--popover))`;
+
+// Sonner's unlayered CSS beats Tailwind utilities, so colors go through its CSS variables.
+const TOKEN_VARS = {
+	"--normal-bg": "var(--popover)",
+	"--normal-text": "var(--popover-foreground)",
+	"--normal-border": "var(--border)",
+	"--border-radius": "var(--radius-2xl)",
+	...Object.fromEntries(
+		Object.entries(TOAST_STATUS_TOKENS).flatMap(([type, token]) => [
+			[`--${type}-bg`, tint(token, TOAST_TINT_PERCENT)],
+			[`--${type}-border`, tint(token, 40)],
+			[`--${type}-text`, "var(--popover-foreground)"],
+		]),
+	),
+} as CSSProperties;
+
+const ACCENT = [
+	"data-[type=success]:border-s-4! data-[type=success]:border-s-success!",
+	"data-[type=error]:border-s-4! data-[type=error]:border-s-destructive!",
+	"data-[type=warning]:border-s-4! data-[type=warning]:border-s-warning!",
+	"data-[type=info]:border-s-4! data-[type=info]:border-s-info!",
+].join(" ");
+
+const Toaster = ({ theme, style, toastOptions, ...props }: ToasterProps) => {
 	return (
 		<Sonner
 			theme={theme}
+			richColors
 			className="toaster group"
+			style={{ ...TOKEN_VARS, ...style }}
 			toastOptions={{
+				...toastOptions,
 				classNames: {
-					toast:
-						"group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-					description: "group-[.toast]:text-muted-foreground",
-					actionButton:
-						"group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-					cancelButton:
-						"group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+					toast: `font-sans shadow-lg ${ACCENT}`,
+					description: "text-muted-foreground!",
+					actionButton: "bg-primary! text-primary-foreground!",
+					cancelButton: "bg-muted! text-muted-foreground!",
+					...toastOptions?.classNames,
 				},
 			}}
 			{...props}
@@ -25,4 +58,4 @@ const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
 	);
 };
 
-export { Toaster };
+export { Toaster, type ToasterProps };

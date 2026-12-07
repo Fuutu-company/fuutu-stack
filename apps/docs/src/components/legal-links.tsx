@@ -1,11 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { getLegalLinks } from "@/lib/legal-links";
 
-/**
- * Imprint + privacy links to the marketing site (§ 5 DDG: reachable from
- * every page). Renders nothing while legal pages are off or no marketing
- * URL is configured.
- */
+/** § 5 DDG: imprint and privacy must be reachable from every page. */
 export async function LegalLinks({
 	locale,
 	className,

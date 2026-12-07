@@ -1,0 +1,174 @@
+import { config } from "@fuutu/config";
+import { getPost, getPostText } from "@fuutu/content";
+import { ImageResponse } from "next/og";
+import { getTranslations } from "next-intl/server";
+import { isKitRouteEnabled } from "@/lib/kit-routes";
+import { loadPostCoverForOg } from "@/lib/post-cover-og";
+
+const size = { width: 1200, height: 630 };
+
+interface OgImageProps {
+	params: Promise<{ locale: string; slug: string }>;
+}
+
+// A plain route, not an `opengraph-image` file: Next would address that under
+// `/<locale>/…` even for the default locale, which redirects. Colors mirror the
+// light tokens in packages/config/brand.css (OG images need literal values).
+export async function GET(_request: Request, { params }: OgImageProps) {
+	// Route handlers sit outside the blog layout's gate: 404 here too.
+	if (!isKitRouteEnabled("blog")) return new Response(null, { status: 404 });
+	const { locale, slug } = await params;
+	const t = await getTranslations({ locale, namespace: "blog" });
+	const post = getPost(slug);
+	// Drafts must not leak through OG tags — same gate as the page route.
+	if (!post || post.frontmatter.draft) {
+		return new Response(null, { status: 404 });
+	}
+	const { title, description = "" } = getPostText(post, locale);
+	const cover = await loadPostCoverForOg(post.frontmatter.cover);
+	const badge = `${config.app.name} · ${t("title")}`;
+
+	if (cover) {
+		return new ImageResponse(
+			<CoverCard cover={cover} badge={badge} title={title} />,
+			{ ...size },
+		);
+	}
+
+	return new ImageResponse(
+		<div
+			style={{
+				width: "100%",
+				height: "100%",
+				display: "flex",
+				flexDirection: "column",
+				justifyContent: "space-between",
+				padding: "72px",
+				background: "#f0f4f7",
+				color: "#151b24",
+				fontFamily: "sans-serif",
+			}}
+		>
+			<div style={{ display: "flex" }}>
+				<div
+					style={{
+						fontSize: 28,
+						fontWeight: 600,
+						color: "#0d4768",
+						background: "#b6e6ff",
+						borderRadius: 999,
+						padding: "10px 28px",
+						display: "flex",
+					}}
+				>
+					{badge}
+				</div>
+			</div>
+			<div
+				style={{
+					display: "flex",
+					flexDirection: "column",
+					gap: 24,
+				}}
+			>
+				<div
+					style={{
+						fontSize: 72,
+						fontWeight: 800,
+						lineHeight: 1.05,
+						letterSpacing: "-0.02em",
+						display: "flex",
+					}}
+				>
+					{title}
+				</div>
+				{description ? (
+					<div
+						style={{
+							fontSize: 32,
+							color: "#545b66",
+							lineHeight: 1.3,
+							display: "flex",
+						}}
+					>
+						{description.length > 160
+							? `${description.slice(0, 157)}…`
+							: description}
+					</div>
+				) : null}
+			</div>
+		</div>,
+		{ ...size },
+	);
+}
+
+/** Cover posts: the card text on the left, the cover framed at 16:9 on the right. */
+function CoverCard({
+	cover,
+	badge,
+	title,
+}: {
+	cover: string;
+	badge: string;
+	title: string;
+}) {
+	return (
+		<div
+			style={{
+				width: "100%",
+				height: "100%",
+				display: "flex",
+				alignItems: "center",
+				gap: 56,
+				padding: "72px",
+				background: "#f0f4f7",
+				color: "#151b24",
+				fontFamily: "sans-serif",
+			}}
+		>
+			<div
+				style={{
+					flex: 1,
+					height: "100%",
+					display: "flex",
+					flexDirection: "column",
+					justifyContent: "space-between",
+				}}
+			>
+				<div style={{ display: "flex" }}>
+					<div
+						style={{
+							fontSize: 26,
+							fontWeight: 600,
+							color: "#0d4768",
+							background: "#b6e6ff",
+							borderRadius: 999,
+							padding: "10px 26px",
+							display: "flex",
+						}}
+					>
+						{badge}
+					</div>
+				</div>
+				<div
+					style={{
+						fontSize: 60,
+						fontWeight: 800,
+						lineHeight: 1.08,
+						letterSpacing: "-0.02em",
+						display: "flex",
+					}}
+				>
+					{title.length > 70 ? `${title.slice(0, 67)}…` : title}
+				</div>
+			</div>
+			<img
+				src={cover}
+				alt=""
+				width={560}
+				height={315}
+				style={{ borderRadius: 24, objectFit: "cover" }}
+			/>
+		</div>
+	);
+}

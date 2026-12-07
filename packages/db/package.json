@@ -14,7 +14,7 @@
 	},
 	"scripts": {
 		"test": "vitest run",
-		"test:integration": "cross-env RUN_DB_TESTS=1 dotenv -c -e ../../.env -- vitest run --config vitest.integration.config.ts",
+		"test:integration": "node ../../tooling/scripts/with-integration-db.mjs db cross-env RUN_DB_TESTS=1 dotenv -c -e ../../.env -- vitest run --config vitest.integration.config.ts",
 		"check-types": "tsc --noEmit",
 		"db:push": "node ../../tooling/scripts/with-slot-env.mjs dotenv -c -e ../../.env -- prisma db push",
 		"db:generate": "dotenv -c -e ../../.env -- prisma generate",

@@ -22,7 +22,6 @@ interface PageProps {
 	params: Promise<{ locale: string; slug?: string[] }>;
 }
 
-/** Copy Markdown / Open, then the app's `PageActions` — MDX and OpenAPI pages. */
 function DocsPageActions({
 	page,
 	locale,
@@ -102,9 +101,7 @@ export async function generateMetadata({
 	const page = source.getPage(slug, locale);
 	if (!page) notFound();
 
-	// hreflang alternates — all locales point to the same docs slug.
-	// `page.url` includes the locale prefix (e.g. `/de/docs`), so we rebuild
-	// the base path from slugs to avoid double-prefixing.
+	// `page.url` already carries the locale prefix; rebuild from slugs.
 	return docsPageMetadata(
 		{
 			title: page.data.title,

@@ -10,7 +10,7 @@ export type ActivityEvent = { area: DashboardArea; at: Date };
 
 const utcDate = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Start (00:00 UTC) of the oldest day in the window ending today. */
+/** 00:00 UTC of the oldest day in the window. */
 export function activityWindowStart(now: Date): Date {
 	const today = Date.UTC(
 		now.getUTCFullYear(),
@@ -20,10 +20,7 @@ export function activityWindowStart(now: Date): Date {
 	return new Date(today - (ACTIVITY_DAYS - 1) * DAY_MS);
 }
 
-/**
- * Daily event counts per area for exactly `ACTIVITY_DAYS` UTC days ending
- * today, oldest first. Events outside the window are ignored.
- */
+/** Daily event counts per area for `ACTIVITY_DAYS` UTC days ending today, oldest first. */
 export function buildActivitySeries(
 	events: ActivityEvent[],
 	now: Date,

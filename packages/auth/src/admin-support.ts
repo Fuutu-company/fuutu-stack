@@ -1,12 +1,6 @@
 /**
- * Support (system admin) actions on organizations — server-only.
- *
- * Better Auth's organization endpoints require the caller to be a member,
- * and support is not. These functions write through the `@fuutu/db`
- * admin queries and run the same side effects the org plugin's
- * `organizationHooks` (index.ts) run for the change, so a support action
- * leaves the organization exactly as a member action would. Permission
- * checks and audit logging belong to the caller (`admin.organizations.*`).
+ * Support actions on organizations (support is not a member). They run the same side effects as the
+ * org plugin's hooks; permission checks and audit logging belong to the caller.
  */
 import { config } from "@fuutu/config";
 import {
@@ -36,11 +30,7 @@ import { sendOrganizationInvitationEmail } from "./lib/invitation-email";
 
 type MemberRef = { organizationId: string; memberId: string };
 
-/**
- * Removes a member: their org API keys are revoked first (fail closed,
- * as `beforeRemoveMember`), seats are synced afterwards
- * (`afterRemoveMember`). The last owner is never removed.
- */
+/** Revokes the member's org API keys first (fail closed), then syncs seats. Never removes the last owner. */
 export async function supportRemoveMember(
 	input: MemberRef,
 ): Promise<AdminRemoveMemberResult> {
@@ -64,29 +54,21 @@ export async function supportRemoveMember(
 	return result;
 }
 
-/** Changes a member's role; the organization keeps at least one owner. */
+/** The organization keeps at least one owner. */
 export function supportSetMemberRole(
 	input: MemberRef & { role: OrgMemberRole },
 ): Promise<AdminSetMemberRoleResult> {
 	return adminSetOrganizationMemberRole(input);
 }
 
-/**
- * Makes the member the owner; every other owner becomes admin — one
- * transaction.
- */
+/** Every other owner becomes admin, in one transaction. */
 export function supportTransferOwnership(
 	input: MemberRef,
 ): Promise<AdminTransferOwnershipResult> {
 	return adminTransferOrganizationOwnership(input);
 }
 
-/**
- * Deletes the organization after cancelling its subscriptions
- * (`beforeDeleteOrganization`). Unlike the hook, a failed cancel aborts:
- * throws `SubscriptionCancellationError` and nothing is deleted. False
- * when the organization no longer existed.
- */
+/** Unlike the hook, a failed subscription cancel aborts (`SubscriptionCancellationError`). False when already gone. */
 export async function supportDeleteOrganization(
 	organizationId: string,
 ): Promise<boolean> {
@@ -94,11 +76,7 @@ export async function supportDeleteOrganization(
 	return (await adminDeleteOrganization(organizationId)) > 0;
 }
 
-/**
- * Cancels the user's subscriptions before support deletes the account.
- * Throws `SubscriptionCancellationError` when any is still billing — the
- * delete must not go ahead (Better Auth's delete hook only logs).
- */
+/** Throws `SubscriptionCancellationError` when any is still billing (Better Auth's delete hook only logs). */
 export function supportCancelUserSubscriptions(userId: string): Promise<void> {
 	return cancelActiveSubscriptionsForUserOrThrow(userId);
 }
@@ -108,7 +86,7 @@ export type SupportResendInvitationResult =
 	| { status: "not_pending" }
 	| {
 			status: "resent";
-			/** False when the mail provider failed — the new expiry still holds. */
+			/** False when the mail failed; the new expiry still holds. */
 			emailSent: boolean;
 			invitation: {
 				id: string;
@@ -120,12 +98,8 @@ export type SupportResendInvitationResult =
 	  };
 
 /**
- * Resends a pending invitation like Better Auth's `resend`: validity
- * restarts at `authConfig.organizations.invitationExpiresIn`, and the
- * same invitation email goes out — in the original inviter's name (the
- * app name when it has none), never the support admin's. Reviving an
- * expired invitation reserves a seat again, so the seat cap is checked
- * (throws the seat-limit `APIError`, as `beforeCreateInvitation`).
+ * Resends like Better Auth's `resend`, in the original inviter's name, never support's.
+ * Reviving an expired invitation reserves a seat again, so the seat cap is checked.
  */
 export async function supportResendInvitation(input: {
 	organizationId: string;

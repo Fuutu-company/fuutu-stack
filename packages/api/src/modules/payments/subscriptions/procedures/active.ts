@@ -1,9 +1,10 @@
-import { getPlanSubscription } from "@fuutu/payments";
+import { getProviderPlanSubscription } from "@fuutu/payments";
 import { getPlanForProductId } from "@fuutu/payments/config.server";
 import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { requireOrgPermissionAccess } from "../../../../orpc/org-access";
 import { protectedProcedure } from "../../../../orpc/procedures";
+import { toSubscriptionView } from "../subscription-view";
 
 const activeSubscriptionSchema = z.object({
 	organizationId: z.string().min(1).optional(),
@@ -28,8 +29,8 @@ export const getActiveSubscription = protectedProcedure
 				context,
 			);
 		}
-		// The plan subscription — never an add-on (`Plan.addonOf`).
-		const subscription = await getPlanSubscription(
+		// Never an add-on or a manual plan.
+		const subscription = await getProviderPlanSubscription(
 			input.organizationId
 				? { organizationId: input.organizationId }
 				: { userId: context.user.id },
@@ -40,7 +41,7 @@ export const getActiveSubscription = protectedProcedure
 			subscription.productId ?? subscription.priceId,
 		);
 		return {
-			...subscription,
+			...toSubscriptionView(subscription),
 			planId: plan?.planId ?? null,
 			interval: plan?.interval ?? null,
 		};

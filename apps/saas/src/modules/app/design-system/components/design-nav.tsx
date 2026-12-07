@@ -9,11 +9,7 @@ interface DesignNavProps {
 	items: { id: DesignSectionId; title: string }[];
 }
 
-/**
- * Sticky pill nav for the long `/design` page. The active section is the
- * last one whose top has passed its own scroll margin (the line a jump
- * lands on), so a click and the indicator always agree.
- */
+/** Active = last section whose top passed its scroll margin, so click and indicator agree. */
 export function DesignNav({ label, items }: DesignNavProps) {
 	const [active, setActive] = useState<DesignSectionId | null>(null);
 	const listRef = useRef<HTMLUListElement>(null);
@@ -50,7 +46,6 @@ export function DesignNav({ label, items }: DesignNavProps) {
 		};
 	}, [items]);
 
-	// Keep the active pill visible in the horizontally scrolling row (phones).
 	useEffect(() => {
 		const list = listRef.current;
 		const link = active

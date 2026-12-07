@@ -1,9 +1,8 @@
 import { config } from "@fuutu/config";
-import { paymentsConfig } from "@fuutu/payments/config";
+import { paymentsConfig, personalCreditsEnabled } from "@fuutu/payments/config";
 import type { KnownPermission } from "@fuutu/rbac";
 import { insertAfter } from "@fuutu/utils/insert-after";
 import {
-	Bell,
 	LayoutDashboard,
 	type LucideIcon,
 	MessageSquare,
@@ -15,6 +14,11 @@ import {
 	appAdminNavItems,
 	appOrgSettingsNavItems,
 } from "../../../app-navigation";
+import {
+	isOrgSettingsSectionPermitted,
+	ORG_SETTINGS_SECTIONS,
+	type OrgSettingsSectionKey,
+} from "../organizations/settings-sections";
 
 export interface NavSubItem {
 	titleKey: string;
@@ -22,20 +26,29 @@ export interface NavSubItem {
 	href: string;
 	/** Match the path exactly instead of as a prefix. */
 	exact?: boolean;
-	/** Active when the `tab` query is absent (account page default tab). */
+	/** Active when the `tab` query is absent. */
 	isDefaultTab?: boolean;
 }
 
-/** Top-level item of the Platform group (`NavMain`). */
+/**
+ * `"personal"` outside orgs, `"organization"` inside one (scoped to the org
+ * in the URL, never the session's active org), `"both"` in either.
+ */
+export type NavScope = "personal" | "organization" | "both";
+
+export function isInNavScope(scope: NavScope, inOrg: boolean): boolean {
+	if (scope === "both") return true;
+	return inOrg ? scope === "organization" : scope === "personal";
+}
+
 export interface MainNavItem {
 	titleKey: string;
 	url: string;
 	icon: LucideIcon;
-	/** Match the path exactly instead of as a prefix. */
 	exact?: boolean;
 }
 
-/** Kit Platform-group item keys — anchors for `AppMainNavItem.after`. */
+/** Anchors for `AppMainNavItem.after`; `notifications` is no longer shown and appends. */
 export type MainNavKey = "dashboard" | "aiChat" | "crm" | "notifications";
 
 /** Kit org-settings item keys — anchors for `AppOrgSettingsNavItem.after`. */
@@ -54,16 +67,13 @@ export type AccountNavKey =
 	| "profile"
 	| "security"
 	| "sessions"
+	| "activity"
 	| "billing"
 	| "credits"
 	| "apiKeys"
 	| "danger";
 
-/**
- * Kit admin item keys — anchors for `AppAdminNavItem.after`.
- * `"adminOverview"` is deprecated (the admin group has no overview item any
- * more) and resolves to the first admin item.
- */
+/** Anchors for `AppAdminNavItem.after`; deprecated `"adminOverview"` resolves to the first item. */
 export type AdminNavKey =
 	| "adminUsers"
 	| "adminAuditLogs"
@@ -71,7 +81,6 @@ export type AdminNavKey =
 	| "adminOrganizations"
 	| "adminSystem";
 
-/** Deprecated anchor kept for existing `after:` values; see `AdminNavKey`. */
 const DEPRECATED_ADMIN_OVERVIEW = "adminOverview";
 
 interface AppNavItemBase<TAnchor extends string> {
@@ -79,13 +88,11 @@ interface AppNavItemBase<TAnchor extends string> {
 	titleKey: string;
 	/** Place directly after this kit item; omitted or hidden → appended. */
 	after?: TAnchor;
-	/** Match the path exactly instead of as a prefix. */
 	exact?: boolean;
 	/** Feature gate — `false` hides the item. Default `true`. */
 	enabled?: boolean;
 }
 
-/** App item in the organization-settings group. */
 export interface AppOrgSettingsNavItem
 	extends AppNavItemBase<OrgSettingsNavKey> {
 	/** Route segment under `/organizations/<slug>/settings/`. */
@@ -93,65 +100,49 @@ export interface AppOrgSettingsNavItem
 	/** Shown only when the viewer's org role has this permission. */
 	permission?: KnownPermission;
 	/**
-	 * Take this kit item's place (wins over `after`) — e.g. an app "Keys"
-	 * page instead of the kit "API keys" item, without rewording kit text.
-	 * The kit route keeps working.
-	 *
-	 * The replacement does NOT inherit the kit item's visibility: it is
-	 * shown by its own `enabled` and `permission` only. Gate it yourself
-	 * when the kit item was role-gated (e.g. `auditLog` is admin+).
-	 * - Kit item hidden by a feature flag → the replacement is appended.
-	 * - Kit item hidden by the viewer's role → appended only when the
-	 *   replacement declares its own `permission` (and the role has it);
-	 *   without one it is dropped, so it never shows to a role that could
-	 *   not see the kit item.
-	 * - Replacement hidden by `permission` → the kit item is removed anyway.
-	 * - `enabled: false` → no replacement, the kit item stays.
-	 * Two items replacing one key throw. An app item anchored `after` the
-	 * replaced key lands behind the replacement.
+	 * Take this kit item's place (wins over `after`); the kit route keeps working.
+	 * Without its own `permission` it inherits the kit section's role gate (nav and
+	 * route); with one, gate the page yourself. Docs: concepts/extend-without-forking
 	 */
 	replaces?: OrgSettingsNavKey;
 }
 
-/** Where an app main-nav item links — exactly one of the three. */
+/** Exactly one link target; `scope` defaults to `"both"`, `orgSegment` is org-only. */
 type AppMainNavTarget =
 	| {
 			/** Scoped like the kit items: `/<segment>`, in an org `/organizations/<slug>/<segment>`. */
 			segment: string;
 			orgSegment?: never;
 			href?: never;
+			scope?: NavScope;
 	  }
 	| {
 			/** `/organizations/<slug>/<orgSegment>`; hidden outside org routes. */
 			orgSegment: string;
 			segment?: never;
 			href?: never;
+			scope?: "organization";
 	  }
 	| {
-			/** Absolute path, the same everywhere. */
 			href: string;
 			segment?: never;
 			orgSegment?: never;
+			scope?: NavScope;
 	  };
 
-/** App item in the Platform group (top-level sidebar items). */
 export type AppMainNavItem = AppNavItemBase<MainNavKey> &
 	AppMainNavTarget & {
 		icon: LucideIcon;
-		/**
-		 * Shown only inside an org whose viewer role has this permission —
-		 * outside org routes a permission-gated item is hidden (no role).
-		 */
+		/** Shown only inside an org whose viewer role has it; hidden outside orgs. */
 		permission?: KnownPermission;
 	};
 
-/** App item in the account-settings group. */
 export interface AppAccountNavItem extends AppNavItemBase<AccountNavKey> {
 	/** Absolute path, e.g. `/settings/integrations`. */
 	href: string;
 }
 
-/** App item in the admin group (already system-admin only). */
+/** Admin group items are already system-admin only. */
 export interface AppAdminNavItem extends AppNavItemBase<AdminNavKey> {
 	/** Absolute path, e.g. `/admin/tenants`. */
 	href: string;
@@ -185,41 +176,56 @@ function mergeAppItems<T extends AppNavItemBase<string>>(
 	);
 }
 
-/**
- * Platform group: kit items (demo modules per `config.features`) merged
- * with `appMainNavItems`. `orgSlug` null = personal routes; `can` checks
- * the viewer's org role for permission-gated app items (fail closed).
- */
+/** CRM has no personal variant: `/crm` only redirects into an org. */
+export const KIT_MAIN_NAV_SCOPES: Readonly<Record<MainNavKey, NavScope>> = {
+	dashboard: "both",
+	aiChat: "both",
+	crm: "organization",
+	notifications: "both",
+};
+
+export function appMainNavScope(item: AppMainNavItem): NavScope {
+	if (item.orgSegment !== undefined) return "organization";
+	return item.scope ?? "both";
+}
+
+/** Kit items merged with `appMainNavItems`; `can` fails closed for permission-gated items. */
 export function getMainItems(
 	orgSlug: string | null,
 	can?: (permission: KnownPermission) => boolean,
 ): MainNavItem[] {
+	const inOrg = orgSlug !== null;
 	const base = orgSlug ? `/organizations/${orgSlug}` : "";
-	const items: MainNavItem[] = [
+	const kitItems: (MainNavItem & { titleKey: MainNavKey })[] = [
 		{ titleKey: "dashboard", url: `${base}/dashboard`, icon: LayoutDashboard },
 	];
 	if (config.features.aiChat) {
-		items.push({
+		kitItems.push({
 			titleKey: "aiChat",
 			url: `${base}/chat`,
 			icon: MessageSquare,
 		});
 	}
+	// Context-only items last, so switching personal ↔ org never moves shared ones.
 	if (config.features.crm) {
-		items.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
+		kitItems.push({ titleKey: "crm", url: `${base}/crm`, icon: Users });
 	}
-	items.push({ titleKey: "notifications", url: "/notifications", icon: Bell });
+	const items: MainNavItem[] = kitItems.filter((item) =>
+		isInNavScope(KIT_MAIN_NAV_SCOPES[item.titleKey], inOrg),
+	);
 
-	const urlOf = (item: AppMainNavItem): string | null => {
+	const urlOf = (item: AppMainNavItem): string => {
 		if (item.href !== undefined) return item.href;
-		if (item.orgSegment !== undefined) {
-			return orgSlug ? `${base}/${item.orgSegment}` : null;
-		}
-		return `${base}/${item.segment}`;
+		return `${base}/${item.orgSegment ?? item.segment}`;
 	};
 	const extras = appMainNavItems.flatMap((item) => {
+		// Kit keys stay reserved even where the kit item is hidden.
+		if (Object.hasOwn(KIT_MAIN_NAV_SCOPES, item.titleKey)) {
+			throw new Error(`nav-config: duplicate key "${item.titleKey}"`);
+		}
+		if (item.enabled === false) return [];
+		if (!isInNavScope(appMainNavScope(item), inOrg)) return [];
 		const url = urlOf(item);
-		if (item.enabled === false || url === null) return [];
 		if (item.permission && !(orgSlug && (can?.(item.permission) ?? false))) {
 			return [];
 		}
@@ -240,7 +246,6 @@ export function getMainItems(
 
 export const ACCOUNT_SETTINGS_PATH = "/settings";
 export const ADMIN_PATH = "/admin";
-/** Where `/admin` redirects: the first admin item (groups have no overview page). */
 export const ADMIN_HOME = `${ADMIN_PATH}/users`;
 
 export function orgSettingsBase(slug: string): string {
@@ -251,41 +256,35 @@ export function orgBillingHref(slug: string): string {
 	return `${orgSettingsBase(slug)}/billing`;
 }
 
-/**
- * `can` checks the viewer's org role for app items with a `permission`;
- * without it, permission-gated app items stay hidden (fail closed).
- */
+/** Without `can`, permission-gated app items stay hidden (fail closed). */
 export function getOrgSettingsItems(
 	slug: string,
 	canViewAuditLog: boolean,
 	can?: (permission: KnownPermission) => boolean,
 ): NavSubItem[] {
 	const base = orgSettingsBase(slug);
-	const items: NavSubItem[] = [
-		{ titleKey: "general", href: `${base}/general` },
-		{ titleKey: "members", href: `${base}/members` },
-	];
-	if (paymentsConfig.billingAttachedTo === "organization") {
-		items.push({ titleKey: "billing", href: `${base}/billing` });
+	// Same registry as the route guard. Without `can`, kit sections keep their
+	// flag-only visibility; the guard still applies.
+	const permitted = (key: OrgSettingsSectionKey): boolean => {
+		if (key === "auditLog" && !canViewAuditLog) return false;
+		return can ? isOrgSettingsSectionPermitted(key, can) : true;
+	};
+	const items: NavSubItem[] = [];
+	const hiddenByRole = new Set<string>();
+	for (const section of ORG_SETTINGS_SECTIONS) {
+		if (!section.enabled()) continue;
+		if (!permitted(section.key)) {
+			hiddenByRole.add(section.key);
+			continue;
+		}
+		items.push({
+			titleKey: section.key,
+			href: `${base}/${section.segment}`,
+		});
 	}
-	if (paymentsConfig.creditsEnabled) {
-		items.push({ titleKey: "credits", href: `${base}/credits` });
-	}
-	items.push({ titleKey: "apiKeys", href: `${base}/api-keys` });
-	if (config.features.webhooks) {
-		items.push({ titleKey: "webhooks", href: `${base}/webhooks` });
-	}
-	// Audit log requires AUDIT_LOG.VIEW (admin+) — hide rather than link to a
-	// redirect dead-end for plain members.
-	if (canViewAuditLog) {
-		items.push({ titleKey: "auditLog", href: `${base}/audit-log` });
-	}
-	items.push({ titleKey: "danger", href: `${base}/danger` });
 	const toHref = (item: AppOrgSettingsNavItem) => `${base}/${item.segment}`;
 	const visible = (item: AppOrgSettingsNavItem) =>
 		!item.permission || (can?.(item.permission) ?? false);
-	// Kit items the viewer's role hides (not a feature flag).
-	const hiddenByRole = new Set<string>(canViewAuditLog ? [] : ["auditLog"]);
 	const {
 		base: replaced,
 		extras,
@@ -306,13 +305,7 @@ export function getOrgSettingsItems(
 	);
 }
 
-/**
- * Swap kit items for app items that declare `replaces`. Returns the kit
- * list with replacements in place, the remaining extras (a replacement
- * whose kit item is hidden comes back as a plain, appended extra — for a
- * role-hidden kit item only when it declares its own `permission`) and the
- * replaced keys, so an `after` on one lands behind its replacement.
- */
+/** Swap kit items for app items that declare `replaces`. */
 function applyReplacements(
 	base: NavSubItem[],
 	extras: readonly AppOrgSettingsNavItem[],
@@ -322,7 +315,6 @@ function applyReplacements(
 ): {
 	base: NavSubItem[];
 	extras: AppOrgSettingsNavItem[];
-	/** Replaced kit key → the app item's key. */
 	replacedBy: Map<string, string>;
 } {
 	const result = [...base];
@@ -341,9 +333,8 @@ function applyReplacements(
 		replacedBy.set(item.replaces, item.titleKey);
 		const index = result.findIndex((i) => i.titleKey === item.replaces);
 		if (index === -1) {
-			// A role-hidden kit item: no own permission → never show it.
+			// Role-hidden kit item and no own permission: never show it.
 			if (hiddenByRole.has(item.replaces) && !item.permission) continue;
-			// Otherwise append like a missing anchor (visibility still applies).
 			const { replaces: _replaces, after: _after, ...plain } = item;
 			rest.push(plain);
 			continue;
@@ -366,6 +357,7 @@ export function getAccountItems(): NavSubItem[] {
 		},
 		{ titleKey: "security", href: `${ACCOUNT_SETTINGS_PATH}?tab=security` },
 		{ titleKey: "sessions", href: `${ACCOUNT_SETTINGS_PATH}?tab=sessions` },
+		{ titleKey: "activity", href: `${ACCOUNT_SETTINGS_PATH}?tab=activity` },
 	];
 	if (paymentsConfig.billingAttachedTo === "user") {
 		items.push({
@@ -373,7 +365,7 @@ export function getAccountItems(): NavSubItem[] {
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=billing`,
 		});
 	}
-	if (paymentsConfig.creditsEnabled) {
+	if (personalCreditsEnabled()) {
 		items.push({
 			titleKey: "credits",
 			href: `${ACCOUNT_SETTINGS_PATH}?tab=credits`,

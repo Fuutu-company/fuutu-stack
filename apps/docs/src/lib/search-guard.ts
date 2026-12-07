@@ -3,18 +3,12 @@ import {
 	type RateLimitStore,
 } from "@fuutu/utils/rate-limit";
 
-/** Longer queries are refused before the index runs. */
 export const SEARCH_QUERY_MAX_LENGTH = 200;
-/** Searches per client IP (or the shared bucket) and window. */
 export const SEARCH_RATE_LIMIT = { maxRequests: 60, windowMs: 60 * 1000 };
 
 type Handler = (request: Request) => Promise<Response>;
 
-/**
- * Client IP from a trusted reverse proxy, or null. Same rule as
- * `getClientIp` in `@fuutu/api` (a public app must not import it): the
- * right-most `X-Forwarded-For` entry is the one the proxy appended.
- */
+/** Right-most `X-Forwarded-For` entry, as in `@fuutu/api` `getClientIp` (which a public app must not import). */
 function clientIp(headers: Headers, trustProxyHeaders: boolean) {
 	if (!trustProxyHeaders) return null;
 	const forwarded = headers
@@ -26,11 +20,7 @@ function clientIp(headers: Headers, trustProxyHeaders: boolean) {
 	return forwarded || headers.get("x-real-ip")?.trim() || null;
 }
 
-/**
- * Wraps the public search endpoint: caps the query length and limits each
- * client IP — one shared bucket without trusted proxy headers, so forged
- * `X-Forwarded-For` values cannot mint fresh budgets.
- */
+/** Without trusted proxy headers all clients share one bucket, so forged `X-Forwarded-For` values cannot mint fresh budgets. */
 export function guardSearch(
 	handler: Handler,
 	options: { trustProxyHeaders: boolean; store?: RateLimitStore },

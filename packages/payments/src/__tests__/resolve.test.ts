@@ -66,8 +66,7 @@ describe("resolvePaymentProvider()", () => {
 	});
 
 	it("throws WebhookConfigError on an unknown provider instead of silently falling back to noop", () => {
-		// Simulate a stale runtime value outside the union (e.g. a provider id
-		// that was removed from PaymentProviderId but still set via env).
+		// A stale runtime value outside the union (e.g. a removed provider id).
 		const mutable = paymentsConfig as { provider: string };
 		mutable.provider = "bogus-provider";
 		expect(() => resolvePaymentProvider()).toThrow(WebhookConfigError);

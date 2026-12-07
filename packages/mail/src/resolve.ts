@@ -13,26 +13,10 @@ import type { EmailProvider, ProviderName } from "./types";
 const log = createLogger({ scope: "mail:config" });
 
 /**
- * Resolve the active provider from config + validated environment.
- *
- * Priority:
- *   1. env.EMAIL_PROVIDER (runtime override, validated by @fuutu/env/saas)
- *   2. emailConfig.provider (static default from @fuutu/mail/config)
- *   3. "console" (dev fallback)
- *
- * Safety: if a real provider is selected but its API key is missing we
- * downgrade to the console provider and log a warning instead of letting
- * every outgoing mail throw at send-time. This keeps dev installs working
- * out-of-the-box. The downgrade is allowed ONLY in an explicit dev/test
- * context — anything else (production, unset, unknown) throws, because
- * the console provider logs full mail bodies (incl. token URLs) to
- * stdout. env.NODE_ENV defaults to "development" when unset, so the check
- * keys on the dev/test side, never on `=== "production"`.
+ * `EMAIL_PROVIDER` → `emailConfig.provider` → "console". A real provider
+ * without its key downgrades to console only in dev/test (see `allowsConsoleFallback`).
  */
 export function resolveProvider(): EmailProvider {
-	// `env.EMAIL_PROVIDER` is already a z.enum in `@fuutu/env/saas`, so
-	// no cast is needed — a typo in the env would fail validation at
-	// boot rather than silently reach this switch.
 	const configured: ProviderName = env.EMAIL_PROVIDER ?? emailConfig.provider;
 
 	switch (configured) {
@@ -65,9 +49,7 @@ export function resolveProvider(): EmailProvider {
 			}
 			return resendProvider;
 		case "postmark":
-			// Skeleton providers: return them so the misconfiguration fails
-			// loudly at send-time — downgrading to console would silently
-			// route password-reset/verification mail to stdout in prod.
+			// Skeletons fail loudly at send time; a console downgrade would route auth mail to stdout in prod.
 			return postmarkProvider;
 		case "mailgun":
 			return mailgunProvider;
@@ -82,20 +64,14 @@ export function resolveProvider(): EmailProvider {
 }
 
 /**
- * The console provider logs full mail bodies (incl. password-reset and
- * invitation token URLs) to stdout, so downgrading to it must fail
- * closed: only an explicit dev/test context may downgrade. env.NODE_ENV
- * defaults to "development" when unset (@fuutu/env/saas) — checking
- * `=== "production"` would silently downgrade on any other value.
+ * Fail closed: console logs full bodies incl. token URLs. NODE_ENV defaults to
+ * "development", so key on dev/test, never on `!== "production"`.
  */
 function allowsConsoleFallback(): boolean {
 	return env.NODE_ENV === "development" || env.NODE_ENV === "test";
 }
 
-/**
- * Resolve the From address.
- * Validated env EMAIL_FROM overrides config.email.from.
- */
+/** `EMAIL_FROM` overrides `emailConfig.from`. */
 export function resolveFromAddress(): string {
 	return env.EMAIL_FROM ?? emailConfig.from;
 }

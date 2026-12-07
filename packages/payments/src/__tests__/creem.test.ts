@@ -371,9 +371,7 @@ describe("creem provider — SDK integration", () => {
 			headers: { "creem-signature": signature },
 			body,
 		});
-		// Must not crash — the event still parses, with eventId and
-		// subscriptionId left undefined. Webhook dedup is skipped for
-		// id-less events (sync treats eventId as optional).
+		// Id-less events still parse; webhook dedup is skipped for them.
 		const events = await creemPaymentProvider.parseWebhook(request);
 		expect(events[0]?.type).toBe("subscription.canceled");
 		expect(events[0]?.eventId).toBeUndefined();
@@ -892,7 +890,7 @@ describe("creem provider — typed API failures", () => {
 	});
 
 	it.each([
-		// What Creem test mode answers (probed 2026-11-15).
+		// What Creem test mode answers.
 		[404, ["Subscription does not exist"], "not_found"],
 		[400, "Subscription does not exist", "not_found"],
 		[404, ["Customer was not found"], "not_found"],
@@ -1028,8 +1026,7 @@ describe("creem provider — typed API failures", () => {
 
 describe("creem provider — trials", () => {
 	it("declares that a cancel ends a trial now (no cancel at trial end)", () => {
-		// Creem test mode, 2026-11-15: POST /subscriptions/{id}/cancel with
-		// mode "scheduled" on a trialing subscription answers "canceled".
+		// Creem test mode cancels a trial right away even in "scheduled" mode.
 		expect(creemPaymentProvider.cancelEndsTrial).toBe(true);
 	});
 });
@@ -1051,8 +1048,6 @@ describe("creem provider — refunds and disputes", () => {
 		);
 	}
 
-	// Shape of Creem's refund.created object (refund + its transaction,
-	// subscription, checkout and order).
 	const refund = (overrides: Record<string, unknown> = {}) => ({
 		id: "evt_refund",
 		eventType: "refund.created",

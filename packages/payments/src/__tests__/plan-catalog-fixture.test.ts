@@ -14,15 +14,9 @@ import type {
 } from "../config";
 
 /**
- * The kit test fixture (`@fuutu/test-utils`) must keep the shape of the
- * kit's catalog types — the `satisfies` checks below fail `check-types`
- * on drift (a renamed or retyped Plan field, a new required one). They
- * live here because test-utils must not depend on @fuutu/payments.
- *
- * Deliberately loose where apps customise the catalog: tier names
- * (`TIER_ORDER`) and limit keys (`PlanLimits`) are app-owned, so the
- * fixture is checked against `string` / `LimitValue` there — otherwise
- * renaming a tier or adding a limit in the app would break the kit suites.
+ * The `satisfies` checks fail `check-types` when the fixture drifts from the
+ * catalog types. Tier names and limit keys are app-owned, so they're checked
+ * loosely (otherwise an app change would break the kit suites).
  */
 type FixturePlan = Omit<Plan, "tier"> & { tier?: string };
 type FixtureFeature = Omit<FeatureEntry, "tier" | "limitKey"> & {
@@ -80,8 +74,7 @@ describe("fixtureTier()", () => {
 
 describe("fixturePlanId()", () => {
 	it("returns the fixture id, typed as the catalog's PlanId", () => {
-		// Assignable to the app's PlanId whatever its union — kit tests pass
-		// fixture ids to catalog-typed APIs without failing check-types.
+		// Assignable to the app's PlanId whatever its union.
 		const id: PlanId = fixturePlanId("pro");
 		expect(id).toBe("pro");
 		expect(fixturePlanId("enterprise")).toBe("enterprise");

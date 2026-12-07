@@ -3,16 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * The marketing footer's kit "Privacy settings" action wraps the trigger
- * the server footer hands it. In `next dev` that trigger can arrive as a
- * lazy element (React Flight); `cloneElement` on it rendered `undefined`
- * and the whole marketing site answered 500. The action must render a
- * lazy trigger as well as a plain one.
- *
- * `@fuutu/analytics/consent` is mocked: the real module pulls in the whole
- * `@fuutu/ui` barrel, next-intl and the env schema, a cold transform that
- * outran the 5 s test timeout on CI runners. Only its `openConsentBanner`
- * reaches this component.
+ * In `next dev` the trigger can arrive as a lazy element (React Flight); `cloneElement` on it took the whole
+ * marketing site to 500. `@fuutu/analytics/consent` is mocked: its cold transform outran CI's 5 s timeout.
  */
 
 const consent = vi.hoisted(() => ({ openConsentBanner: vi.fn() }));

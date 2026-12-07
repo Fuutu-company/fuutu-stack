@@ -3,16 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { EmailMessage, EmailProvider } from "../types";
 
 export interface EmailProviderContractOptions {
-	/** Whether send() resolves or throws. */
 	readonly sendBehavior: "resolves" | "throws";
-	/** Substring expected in the thrown error message (skeletons). */
+	/** Expected substring of the skeleton error. */
 	readonly throwsContains?: string;
 }
 
-/**
- * Shared contract every EmailProvider must satisfy.
- * Called from one test file per provider so every swap candidate is covered.
- */
+/** Contract every EmailProvider must satisfy; one test file per provider. */
 export function testEmailProviderContract(
 	name: string,
 	createProvider: () => EmailProvider,

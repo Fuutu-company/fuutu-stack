@@ -1,3 +1,9 @@
+import {
+	type AuditEvent,
+	flushAuditLogs,
+	resetAuditSinks,
+	setAuditSinks,
+} from "@fuutu/logs";
 import { makeSession, makeUser } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +22,7 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -33,10 +38,12 @@ vi.mock("@fuutu/db", () => ({
 	listDeliveries: vi.fn(),
 	countDeliveries: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
+	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
+	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 
 vi.mock("@fuutu/auth", () => ({
@@ -85,7 +92,6 @@ describe("webhooks.create", () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,
 		);
-		// Mock a pro subscription so the plan: "pro" check passes
 		vi.mocked(getActiveSubscriptionForOrganization).mockResolvedValue({
 			productId: "price_pro",
 			status: "ACTIVE",
@@ -242,7 +248,21 @@ describe("webhooks.update", () => {
 	});
 
 	it("updates webhook URL and events", async () => {
-		vi.mocked(updateWebhook).mockResolvedValue({ count: 1 } as never);
+		vi.mocked(updateWebhook).mockResolvedValue({
+			webhook: {
+				id: "wh-1",
+				url: "https://example.com/new-webhook",
+				events: ["member.invited", "invoice.paid"],
+				isActive: true,
+			},
+			previous: {
+				url: "https://old.example.com/hook?token=abc",
+				events: ["member.invited"],
+				isActive: true,
+			},
+		} as never);
+		const written: AuditEvent[] = [];
+		setAuditSinks([{ record: async (event) => void written.push(event) }]);
 
 		const result = await call(
 			webhooksRouter.update,
@@ -260,10 +280,33 @@ describe("webhooks.update", () => {
 			events: ["member.invited", "invoice.paid"],
 		});
 		expect(result).toEqual({ success: true });
+
+		await flushAuditLogs();
+		resetAuditSinks();
+		// Host before/after only — the old URL's token never reaches the log.
+		const row = written.find((e) => e.eventId === "webhook.endpoint.updated");
+		expect(row).toMatchObject({
+			targetId: "wh-1",
+			metadata: {
+				targetLabel: "example.com",
+				host: "example.com",
+				changes: {
+					host: { from: "old.example.com", to: "example.com" },
+					events: {
+						from: ["member.invited"],
+						to: ["member.invited", "invoice.paid"],
+					},
+				},
+			},
+		});
+		expect(JSON.stringify(row)).not.toContain("token=abc");
 	});
 
 	it("updates isActive only", async () => {
-		vi.mocked(updateWebhook).mockResolvedValue({ count: 1 } as never);
+		vi.mocked(updateWebhook).mockResolvedValue({
+			webhook: { id: "wh-1", url: "https://a.io", events: [], isActive: false },
+			previous: { url: "https://a.io", events: [], isActive: true },
+		} as never);
 
 		await call(
 			webhooksRouter.update,
@@ -432,9 +475,7 @@ describe("webhooks.deliveries.list", () => {
 	});
 });
 
-// A webhook keeps delivering org events (invitee emails included) after
-// whoever created it is gone — creating or re-pointing one is an admin
-// decision made from a signed-in session, never with a leaked API key.
+// A webhook keeps delivering org events after its creator is gone, so only a signed-in admin may set one.
 describe("webhook mutations: admin tier, session only", () => {
 	const owner = makeUser({ id: "user-1" });
 	const member = makeUser({ id: "user-2" });
@@ -518,7 +559,8 @@ describe("webhook mutations: admin tier, session only", () => {
 		},
 	);
 
-	it("lets a member list the org's webhooks", async () => {
+	it("keeps a member out of the org's webhooks and their deliveries", async () => {
+		// Endpoint URLs and delivery logs are org integration secrets: admins and owners only.
 		vi.mocked(listWebhooks).mockResolvedValue([] as never);
 		vi.mocked(countWebhooks).mockResolvedValue(0);
 		await expect(
@@ -527,6 +569,7 @@ describe("webhook mutations: admin tier, session only", () => {
 				{ organizationId: "org-1" },
 				{ context: memberContext },
 			),
-		).resolves.toMatchObject({ items: [] });
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(listWebhooks).not.toHaveBeenCalled();
 	});
 });

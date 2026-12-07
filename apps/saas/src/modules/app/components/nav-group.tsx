@@ -19,30 +19,23 @@ import {
 } from "@fuutu/ui";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { isNavItemActive, isPathWithin, type NavSubItem } from "./nav-config";
+import { PendingLabel } from "./pending-label";
+import { useShellPathname, useShellTab } from "./shell-preview";
 
-/** Expanded groups mark the active leaf with the ink pill; the trigger stays soft. */
 const SOFT_ACTIVE =
 	"data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground";
 
 interface NavGroupProps {
-	/** Stable id used for the e2e hook (`data-nav-group`). */
 	id: string;
 	label: string;
 	icon: LucideIcon;
-	/** Path prefix that makes the whole group active. */
 	activePrefix: string;
 	items: NavSubItem[];
 }
 
-/**
- * The one collapsible sidebar group pattern: chevron trigger, sub-items with
- * active highlighting, opens whenever the route changes into the group, and a
- * dropdown fallback when the sidebar is collapsed to icons.
- */
 export function NavGroup({
 	id,
 	label,
@@ -51,16 +44,15 @@ export function NavGroup({
 	items,
 }: NavGroupProps) {
 	const t = useTranslations("navigation");
-	const pathname = usePathname();
-	const tab = useSearchParams().get("tab");
+	const pathname = useShellPathname();
+	const tab = useShellTab();
 	const { isMobile, state: sidebarState } = useSidebar();
 	const isIconMode = !isMobile && sidebarState === "collapsed";
 
 	const groupActive = isPathWithin(pathname, activePrefix);
 	const [open, setOpen] = useState(groupActive);
 
-	// Client-side navigation into the group must open it; the user can still
-	// toggle it manually while staying on the same route.
+	// Navigating into the group opens it; the user can still toggle it on the same route.
 	useEffect(() => {
 		if (groupActive) setOpen(true);
 	}, [groupActive]);
@@ -126,7 +118,7 @@ export function NavGroup({
 											href={item.href}
 											aria-current={active ? "page" : undefined}
 										>
-											<span>{t(item.titleKey)}</span>
+											<PendingLabel>{t(item.titleKey)}</PendingLabel>
 										</Link>
 									</SidebarMenuSubButton>
 								</SidebarMenuSubItem>

@@ -1,17 +1,9 @@
-// `window` is re-declared locally (narrower than the DOM lib global) because
-// consumers compile these sources under their own tsconfig — e.g. @fuutu/api
-// uses lib: ESNext without DOM, where the DOM `window` global does not exist.
+// Declared locally: some consumers (e.g. @fuutu/api) compile without the DOM lib.
 declare const window: { location: { origin: string } } | undefined;
 
 /**
- * Resolves the public base URL for the current runtime.
- * Priority: explicit override → Vercel URL → localhost dev fallback.
- *
- * Reads `process.env` directly (documented exception, like @fuutu/logs) —
- * @fuutu/utils is the foundational package: getBaseUrl must stay isomorphic
- * (runs client-side) and importable by apps/marketing, which must not pull
- * in @fuutu/env/saas. VERCEL_URL/PORT are also deployment-platform vars
- * intentionally absent from the env schema.
+ * Explicit override → Vercel URL → localhost. Reads `process.env` directly: it
+ * runs client-side and in apps/marketing, which must not import @fuutu/env/saas.
  */
 export function getBaseUrl(
 	options: { override?: string; defaultPort?: number } = {},

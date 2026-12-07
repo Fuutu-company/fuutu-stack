@@ -29,8 +29,7 @@ export const listMessagesProcedure = permissionProcedure(PERMISSIONS.CHAT.VIEW)
 			context,
 		);
 		const skip = (input.page - 1) * input.limit;
-		// Both queries enforce ownership themselves and return null for a
-		// missing or foreign conversation — no separate check needed.
+		// Both queries enforce ownership themselves.
 		const [items, total] = await Promise.all([
 			listMessages(input.conversationId, context.user.id, {
 				take: input.limit,

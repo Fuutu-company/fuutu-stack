@@ -79,9 +79,7 @@ describe("extractInvitationId()", () => {
 	});
 
 	it("returns null when a crafted external redirect is sanitized first", () => {
-		// Regression: parsing the RAW redirect param forwarded an invitation
-		// id from a URL the sanitizer rejected — an attacker could inject an
-		// arbitrary invitation id into the sign-up payload.
+		// Parsing the raw param would let an attacker inject an invitation id the sanitizer rejected.
 		const sanitized = getSafeRedirect(
 			"https://evil.example.com/auth/accept-invitation?id=forged",
 		);

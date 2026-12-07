@@ -1,12 +1,7 @@
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 
-/**
- * Kit modules a `config.features` flag switches off — their pages answer
- * 404 (`src/lib/feature-routes.ts`). A spec of one module skips itself
- * when it is off, so an app that ships it off needs no `app-excluded`
- * entry.
- */
+// A spec of a switched-off module skips itself, so an app that ships it off needs no `app-excluded` entry.
 const FEATURES = {
 	aiChat: { enabled: config.features.aiChat, routes: ["/chat"] },
 	crm: { enabled: config.features.crm, routes: ["/crm"] },
@@ -22,17 +17,14 @@ const FEATURES = {
 
 export type GatedFeature = keyof typeof FEATURES;
 
-/** `test.skip` arguments for a spec of one module: `test.skip(...featureOff("crm"))`. */
+/** `test.skip(...featureOff("crm"))` */
 export function featureOff(feature: GatedFeature): [boolean, string] {
 	return [!FEATURES[feature].enabled, `config.features.${feature} is off`];
 }
 
 const ORG_PREFIX = /^\/organizations\/[^/]+(?=\/)/;
 
-/**
- * `test.skip` arguments for a route: skipped when a switched-off module
- * owns it (personal or `/organizations/<slug>/…`).
- */
+/** Skipped when a switched-off module owns the route (personal or `/organizations/<slug>/…`). */
 export function routeOff(route: string): [boolean, string] {
 	const path = route.split("?")[0]?.replace(ORG_PREFIX, "") ?? route;
 	for (const feature of Object.keys(FEATURES) as GatedFeature[]) {

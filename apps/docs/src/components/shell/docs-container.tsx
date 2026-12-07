@@ -9,12 +9,7 @@ import {
 	useState,
 } from "react";
 
-/**
- * `slots.container`: the fumadocs grid, but the header row spans the main
- * and TOC columns (as the SaaS app's header spans the content), so its
- * actions sit at the right edge of the page. The header is always shown, so
- * its height is reserved at every breakpoint.
- */
+/** `slots.container`: the header row spans the main and TOC columns, as in the SaaS app. */
 export function DocsContainer(props: ComponentProps<"div">) {
 	const { slots } = useDocsLayout();
 	const { collapsed } = slots.sidebar.useSidebar();

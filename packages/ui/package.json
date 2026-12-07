@@ -6,7 +6,12 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./color": "./src/color.ts",
-		"./stacked-bars": "./src/lib/stacked-bars.ts"
+		"./stacked-bars": "./src/lib/stacked-bars.ts",
+		"./motion": "./src/lib/motion.ts",
+		"./motion.css": {
+			"style": "./src/styles/motion.css",
+			"default": "./src/styles/motion.css"
+		}
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",

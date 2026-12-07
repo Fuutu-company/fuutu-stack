@@ -7,10 +7,8 @@ import {
 import { apiConfig } from "./config";
 
 /**
- * The API's security policy as data — checked mechanically by
- * `__tests__/router-policy.test.ts` (every oRPC procedure of `appRouter`)
- * and `__tests__/route-registry.test.ts` (every Hono route of `app`).
- * Kit entries live here; add your app's in `./app-api-policy.ts`.
+ * The API's security policy as data, checked by the router-policy and route-registry tests.
+ * Add your app's entries in `./app-api-policy.ts`.
  */
 
 /** A guard a procedure may lack, with the reason it does. */
@@ -18,18 +16,15 @@ export type ProcedureGuard =
 	| "rateLimit"
 	| "denyImpersonation"
 	| "sessionOnly"
-	| "systemAdmin";
+	| "systemAdmin"
+	/** Own audit event, required under a sensitive prefix. */
+	| "audit";
 
-/**
- * Procedure path (`payments.portal.open`) → the guards it deliberately
- * lacks, each with its reason (another layer enforces it, or it cannot
- * apply).
- */
+/** Procedure path → the guards it deliberately lacks, each with its reason. */
 export type ProcedurePolicyExceptions = Readonly<
 	Record<string, Partial<Record<ProcedureGuard, string>>>
 >;
 
-/** How a Hono route authenticates its caller. */
 export type RouteAuth =
 	| "public"
 	| "better-auth"
@@ -40,9 +35,9 @@ export type RouteAuth =
 
 /** One Hono route on `/api` (mounted before the oRPC dispatch). */
 export type RoutePolicy = {
-	/** Path as Hono registers it, base path included (`/api/webhooks/payments`). */
+	/** Path as Hono registers it, base path included. */
 	path: string;
-	/** Methods as Hono registers them (`ALL` for `app.all`). */
+	/** `ALL` for `app.all`. */
 	methods: readonly string[];
 	auth: RouteAuth;
 	/** Why that is enough for what the route does. */
@@ -51,34 +46,22 @@ export type RoutePolicy = {
 	bodyLimit: number | { none: string };
 	/** Where requests are rate-limited, or why they need no limit. */
 	rateLimit: string;
-	/**
-	 * Reachable without a session cookie: a saas proxy public prefix
-	 * (`apps/saas/src/proxy.ts`, `apps/saas/src/proxy-public.ts`) covers it.
-	 */
+	/** Covered by a saas proxy public prefix (`proxy-public.ts`). */
 	proxyPublic: boolean;
 };
 
-/**
- * Procedure path prefixes for money, credentials and org structure: their
- * mutations reject impersonation sessions AND API keys.
- */
+// Money, credentials and org structure: mutations reject impersonation and API keys and record their own event.
 const KIT_SENSITIVE_PROCEDURE_PREFIXES: readonly string[] = [
-	// money — checkouts, portal, cancel/resume
 	"payments.",
-	// credentials
+	"credits.",
 	"apiKeys.",
-	// org structure — members, roles, invitations, the org itself
 	"organizations.",
-	// outgoing webhooks — keep receiving org events after the key is revoked
+	// A webhook keeps receiving org events after the key that created it is revoked.
 	"webhooks.",
-	// back office (systemAdminProcedure)
 	"admin.",
 ];
 
-/**
- * Procedure path prefixes of the back office: every procedure under them —
- * reads included — is built on `systemAdminProcedure`.
- */
+// Every procedure here, reads included, is built on `systemAdminProcedure`.
 const KIT_SYSTEM_ADMIN_PROCEDURE_PREFIXES: readonly string[] = ["admin."];
 
 const KIT_PROCEDURE_POLICY_EXCEPTIONS: ProcedurePolicyExceptions = {

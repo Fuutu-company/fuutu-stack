@@ -2,14 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * App-excluded E2E tests (`apps/{saas,marketing}/tests/app-excluded.ts`):
- * file globs become Playwright `testIgnore`, other entries title filters
- * in `grepInvert`. An empty list adds neither, so the kit configs run
- * exactly as before; CLI `--grep-invert` (CI) is a separate filter and
- * still applies on top.
- */
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const lib = await import("../../../../tooling/scripts/playwright-excluded.mjs");
 

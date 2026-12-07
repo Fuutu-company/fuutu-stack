@@ -111,8 +111,7 @@ const orgCheckout = (
 ) => ({
 	owner: { organizationId: "org_1" },
 	userId: "user_1",
-	// Ids of this test's catalog (fixture + `proSeats`), not the app's —
-	// typed as the app's PlanId so the suite compiles under any catalog.
+	// Fixture ids typed as the app's PlanId so the suite compiles under any catalog.
 	planId: planId as string as PlanId,
 	interval: "month" as const,
 });
@@ -313,8 +312,7 @@ describe("registerCheckoutGuard", () => {
 });
 
 describe("assertCheckoutAllowed — trial decision", () => {
-	// Secure default: trialOnce unset means once. Was "a trial on every
-	// checkout" — cancel and re-checkout handed out unlimited trials.
+	// Secure default: trialOnce unset means once.
 	it("a plan without trialOnce grants its trial once per owner", async () => {
 		mockGetPurchasesByOrganizationId.mockResolvedValue([
 			purchase("price_pro", "CANCELED"),

@@ -3,13 +3,6 @@ import { isKitRouteEnabled } from "../src/lib/kit-routes";
 import { expect, scrollThroughPage, test } from "./fixtures";
 import { DEFAULT_LOCALE, OTHER_LOCALES, readHomeMessages } from "./locales";
 
-/**
- * Landing page contract: the product window with its floating activity
- * cards, the cut-out icons on those cards, the product tour tabs and the
- * screenshots. Assertions use structure and ARIA, not copy, so a downstream
- * product can rewrite every word without breaking them.
- */
-
 const THEMES = ["light", "dark"] as const;
 
 for (const theme of THEMES) {
@@ -39,7 +32,6 @@ for (const theme of THEMES) {
 			for (let i = 0; i < 4; i++) {
 				const float = floats.nth(i);
 				await expect(float).toBeVisible();
-				// Lucide icons, no emoji glyphs.
 				await expect(float).not.toHaveText(/\p{Extended_Pictographic}/u);
 
 				const icon = await float
@@ -96,13 +88,7 @@ test("headline highlight is the area marker, not the browser's yellow mark", {
 	});
 });
 
-/**
- * The marker must read as a full highlighter stroke: from just above the cap
- * height to below the descenders on every line the phrase wraps onto, without
- * climbing into the line above, where it would cover that line's descenders.
- * Measured against the rendered glyph box (canvas font metrics), so it holds
- * for any heading font. Headline text on it ≥ 4.5:1.
- */
+/** The marker must cover cap height to descenders on every line without climbing into the line above. */
 for (const theme of THEMES) {
 	for (const locale of [DEFAULT_LOCALE, ...OTHER_LOCALES]) {
 		for (const width of [1280, 375]) {
@@ -186,13 +172,10 @@ for (const theme of THEMES) {
 							[0, 1, 2].every(
 								(i) => Math.abs((a[i] ?? 0) - (b[i] ?? 0)) <= tolerance,
 							);
-						// The rendered marker, read in the fragment's inline padding at
-						// mid-x-height (no glyph ink there); the screenshot's color
-						// pipeline can shift it a little from the token's canvas value.
+						// Read at mid-x-height in the inline padding; screenshot color can shift slightly.
 						let painted: number[] = [];
 						const isMarker = (x: number, y: number) =>
 							near(pixel(x, y), painted, 6);
-						/** Share of marker pixels along a row, inside the fragment's padding-free middle. */
 						const rowShare = (rect: DOMRect, y: number) => {
 							let hits = 0;
 							let total = 0;
@@ -207,9 +190,7 @@ for (const theme of THEMES) {
 							return total ? hits / total : 0;
 						};
 
-						// Text lines come from a range over the mark's text: its rects
-						// follow the font's own ascent/descent, whatever box the mark's
-						// decoration paints, so the baseline is font-independent.
+						// Range rects follow the font's ascent/descent, so the baseline is font-independent.
 						const range = document.createRange();
 						range.selectNodeContents(mark);
 						const lines = [...range.getClientRects()].filter(
@@ -217,7 +198,6 @@ for (const theme of THEMES) {
 						);
 						const boxes = [...mark.getClientRects()];
 						const fontSize = Number.parseFloat(cs.fontSize);
-						/** Contiguous marker rows (px) going up from `y`. */
 						const climb = (rect: DOMRect, y: number) => {
 							let rows = 0;
 							while (rows < fontSize && rowShare(rect, y - rows) > 0.5)
@@ -232,8 +212,7 @@ for (const theme of THEMES) {
 								paintedIsToken: near(painted, marker, 24),
 								aboveCaps: rowShare(rect, baseline - cap - 1),
 								belowDescenders: rowShare(rect, baseline + descent),
-								// How far the marker climbs above the cap line before a gap:
-								// a merge with the line above's marker would run on for ~1em.
+								// A merge with the line above's marker would climb ~1em.
 								climbAboveCaps: climb(rect, baseline - cap - 1),
 								fontSize,
 							};
@@ -404,11 +383,9 @@ for (const width of [1280, 375]) {
 				const src = new URL(img.currentSrc, location.href);
 				const optimized = src.pathname === "/_next/image";
 				return {
-					// Enough source pixels for every device pixel it is drawn on.
 					sharp:
 						img.naturalWidth >=
 						img.getBoundingClientRect().width * window.devicePixelRatio,
-					// Not recompressed below near-lossless quality.
 					highQuality:
 						!optimized || Number(src.searchParams.get("q") ?? 0) >= 90,
 				};

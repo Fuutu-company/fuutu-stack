@@ -3,9 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assertLocalHost } from "../../prisma/seed-guards";
 
-// `db:seed` writes demo users with a published password: it must only
-// ever run against a local throwaway database.
-
+// The seed writes demo users with a published password: local throwaway databases only.
 describe("assertLocalHost", () => {
 	it.each([
 		"postgresql://u:p@localhost:5432/db",
@@ -23,8 +21,6 @@ describe("assertLocalHost", () => {
 		expect(() => assertLocalHost(url, "database")).toThrow(/Refusing/);
 	});
 
-	// Inside a deployed compose stack `postgres` is the production database:
-	// only an explicit FUUTU_ALLOW_SEED=1 makes it count as local.
 	it("refuses the compose database host unless seeding there is allowed", () => {
 		const url = "postgresql://fuutu:pw@postgres:5432/fuutu-stack";
 		expect(() => assertLocalHost(url, "database")).toThrow(/Refusing/);

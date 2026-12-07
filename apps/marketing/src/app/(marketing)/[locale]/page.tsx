@@ -15,7 +15,6 @@ import type { HomeSection, HomeSectionKey } from "@/lib/extensions";
 import { isKitRouteEnabled } from "@/lib/kit-routes";
 import { pageMetadata, withAppMetadata } from "@/lib/page-metadata";
 
-/** Kit home sections, top to bottom — apps compose them in `app-marketing.tsx`. */
 const KIT_HOME_SECTIONS: HomeSection<HomeSectionKey>[] = [
 	{ key: "hero", Component: Hero },
 	{ key: "integrations", Component: IntegrationsStrip },

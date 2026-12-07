@@ -1,6 +1,5 @@
 import { ORPCError } from "@orpc/server";
 
-/** Better Auth `APIError` statuses that surface as typed oRPC errors. */
 const STATUS_CODES = {
 	400: "BAD_REQUEST",
 	403: "FORBIDDEN",
@@ -14,12 +13,7 @@ function isMappedStatus(status: number): status is keyof typeof STATUS_CODES {
 	return status in STATUS_CODES;
 }
 
-/**
- * Runs a Better Auth organization call and maps its `APIError` client
- * errors (profile-input validation 400, subscription-cancel failure 502, …)
- * to typed oRPC errors — unmapped they flatten to a 500. Other errors,
- * including APIErrors other mappers handle (402 seat limit), pass through.
- */
+/** Maps a Better Auth organization call's client errors to typed oRPC errors instead of a 500. */
 export async function withOrganizationAuthErrors<T>(
 	run: () => Promise<T>,
 ): Promise<T> {

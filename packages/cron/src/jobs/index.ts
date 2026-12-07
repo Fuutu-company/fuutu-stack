@@ -30,11 +30,8 @@ const BUILT_IN_JOBS: readonly CronJob[] = [
 	seatReconcileJob,
 ];
 
-// State lives on `globalThis` (not module scope): Next.js may evaluate
-// this module once per bundle (instrumentation, the /api/cron route), and
-// a job registered in one bundle must be visible to the runner in all of
-// them. Seeded once — later bundle loads keep earlier registrations and
-// overrides instead of re-adding built-ins.
+// On `globalThis`: Next.js may load this module once per bundle, and every
+// bundle's runner must see the same registrations. Seeded once.
 const REGISTRY_KEY = Symbol.for("fuutu.cron.jobs");
 
 const scope = globalThis as typeof globalThis & {
@@ -43,27 +40,12 @@ const scope = globalThis as typeof globalThis & {
 const seeded = scope[REGISTRY_KEY] !== undefined;
 scope[REGISTRY_KEY] ??= [...BUILT_IN_JOBS];
 
-/** The registered job registry — single source of truth for all runners. */
 export const allJobs: CronJob[] = scope[REGISTRY_KEY];
 
 /**
- * Register a job at runtime — the extension point for kit consumers.
- * Call before the first run (e.g. in Next.js `instrumentation.ts`
- * `register()`); runners hold a live reference to `allJobs`, so the job
- * is picked up without restarting the runner.
- *
- * Idempotent by name: registering a job whose `name` already exists
- * replaces the previous entry (last registration wins), which also lets
- * consumers deliberately override a built-in job. Replacing stays
- * allowed but logs a `warn` — a silent override makes a missing job
- * hard to diagnose.
- *
- * `job.schedule` is validated via `parseCronExpression`: an invalid
- * expression logs an `error` naming the job but still registers —
- * consistent with the built-in fail-open policy (a bad schedule
- * degrades to run-every-trigger, loud rather than fatal). This matters
- * for jobs registered after runner construction, which miss the
- * runner's own startup validation.
+ * Register a job before the first run (e.g. in `instrumentation.ts`). Same name
+ * replaces the previous entry (warned). An invalid schedule logs an error and
+ * runs on every trigger.
  */
 export function registerJob(job: CronJob): void {
 	try {
@@ -84,5 +66,4 @@ export function registerJob(job: CronJob): void {
 	allJobs.push(job);
 }
 
-// App-owned jobs (../app-jobs.ts) join the registry when it is seeded.
 if (!seeded) for (const job of appJobs) registerJob(job);

@@ -59,6 +59,37 @@ describe("visual-local: argument parsing", () => {
 	});
 });
 
+// The marketing visual specs are tagged @kit-demo: the local run detects the kit repo from the git origin, the env var wins.
+describe("visual-local: kit-source detection", () => {
+	it("detects the kit repository from the origin URL, like CI", () => {
+		for (const url of [
+			"git@github.com:Fuutu-company/fuutu-stack.git",
+			"https://github.com/Fuutu-company/fuutu-stack.git",
+			"https://github.com/Fuutu-company/fuutu-stack",
+		]) {
+			expect(lib.isKitSource({}, url), url).toBe(true);
+		}
+		for (const url of [
+			"git@github.com:Fuutu-company/fuutu-stack-platform.git",
+			"https://github.com/acme/my-saas.git",
+			"",
+			undefined,
+		]) {
+			expect(lib.isKitSource({}, url), String(url)).toBe(false);
+		}
+	});
+
+	it("lets FUUTU_KIT_SOURCE override the detection", () => {
+		expect(lib.isKitSource({ FUUTU_KIT_SOURCE: "1" }, "")).toBe(true);
+		expect(
+			lib.isKitSource(
+				{ FUUTU_KIT_SOURCE: "0" },
+				"git@github.com:Fuutu-company/fuutu-stack.git",
+			),
+		).toBe(false);
+	});
+});
+
 describe("visual-local: playwright image", () => {
 	it("reads the exact pin from the pnpm catalog", () => {
 		const yaml = [
@@ -201,12 +232,7 @@ describe("visual-prune: CLI after a partial update run", () => {
 		"component--locale-switcher-chromium-linux.png",
 	];
 
-	/**
-	 * A throwaway repo with copies of the real scripts — they resolve the
-	 * repo root from their own location, so nothing here touches the real
-	 * baselines. Every baseline predates the run (`mtime` an hour ago): an
-	 * update run leaves byte-identical renders untouched.
-	 */
+	/** Copies of the real scripts resolve the root from their own location, so the real baselines stay untouched. */
 	function fixtureRepo() {
 		const root = mkdtempSync(join(tmpdir(), "fuutu-visual-prune-"));
 		const put = (rel: string, body: string | Buffer) => {
@@ -245,7 +271,6 @@ describe("visual-prune: CLI after a partial update run", () => {
 	it("a chromium-only saas run deletes no mobile-safari or marketing baseline", () => {
 		const repo = fixtureRepo();
 		try {
-			// The run rewrote only the chromium shots that changed.
 			repo.put(
 				".fuutu/visual-baselines/saas/core--dashboard-chromium-linux.png",
 				"new",
@@ -322,8 +347,7 @@ describe("visual-local: wiring", () => {
 	});
 
 	it("selects visual specs by title, so app-owned visual specs run too (CI parity)", () => {
-		// Any spec whose titles carry "visual regression" is a visual spec —
-		// the exact complement of CI's non-visual `--grep-invert` run.
+		// The exact complement of CI's non-visual `--grep-invert` run.
 		const runners = {
 			container: read("tooling", "scripts", "visual-local-container.sh"),
 			native: read("tooling", "scripts", "visual-local.mjs"),
@@ -356,9 +380,7 @@ describe("visual-local: wiring", () => {
 	});
 
 	it("every update run rewrites only the snapshots past the tolerance", () => {
-		// `all` rewrites every render whose PNG bytes differ — sub-pixel
-		// anti-aliasing noise then lands as a "changed" baseline commit on
-		// every run. `changed` keeps a render within maxDiffPixelRatio.
+		// `all` would commit sub-pixel noise as a changed baseline on every run.
 		const sources = {
 			container: read("tooling", "scripts", "visual-local-container.sh"),
 			native: read("tooling", "scripts", "visual-local.mjs"),
@@ -373,8 +395,6 @@ describe("visual-local: wiring", () => {
 	});
 
 	it("the local runner compares against the baselines, not an empty dir", () => {
-		// With an empty snapshot dir every shot is "missing" and gets
-		// rewritten — `changed` would then commit the noise it exists to skip.
 		const runner = read("tooling", "scripts", "visual-local.mjs");
 		expect(runner).toContain(
 			"copyPngs(p.committedDir, p.actualDir, isCiBaseline);",
@@ -425,7 +445,6 @@ describe("visual-local: container renders like CI", () => {
 		);
 		const ciEnv = [...job.matchAll(/^ {6}([A-Z_]+): (?!\$\{\{)(.+)$/gm)]
 			.map(([, key = "", value = ""]) => [key, value.trim()] as const)
-			// The runner hands the throwaway container DB in.
 			.filter(([key]) => key !== "DATABASE_URL");
 		expect(ciEnv.map(([key]) => key)).toEqual(
 			expect.arrayContaining([

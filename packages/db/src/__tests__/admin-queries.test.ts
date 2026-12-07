@@ -600,17 +600,42 @@ describe("adminResetTwoFactor", () => {
 });
 
 describe("listFilteredAuditLogs / countFilteredAuditLogs", () => {
-	it("keeps the plain userId + action filter unchanged", async () => {
+	const userTarget = (id: string) => ({
+		OR: [
+			{ targetType: "user", targetId: id },
+			{ metadata: { path: ["targetUserId"], equals: id } },
+		],
+	});
+	const orgTarget = (id: string) => ({
+		OR: [
+			{ targetType: "organization", targetId: id },
+			{ metadata: { path: ["targetOrganizationId"], equals: id } },
+		],
+	});
+
+	it("matches an exact event id together with its legacy ids", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
-		await listFilteredAuditLogs({ userId: "u1", action: "auth.sign_up" });
+		await listFilteredAuditLogs({
+			userId: "u1",
+			action: "auth.session.created",
+		});
 		expect(db.auditLog.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
-				where: { userId: "u1", action: "auth.sign_up" },
+				where: {
+					userId: "u1",
+					AND: [
+						{
+							eventId: {
+								in: ["auth.session.created", "auth.session_created"],
+							},
+						},
+					],
+				},
 			}),
 		);
 	});
 
-	it("filters on actor, target, prefix and date range", async () => {
+	it("filters on actor, target (column or legacy metadata), prefix and date range", async () => {
 		vi.mocked(db.auditLog.count).mockResolvedValueOnce(0 as never);
 		const from = new Date("2026-01-01T00:00:00Z");
 		const to = new Date("2026-02-01T00:00:00Z");
@@ -628,9 +653,9 @@ describe("listFilteredAuditLogs / countFilteredAuditLogs", () => {
 				organizationId: "org-1",
 				AND: [
 					{ userId: "admin-1" },
-					{ action: { startsWith: "admin." } },
-					{ metadata: { path: ["targetUserId"], equals: "u2" } },
-					{ metadata: { path: ["targetOrganizationId"], equals: "org-2" } },
+					{ eventId: { startsWith: "admin." } },
+					userTarget("u2"),
+					orgTarget("org-2"),
 					{ createdAt: { gte: from, lte: to } },
 				],
 			},
@@ -642,16 +667,7 @@ describe("listFilteredAuditLogs / countFilteredAuditLogs", () => {
 		await listFilteredAuditLogs({ timelineUserId: "u2" });
 		expect(db.auditLog.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
-				where: {
-					AND: [
-						{
-							OR: [
-								{ userId: "u2" },
-								{ metadata: { path: ["targetUserId"], equals: "u2" } },
-							],
-						},
-					],
-				},
+				where: { AND: [{ OR: [{ userId: "u2" }, userTarget("u2")] }] },
 			}),
 		);
 	});
@@ -661,18 +677,30 @@ describe("listFilteredAuditLogs / countFilteredAuditLogs", () => {
 		await countFilteredAuditLogs({ timelineOrganizationId: "org-1" });
 		expect(db.auditLog.count).toHaveBeenCalledWith({
 			where: {
+				AND: [{ OR: [{ organizationId: "org-1" }, orgTarget("org-1")] }],
+			},
+		});
+	});
+
+	it("filters by scope, category and outcome", async () => {
+		vi.mocked(db.auditLog.count).mockResolvedValueOnce(0 as never);
+		await countFilteredAuditLogs({
+			scopes: ["org", null],
+			categories: ["members"],
+			outcome: "denied",
+		});
+		expect(db.auditLog.count).toHaveBeenCalledWith({
+			where: {
+				outcome: "denied",
 				AND: [
+					// Rows from before the catalog match by their (legacy) ids.
 					{
 						OR: [
-							{ organizationId: "org-1" },
-							{
-								metadata: {
-									path: ["targetOrganizationId"],
-									equals: "org-1",
-								},
-							},
+							{ category: { in: ["members"] } },
+							expect.objectContaining({ category: null }),
 						],
 					},
+					{ OR: [{ scope: { in: ["org"] } }, { scope: null }] },
 				],
 			},
 		});

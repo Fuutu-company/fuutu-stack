@@ -16,11 +16,7 @@ interface PageHeaderDefaultProps extends PageHeaderBaseProps {
 	area?: Area;
 }
 
-/**
- * For pages whose location is already named elsewhere (an app shell's
- * breadcrumb): the title becomes a visually hidden h1 and only `actions`
- * render, as a right-aligned row. Without actions it takes no space.
- */
+/** When a breadcrumb already names the page: the h1 is visually hidden and only `actions` render. */
 interface PageHeaderCompactProps extends PageHeaderBaseProps {
 	variant: "compact";
 	description?: never;

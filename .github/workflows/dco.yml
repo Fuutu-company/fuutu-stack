@@ -38,7 +38,8 @@ jobs:
               continue
             fi
             trailer="Signed-off-by: $name <$email>"
-            if printf '%b' "$message" | grep -Fxq -- "$trailer"; then
+            # Here-string: a piped grep -q under pipefail can fail on SIGPIPE.
+            if grep -Fxq -- "$trailer" <<<"$(printf '%b' "$message")"; then
               echo "ok   $sha"
             else
               echo "::error::Commit $sha is missing '$trailer'. Sign off with 'git commit -s' (existing commits: 'git rebase --signoff')."

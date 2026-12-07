@@ -1,12 +1,6 @@
 /**
- * Which sign-in methods are actually live — the single source for both the
- * server plugin/provider registration (`./index.ts`) and the sign-in /
- * sign-up UI, so a button is never rendered for a method the server does
- * not serve.
- *
- * `AuthMethods` holds booleans only — safe to pass from a server component
- * to the client. `getAuthMethods()` reads server env and must stay
- * server-side; client code imports the type only.
+ * Live sign-in methods, shared by server registration and the sign-in UI so a button never shows for an
+ * unserved method. `getAuthMethods()` reads server env; client code imports the type only.
  */
 import { env } from "@fuutu/env/saas";
 import { authConfig } from "./config";
@@ -36,10 +30,7 @@ export type AuthMethods = {
 	github: boolean;
 };
 
-/**
- * A social provider is registered only when social login is on, the
- * provider is enabled, and both client id and secret are present.
- */
+/** Social login on, provider enabled, and both client id and secret present. */
 export function isSocialProviderActive(
 	id: SocialProviderId,
 	credentials: OAuthCredentials,
@@ -82,7 +73,7 @@ export function getSocialCredentials(): Record<
 	};
 }
 
-/** Server-only: the live sign-in methods for this deployment. */
+/** Server-only. */
 export function getAuthMethods(): AuthMethods {
 	return resolveAuthMethods(getSocialCredentials());
 }

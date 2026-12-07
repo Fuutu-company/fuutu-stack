@@ -5,9 +5,9 @@ export default defineConfig({
 		globals: true,
 		environment: "node",
 		include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+		exclude: ["**/node_modules/**", "**/*.integration.test.ts"],
 		passWithNoTests: true,
-		// Tests import auth modules inside hooks and tests: slow when `pnpm test`
-		// runs every package at once.
+		// Slow when `pnpm test` runs every package at once.
 		testTimeout: 30_000,
 		hookTimeout: 30_000,
 		coverage: {

@@ -22,11 +22,7 @@ import { useState } from "react";
 
 type Mode = "totp" | "backup";
 
-/**
- * Second step of a credential sign-in for users with 2FA on. Better Auth
- * holds the pending sign-in in a short-lived signed `two_factor` cookie;
- * a valid TOTP or backup code turns it into a real session.
- */
+/** Better Auth holds the pending sign-in in a short-lived signed cookie until a valid code. */
 export function AuthTwoFactor() {
 	const t = useTranslations("auth");
 	const router = useRouter();
@@ -74,7 +70,7 @@ export function AuthTwoFactor() {
 					: t("twoFactor.backupDescription")
 			}
 		>
-			<form onSubmit={handleSubmit}>
+			<form method="post" onSubmit={handleSubmit}>
 				<FieldGroup>
 					{errorKey && (
 						<div
@@ -122,10 +118,12 @@ export function AuthTwoFactor() {
 						<Button
 							type="submit"
 							size="lg"
-							disabled={isLoading || code.length === 0}
+							status={isLoading ? "pending" : "idle"}
+							pendingLabel={t("twoFactor.verifying")}
+							disabled={!isLoading && code.length === 0}
 							className="w-full"
 						>
-							{isLoading ? t("twoFactor.verifying") : t("twoFactor.verify")}
+							{t("twoFactor.verify")}
 						</Button>
 					</Field>
 

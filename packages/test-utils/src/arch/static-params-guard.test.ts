@@ -3,15 +3,8 @@ import { basename, dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: a marketing `[param]` page that lists its params with
- * `generateStaticParams` must export `dynamicParams = false`.
- *
- * Without it an unlisted slug renders on demand. When the list is empty
- * (e.g. every blog post drafted or deleted) Next treats the route as
- * static, the on-demand not-found render reads the locale cookie
- * (`i18n/request.ts`), and production answers 500 ("Page changed from
- * static to dynamic at runtime") instead of 404. With `dynamicParams =
- * false` an unlisted slug is a plain 404 — listed or not, empty or not.
+ * A marketing `[param]` page with `generateStaticParams` exports `dynamicParams = false`: with an empty
+ * list the on-demand not-found render reads the locale cookie and production answers 500 instead of 404.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -26,10 +19,7 @@ function pages(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/**
- * `[slug]`-style content segment — not `[...catchAll]` / `[[...optional]]`,
- * and not `[locale]` (unknown locales are resolved by the i18n proxy).
- */
+/** Not `[...catchAll]`, and not `[locale]` (the i18n proxy resolves unknown locales). */
 const isSingleParam = (segment: string) =>
 	/^\[[^.[\]]+\]$/.test(segment) && segment !== "[locale]";
 

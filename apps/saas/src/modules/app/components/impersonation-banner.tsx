@@ -2,10 +2,6 @@ import { authConfig } from "@fuutu/auth/config";
 import { getSession } from "@/lib/auth-server";
 import { ImpersonationBannerView } from "./impersonation-banner-view";
 
-/**
- * Shown on every signed-in page while an admin acts as another user.
- * Renders nothing for a normal session.
- */
 export async function ImpersonationBanner() {
 	const session = await getSession();
 	if (!session) return null;

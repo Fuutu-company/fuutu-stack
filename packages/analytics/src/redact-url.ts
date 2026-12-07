@@ -4,12 +4,8 @@ const RELATIVE_BASE = "http://relative.invalid";
 const RELATIVE_ORIGIN = new URL(RELATIVE_BASE).origin;
 
 /**
- * Drops the query params named in `analyticsConfig.redactedQueryParams`
- * (case-insensitive) from a relative or absolute URL, so auth links
- * (`?token=`, `?email=`, `?id=`, …) never reach the analytics provider.
- * A value that is itself a relative URL (`?redirect=/auth/verify?token=…`)
- * is redacted the same way. Other params (`utm_*`) and the hash stay.
- * Unparseable input passes through unchanged.
+ * Drops `analyticsConfig.redactedQueryParams` (also inside relative-URL values
+ * like `?redirect=/auth/verify?token=…`), so auth secrets never reach the provider.
  */
 export function redactUrl(url: string): string {
 	if (!url.includes("?")) return url;

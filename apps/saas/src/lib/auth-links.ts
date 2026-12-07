@@ -1,18 +1,10 @@
-/**
- * Decisions of the auth link pages. A link proves nothing by itself —
- * these pages only report what really happened (`/auth/verify-email-change`)
- * or offer what can still work (`/auth/reset-password`).
- */
+/** A link proves nothing by itself: these pages report only what really happened. */
 
 export type EmailChangeOutcome = "updated" | "pending" | "invalid";
 
 /**
- * Better Auth verifies the token, then redirects to the callback page —
- * with `error` on failure. The email form puts the new address in the
- * callback (`email`), so the page reports "updated" only when the
- * session carries it. The first step of the two-step change (a
- * confirmation, then a verification mail to the new address) lands here
- * too: "pending". A link without that proof, or an error, is "invalid".
+ * "updated" only when the session carries the new address from the callback;
+ * the first step of the two-step change is "pending"; else "invalid".
  */
 export function emailChangeOutcome(input: {
 	error?: string | null;
@@ -26,11 +18,6 @@ export function emailChangeOutcome(input: {
 		: "pending";
 }
 
-/**
- * Whether the reset form can still work: a token is present, Better Auth
- * did not redirect with an `error`, and `tokenIsValid` (Better Auth's own
- * token check) accepts it.
- */
 export async function resetLinkIsUsable(
 	input: { token?: string | null; error?: string | null },
 	tokenIsValid: (token: string) => Promise<boolean>,
@@ -41,11 +28,7 @@ export async function resetLinkIsUsable(
 
 export type EmailVerificationFailure = "sign-in" | "other-account" | "failed";
 
-/**
- * `/auth/verify`: the sign-up link counts only for a session of the same
- * user (`@fuutu/auth` hooks/email-verification-session.ts) — a signed-out
- * visitor signs in first, another account's session is refused.
- */
+/** The sign-up link counts only for a session of the same user. */
 export function emailVerificationFailure(
 	code: string | undefined,
 ): EmailVerificationFailure {
@@ -54,7 +37,6 @@ export function emailVerificationFailure(
 	return "failed";
 }
 
-/** Sign-in that returns to `/auth/verify` with the token and landing page. */
 export function emailVerificationSignInHref(
 	token: string,
 	callbackURL: string | null,

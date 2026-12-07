@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { PACKAGE_SPEND_ORDER } from "./credit-balance";
 
 export const getActiveCreditPackages = (params: {
 	userId?: string;
@@ -10,18 +11,18 @@ export const getActiveCreditPackages = (params: {
 			where: {
 				AND: [
 					{
-						// AND both owner columns — an OR with `?? null` matches
-						// IS NULL rows and leaks the other owner's packages.
+						// AND both owner columns: an OR with `?? null` would leak the other owner's packages.
 						userId: params.userId ?? null,
 						organizationId: params.organizationId ?? null,
 					},
 					{ meterKey: params.meterKey },
+					{ revokedAt: null },
 					{
 						OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
 					},
 				],
 			},
-			orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+			orderBy: PACKAGE_SPEND_ORDER,
 		})
 		.then((packages) => packages.filter((p) => p.amount - p.consumed > 0));
 

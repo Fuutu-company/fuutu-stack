@@ -51,6 +51,7 @@ export const updateMemberRoleProcedure = systemAdminProcedure(
 			targetUserId: userId,
 			reason: input.reason,
 			changedFields: ["role"],
+			changes: { role: { from: result.previousRole, to: role } },
 		});
 		return { success: true, changed: true, member: { id, userId, role } };
 	});

@@ -1,8 +1,4 @@
-/**
- * A provider byte stream as text chunks. Procedures return this async
- * generator — oRPC serialises it as an event stream (`text/event-stream`);
- * a returned `Response` would be JSON-encoded as `{}` instead.
- */
+/** A provider byte stream as text chunks; a returned `Response` would be JSON-encoded as `{}`. */
 export async function* textChunks(
 	stream: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string, void, undefined> {

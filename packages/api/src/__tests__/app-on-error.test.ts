@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// A thrown handler error must reach the log with name and message:
-// an Error passed as-is serialized to `{}` and hid the cause.
+// An Error passed to the logger as-is serializes to `{}`.
 const logError = vi.hoisted(() => vi.fn());
 vi.mock("@fuutu/logs", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/logs")>()),

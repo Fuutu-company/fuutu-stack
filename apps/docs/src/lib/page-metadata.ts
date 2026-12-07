@@ -3,25 +3,14 @@ import { getRoutableLocales } from "@fuutu/i18n";
 import { i18nConfig } from "@fuutu/i18n/config";
 import type { Metadata } from "next";
 
-/** Docs page metadata options — `appDocs.metadata` (`src/app-docs.tsx`). */
 export interface DocsMetadataOptions {
-	/**
-	 * `<title>` of every docs page, `%s` = the page title (e.g.
-	 * `"%s · Acme Docs"`). Open Graph / Twitter titles stay the page title.
-	 */
+	/** `<title>` template, `%s` = the page title; OG / Twitter titles stay plain. */
 	titleTemplate?: string;
-	/**
-	 * Absolute origin for `<link rel="canonical">` on docs pages (e.g.
-	 * `"https://docs.acme.dev"`); the page's locale path is appended.
-	 * Unset: no canonical link.
-	 */
+	/** Absolute origin for `<link rel="canonical">`; unset: no canonical link. */
 	canonicalBase?: string;
 }
 
-/**
- * Open Graph fields every docs page keeps. A page-level `openGraph` replaces
- * the layout's wholesale, so these are repeated here — merge, don't replace.
- */
+/** A page-level `openGraph` replaces the layout's wholesale, so these are repeated. */
 function baseOpenGraph() {
 	return {
 		type: "website",
@@ -29,21 +18,16 @@ function baseOpenGraph() {
 	} as const;
 }
 
-/** Image dimensions of the docs OG cards (`/og-image.png`, `/og/docs/…`). */
 function ogImage(url: string) {
 	return [{ url, width: 1200, height: 630 }];
 }
 
-/** Path of a locale-free docs path in a locale (`as-needed` prefix). */
 function localePath(locale: string, path: string): string {
 	if (locale === i18nConfig.defaultLocale) return path || "/";
 	return `/${locale}${path}`;
 }
 
-/**
- * hreflang map for a locale-free path (`""` = docs home) — every routable
- * locale; `undefined` while i18n is disabled (no locale has its own URL).
- */
+/** `undefined` while i18n is disabled (no locale has its own URL). */
 export function hreflangLanguages(
 	path: string,
 ): Record<string, string> | undefined {
@@ -53,13 +37,11 @@ export function hreflangLanguages(
 	);
 }
 
-/** Metadata of one docs page; without options the kit's. */
 export function docsPageMetadata(
 	page: {
 		title?: string;
 		description?: string;
 		locale: string;
-		/** Locale-free path, e.g. `/docs/guides/theming`. */
 		path: string;
 		image: string;
 	},
@@ -99,7 +81,6 @@ export function docsPageMetadata(
 	};
 }
 
-/** Metadata of the docs home: canonical, hreflang and the default OG image. */
 export function docsHomeMetadata(
 	home: { title: string; description?: string; locale: string },
 	options: DocsMetadataOptions | undefined,

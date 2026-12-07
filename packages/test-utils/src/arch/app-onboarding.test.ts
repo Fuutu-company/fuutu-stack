@@ -1,12 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
-/**
- * Step order of the onboarding wizard with app-owned steps
- * (`apps/saas/src/app-onboarding.tsx`): kit steps stay in place, app steps
- * slot in by `after`, and the final "done" step always stays last.
- */
 
 const {
 	buildOnboardingSteps,
@@ -80,7 +74,6 @@ describe("step navigation", () => {
 	});
 
 	describe("with the organization created in this flow", () => {
-		// App steps on both sides of the org step.
 		const flow = ["profile", "role", "organization", "invite", "tour", "done"];
 		const completed = ["organization"];
 
@@ -126,7 +119,6 @@ describe("onboardingStepsFor (organizations mode × existing membership)", () =>
 
 	it("forced mode with an org leaves out only the org step", () => {
 		expect(onboardingStepsFor("forced", true, [])).toEqual(["profile", "done"]);
-		// App steps anchored on the org step keep their place.
 		expect(onboardingStepsFor("forced", true, appSteps)).toEqual([
 			"profile",
 			"role",
@@ -149,8 +141,7 @@ describe("onboardingStepsFor (organizations mode × existing membership)", () =>
 });
 
 describe("onboarding wizard wiring", () => {
-	// The kit E2E runs with orgs "on" — this keeps forced mode's membership
-	// rule from silently dropping out of the wizard.
+	// The kit E2E runs with orgs "on": this keeps forced mode covered.
 	it("builds the steps from the organizations mode and the user's membership", () => {
 		const wizard = readFileSync(
 			join(
@@ -172,8 +163,6 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 
 	it("starts at the first step on a fresh visit", () => {
 		expect(resumeOnboardingStep(kit, [], null)).toBe("profile");
-		// Forced mode, user already in an org: the org step is gone, the
-		// profile step still comes first.
 		expect(
 			resumeOnboardingStep(onboardingStepsFor("forced", true, []), [], null),
 		).toBe("profile");
@@ -199,9 +188,46 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 		);
 	});
 
+	// Progress lives in sessionStorage; an org membership proves the org step done in a new tab too.
+	it("resumes after the org step once the user belongs to an org, even in a new tab", () => {
+		expect(
+			resumeOnboardingStep(kit, ["organization"], null, "organization"),
+		).toBe("done");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], null, "organization"),
+		).toBe("tour");
+		expect(
+			resumeOnboardingStep(
+				flow,
+				["organization"],
+				"organization",
+				"organization",
+			),
+		).toBe("tour");
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "role", "organization"),
+		).toBe("tour");
+	});
+
+	it("keeps a later step the tab had reached", () => {
+		expect(
+			resumeOnboardingStep(flow, ["organization"], "done", "organization"),
+		).toBe("done");
+	});
+
+	it("ignores a reached step the flow does not have (forced mode drops it)", () => {
+		expect(
+			resumeOnboardingStep(
+				onboardingStepsFor("forced", true, []),
+				["organization"],
+				null,
+				"organization",
+			),
+		).toBe("profile");
+	});
+
 	it("ignores a stored step the flow no longer has", () => {
 		expect(resumeOnboardingStep(kit, [], "removed-app-step")).toBe("profile");
-		// Org step dropped because the user now belongs to one.
 		expect(
 			resumeOnboardingStep(
 				onboardingStepsFor("forced", true, []),
@@ -209,5 +235,23 @@ describe("resumeOnboardingStep (reload / return to /onboarding)", () => {
 				"organization",
 			),
 		).toBe("profile");
+	});
+});
+
+describe("the onboarding route sits outside the (app) layout that redirects to it", () => {
+	// Inside (app), the cached redirect segment would loop on `/onboarding?_rsc=`.
+	const APP = join(import.meta.dirname, "../../../../apps/saas/src/app");
+
+	it("has no /onboarding page under (app)", () => {
+		expect(existsSync(join(APP, "(app)/onboarding/page.tsx"))).toBe(false);
+		expect(existsSync(join(APP, "(onboarding)/onboarding/page.tsx"))).toBe(
+			true,
+		);
+	});
+
+	it("its own layout signs in but does not require a finished onboarding", () => {
+		const layout = readFileSync(join(APP, "(onboarding)/layout.tsx"), "utf8");
+		expect(layout).toMatch(/await requireUnfinishedOnboarding\(\)/);
+		expect(layout).not.toMatch(/requireOnboarded\(/);
 	});
 });

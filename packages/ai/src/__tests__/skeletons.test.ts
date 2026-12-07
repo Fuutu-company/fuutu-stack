@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AnthropicProvider } from "../providers/anthropic";
+import { MockProvider } from "../providers/mock";
 import { NoopProvider } from "../providers/noop";
 import { OpenAIProvider } from "../providers/openai";
 import { OpenRouterProvider } from "../providers/openrouter";
@@ -17,6 +18,19 @@ testAIProviderContract("anthropic", () => new AnthropicProvider(), {
 
 testAIProviderContract("noop", () => new NoopProvider(), {
 	behavior: "resolves",
+});
+
+testAIProviderContract("mock", () => new MockProvider(), {
+	behavior: "resolves",
+});
+
+describe("mock provider — scripted replies without an API key", () => {
+	it("chat() answers with the scripted markdown reply", async () => {
+		const response = await new MockProvider().chat([
+			{ role: "user", content: "hello" },
+		]);
+		expect(response.content).toContain("mock provider");
+	});
 });
 
 describe("openrouter provider — id and constructor", () => {

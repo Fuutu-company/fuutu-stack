@@ -3,6 +3,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../../../../orpc/middleware/rate-limit";
 import { requireOrgPermissionAccess } from "../../../../orpc/org-access";
+import { requireOrganizationWhenForced } from "../../../../orpc/organization-required";
 import { permissionProcedure } from "../../../../orpc/procedures";
 
 const createConversationSchema = z.object({
@@ -20,10 +21,11 @@ export const createConversationProcedure = permissionProcedure(
 		tags: ["Chat"],
 		summary: "Create conversation",
 		description:
-			"Creates a new chat conversation, optionally scoped to an organization.",
+			'Creates a new chat conversation, optionally scoped to an organization. Forced organizations mode: `organizationId` is required (403, `data.reason: "organization_required"`).',
 	})
 	.input(createConversationSchema)
 	.handler(async ({ input, context }) => {
+		requireOrganizationWhenForced(input.organizationId);
 		if (input.organizationId) {
 			await requireOrgPermissionAccess(
 				input.organizationId,

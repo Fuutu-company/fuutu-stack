@@ -16,15 +16,12 @@ import {
 } from "../features";
 import { buildPricingTiers, type PlanTranslations } from "../plans";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
 }));
 
-// The mocked config exposes these very objects; read through the fixture
-// so the ids type-check under any app catalog.
 const { LIMITS, PLANS } = planCatalogFixture;
 const ALL_PLAN_IDS: FixturePlanId[] = ["free", "pro", "enterprise"];
 const ALL_LIMIT_KEYS: LimitKey[] = [
@@ -207,6 +204,26 @@ describe("buildPricingTiers()", () => {
 		});
 		const proTier = tiers.find((t) => t.id === "pro");
 		expect(proTier?.disabled).toBe(true);
+	});
+
+	it("marks only the loading plan's CTA as pending", () => {
+		const tiers = buildPricingTiers({
+			audience: "saas",
+			t: mockTranslations,
+			loadingId: fixturePlanId("pro"),
+			pendingLabel: "Redirecting…",
+		});
+		const pro = tiers.find((t) => t.id === "pro");
+		expect(pro?.ctaPending).toBe(true);
+		expect(pro?.ctaPendingLabel).toBe("Redirecting…");
+		for (const tier of tiers.filter((t) => t.id !== "pro")) {
+			expect(tier.ctaPending).toBe(false);
+		}
+	});
+
+	it("leaves ctaPending unset when the caller tracks no loading state", () => {
+		const tiers = buildPricingTiers({ audience: "saas", t: mockTranslations });
+		for (const tier of tiers) expect(tier.ctaPending).toBeUndefined();
 	});
 
 	it("disabled is true for all when allDisabled is true", () => {

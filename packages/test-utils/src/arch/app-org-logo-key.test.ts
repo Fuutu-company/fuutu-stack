@@ -1,11 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Org logo storage keys (`apps/saas/.../org-logo-key.ts`) get a random
- * suffix per upload: a predictable key (`<orgId>/<file-name>`) can be
- * guessed through the image proxy or claimed before the real upload.
- */
+// A predictable logo key could be guessed through the image proxy or claimed before the real upload.
 
 const KEY_MODULE = join(
 	import.meta.dirname,

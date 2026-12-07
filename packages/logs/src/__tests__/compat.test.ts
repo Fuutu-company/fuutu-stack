@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Mock evlog's log so we can assert calls without real output.
-// vi.mock is hoisted to top of file by Vitest, so we use a factory.
 vi.mock("evlog", () => ({
 	log: {
 		info: vi.fn(),
@@ -15,8 +13,7 @@ vi.mock("evlog", () => ({
 import { log as evlogLog } from "evlog";
 import { createLogger } from "../compat";
 
-// Cast to Mock — vi.mock factory returns vi.fn() but TS infers evlog's
-// real overloaded signature, which doesn't include mockClear/calledWith.
+// TS infers evlog's real overloads, which lack the mock methods.
 const mockLog = evlogLog as unknown as {
 	info: ReturnType<typeof vi.fn>;
 	warn: ReturnType<typeof vi.fn>;

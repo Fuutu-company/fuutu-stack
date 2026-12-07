@@ -4,8 +4,7 @@ import {
 } from "@fuutu/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// app.ts boot side effects and heavy routers are stubbed — this suite only
-// checks where app-owned routes sit in the middleware chain.
+// Only checks where app-owned routes sit in the middleware chain.
 vi.mock("@fuutu/auth", () => ({
 	auth: { handler: vi.fn(async () => new Response("auth")) },
 }));

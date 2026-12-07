@@ -10,13 +10,7 @@ import {
 	withLegalFooterText,
 } from "./layout";
 
-/**
- * Generic notification email — renders an arbitrary title/body pair.
- *
- * Used by `@fuutu/notifications` email channel for any notification type that
- * does not have a dedicated template (billing, system, org, …). The subject
- * is provided by the caller via `sendEmail({ subject })`.
- */
+/** For notification types without their own template; the caller sets the subject. */
 export const notificationTemplate: TemplateRenderer<"notification"> = ({
 	name,
 	title,

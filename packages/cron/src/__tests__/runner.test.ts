@@ -10,7 +10,11 @@ vi.mock("@fuutu/webhooks", () => ({
 }));
 
 vi.mock("@fuutu/db", () => ({
-	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 5 }),
+	deleteAuditLogsBefore: vi.fn().mockResolvedValue({ count: 0 }),
+	deleteExpiredAuditLogs: vi.fn().mockResolvedValue({ count: 5 }),
+	clearAuditLogPiiBefore: vi.fn().mockResolvedValue({ count: 0 }),
+	listAuditLogOrganizationIdsBefore: vi.fn().mockResolvedValue([]),
+	listExistingOrganizationIds: vi.fn().mockResolvedValue(new Set()),
 	getTrialingSubscriptions: vi.fn().mockResolvedValue([]),
 	notificationExists: vi.fn().mockResolvedValue(false),
 	getCronJobRun: vi.fn().mockResolvedValue(null),
@@ -22,8 +26,7 @@ vi.mock("@fuutu/payments/config", () => ({
 	LIMITS: {
 		free: { auditLogDays: false },
 		pro: { auditLogDays: 30 },
-		// Finite on every plan — "unlimited" makes the job a no-op.
-		enterprise: { auditLogDays: 90 },
+		enterprise: { auditLogDays: "unlimited" },
 	},
 }));
 
@@ -50,6 +53,7 @@ vi.mock("@fuutu/telemetry", () => ({
 }));
 
 import { claimCronJobRun, getCronJobRun, recordCronJobRun } from "@fuutu/db";
+import { audit } from "@fuutu/logs";
 import { processPendingDeliveries } from "@fuutu/webhooks";
 import { cronConfig } from "../config";
 import { listJobs, runAllJobs, runJob } from "../runner";
@@ -91,6 +95,20 @@ describe("runJob", () => {
 		const result = await runJob("nonexistent");
 		expect(result.success).toBe(false);
 		expect(result.errors).toContain('unknown job "nonexistent"');
+	});
+
+	it("leaves a system audit row for a failed job — the error count, not the messages", async () => {
+		const record = vi.spyOn(audit, "record").mockResolvedValue(undefined);
+		await runJob("nonexistent");
+		expect(record).toHaveBeenCalledWith("system.job.failed", {
+			outcome: "failure",
+			source: "cron",
+			metadata: { job: "nonexistent", errors: 1 },
+		});
+		record.mockClear();
+		await runJob("webhook-retry");
+		expect(record).not.toHaveBeenCalled();
+		record.mockRestore();
 	});
 
 	it("reports failure when force-running a disabled job", async () => {
@@ -319,8 +337,7 @@ describe("runAllJobs", () => {
 			const results = await runAllJobs();
 			expect(processPendingDeliveries).toHaveBeenCalled();
 			expect(results["webhook-retry"]?.success).toBe(true);
-			// No claim possible without a readable lastRunAt — documented
-			// fail-open means the job runs unclaimed rather than not at all.
+			// Unreadable lastRunAt: the job runs unclaimed (fail open).
 			expect(claimCronJobRun).not.toHaveBeenCalled();
 		} finally {
 			vi.mocked(getCronJobRun).mockResolvedValue(null);
@@ -380,9 +397,7 @@ describe("in-flight guard", () => {
 	});
 
 	it("skips a runAll slot when a force-run starts during the schedule/claim awaits", async () => {
-		// TOCTOU regression: the in-flight check in runAll happens before the
-		// awaited getLastRunAt/claim reads — a force-run starting in that
-		// window must still win, and runAll must not execute the job twice.
+		// TOCTOU regression: a force-run starting during runAll's awaited reads must win; no double run.
 		let resolveLastRun: (v: null) => void = () => {};
 		vi.mocked(getCronJobRun).mockImplementationOnce(
 			() =>
@@ -395,8 +410,7 @@ describe("in-flight guard", () => {
 		const runner = new InlineJobRunner([makeRunnerJob("racy", run)]);
 
 		const all = runner.runAll();
-		// runAll is now parked inside `await getLastRunAt` — a force-run
-		// starting here marks the job in-flight before runAll resumes.
+		// runAll is parked in `await getLastRunAt`.
 		const force = runner.run("racy");
 		resolveLastRun(null);
 		const results = await all;
@@ -424,8 +438,7 @@ describe("in-flight guard", () => {
 		]);
 		try {
 			const first = runner.run("slow");
-			// Past the per-job timeout — the run reports failure, but the
-			// underlying promise is still pending (zombie execution).
+			// Timed out, but the promise is still pending (zombie run).
 			await vi.advanceTimersByTimeAsync(6 * 60_000);
 			expect((await first).success).toBe(false);
 

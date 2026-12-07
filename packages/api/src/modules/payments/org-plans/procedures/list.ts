@@ -4,12 +4,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { permissionProcedure } from "../../../../orpc/procedures";
 
-/**
- * Plan of every organization the caller belongs to, resolved through the
- * same entitlement path the API gates use (`getOrgEntitlement`, honoring a
- * registered resolver) — one request for the org switcher instead of one
- * per org.
- */
+/** Plan of every org the caller belongs to, resolved like the API gates; one request for the org switcher. */
 export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 	.route({
 		method: "GET",
@@ -17,7 +12,7 @@ export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 		tags: ["Payments"],
 		summary: "List organization plans",
 		description:
-			"Returns the resolved plan ID of every organization the current user belongs to.",
+			"Returns the resolved plan ID of every organization the current user belongs to, and whether a manually assigned plan is among its plans.",
 	})
 	.input(z.object({}).optional())
 	.handler(async ({ context }) => {
@@ -25,10 +20,14 @@ export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 			headers: context.headers,
 		});
 		const items = await Promise.all(
-			orgs.map(async (org) => ({
-				organizationId: org.id,
-				planId: (await getOrgEntitlement(org.id)).planId,
-			})),
+			orgs.map(async (org) => {
+				const entitlement = await getOrgEntitlement(org.id);
+				return {
+					organizationId: org.id,
+					planId: entitlement.planId,
+					hasManual: entitlement.hasManual === true,
+				};
+			}),
 		);
 		return { items };
 	});

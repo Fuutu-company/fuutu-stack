@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Mock the AWS S3 client at the module boundary — no real network calls.
 const sendMock = vi.fn().mockResolvedValue({
 	Contents: [
 		{ Key: "file-1.webp", Size: 1024, LastModified: new Date("2025-01-01") },

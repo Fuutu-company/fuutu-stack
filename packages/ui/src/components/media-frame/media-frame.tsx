@@ -6,25 +6,7 @@ import { FrameIphone } from "./frame-iphone";
 import type { DistributiveOmit, MediaFrameProps } from "./types";
 import { resolveAutoFilename, toSafeIframeUrl } from "./utils";
 
-/**
- * Flexible media frame — placeholder, image, video, iframe, or custom children.
- *
- * @example
- * // Placeholder with macOS chrome
- * <MediaFrame chrome variant="primary" label="Dashboard" size="1280 × 720" />
- *
- * // Lazy image, no chrome
- * <MediaFrame imageSrc="/shots/dashboard.webp" imageAlt="Dashboard" width={900} />
- *
- * // YouTube embed with chrome
- * <MediaFrame chrome videoSrc="https://youtu.be/abc123" />
- *
- * // Live website in iPhone frame
- * <MediaFrame iphone iframeSrc="https://example.com" width={320} />
- *
- * // Custom content, no chrome
- * <MediaFrame width="100%"><MyDemo /></MediaFrame>
- */
+/** Placeholder, image, video, iframe or custom children in a frame. Docs: ui/media-frame */
 export function MediaFrame({
 	chrome = false,
 	iphone = false,
@@ -58,9 +40,7 @@ export function MediaFrame({
 		iframeSrc,
 	});
 
-	// Mirror FrameContent's priority (children → iframe → image → video →
-	// placeholder): interactive modes can't sit inside a <button>, so
-	// expandable uses a dedicated corner control instead of a full-area trigger.
+	// Interactive modes can't sit inside a <button>, so they get a corner control.
 	const interactiveContent =
 		Boolean(children) ||
 		Boolean(iframeSrc && toSafeIframeUrl(iframeSrc)) ||

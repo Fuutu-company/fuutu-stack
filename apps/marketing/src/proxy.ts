@@ -25,14 +25,9 @@ export default async function proxy(req: NextRequest) {
 	return response;
 }
 
-/**
- * Matcher configuration - exclude static assets and Next.js internals
- */
 export const config = {
 	matcher: [
-		// Exclude Next.js internals, asset extensions, and the static metadata
-		// routes Next renders directly (sitemap, robots, manifest). next-intl
-		// would otherwise rewrite `/sitemap.xml` → `/en/sitemap.xml` and 404.
+		// Static metadata routes too: next-intl would rewrite `/sitemap.xml` to a 404.
 		"/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|xml|txt|mp4|mp3|webm|ogg|wav)$).*)",
 	],
 };

@@ -1,34 +1,20 @@
-import type { RehypeCodeOptions } from "fumadocs-core/mdx-plugins";
+import type {
+	RehypeCodeOptions,
+	StructureOptions,
+} from "fumadocs-core/mdx-plugins";
 import type { ZodRawShape } from "zod";
 
-/**
- * Config-time docs extensions — filled in `apps/docs/app-docs-source.ts`
- * and read by `source.config.ts` (fumadocs-mdx bundles that file at build
- * time, so it stays free of React / app imports). Every field is optional.
- */
+/** Config-time docs extensions, bundled by fumadocs-mdx at build time: no React or app imports. */
 export interface AppDocsSource {
-	/**
-	 * Content folder, relative to `apps/docs` (default `content/docs`).
-	 * Holds `<locale>/…` page trees like the kit folder.
-	 */
+	/** Relative to `apps/docs`; holds `<locale>/…` page trees. */
 	contentDir?: string;
-	/**
-	 * Extra frontmatter fields (a Zod object shape), merged into the kit
-	 * schema — same name overrides a kit field. Typed on `page.data`.
-	 */
+	/** Zod shape merged into the kit frontmatter schema; same name overrides. */
 	frontmatter?: ZodRawShape;
-	/**
-	 * Shiki themes of code blocks, by color scheme (bundled theme names
-	 * such as `"vitesse-light"`, or theme objects). Unset: the fumadocs
-	 * defaults (`github-light` / `github-dark`).
-	 */
 	codeThemes?: { light: CodeTheme; dark: CodeTheme };
 }
 
-/** The multi-theme (`themes`) variant of the fumadocs rehype-code options. */
 type ThemedCodeOptions = Extract<RehypeCodeOptions, { themes: unknown }>;
 
-/** A Shiki theme as `rehypeCodeOptions.themes` takes it. */
 export type CodeTheme = NonNullable<ThemedCodeOptions["themes"][string]>;
 
 export const KIT_DOCS_CONTENT_DIR = "content/docs";
@@ -37,15 +23,64 @@ export function docsContentDir(source: AppDocsSource): string {
 	return source.contentDir ?? KIT_DOCS_CONTENT_DIR;
 }
 
+type JsxNodeLike = {
+	type: string;
+	name?: string | null;
+	attributes?: { type: string; name?: string; value?: unknown }[];
+	children?: unknown[];
+};
+
+function asJsx(node: { type: string }): JsxNodeLike | null {
+	return node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement"
+		? (node as JsxNodeLike)
+		: null;
+}
+
+function asJsxLeaf(node: { type: string }): JsxNodeLike | null {
+	const jsx = asJsx(node);
+	return jsx && (!jsx.children || jsx.children.length === 0) ? jsx : null;
+}
+
 /**
- * fumadocs-mdx `mdxOptions` from the app source config — `{}` (the kit
- * default) unless the app sets code themes. fumadocs merges
- * `rehypeCodeOptions` over its defaults, so only the themes change.
+ * Leaf `<Card>` components are indexed by `title` only: the fumadocs default
+ * stringifies the whole tag, so results showed raw props.
  */
+const SEARCH_STRINGIFY: NonNullable<
+	Extract<StructureOptions["stringify"], object>
+> = {
+	filterElement(node) {
+		const jsx = asJsx(node);
+		if (!jsx) return true;
+		if (asJsxLeaf(node)) return jsx.name === "Card" ? true : "children-only";
+		switch (jsx.name) {
+			case "File":
+			case "TypeTable":
+			case "Callout":
+			case "Card":
+				return true;
+		}
+		return "children-only";
+	},
+	stringify(node) {
+		const card = asJsxLeaf(node);
+		if (card?.name !== "Card") return undefined;
+		const title = card.attributes?.find(
+			(attribute) =>
+				attribute.type === "mdxJsxAttribute" && attribute.name === "title",
+		)?.value;
+		return typeof title === "string" ? title : undefined;
+	},
+};
+
+/** fumadocs merges `rehypeCodeOptions` over its defaults, so only the themes change. */
 export function docsMdxOptions(source: AppDocsSource): {
 	rehypeCodeOptions?: Pick<ThemedCodeOptions, "themes">;
+	remarkStructureOptions: StructureOptions;
 } {
-	return source.codeThemes
-		? { rehypeCodeOptions: { themes: { ...source.codeThemes } } }
-		: {};
+	return {
+		remarkStructureOptions: { stringify: SEARCH_STRINGIFY },
+		...(source.codeThemes
+			? { rehypeCodeOptions: { themes: { ...source.codeThemes } } }
+			: {}),
+	};
 }

@@ -3,12 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Direct HTTP access to the Better Auth admin plugin is closed: every admin
- * endpoint is in `disabledPaths` (404), while server-side `auth.api.*` calls
- * (used by the oRPC admin procedures) keep working.
- */
-
+// Admin endpoints answer 404 over HTTP, while server-side `auth.api.*` calls keep working.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -40,7 +35,12 @@ vi.mock("@fuutu/payments", () => ({
 
 vi.mock("../lib/email", () => ({ sendEmail: vi.fn() }));
 
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 }));
@@ -51,7 +51,6 @@ vi.mock("../hooks/impersonation-guard", () => ({
 
 const IMPORT_TIMEOUT = 30_000;
 
-/** `authConfig.mcpOAuth.enabled: false` registers no JWT/OAuth plugins. */
 const MCP_OAUTH_OFF = "MCP OAuth inactive (authConfig.mcpOAuth.enabled)";
 
 type AuthModule = typeof import("../index");

@@ -3,12 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Account recovery revokes every live API key of the user (org keys
- * included) — never silently: an audit event records how many and why.
- * Real `auth` instance on an in-memory database.
- */
-
+// Account recovery revokes every live key, never silently. Real `auth` instance, in-memory database.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -49,7 +44,12 @@ const sendEmail = vi.fn();
 vi.mock("../lib/email", () => ({
 	sendEmail: (...args: unknown[]) => sendEmail(...args),
 }));
-vi.mock("../hooks/audit", () => ({
+vi.mock("../hooks/audit", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/audit")>()),
+	recordAuthRequest: vi.fn(),
+	logSignOut: vi.fn(),
+	logPasswordReset: vi.fn(),
+	logAccountDeleted: vi.fn(),
 	logSignUp: vi.fn(),
 	logSessionCreated: vi.fn(),
 	logApiKeysRevoked: (...args: unknown[]) => logApiKeysRevoked(...args),

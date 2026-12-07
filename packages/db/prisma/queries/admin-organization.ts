@@ -4,19 +4,12 @@ import { accessGatingWhere } from "./purchase";
 import { roleListIncludes, roleListMatches } from "./role-list";
 import { withSerializationRetry } from "./transaction";
 
-/**
- * System-admin (support back office) organization reads and writes.
- * Support is not a member of the organizations it helps, so these run
- * without Better Auth's membership checks — the caller enforces system
- * admin permission, and `@fuutu/auth/admin-support` adds the side
- * effects the org plugin hooks would run. Every select is explicit: org
- * metadata, payment-provider ids and API-key hashes never leave here.
- */
-
+// Support is not a member, so these skip Better Auth's membership checks: the caller enforces
+// admin permission. Selects are explicit: provider ids and key hashes never leave here.
 export type AdminOrganizationSort = "createdAt" | "name" | "members";
 
 export type AdminOrganizationFilters = {
-	/** Name or slug (contains, case-insensitive) or exact organization id. */
+	/** Name or slug (contains) or exact organization id. */
 	q?: string;
 };
 
@@ -53,7 +46,7 @@ const orderBy = (
 	{ id: "asc" },
 ];
 
-/** Pending invitations that still reserve a seat (see countPendingInvitations). */
+/** Pending invitations that still reserve a seat. */
 const openInvitations = (now: Date): Prisma.InvitationWhereInput => ({
 	status: "pending",
 	expiresAt: { gt: now },
@@ -68,11 +61,7 @@ const subscriptionSummary = {
 	currentPeriodEnd: true,
 } satisfies Prisma.PurchaseSelect;
 
-/**
- * Organizations for the back office — member count, unexpired pending
- * invitations and the subscription that currently gates access (newest
- * first, like `getActiveSubscriptionForOrganization`), or `null`.
- */
+/** Organizations for the back office with member count, open invitations and gating subscription. */
 export async function adminListOrganizations(
 	params: AdminOrganizationListParams,
 ) {
@@ -123,16 +112,10 @@ export type AdminOrganizationListItem = Awaited<
 export const adminCountOrganizations = (filters: AdminOrganizationFilters) =>
 	db.organization.count({ where: adminOrganizationWhere(filters) });
 
-/** Members and pending invitations shown on the detail (oldest first, capped). */
 const DETAIL_MEMBER_LIMIT = 200;
 const DETAIL_INVITATION_LIMIT = 200;
 
-/**
- * Everything support needs about one organization: members with their
- * user, pending invitations (expired ones too — support resends them),
- * purchases, API keys by prefix and credit balances. `memberCount` is
- * the full count when the member list is capped. `null` when unknown.
- */
+/** One organization for support; `memberCount` is the full count when the list is capped. `null` when unknown. */
 export async function adminGetOrganizationDetail(
 	id: string,
 	now: Date = new Date(),
@@ -229,7 +212,7 @@ export type AdminOrganizationDetail = NonNullable<
 	Awaited<ReturnType<typeof adminGetOrganizationDetail>>
 >;
 
-/** Members holding the owner role — for the "at least one owner" guard. */
+/** For the "at least one owner" guard. */
 export const countOrganizationOwners = (organizationId: string) =>
 	db.member.count({ where: { organizationId, ...roleListMatches("owner") } });
 
@@ -247,10 +230,7 @@ export type AdminOrganizationMember = {
 	role: string;
 };
 
-/**
- * One member by member id — only when it belongs to `organizationId`, so
- * a member id of another organization never matches (IDOR).
- */
+/** Only matches inside `organizationId`, so another org's member id never matches (IDOR). */
 export const getOrganizationMemberForAdmin = (
 	organizationId: string,
 	memberId: string,
@@ -289,10 +269,7 @@ export type AdminSetMemberRoleResult =
 			previousRole: string;
 	  };
 
-/**
- * Sets a member's role; the organization always keeps at least one
- * owner (`last_owner` otherwise).
- */
+/** The organization always keeps at least one owner (`last_owner`). */
 export const adminSetOrganizationMemberRole = (input: {
 	organizationId: string;
 	memberId: string;
@@ -328,7 +305,7 @@ export type AdminRemoveMemberResult =
 	| { status: "last_owner" }
 	| { status: "removed"; member: AdminOrganizationMember };
 
-/** Deletes a membership — never the organization's last owner. */
+/** Never removes the last owner. */
 export const adminRemoveOrganizationMember = (input: {
 	organizationId: string;
 	memberId: string;
@@ -357,14 +334,10 @@ export type AdminTransferOwnershipResult =
 			status: "transferred";
 			member: AdminOrganizationMember;
 			previousRole: string;
-			/** Former owners now holding the admin role. */
 			demotedOwners: number;
 	  };
 
-/**
- * Hands the organization to one member in a single transaction: every
- * other owner becomes admin, the target becomes the owner.
- */
+/** Every other owner becomes admin, the target becomes owner, in one transaction. */
 export const adminTransferOrganizationOwnership = (input: {
 	organizationId: string;
 	memberId: string;
@@ -395,10 +368,7 @@ export const adminTransferOrganizationOwnership = (input: {
 		};
 	});
 
-/**
- * One invitation — only when it belongs to `organizationId` (IDOR) —
- * with its inviter (for the resent email) and the organization name.
- */
+/** Only inside `organizationId` (IDOR); with inviter and org name for the resent email. */
 export async function adminGetOrganizationInvitation(
 	organizationId: string,
 	invitationId: string,
@@ -426,10 +396,7 @@ export type AdminOrganizationInvitation = NonNullable<
 	Awaited<ReturnType<typeof adminGetOrganizationInvitation>>
 >;
 
-/**
- * Marks a pending invitation of the organization `canceled` (Better
- * Auth's status). Returns the rows changed — 0 when it is not pending.
- */
+/** Returns the rows changed (0 when not pending). */
 export async function adminCancelOrganizationInvitation(input: {
 	organizationId: string;
 	invitationId: string;
@@ -445,7 +412,6 @@ export async function adminCancelOrganizationInvitation(input: {
 	return count;
 }
 
-/** Moves `expiresAt` of a pending invitation of the organization. */
 export async function adminExtendOrganizationInvitation(input: {
 	organizationId: string;
 	invitationId: string;
@@ -462,7 +428,7 @@ export async function adminExtendOrganizationInvitation(input: {
 	return count;
 }
 
-/** Renames an organization — the slug (its URL) never changes here. */
+/** The slug never changes here. */
 export const adminRenameOrganization = (id: string, name: string) =>
 	db.organization.update({
 		where: { id },
@@ -470,10 +436,7 @@ export const adminRenameOrganization = (id: string, name: string) =>
 		select: { id: true, name: true, slug: true },
 	});
 
-/**
- * Deletes an organization; members, invitations, keys, purchases and
- * balances cascade (as with Better Auth's delete). Returns rows removed.
- */
+/** Members, invitations, keys, purchases and balances cascade. */
 export async function adminDeleteOrganization(id: string): Promise<number> {
 	const { count } = await db.organization.deleteMany({ where: { id } });
 	return count;

@@ -1,7 +1,4 @@
-/**
- * Feature helpers for plan gates and pricing display.
- * To add/remove features or change tiers: edit FEATURE_CATALOG in ./config.
- */
+// Feature helpers for plan gates and pricing; edit FEATURE_CATALOG in ./config.
 
 import {
 	FEATURE_CATALOG,
@@ -24,8 +21,6 @@ export type LimitKey = keyof PlanLimits;
 export { FEATURE_CATALOG };
 
 export const FEATURE_GROUPS = Object.keys(FEATURE_CATALOG) as FeatureGroup[];
-
-// ─── Internal flat representation (used by helpers below) ─────────────────────
 
 export interface CatalogFeature {
 	id: string;
@@ -54,11 +49,8 @@ function toFlatCatalog(): CatalogFeature[] {
 
 const FLAT_CATALOG = toFlatCatalog();
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 export function planIdToTier(planId: PlanId): PlanTier {
-	// Plans without a declared tier count as "free" — same as before tiers
-	// were declared on the plan, so existing custom plans keep working.
+	// Plans without a declared tier count as "free".
 	return (PLANS[planId] as { tier?: PlanTier } | undefined)?.tier ?? "free";
 }
 
@@ -86,7 +78,7 @@ export type UsagePercent =
 	| { kind: "unavailable" }
 	| { kind: "percent"; value: number };
 
-/** Plan usage as a meter value: unlimited and disabled limits carry no percentage. */
+/** Unlimited and disabled limits carry no percentage. */
 export function usagePercent(used: number, limit: LimitValue): UsagePercent {
 	if (limit === "unlimited") return { kind: "unlimited" };
 	if (limit === false) return { kind: "unavailable" };

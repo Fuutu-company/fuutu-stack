@@ -5,6 +5,7 @@
 		"creating": "Erstelle…",
 		"empty": "Noch keine API-Schlüssel",
 		"emptyDescription": "Erstelle deinen ersten API-Schlüssel, um loszulegen.",
+		"emptyDescriptionOrgOnly": "API-Schlüssel erstellst du in den Einstellungen deiner Organisation.",
 		"emptyCta": "API-Schlüssel erstellen",
 		"col": {
 			"name": "Name",
@@ -28,6 +29,7 @@
 			"namePlaceholder": "Produktionsserver",
 			"expiryLabel": "Ablaufdatum (optional)",
 			"expiryPlaceholder": "Datum wählen",
+			"expiryInPast": "Wähle ein Datum nach heute.",
 			"typeLabel": "Schlüsseltyp",
 			"types": {
 				"personal": "Persönlich",
@@ -44,12 +46,14 @@
 			"full": "Vollzugriff",
 			"mcp": "MCP",
 			"versioning": "Versionierung",
-			"api": "API"
+			"api": "API",
+			"audit:read": "Audit-Log (lesen)"
 		},
 		"scopeDescriptions": {
 			"api": "REST- und oRPC-API aufrufen.",
 			"mcp": "KI-Agenten über den MCP-Server anbinden.",
-			"versioning": "Einen Release-Workflow die nächste App-Version berechnen lassen."
+			"versioning": "Einen Release-Workflow die nächste App-Version berechnen lassen.",
+			"audit:read": "Das Audit-Log der Organisation über die API lesen (braucht zusätzlich API)."
 		},
 		"createdDialog": {
 			"title": "Dein neuer API-Schlüssel",

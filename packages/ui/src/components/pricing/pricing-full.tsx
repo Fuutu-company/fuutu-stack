@@ -19,15 +19,7 @@ import { PRICE_CLASS, tierSurfaceClass } from "./surface";
 import type { FeatureMatrixRow, PricingFullProps, PricingTier } from "./types";
 import { resolveTierDisplay } from "./utils";
 
-/**
- * Full pricing-page variant.
- *
- * Layout (sticky header approach):
- *   - Top header row: plan name + price + CTA per column.
- *   - Below: feature rows with label left + check/value per plan column.
- *   - Feature labels have an (i) tooltip; if videoSrc is set, a ▶ button opens a Dialog with MediaFrame.
- *   - Group headers span the full width.
- */
+/** Full pricing page: plan header row, feature matrix with tooltips and optional demo videos. */
 export function PricingFull({
 	tiers,
 	featureMatrix,
@@ -67,9 +59,7 @@ export function PricingFull({
 					/>
 				)}
 
-				{/* Single table — thead aligns perfectly with tbody columns. The
-				    scroll wrapper clips on every side, so `pt-2` leaves room for the
-				    highlighted tier's ring. */}
+				{/* `pt-2` leaves room for the highlighted tier's ring: the wrapper clips. */}
 				<div className="hidden overflow-x-auto pt-2 md:block">
 					<table className="w-full min-w-140 border-collapse">
 						<colgroup>
@@ -79,7 +69,7 @@ export function PricingFull({
 							))}
 						</colgroup>
 
-						{/* ── Plan header row ──────────────────────────────── */}
+						{/* Plan header row */}
 						<thead>
 							<tr>
 								{/* Empty label column */}
@@ -101,7 +91,7 @@ export function PricingFull({
 							</tr>
 						</thead>
 
-						{/* ── Feature rows ─────────────────────────────────── */}
+						{/* Feature rows */}
 						<tbody>
 							{groups.map((group) => (
 								<React.Fragment key={group}>
@@ -139,7 +129,7 @@ export function PricingFull({
 					</table>
 				</div>
 
-				{/* Mobile: card-based layout (<768px) */}
+				{/* Mobile */}
 				<div className="space-y-6 md:hidden">
 					{tiers.map((tier) => (
 						<MobilePlanCard
@@ -159,8 +149,6 @@ export function PricingFull({
 		</TooltipProvider>
 	);
 }
-
-// ─── Plan header cell ─────────────────────────────────────────────────────────
 
 function PlanHeader({
 	tier,
@@ -189,7 +177,7 @@ function PlanHeader({
 			data-highlighted={hl ? "" : undefined}
 			className={tierSurfaceClass(hl, "h-72.5 p-5 text-left")}
 		>
-			{/* Popular badge — fixed top slot so non-highlighted cards stay aligned */}
+			{/* Fixed slot keeps non-highlighted cards aligned. */}
 			<div className="mb-3 h-6">
 				{hl && popularLabel && (
 					<AreaBadge area="billing">{popularLabel}</AreaBadge>
@@ -244,8 +232,6 @@ function PlanHeader({
 	);
 }
 
-// ─── Group header row ─────────────────────────────────────────────────────────
-
 function GroupRow({ label, colSpan }: { label: string; colSpan: number }) {
 	return (
 		<tr>
@@ -258,8 +244,6 @@ function GroupRow({ label, colSpan }: { label: string; colSpan: number }) {
 		</tr>
 	);
 }
-
-// ─── Feature row ──────────────────────────────────────────────────────────────
 
 function FeatureRow({
 	row,
@@ -281,7 +265,7 @@ function FeatureRow({
 	return (
 		<>
 			<tr className="group transition-colors">
-				{/* Feature label + tooltip + optional video trigger */}
+				{/* Feature label */}
 				<td className="border-border/60 border-b py-4 pr-6 group-last:border-0">
 					<div className="flex items-center gap-1.5">
 						<span className="text-foreground text-sm">{row.label}</span>
@@ -324,7 +308,7 @@ function FeatureRow({
 					</div>
 				</td>
 
-				{/* Value per plan — the highlighted plan keeps a card-colored column band */}
+				{/* Value per plan */}
 				{tiers.map((tier) => {
 					const val = row.values[tier.id];
 					return (
@@ -338,7 +322,7 @@ function FeatureRow({
 							{val === true ? (
 								<Check
 									aria-hidden="true"
-									className="size-5 text-area-billing-foreground"
+									className="mx-auto size-5 text-area-billing-foreground"
 								/>
 							) : val === false || val === undefined ? (
 								<Minus
@@ -355,7 +339,7 @@ function FeatureRow({
 				})}
 			</tr>
 
-			{/* Video dialog — only rendered when videoSrc is set */}
+			{/* Video dialog */}
 			{row.videoSrc && (
 				<Dialog open={videoOpen} onOpenChange={setVideoOpen}>
 					<DialogContent className="p-4 sm:max-w-3xl">
@@ -378,8 +362,6 @@ function FeatureRow({
 		</>
 	);
 }
-
-// ─── Mobile plan card ─────────────────────────────────────────────────────────
 
 function MobilePlanCard({
 	tier,

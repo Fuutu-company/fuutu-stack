@@ -66,10 +66,11 @@ export function ApiKeyRevokeDialog({
 					<AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
 					<AlertDialogAction
 						onClick={revoke}
-						disabled={revoking}
+						status={revoking ? "pending" : "idle"}
+						pendingLabel={t("revokeDialog.revoking")}
 						variant="destructive"
 					>
-						{revoking ? t("revokeDialog.revoking") : t("revokeDialog.confirm")}
+						{t("revokeDialog.confirm")}
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

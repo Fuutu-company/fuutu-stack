@@ -12,9 +12,13 @@ const SECTION_IDS = [
 	"foundations",
 	"components",
 	"patterns",
+	"motion",
 	"do-dont",
 	"example",
 ];
+
+/** The app's own sidebar — not the shell previews rendered on /design. */
+const REAL_SIDEBAR = "[data-sidebar='sidebar']:not([data-preview-frame] *)";
 
 function collectErrors(page: Page): string[] {
 	const errors: string[] = [];
@@ -33,15 +37,13 @@ test.describe("/design", () => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
 		await page.goto("/dashboard");
 
-		const sidebar = page.locator("[data-sidebar='sidebar']");
+		const sidebar = page.locator(REAL_SIDEBAR);
 		const group = (name: RegExp) =>
 			sidebar.locator("[data-sidebar='group']").filter({
 				has: page.locator("[data-sidebar='group-label']", { hasText: name }),
 			});
 		const administration = group(/^administration$/i);
 		await expect(administration).toBeVisible({ timeout: 10_000 });
-		// Top-level entries of the group, in order: the collapsible Admin group,
-		// then Design system as its own link directly below it.
 		const entries = administration.locator(
 			"[data-sidebar='menu'] > [data-sidebar='menu-item'] > [data-sidebar='menu-button']",
 		);
@@ -69,9 +71,9 @@ test.describe("/design", () => {
 		await expect(
 			page.getByRole("heading", { level: 1, name: /^design system$/i }),
 		).toBeVisible({ timeout: 10_000 });
-		await expect(page.locator("header [aria-current='page']")).toHaveText(
-			/^design system$/i,
-		);
+		await expect(
+			page.locator("header:not([data-preview-frame] *) [aria-current='page']"),
+		).toHaveText(/^design system$/i);
 		await expect(
 			administration.getByRole("link", { name: /^design system$/i }),
 		).toHaveAttribute("data-active", "true");
@@ -104,8 +106,7 @@ test.describe("/design", () => {
 	}) => {
 		await page.goto("/design");
 		const nav = page.getByRole("navigation", { name: /on this page/i });
-		// The page streams in behind loading.tsx: at `load` it can still sit
-		// in React's hidden segment, so wait for the revealed nav.
+		// The page streams in behind loading.tsx: at `load` it can still sit in React's hidden segment.
 		await expect
 			.poll(() =>
 				nav
@@ -131,8 +132,7 @@ test.describe("/design", () => {
 			timeout: 10_000,
 		});
 
-		// Class strings the app already ships (Button default, sidebar menu
-		// button), so they are in the compiled CSS.
+		// Class strings the app already ships, so they are in the compiled CSS.
 		const result = await page.evaluate(() => {
 			const make = (className: string, preview?: string) => {
 				const el = document.createElement("button");
@@ -161,7 +161,6 @@ test.describe("/design", () => {
 		expect(result.activePinned).not.toBe(result.activeIdle);
 		expect(result.ringIdle).toBe("none");
 		expect(result.ringPinned).not.toBe("none");
-		// Space-separated states combine (`~=` match).
 		expect(result.bothBackground).toBe(result.hoverPinned);
 		expect(result.bothRing).toBe(result.ringPinned);
 	});
@@ -202,7 +201,6 @@ test.describe("/design", () => {
 			page.locator("[data-testid='contrast-badge'][data-pass='true']"),
 		).toHaveCount(CONTRAST_PAIRS.length);
 
-		// Put the theme back.
 		await page
 			.getByRole("region", { name: /^design system$/i })
 			.getByRole("button", { name: /toggle theme/i })
@@ -332,6 +330,8 @@ test.describe("/design", () => {
 		const checkbox = await style("[data-slot='checkbox']");
 		expect(checkbox.radius).toBe(4);
 
+		// The config default is reduced motion.
+		await page.emulateMedia({ reducedMotion: "no-preference" });
 		const transitioned = () =>
 			button.evaluate((el) =>
 				getComputedStyle(el)
@@ -383,8 +383,7 @@ test.describe("/design", () => {
 
 	test("area tiles and swatches name their tokens", async ({ page }) => {
 		await page.goto("/design");
-		// Visible only: while the streamed page is revealed, React's hidden
-		// segment can still hold a second copy of it.
+		// Visible only: React's hidden streaming segment can hold a second copy.
 		const swatches = page
 			.locator("section#foundations")
 			.getByTestId("area-swatch")
@@ -433,7 +432,6 @@ test.describe("/design", () => {
 		await expect(region.locator("[data-slot='page-header']")).toHaveCount(1, {
 			timeout: 10_000,
 		});
-		// The intro block is one Card holding the "what" and the "how".
 		await expect(region.locator("[data-slot='card']")).toHaveCount(1);
 	});
 
@@ -481,8 +479,6 @@ test.describe("/design", () => {
 				);
 				await expect(nav.locator("[aria-current]")).toHaveCount(1);
 
-				// Once the (smooth) jump settles, the section's top sits on its
-				// scroll margin, the nav is pinned near the top of the viewport…
 				const section = page.locator(`section#${id}`);
 				await expect
 					.poll(() =>
@@ -499,7 +495,6 @@ test.describe("/design", () => {
 				expect(navBox?.y ?? -1).toBeGreaterThanOrEqual(0);
 				expect(navBox?.y ?? 999).toBeLessThan(width < 768 ? 120 : 40);
 
-				// …and the section heading lands below it, not under it.
 				const headingBox = await section
 					.getByRole("heading", { level: 2 })
 					.boundingBox();
@@ -537,7 +532,6 @@ test.describe("/design", () => {
 		const nav = page.getByRole("navigation", { name: /on this page/i });
 		await expect(nav).toBeVisible({ timeout: 10_000 });
 		await nav.locator("a[href='#patterns']").click();
-		// No animation frames to wait for: the target is already in place.
 		const top = await page.evaluate(
 			() => document.getElementById("patterns")?.getBoundingClientRect().top,
 		);
@@ -573,4 +567,88 @@ test.describe("/design", () => {
 			await expectContentInsideDialog(page, page.getByRole("dialog"));
 		});
 	}
+	test("the breadcrumb example is inert like every other demo", async ({
+		page,
+	}) => {
+		await page.goto("/design");
+		const example = page
+			.locator("section#components")
+			.getByRole("navigation", { name: /breadcrumb/i });
+		const links = example.getByRole("link");
+		// count() doesn't wait: the route skeleton may still be on screen.
+		await expect(links.first()).toBeVisible();
+		for (const link of await links.all()) {
+			await link.scrollIntoViewIfNeeded();
+			const before = page.url();
+			await link.click();
+			await page.waitForTimeout(300);
+			expect(page.url()).toBe(before);
+		}
+	});
+
+	test("shows the real app shell and auth forms, inert and fed with demo data", async ({
+		page,
+		context,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "The shell preview's sidebar is a sheet on mobile");
+		const errors = collectErrors(page);
+		const authRequests: string[] = [];
+		page.on("request", (request) => {
+			if (/\/api\/auth\/(sign-|organization\/set-active)/.test(request.url())) {
+				authRequests.push(request.url());
+			}
+		});
+		await page.goto("/design");
+		const shell = page.getByRole("group", {
+			name: /app shell preview on an organization route/i,
+		});
+		await expect(shell.locator("[data-sidebar='sidebar']")).toBeVisible({
+			timeout: 10_000,
+		});
+		const sidebarCookie = async () =>
+			(await context.cookies()).find((c) => c.name === "sidebar_state")?.value;
+		const cookieBefore = await sidebarCookie();
+
+		await expect(
+			shell.locator("[data-nav-group='org-settings']"),
+		).toBeVisible();
+		await expect(
+			shell.getByRole("link", { name: /^members$/i }),
+		).toHaveAttribute("aria-current", "page");
+		await expect(
+			shell.getByRole("button", { name: /ada lovelace/i }),
+		).toBeVisible();
+
+		await shell.getByRole("link", { name: /^dashboard$/i }).click();
+		await shell.getByRole("button", { name: /ada lovelace/i }).click();
+		await page.getByRole("menuitem", { name: /sign out/i }).click();
+		await shell.getByRole("button", { name: /^acme/i }).click();
+		await page.getByRole("menuitem", { name: /globex/i }).click();
+		await expect(page).toHaveURL(/\/design$/);
+
+		await shell.locator("header [data-sidebar='trigger']").click();
+		await expect(shell.locator("[data-slot='sidebar-gap']")).toHaveAttribute(
+			"data-state",
+			"collapsed",
+		);
+		await expect(
+			page
+				.locator(REAL_SIDEBAR)
+				.locator("xpath=ancestor::*[@data-slot='sidebar-gap']"),
+		).toHaveAttribute("data-state", "expanded");
+		expect(await sidebarCookie()).toBe(cookieBefore);
+
+		const auth = page.getByRole("group", { name: /auth form preview/i });
+		await auth.getByLabel(/^email$/i).fill("someone@example.com");
+		await auth.getByLabel(/^password$/i).fill("not-a-password");
+		await auth.getByRole("button", { name: /^sign in$/i }).click();
+		await expect(page).toHaveURL(/\/design$/);
+		await expect(
+			page.locator(REAL_SIDEBAR).getByText("admin@fuutu.local"),
+		).toBeVisible();
+
+		expect(authRequests).toEqual([]);
+		expect(errors).toEqual([]);
+	});
 });

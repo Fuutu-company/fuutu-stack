@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Dialog component built on @radix-ui/react-dialog.
- *
- * Focus trap: Radix UI's Dialog primitive includes built-in focus management
- * and focus trap. No additional focus-trap logic needed.
- */
-
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type * as React from "react";
@@ -28,9 +21,7 @@ function DialogOverlay({
 	return (
 		<DialogPrimitive.Overlay
 			data-slot="dialog-overlay"
-			// bg-black/80 is a deliberate exception to the semantic-token rule:
-			// a modal scrim must stay dark in both themes — no overlay token
-			// exists in the 4-token theme and foreground/neutral invert in .dark.
+			// Raw black on purpose: the scrim must stay dark in both themes.
 			className={cn(
 				"data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/80 data-[state=closed]:animate-out data-[state=open]:animate-in",
 				className,
@@ -46,7 +37,6 @@ function DialogContent({
 	closeLabel,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-	/** Accessible label for the built-in close button. */
 	closeLabel?: string;
 }) {
 	return (

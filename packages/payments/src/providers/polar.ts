@@ -37,18 +37,9 @@ import {
 const log = createLogger({ scope: "payments:polar" });
 
 /**
- * Subset of the Polar webhook `data` object we actually consume.
- * `validateEvent` already verified the signature, but its return type is a
- * broad union — validate the fields we read instead of casting.
- * user_id / organization_id live in `data.metadata` (set at checkout
- * creation), not on the event object itself.
- *
- * IMPORTANT: `validateEvent` returns the POST-TRANSFORM models — the SDK's
- * inbound zod schemas remap the wire format (billing_reason→billingReason,
- * subscription_id→subscriptionId, *_at → Date objects). This schema must
- * read the camelCase model, not the wire payload. Only event types in
- * `PARSED_POLAR_EVENT_TYPES` reach this schema — `id` is required on all
- * of them, so a shape that lacks it fails here → 400.
+ * The Polar `data` fields we read, validated rather than cast. `validateEvent`
+ * returns the SDK's post-transform models (camelCase, Date objects), not the
+ * wire payload. Only `PARSED_POLAR_EVENT_TYPES` reach this schema.
  */
 const PolarEventDataSchema = z
 	.looseObject({
@@ -62,23 +53,17 @@ const PolarEventDataSchema = z
 		checkoutId: z.string().nullish(),
 		customerId: z.string().nullish(),
 		productId: z.string().nullish(),
-		// Orders can report productId=null while the product lives on the
-		// nested product object (OrderProduct). items[] carries price ids
-		// (productPriceId), not product ids — wrong granularity here.
+		// Orders can report productId=null; the product is then on the nested object.
 		product: z.looseObject({ id: z.string() }).nullish(),
-		// Orders embed their subscription — a subscription_cycle order
-		// carries the renewed period end here.
+		// A subscription_cycle order carries the renewed period end here.
 		subscription: z
 			.looseObject({
 				currentPeriodEnd: z.union([z.date(), z.string()]).nullish(),
 			})
 			.nullish(),
-		// Seat count on seat-based subscriptions / one-time orders; null
-		// for non-seat products.
 		seats: z.number().nullish(),
 		metadata: z.record(z.string(), z.unknown()).optional(),
-		// Order times — part of the signed payload, the same on every
-		// redelivery (unlike `webhook-timestamp`).
+		// Signed and stable across redeliveries (unlike `webhook-timestamp`).
 		createdAt: z.union([z.date(), z.string()]).nullish(),
 		modifiedAt: z.union([z.date(), z.string()]).nullish(),
 	})
@@ -88,10 +73,7 @@ type PolarEventData = z.infer<typeof PolarEventDataSchema>;
 
 let _client: Polar | null = null;
 
-/**
- * Lazy-init the Polar SDK client. Avoids throwing at module load when the
- * access token is absent in dev — callers trigger the real check on use.
- */
+// Lazy so a missing access token in dev doesn't throw at module load.
 function getClient(): Polar {
 	if (_client) return _client;
 	if (!env.POLAR_ACCESS_TOKEN) {
@@ -107,12 +89,9 @@ function getClient(): Polar {
 }
 
 /**
- * A Polar SDK error as a typed payments error: an already canceled or
- * locked subscription is `invalid_state` (Polar answers the first with
- * 403), any other 401/403 a rejected access token — our configuration —,
- * a connection failure or timeout `unavailable`, anything else by its
- * status. Polar's body goes to the log only. Errors not from Polar pass
- * through unchanged.
+ * A Polar SDK error as a typed payments error. Polar answers an already canceled
+ * subscription with 403, so that is `invalid_state`; other 401/403 mean a bad
+ * token. The body goes to the log only.
  */
 function polarFailure(err: unknown, failure: string): unknown {
 	if (
@@ -141,7 +120,6 @@ function polarFailure(err: unknown, failure: string): unknown {
 	);
 }
 
-/** Run one Polar API call; its failure becomes a typed payments error. */
 async function polarCall<T>(
 	failure: string,
 	run: (client: Polar) => Promise<T>,
@@ -154,12 +132,7 @@ async function polarCall<T>(
 	}
 }
 
-/**
- * Provider APIs require absolute URLs. Env fallbacks are optional, so a
- * resolved value can be undefined — and a caller-supplied value can be
- * relative. Fail fast with a config error instead of handing the provider
- * an unusable URL.
- */
+// Providers need absolute URLs: fail fast with a config error instead.
 function requireAbsoluteUrl(
 	url: string | null | undefined,
 	what: string,
@@ -181,10 +154,8 @@ const toDate = (value: Date | string): Date =>
 	value instanceof Date ? value : new Date(value);
 
 /**
- * Period end for a renewal (`order.paid` / subscription_cycle). Order
- * payloads carry no period of their own — read the embedded subscription,
- * else fetch it, so the sync layer can reset recurring credits. A Polar
- * API error propagates → non-2xx → Polar retries the delivery.
+ * Order payloads carry no period: read the embedded subscription, else fetch it.
+ * An API error propagates so Polar retries the delivery.
  */
 async function resolveRenewalPeriodEnd(
 	data: PolarEventData,
@@ -220,10 +191,7 @@ function mapPolarStatus(status: string): PurchaseStatusLiteral {
 	}
 }
 
-/**
- * Status of a subscription, with `cancelAtPeriodEnd` on a live one
- * reported as SCHEDULED_CANCEL instead of ACTIVE/TRIALING.
- */
+/** `cancelAtPeriodEnd` on a live subscription reports SCHEDULED_CANCEL. */
 function polarSubscriptionStatus(subscription: {
 	status: string;
 	cancelAtPeriodEnd?: boolean | null;
@@ -236,16 +204,8 @@ function polarSubscriptionStatus(subscription: {
 }
 
 /**
- * Map a Polar event type + its payload data to the normalized event type.
- * Several Polar types need the payload to disambiguate (checkout.updated
- * status, order.paid billing_reason, canceled cancel_at_period_end).
- */
-/**
- * Polar event types whose `data` payload we inspect. Types outside this
- * set are acked BEFORE the strict data schema runs — their payload shape
- * isn't guaranteed by `PolarEventDataSchema` (e.g. `benefit_grant.created`
- * carries no `id`), and rejecting a valid signed event would 400 the
- * webhook endpoint into infinite provider retries.
+ * Event types whose `data` we inspect. Others are acked before the strict schema
+ * runs (e.g. `benefit_grant.created` has no `id`) — a 400 would make Polar retry forever.
  */
 const PARSED_POLAR_EVENT_TYPES = new Set([
 	"checkout.updated",
@@ -267,22 +227,16 @@ function mapPolarEventToProviderEvent(
 	data: PolarEventData,
 ): ProviderEventType | null {
 	switch (polarEventType) {
-		// Polar never emits `checkout.completed` — a `checkout.updated`
-		// reaching `succeeded` is the real completion signal. Other
-		// statuses (open/confirmed/expired/failed) are noise.
+		// Polar never emits `checkout.completed`; `checkout.updated` → succeeded is completion.
 		case "checkout.updated":
 			return data?.status === "succeeded" ? "checkout.completed" : null;
-		// order.paid is the reliable payment signal: subscription_cycle →
-		// renewal; purchase (or no linked subscription) → one-time purchase.
-		// subscription_create/_update are covered by subscription.* events.
+		// subscription_cycle → renewal; purchase (or no subscription) → one-time purchase.
 		case "order.paid":
 			if (data?.billingReason === "subscription_cycle") {
 				return "subscription.renewed";
 			}
-			// An order tied to a hosted checkout already emitted
-			// checkout.completed via checkout.updated(succeeded) — emitting
-			// one_time.purchased too would create a duplicate Purchase row
-			// (different dedup key) and double-grant credits.
+			// A hosted checkout already emitted checkout.completed: emitting
+			// one_time.purchased too would duplicate the Purchase and double-grant credits.
 			if (data?.checkoutId != null) {
 				return null;
 			}
@@ -293,11 +247,8 @@ function mapPolarEventToProviderEvent(
 		// Only a full refund takes back what the order bought.
 		case "order.refunded":
 			return data?.status === "refunded" ? "payment.reversed" : null;
-		// subscription.created fires BEFORE the first payment clears —
-		// mapping it to activated would cancel the owner's existing
-		// subscription and grant credits pre-payment. The real activation
-		// signal is subscription.active (also fires on payment recovery);
-		// created is informational only.
+		// created fires before the first payment clears: treating it as activated would
+		// cancel the existing subscription and grant credits pre-payment.
 		case "subscription.created":
 			return null;
 		// Fires on activation and on recovery from past_due.
@@ -320,9 +271,7 @@ function mapPolarEventToProviderEvent(
 		case "subscription.revoked":
 			return "subscription.expired";
 		default:
-			// Unmapped Polar events (customer.created, benefit.granted, …) are
-			// ignored — coercing them to subscription.updated would feed
-			// unrelated payloads into the purchase sync.
+			// Unmapped events are ignored, not fed into the purchase sync.
 			return null;
 	}
 }
@@ -332,15 +281,13 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 	ownsSeatSync: false,
 
 	async createCheckoutLink(input: CheckoutInput) {
-		// Without metadata, Polar webhook payloads carry no owner — the
-		// owner-XOR rule in sync.ts would skip them as ownerless.
+		// Without metadata the webhook has no owner and the sync skips it.
 		const metadata: Record<string, string> = {};
 		for (const [key, value] of Object.entries(input.metadata ?? {})) {
 			if (value === undefined || value === null) continue;
 			metadata[key] = String(value);
 		}
-		// Owner keys after the caller metadata — they must win collisions so
-		// the signed webhook can't be pointed at a different billing owner.
+		// Owner keys last so caller metadata can't point the webhook at another owner.
 		if (input.userId) metadata.user_id = input.userId;
 		if (input.organizationId) metadata.organization_id = input.organizationId;
 		const successUrl = requireAbsoluteUrl(
@@ -353,8 +300,7 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 				successUrl,
 				externalCustomerId: input.userId ?? input.organizationId,
 				seats: input.seats,
-				// Without trialDays the product's own trial config applies —
-				// unless the caller wants no trial at all.
+				// Without trialDays the product's own trial applies, unless trial is false.
 				...(input.trialDays
 					? {
 							trialInterval: "day" as const,
@@ -410,11 +356,8 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 				throw new WebhookSignatureError(`signature: ${err.message}`);
 			}
 			if (err instanceof SDKValidationError) {
-				// The SDK wraps every parse failure in "Failed to parse event";
-				// its unknown-type branch nests a second SDKValidationError
-				// ("Unknown event type: …") as the cause. A type this SDK
-				// version doesn't know yet is acked so Polar doesn't retry it
-				// forever; a schema mismatch on a known type is malformed.
+				// An event type this SDK version doesn't know (nested SDKValidationError) is
+				// acked so Polar doesn't retry forever; a schema mismatch is malformed.
 				if (err.cause instanceof SDKValidationError) {
 					log.debug("ignoring polar event type unknown to SDK", {
 						err: err.message,
@@ -447,22 +390,16 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 			return [];
 		}
 
-		// subscription.* payloads carry the subscription id as `id`;
-		// order/checkout payloads expose it as `subscriptionId`. Never
-		// fall back to `id` for non-subscription events — that would turn
-		// an order/checkout id into a bogus subscriptionId.
+		// Never fall back to `id` for non-subscription events: it would become a bogus subscriptionId.
 		const isSubscriptionPayload = event.type.startsWith("subscription.");
 		const subscriptionId = isSubscriptionPayload
 			? (data?.subscriptionId ?? data?.id ?? undefined)
 			: (data?.subscriptionId ?? undefined);
 		const eventId = headers["webhook-id"] || data?.id || undefined;
 
-		// A refunded order names its subscription, else the one-time
-		// purchase by the checkout (or, without one, the order) it paid.
+		// Names the subscription, else the one-time purchase by checkout (or order).
 		if (eventType === "payment.reversed") {
-			// When the order was refunded (last modified, else created) —
-			// not `webhook-timestamp`: that is each delivery attempt's time,
-			// always within minutes of now, so the early-reversal retry
+			// Not `webhook-timestamp`: it is always recent, so the early-reversal retry
 			// window would never run out.
 			const refundedAt = data?.modifiedAt ?? data?.createdAt;
 			const occurredAt = refundedAt ? toDate(refundedAt) : undefined;
@@ -480,23 +417,18 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 
 		const providerEvent: ProviderEvent = {
 			type: eventType,
-			// Standard-webhooks delivery id — dedup marker for
-			// checkout.completed redeliveries. Falls back to the
-			// payload id (checkout/order id) when the header is absent.
+			// Delivery id (dedups checkout.completed); falls back to the payload id.
 			eventId,
 			metadata: data?.metadata,
 			subscriptionId,
 			customerId: data?.customerId ?? undefined,
-			// Order.productId can be null — the product then lives on the
-			// nested product object (OrderProduct.id).
 			productId: data?.productId ?? data?.product?.id ?? undefined,
 			units:
 				data?.seats && Number.isInteger(data.seats) && data.seats > 0
 					? data.seats
 					: undefined,
 		};
-		// One-time payments: the checkout (or the order without one) a later
-		// order.refunded names.
+		// The checkout (or order) a later order.refunded names.
 		if (
 			eventType === "checkout.completed" ||
 			eventType === "one_time.purchased"
@@ -505,9 +437,7 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 		}
 
 		if (isSubscriptionPayload) {
-			// scheduled_cancel / expired are derived transitions —
-			// data.status still reports the pre-transition state, so the
-			// derived event type is authoritative there.
+			// data.status still reports the pre-transition state, so the derived type wins.
 			if (eventType === "subscription.scheduled_cancel") {
 				providerEvent.status = "SCHEDULED_CANCEL";
 			} else if (eventType === "subscription.expired") {
@@ -518,9 +448,6 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 					cancelAtPeriodEnd: data.cancelAtPeriodEnd,
 				});
 			}
-			// endsAt is the effective end for revoked/canceled subs;
-			// currentPeriodEnd is authoritative when present. The SDK
-			// already transformed both to Date objects.
 			const periodEnd = data?.currentPeriodEnd ?? data?.endsAt;
 			if (periodEnd) {
 				providerEvent.currentPeriodEnd = toDate(periodEnd);
@@ -585,8 +512,7 @@ export const polarPaymentProvider: SeatAwarePaymentProvider = {
 		seats,
 		proration,
 	}: SetSeatsInput) {
-		// prorationBehavior omitted — Polar applies the organization's
-		// configured default, matching the Stripe seat-update behavior.
+		// Omitted: Polar applies the organization's default.
 		if (proration) {
 			log.warn(
 				"per-call proration ignored — Polar uses its organization setting",

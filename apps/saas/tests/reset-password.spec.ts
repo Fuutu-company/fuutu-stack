@@ -27,7 +27,6 @@ test.describe("password reset flow", () => {
 	test("a reset link with an unknown token offers a new link instead of the form", async ({
 		page,
 	}) => {
-		// Regression: any `?token=` showed the form; only the submit failed.
 		await page.goto("/auth/reset-password?token=test");
 
 		await expect(
@@ -72,7 +71,6 @@ test.describe("password reset flow", () => {
 
 test.describe("email change link", () => {
 	test("a bogus link never reports a successful change", async ({ page }) => {
-		// Regression: `?token=bogus` said "Your email has been updated".
 		await page.goto("/auth/verify-email-change?token=bogus");
 		await expect(page.getByText(/verification failed/i)).toBeVisible({
 			timeout: 10_000,
