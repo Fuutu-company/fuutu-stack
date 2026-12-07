@@ -2,12 +2,12 @@ import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Forced mode: every kit page except the picker, account settings and admin area sits in `(app)/(org-required)`.
+// Forced mode: every kit page except the picker, account settings and admin area sits in `(app)/(auto-scope)`.
 const GROUP = join(
 	import.meta.dirname,
 	"../../../../../apps/saas/src/app/(app)",
 );
-const GATED = join(GROUP, "(org-required)");
+const GATED = join(GROUP, "(auto-scope)");
 
 function pagesUnder(dir: string): string[] {
 	if (!existsSync(dir)) return [];
@@ -19,7 +19,7 @@ function pagesUnder(dir: string): string[] {
 }
 
 describe("kit routes behind the forced-organizations gate", () => {
-	it("leaves only /admin, /organizations and /settings outside (org-required)", () => {
+	it("leaves only /admin, /organizations and /settings outside (auto-scope)", () => {
 		const outside = pagesUnder(GROUP)
 			.filter((page) => !page.startsWith(`${GATED}${sep}`))
 			.map((page) => relative(GROUP, page).split(sep)[0]);

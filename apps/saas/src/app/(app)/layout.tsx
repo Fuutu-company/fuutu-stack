@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: PropsWithChildren) {
 	await notFoundIfFeatureOff();
 	// `/onboarding` lives outside this group, so no redirect loop.
 	await requireOnboarded();
-	// The forced-mode org gate is in `(org-required)/layout.tsx` (this layout is
+	// The forced-mode org gate is in `(auto-scope)/layout.tsx` (this layout is
 	// shared with /organizations). Other orgs' routes 404 here.
 	await notFoundUnlessOrgMember();
 

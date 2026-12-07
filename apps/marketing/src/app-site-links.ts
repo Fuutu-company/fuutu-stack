@@ -9,7 +9,9 @@ import type {
 } from "./lib/site-links";
 
 /**
- * App-owned: the kit never changes this file. Extra navbar items and footer
+ * App-owned — the kit never changes this file's content after release;
+ * fill it for your app.
+ * Extra navbar items and footer
  * columns, merged into the kit links by `lib/site-links.ts`. The navbar is a
  * client component, so import only client-safe modules here.
  *

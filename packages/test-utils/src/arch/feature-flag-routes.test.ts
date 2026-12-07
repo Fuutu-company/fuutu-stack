@@ -176,11 +176,11 @@ describe("route guards in the pages", () => {
 	});
 
 	const PAGES: Record<string, RegExp> = {
-		"app/(app)/(org-required)/chat/page.tsx":
+		"app/(app)/(auto-scope)/chat/page.tsx":
 			/if \(!config\.features\.aiChat\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/chat/page.tsx":
 			/if \(!config\.features\.aiChat\) notFound\(\);/,
-		"app/(app)/(org-required)/crm/page.tsx":
+		"app/(app)/(auto-scope)/crm/page.tsx":
 			/if \(!config\.features\.crm\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/crm/page.tsx":
 			/if \(!config\.features\.crm\) notFound\(\);/,
@@ -188,7 +188,7 @@ describe("route guards in the pages", () => {
 			/if \(!personalCreditsEnabled\(\)\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/credits/page.tsx":
 			/if \(!paymentsConfig\.creditsEnabled\) notFound\(\);/,
-		"app/(app)/(org-required)/design/page.tsx":
+		"app/(app)/(auto-scope)/design/page.tsx":
 			/if \(!config\.features\.designSystem\) notFound\(\);/,
 		"app/(app)/organizations/[slug]/settings/webhooks/page.tsx":
 			/if \(!config\.features\.webhooks\) notFound\(\);/,

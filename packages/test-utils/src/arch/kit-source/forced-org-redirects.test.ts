@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  */
 const GATED = join(
 	import.meta.dirname,
-	"../../../../../apps/saas/src/app/(app)/(org-required)",
+	"../../../../../apps/saas/src/app/(app)/(auto-scope)",
 );
 const read = (file: string) => readFileSync(join(GATED, file), "utf8");
 

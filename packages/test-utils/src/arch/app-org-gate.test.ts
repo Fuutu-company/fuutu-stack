@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  */
 const APP = join(import.meta.dirname, "../../../../apps/saas/src/app");
 const GROUP = join(APP, "(app)");
-const GATED = join(GROUP, "(org-required)");
+const GATED = join(GROUP, "(auto-scope)");
 
 const callsRequireOrg = (layout: string) =>
 	existsSync(layout) && /\brequireOrg\(\)/.test(readFileSync(layout, "utf8"));
@@ -41,7 +41,7 @@ describe("the forced-organizations gate is not shared with its target", () => {
 		expect(readFileSync(layout, "utf8")).toMatch(/\brequireAdmin\(\)/);
 	});
 
-	it("the (org-required) layout calls requireOrg", () => {
+	it("the (auto-scope) layout calls requireOrg", () => {
 		expect(callsRequireOrg(join(GATED, "layout.tsx"))).toBe(true);
 	});
 
