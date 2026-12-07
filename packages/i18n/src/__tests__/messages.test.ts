@@ -2,9 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isValidLocale } from "../../lib/locale-utils";
 import { getFallbackChain, getMessagesForLocale } from "../../lib/messages";
 
-// Pin a two-locale config so the chain/merge tests do not depend on which
-// locales config.ts currently enables (single-locale mode is covered in
-// single-locale.test.ts).
+// Pinned two-locale config, independent of the locales the app enables.
 vi.mock("../../config", () => ({
 	i18nConfig: {
 		enabled: true,
@@ -29,8 +27,7 @@ vi.mock("../../config", () => ({
 	},
 }));
 
-// Stub the de `common` bundle down to a single key so the tests can prove
-// missing de keys fall back to en — the real de bundle is at full parity.
+// A one-key de bundle proves missing de keys fall back to en.
 vi.mock("../../translations/de/common/index", () => ({
 	default: { common: { probeDeOnly: "de-probe" } },
 }));
@@ -57,9 +54,7 @@ describe("getFallbackChain()", () => {
 	});
 
 	it("does not duplicate defaultLocale when it sits inside the chain", () => {
-		// Regression: a buyer sets defaultLocale "de" with de → en. The inner
-		// frame must not re-append "de", or the chain becomes ["de","en","de"],
-		// dedupes to ["de","en"] and en would override de in the merge.
+		// Regression: defaultLocale "de" with de → en must not let en override de.
 		const germanDefault = {
 			locales: {
 				de: { fallbackLocale: "en" },

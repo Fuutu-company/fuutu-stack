@@ -28,10 +28,7 @@ describe("icuMessageParams", () => {
 });
 
 describe("auditSentenceValues", () => {
-	/**
-	 * Regression (security review #3): a detail named `actor` (or
-	 * `target`) replaced the real actor in the sentence.
-	 */
+	// Regression: a detail named `actor` replaced the real actor.
 	it("never lets a detail pose as the actor or the target", () => {
 		const values = auditSentenceValues({
 			details: { actor: "Support", target: "everyone", role: "admin" },
@@ -63,11 +60,7 @@ describe("auditSentenceValues", () => {
 		).toMatchObject({ roleFrom: "admin", roleTo: "member" });
 	});
 
-	/**
-	 * Owner feedback: rows from before details existed rendered
-	 * "invited unknown as Member" — missing data must be detectable so the
-	 * view falls back to a neutral sentence.
-	 */
+	// Missing data must be detectable so the view can fall back to a neutral sentence.
 	it("leaves missing data missing, so the view can pick a neutral sentence", () => {
 		const values = auditSentenceValues({
 			details: { role: "member" },

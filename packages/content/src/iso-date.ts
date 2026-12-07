@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** ISO date string that `new Date()` can parse — rejects NaN-sorting dates. */
+/** Rejects dates that would sort as NaN. */
 export const isoDate = z
 	.string()
 	.refine((v) => !Number.isNaN(new Date(v).getTime()), {

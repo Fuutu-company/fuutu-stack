@@ -1,32 +1,22 @@
 /**
- * Rate-limit store abstraction shared by API middleware + auth hooks.
- *
- * v1 ships an in-memory driver (single-node, process-local). A Redis stub
- * is provided so multi-node deployments can swap the driver without
- * touching call sites — fill in `redisRateLimitStore` when a real Redis
- * client lands in `@fuutu/storage` or equivalent.
+ * Rate-limit store shared by API middleware and auth hooks. The memory store is
+ * process-local; multi-node deployments need `redisRateLimitStore` filled in.
+ * Docs: api/rate-limiting
  */
 
 export type RateLimitCheckResult = {
-	/** True when the caller is still within the budget for `windowMs`. */
 	allowed: boolean;
-	/** Remaining requests in the current window (0 when `allowed` is false). */
 	remaining: number;
-	/** Epoch-ms when the current window resets. */
+	/** Epoch ms. */
 	resetAt: number;
 };
 
 export type RateLimitStore = {
-	/** Count one request against `key` and report whether it is allowed. */
 	check(
 		key: string,
 		limit: { maxRequests: number; windowMs: number },
 	): Promise<RateLimitCheckResult>;
-	/**
-	 * Report the state of `key` without counting a request — for budgets
-	 * that only count some outcomes (e.g. failed credential checks).
-	 * Optional: stores without it skip those budgets.
-	 */
+	/** State without counting, for budgets that count only some outcomes. Stores without it skip those budgets. */
 	peek?(
 		key: string,
 		limit: { maxRequests: number; windowMs: number },
@@ -35,12 +25,7 @@ export type RateLimitStore = {
 
 type MemoryRecord = { count: number; resetAt: number };
 
-/**
- * In-memory rate-limit store. Safe for single-node dev/prod.
- * No background timer: once more than `sweepThreshold` keys are tracked
- * (e.g. one per client IP), expired entries are swept on the next check —
- * so key churn can't grow memory without bound.
- */
+/** Single-node store. Expired keys are swept above `sweepThreshold`, so key churn can't grow memory unbounded. */
 export function createMemoryRateLimitStore(
 	options: { sweepThreshold?: number } = {},
 ): Required<RateLimitStore> {
@@ -91,9 +76,8 @@ export function createMemoryRateLimitStore(
 }
 
 /**
- * Placeholder Redis-backed store. Swap in an `ioredis` (or equivalent)
- * client and implement using `INCR` + `PEXPIRE` atomically (Lua/MULTI).
- * Throws eagerly so we never silently run un-rate-limited in production.
+ * Placeholder: implement with atomic `INCR` + `PEXPIRE`. Throws eagerly so
+ * production never runs un-rate-limited by accident.
  */
 export function createRedisRateLimitStore(_config: {
 	url: string;
@@ -106,9 +90,6 @@ export function createRedisRateLimitStore(_config: {
 	return { check: stub, peek: stub };
 }
 
-/**
- * Default singleton used by `@fuutu/api` — one process-wide memory store
- * so every middleware instance shares budget/state.
- */
+/** One process-wide store so every middleware instance shares the budget. */
 export const defaultRateLimitStore: RateLimitStore =
 	createMemoryRateLimitStore();

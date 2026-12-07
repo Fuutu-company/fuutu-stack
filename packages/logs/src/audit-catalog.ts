@@ -1,9 +1,7 @@
 /**
- * Audit event catalog — every event the kit writes, as data. Your own
- * events go in `./app-audit-events.ts` (app-owned); both are switched on
- * and off in `auditConfig` (`./audit-config.ts`), never at call sites.
- *
- * Browser-safe: no server imports.
+ * Audit event catalog, browser-safe. App events go in `./app-audit-events.ts`;
+ * switch events in `auditConfig`, never at call sites.
+ * Docs: observability/logging/audit-events
  */
 import { appAuditEvents } from "./app-audit-events";
 import type { AuditScope, AuditSeverity } from "./types";
@@ -28,12 +26,7 @@ export const AUDIT_CATEGORIES = [
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
-/**
- * A detail field's value type — the writer drops a value of another type:
- * `string`, `number`, `boolean`, `date` (a `Date` or ISO string, stored as
- * ISO), `list` (strings/numbers, at most 50) or `json` (any JSON value,
- * capped like every value).
- */
+/** Detail value type; the writer drops values of another type. `list` holds at most 50 items. */
 export type AuditDetailType =
 	| "string"
 	| "number"
@@ -44,11 +37,7 @@ export type AuditDetailType =
 
 export type AuditDetailField = {
 	type: AuditDetailType;
-	/**
-	 * The value identifies a person (an invitee's email, a name). Stored
-	 * like the actor: kept, pseudonymized or removed by
-	 * `auditConfig.privacy.identity`.
-	 */
+	/** Identifies a person; stored per `auditConfig.privacy.identity`. */
 	personal?: boolean;
 };
 
@@ -60,49 +49,22 @@ export type AuditDetailsSchema = Readonly<
 export type AuditTargetDefinition = {
 	/** Stored as `targetType`, e.g. `invitation`, `api_key`. */
 	type: string;
-	/**
-	 * The label names a person (an invitee's email) — handled like other
-	 * personal data. Defaults to `true` for `user`, `member`, `invitation`
-	 * and `session` targets.
-	 */
+	/** The label names a person. Defaults to `true` for `user`, `member`, `invitation`, `session`. */
 	personal?: boolean;
 };
 
 export type AuditEventDefinition = {
-	/**
-	 * `<area>.<entity>.<verb>`, stable — never renamed (add `legacyIds`
-	 * instead). An id ending in `*` matches every id with that prefix
-	 * (`api.*`); the longest matching prefix wins over shorter ones and an
-	 * exact id wins over every prefix.
-	 */
+	/** `<area>.<entity>.<verb>`; never rename (add `legacyIds`). A trailing `*` matches by prefix; exact beats longest prefix. */
 	id: string;
 	category: AuditCategory;
 	severity: AuditSeverity;
-	/**
-	 * Who may read it: `system` (system admins), `org` (also the org's
-	 * admins), `user` (also the user). `auto` = `org` when the event has an
-	 * organization, else `user`.
-	 */
+	/** Readers: `system` admins, plus org admins (`org`) or the user (`user`). `auto` = `org` if the event has an org. */
 	scope: AuditScope | "auto";
-	/**
-	 * What the event acts on — stored as `targetType` with the caller's
-	 * `targetId` and `targetLabel` (a name the log shows: the key's name,
-	 * the invitee's email, the webhook's host). `user` targets need no
-	 * label: the log reads the user's name at display time, so names and
-	 * emails of accounts are never copied into it.
-	 */
+	/** Stored as `targetType`. `user` targets need no label: names are read at display time, never copied. */
 	target?: string | AuditTargetDefinition;
-	/**
-	 * Allowed detail fields and their types. Anything else is dropped
-	 * before any sink sees it, and so is every secret-looking key
-	 * (password, token, secret, key material). Omit only for prefix
-	 * events whose callers are kit-reviewed.
-	 */
+	/** Allowed detail fields. Others and secret-looking keys are dropped before any sink. */
 	details?: AuditDetailsSchema;
-	/**
-	 * Fields whose change may be stored as `{ from, to }` (role, plan,
-	 * settings). Unchanged fields are left out.
-	 */
+	/** Fields stored as `{ from, to }` when they change. */
 	changes?: AuditDetailsSchema;
 	/** Kept `retention.shortDays` instead of the scope's retention (noisy or sensitive events). */
 	retention?: "standard" | "short";
@@ -121,7 +83,6 @@ export const AUDIT_RESERVED_DETAIL_KEYS = [
 	"target",
 ] as const;
 
-/** Target types whose id leads to a person. */
 const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
 	"user",
 	"member",
@@ -199,7 +160,6 @@ const BILLING_DETAILS = {
 } as const satisfies AuditDetailsSchema;
 
 export const KIT_AUDIT_EVENTS = [
-	// ── auth ────────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "auth.sign_up",
 		category: "auth",
@@ -245,7 +205,6 @@ export const KIT_AUDIT_EVENTS = [
 		scope: "user",
 		details: { count: "number", all: "boolean" },
 	}),
-	// ── security (account settings) ────────────────────────────────────
 	defineAuditEvent({
 		id: "security.password.changed",
 		category: "security",
@@ -307,7 +266,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "user",
 		details: {},
 	}),
-	// ── organizations ──────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "org.created",
 		category: "organizations",
@@ -334,7 +292,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "organization",
 		details: ORG_DETAILS,
 	}),
-	// ── members ────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "org.member.added",
 		category: "members",
@@ -368,7 +325,6 @@ export const KIT_AUDIT_EVENTS = [
 		details: {},
 		changes: { role: "string" },
 	}),
-	// ── invitations (label: the invitee's email — personal data) ───────
 	defineAuditEvent({
 		id: "org.invitation.created",
 		category: "invitations",
@@ -403,7 +359,7 @@ export const KIT_AUDIT_EVENTS = [
 		target: INVITATION_TARGET,
 		details: MEMBER_DETAILS,
 	}),
-	// ── API keys (name and visible prefix — never key material) ────────
+	// Name and visible prefix only, never key material.
 	defineAuditEvent({
 		id: "api_key.created",
 		category: "apiKeys",
@@ -436,7 +392,7 @@ export const KIT_AUDIT_EVENTS = [
 		details: { count: "number", reason: "string" },
 		legacyIds: ["auth.api_keys_revoked"],
 	}),
-	// ── outgoing webhooks (the URL's host only — paths carry tokens) ───
+	// Host only: URL paths can carry tokens.
 	defineAuditEvent({
 		id: "webhook.endpoint.created",
 		category: "webhooks",
@@ -462,7 +418,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "webhook",
 		details: { host: "string", events: "list" },
 	}),
-	// ── billing ────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "billing.checkout.started",
 		category: "billing",
@@ -524,7 +479,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "purchase",
 		details: { planId: "string", provider: "string" },
 	}),
-	// An org admin capped a member or gave them more of a meter.
 	defineAuditEvent({
 		id: "org.credits.member_allowance_set",
 		category: "billing",
@@ -533,7 +487,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "user",
 		details: { meter: "string", cap: "json", included: "number" },
 	}),
-	// ── storage ────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "storage.file.deleted",
 		category: "storage",
@@ -542,7 +495,6 @@ export const KIT_AUDIT_EVENTS = [
 		target: "file",
 		details: {},
 	}),
-	// ── audit log itself ───────────────────────────────────────────────
 	defineAuditEvent({
 		id: "audit.exported",
 		category: "audit",
@@ -550,7 +502,6 @@ export const KIT_AUDIT_EVENTS = [
 		scope: "auto",
 		details: { format: "string", rows: "number" },
 	}),
-	// ── MCP ────────────────────────────────────────────────────────────
 	defineAuditEvent({
 		id: "mcp.tool.called",
 		category: "mcp",
@@ -558,7 +509,6 @@ export const KIT_AUDIT_EVENTS = [
 		scope: "auto",
 		details: { tool: "string" },
 	}),
-	// ── support (system admins) ────────────────────────────────────────
 	defineAuditEvent({
 		id: "admin.user.impersonate_*",
 		category: "impersonation",
@@ -576,7 +526,7 @@ export const KIT_AUDIT_EVENTS = [
 		changes: ADMIN_CHANGES,
 		required: true,
 	}),
-	// ── automatic safety net: every API mutation without its own event ─
+	// Fallback for every API mutation without its own event.
 	defineAuditEvent({
 		id: "api.*",
 		category: "api",
@@ -585,7 +535,6 @@ export const KIT_AUDIT_EVENTS = [
 		details: { inputKeys: "list", code: "string" },
 		retention: "short",
 	}),
-	// ── scheduled jobs and provider syncs ──────────────────────────────
 	defineAuditEvent({
 		id: "system.*",
 		category: "system",
@@ -651,11 +600,8 @@ export function allAuditEvents(): readonly AuditEventDefinition[] {
 }
 
 /**
- * What `retention.piiDays` scrubs from stored rows besides IP and user
- * agent: detail fields the catalog marks `personal` that are not account
- * references (an identifier hash, an email — ids such as `targetUserId`
- * stay, like the row's actor), and the label of personal targets (an
- * invitation's label is the invitee's email).
+ * Fields `retention.piiDays` scrubs besides IP and user agent: `personal`
+ * details that are not account ids, and labels of personal targets.
  */
 export function auditPiiScrubFields(
 	definitions: readonly AuditEventDefinition[] = allAuditEvents(),
@@ -702,10 +648,7 @@ export function isKnownAuditEvent(id: string): boolean {
 	return resolveAuditEvent(id) !== CUSTOM_EVENT;
 }
 
-/**
- * Every id a stored row of `id` can carry: its catalog id plus the legacy
- * ids written before the catalog — for exact-match filters over old rows.
- */
+/** The catalog id plus its legacy ids, for exact-match filters over old rows. */
 export function auditEventIdVariants(id: string): string[] {
 	const canonical = canonicalAuditEventId(id);
 	const definition = allAuditEvents().find((event) => event.id === canonical);

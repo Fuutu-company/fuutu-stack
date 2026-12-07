@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Re-imports modules after vi.resetModules(): slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
-// Spy on initLogger while keeping the real implementation so emits still
-// reach the drains that initLogs attaches.
+// Keeps the real implementation so emits still reach the drains.
 const { initLoggerSpy } = vi.hoisted(() => ({ initLoggerSpy: vi.fn() }));
 vi.mock("evlog", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("evlog")>();
@@ -114,16 +113,13 @@ describe("initLogs", () => {
 		clearMemoryLogs();
 		await initLogs();
 
-		// Route modules call createEvlog() at scope — its configureHandler()
-		// re-runs initLogger (last-call-wins) unless the logger is locked.
+		// createEvlog() re-runs initLogger (last-call-wins) unless the logger is locked.
 		const { createEvlog } = await import("evlog/next");
 		createEvlog({ service: "spoof" });
 
-		// If the implicit init was skipped, the initLogs-configured drain
-		// still receives events.
 		const { log } = await import("evlog");
 		log.info({ message: "post-createevlog" });
-		// Drains run async — flush microtasks before asserting delivery.
+		// Drains run async.
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(readMemoryLogs().some((e) => e.message === "post-createevlog")).toBe(
 			true,

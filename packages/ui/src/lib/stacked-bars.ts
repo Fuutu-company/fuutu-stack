@@ -1,15 +1,14 @@
 export interface StackedSegment<K extends string> {
 	key: K;
 	value: number;
-	/** Segment height as a percentage of the tallest bar. */
+	/** Percent of the tallest bar. */
 	pct: number;
 }
 
 export interface StackedBar<K extends string> {
 	total: number;
-	/** Bar height as a percentage of the tallest bar. */
+	/** Percent of the tallest bar. */
 	pct: number;
-	/** Non-zero segments, bottom to top in key order. */
 	segments: StackedSegment<K>[];
 }
 
@@ -17,11 +16,10 @@ export interface StackedBars<K extends string> {
 	bars: StackedBar<K>[];
 	max: number;
 	total: number;
-	/** Index of the busiest bar (first on ties); -1 when there are no events. */
+	/** First on ties; -1 without events. */
 	peakIndex: number;
 }
 
-/** Geometry for a stacked bar chart: rows in, percentage heights out (layout is the caller's). */
 export function buildStackedBars<K extends string>(
 	rows: readonly Record<K, number>[],
 	keys: readonly K[],

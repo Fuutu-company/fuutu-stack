@@ -1,7 +1,4 @@
-/**
- * Redaction, pseudonymization and anonymization applied to every audit event before any
- * sink sees it. Browser-safe: Web Crypto only.
- */
+/** Redaction and pseudonymization of every audit event before any sink. Browser-safe. */
 import {
 	AUDIT_RESERVED_DETAIL_KEYS,
 	type AuditDetailType,
@@ -16,7 +13,7 @@ import type { AuditEvent } from "./types";
 export const SENSITIVE_METADATA_KEY =
 	/password|passwd|secret|token|api[-_]?key|access[-_]?key|signing[-_]?key|private[-_]?key|credential|session|cookie|private|authorization|bearer|signature|jwt/i;
 
-/** Words of a key (camelCase, snake_case, kebab-case) that mark a secret. */
+/** Key words (camelCase, snake_case, kebab-case) that mark a secret. */
 const SENSITIVE_KEY_WORDS: ReadonlySet<string> = new Set([
 	"auth",
 	"pwd",
@@ -31,7 +28,7 @@ const SENSITIVE_KEY_WORDS: ReadonlySet<string> = new Set([
 /** Keys the kit sets itself that look sensitive but are safe to store. */
 const SAFE_KEYS: ReadonlySet<string> = new Set([
 	"impersonatedBy",
-	// A keyed HMAC of a failed sign-in's identifier — no secret, no email.
+	// Keyed HMAC of a failed sign-in's identifier: no secret, no email.
 	"identifierHash",
 	"displayPrefix",
 ]);
@@ -43,13 +40,7 @@ const keyWords = (key: string) =>
 		.map((word) => word.toLowerCase())
 		.filter(Boolean);
 
-/**
- * Whether a metadata/detail key looks like it holds a secret — dropped
- * before any sink, at every depth and whatever the event's schema says:
- * passwords, tokens, secrets, key material (`apiKey`, `accessKey`,
- * `signingKey`, a name ending in `key`), auth headers, signatures, OTPs,
- * JWTs, hashes, cookies and sessions. `SAFE_KEYS` are known-safe.
- */
+/** Whether a key looks secret; such keys are dropped at every depth, whatever the schema allows. */
 export function isSensitiveAuditKey(key: string): boolean {
 	if (SAFE_KEYS.has(key)) return false;
 	if (SENSITIVE_METADATA_KEY.test(key)) return true;
@@ -74,19 +65,18 @@ function capValue(value: unknown, maxString: number, depth: number): unknown {
 	);
 }
 
-/** What a call site describes; stored together in the row's `metadata`. */
+/** What a call site describes; stored in the row's `metadata`. */
 export type AuditPayload = {
 	details?: Record<string, unknown>;
 	changes?: Record<string, AuditChange>;
 	targetLabel?: string | null;
 };
 
-/** One changed field: its value before and after. */
 export type AuditChange = { from: unknown; to: unknown };
 
 type Schema = AuditEventDefinition["details"];
 
-/** `value` as `type`, or `undefined` when it is not one (dropped). */
+/** `value` as `type`, or `undefined` (dropped). */
 function coerce(
 	value: unknown,
 	type: AuditDetailType,
@@ -128,10 +118,7 @@ function coerce(
 
 const isSensitiveKey = isSensitiveAuditKey;
 
-/**
- * Fields of `values` the schema allows, typed and capped. Without a
- * schema (kit-reviewed prefix events) every non-secret key passes.
- */
+/** Without a schema (kit-reviewed prefix events) every non-secret key passes. */
 function allowed(
 	values: Record<string, unknown>,
 	schema: Schema,
@@ -164,11 +151,8 @@ const sameValue = (a: unknown, b: unknown) =>
 	JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The row's `metadata` as stored: the details the event allows (typed,
- * capped, never secret-looking keys), `changes` of allowlisted fields
- * whose value really changed, and the target's display label — replaced
- * by `{ truncated: true }` above the byte limit. Returns the dropped keys
- * so callers can warn in development.
+ * The row's stored `metadata`: allowed details, real `changes` and the target
+ * label; `{ truncated: true }` above the byte limit. Also returns dropped keys.
  */
 export function redactMetadata(
 	payload: AuditPayload,
@@ -214,11 +198,7 @@ export function redactMetadata(
 	};
 }
 
-/**
- * Which stored values of `definition`'s rows name a person — the detail
- * and change fields marked `personal`, and the target label of a
- * personal target.
- */
+/** Detail and change fields marked `personal`, and whether the target label names a person. */
 export function personalFieldsOf(
 	definition: Pick<AuditEventDefinition, "details" | "changes" | "target">,
 ): { details: Set<string>; changes: Set<string>; targetLabel: boolean } {
@@ -246,12 +226,8 @@ const SECRET_HINT = "generate one with: openssl rand -base64 32";
 type HashEnv = Partial<Record<"NODE_ENV" | "AUDIT_HASH_SECRET", string>>;
 
 /**
- * Whether this process can create pseudonyms the way `config` needs them —
- * a message for the boot check (`registerAuditSinks`), or `null`. Only
- * production needs a dedicated `AUDIT_HASH_SECRET` (32+ chars), and only
- * when something is hashed: failed sign-in identifiers (missing secret →
- * a warning, identifiers are not kept) or a `pseudonymize` identity mode
- * (missing secret → the boot fails).
+ * Boot-check message when production needs `AUDIT_HASH_SECRET` (32+ chars)
+ * for hashing and lacks it, else `null`.
  */
 export function auditHashSecretProblem(
 	config: {
@@ -275,7 +251,6 @@ export function auditHashSecretProblem(
 	return null;
 }
 
-/** Whether `config` stores pseudonyms (`privacy.identity` "pseudonymize"). */
 export function usesAuditPseudonyms(config: {
 	privacy: Pick<AuditConfig["privacy"], "identity">;
 }): boolean {
@@ -285,24 +260,15 @@ export function usesAuditPseudonyms(config: {
 	);
 }
 
-/**
- * Whether identifiers can be hashed now: always outside production (dev
- * secret), in production only with a valid `AUDIT_HASH_SECRET`. Without
- * it, `failedSignInIdentifier: "hash"` falls back to "none" — the failed
- * sign-in is recorded without an identifier (`registerAuditSinks` warns
- * once at boot).
- */
+/** Outside production always (dev secret); in production only with a valid `AUDIT_HASH_SECRET`. */
 export function canHashAuditIdentifiers(env: HashEnv = process.env): boolean {
 	if (env.NODE_ENV !== "production") return true;
 	return (env.AUDIT_HASH_SECRET?.trim() ?? "").length >= MIN_SECRET_LENGTH;
 }
 
 /**
- * Secret for pseudonyms: `AUDIT_HASH_SECRET` (read directly — @fuutu/logs
- * never imports @fuutu/env, see config.ts). `process.env` and the
- * `console.warn` below are explicit exceptions with their reasons in the
- * code-patterns guard (packages/test-utils/src/arch/code-patterns-guard.test.ts). Production never falls back:
- * a missing secret throws. Development uses a fixed dev secret and warns.
+ * Reads `process.env` directly: @fuutu/logs never imports @fuutu/env (allowed in
+ * the code-patterns guard). Production never falls back to the dev secret.
  */
 function auditHashSecret(): string {
 	const secret = process.env.AUDIT_HASH_SECRET?.trim();
@@ -325,10 +291,7 @@ function auditHashSecret(): string {
 	return DEV_HASH_SECRET;
 }
 
-/**
- * Keyed hash (HMAC-SHA-256, hex, 32 chars) — the same input always gives
- * the same pseudonym, which cannot be reversed without the secret.
- */
+/** HMAC-SHA-256, 32 hex chars: stable per input, irreversible without the secret. */
 export async function hashAuditIdentifier(value: string): Promise<string> {
 	const secret = auditHashSecret();
 	if (!hmacKey || hmacSecret !== secret) {
@@ -357,14 +320,13 @@ const pseudonym = async (value: string) =>
 const pseudonymValue = async (value: unknown) =>
 	typeof value === "string" ? pseudonym(value) : null;
 
-/** Actors whose id leads to a person (a user, or a key/token a user owns). */
+/** Actors whose id leads to a person, including keys and tokens a user owns. */
 const PERSONAL_ACTOR_TYPES: ReadonlySet<string> = new Set([
 	"user",
 	"api_key",
 	"mcp_token",
 ]);
 
-/** Targets whose id leads to a person. */
 const PERSONAL_TARGET_TYPES: ReadonlySet<string> = new Set([
 	"user",
 	"member",
@@ -384,16 +346,9 @@ const PERSONAL_METADATA_KEY =
 	/^(impersonatedBy|userId|actorId|memberId|email|identifierHash|.*(UserId|InvitationId|Email))$/;
 
 /**
- * Applies a `privacy.identity` mode to a stored event:
- * - `keep`: unchanged.
- * - `pseudonymize`: every user-identifying value — actor, impersonator,
- *   user/member/invitation targets and a personal target's label,
- *   personal metadata ids, detail and change fields the catalog marks
- *   `personal` (an invitee's email), IP and user agent — becomes `anon_<HMAC>` (same value → same pseudonym, so rows
- *   still correlate; reversible only for whoever holds
- *   `AUDIT_HASH_SECRET` and the original value). `userId` is cleared
- *   (it references the user table).
- * - `anonymize`: the same fields are removed for good — no correlation.
+ * Applies a `privacy.identity` mode: `pseudonymize` turns every identifying value
+ * into `anon_<HMAC>` (rows still correlate), `anonymize` removes them.
+ * `userId` is cleared either way because it references the user table.
  */
 export async function applyIdentityMode<T extends AuditEvent>(
 	event: T,
@@ -449,7 +404,7 @@ export async function applyIdentityMode<T extends AuditEvent>(
 			if (!PERSONAL_METADATA_KEY.test(key)) {
 				metadata[key] = value;
 			} else if (mode === "pseudonymize" && typeof value === "string") {
-				// An identifier hash is already keyed — keep it as it is.
+				// Already a keyed hash.
 				metadata[key] =
 					key === "identifierHash" ? value : await pseudonym(value);
 			}
@@ -459,18 +414,14 @@ export async function applyIdentityMode<T extends AuditEvent>(
 	return out;
 }
 
-/** What an erasure request names: a person's email and/or account id. */
 export type AuditErasureSubject = {
 	email?: string | null;
 	userId?: string | null;
 };
 
 /**
- * A stored row's `metadata` without the subject's personal data: the
- * target label, detail values (at any depth) and change sides equal to
- * the email (case-insensitive) or the account id are removed. Returns the
- * same object when nothing matched. Ids in `actorId`/`targetId` are not
- * touched here — the row keeps what happened, not who it was.
+ * Removes metadata values equal to the subject's email or account id, at any
+ * depth. `actorId`/`targetId` are left to the caller.
  */
 export function scrubAuditMetadata(
 	metadata: unknown,

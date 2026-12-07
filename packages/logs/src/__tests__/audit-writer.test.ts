@@ -116,7 +116,7 @@ describe("audit.record (batched)", () => {
 		});
 		expect(JSON.stringify(key)).not.toContain("futu_sk_secret");
 		const role = written.find((e) => e.eventId === "org.member.role_changed");
-		// User targets are labelled at read time — no email copied in.
+		// User targets are labelled at read time: no email copied in.
 		expect(role?.metadata).toEqual({
 			changes: { role: { from: "member", to: "admin" } },
 		});
@@ -243,10 +243,7 @@ describe("audit.record (batched)", () => {
 		});
 	});
 
-	/**
-	 * Regression: a flood (denied requests, a busy tenant) filled the queue
-	 * and the next impersonation start or support action was dropped.
-	 */
+	// Regression: a flood filled the queue and dropped the next impersonation start.
 	it("never drops critical or required events when the queue is full", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		setAuditConfigForTesting(
@@ -260,7 +257,6 @@ describe("audit.record (batched)", () => {
 		await audit.record("admin.user.ban", { userId: "admin" });
 		await audit.record("org.deleted", { organizationId: "o1" });
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		// Written straight through the sinks, not queued and not dropped.
 		expect(written.map((e) => e.eventId).sort()).toEqual([
 			"admin.user.ban",
 			"admin.user.impersonate_start",
@@ -338,9 +334,7 @@ describe("performance", () => {
 				},
 			}),
 		);
-		// CPU time (user + system), not wall-clock: what record() itself costs,
-		// independent of a loaded CI runner (pnpm test runs every package in
-		// parallel; wall-clock took 1.3–2 s there against ~28 ms locally).
+		// CPU time, not wall-clock, so a loaded CI runner doesn't fail it.
 		const started = process.cpuUsage();
 		for (let i = 0; i < 10_000; i++) {
 			void audit.record("org.updated", {

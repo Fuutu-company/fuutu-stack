@@ -58,7 +58,6 @@ describe("skeleton presence", () => {
 		expect(s.instant).toBe(false);
 		clock.advance(SKELETON_DELAY_MS - 10);
 		s.unmount();
-		// Never on screen → the content that replaces it does not animate.
 		expect(reveals).toEqual([]);
 	});
 
@@ -68,8 +67,7 @@ describe("skeleton presence", () => {
 		clock.advance(SKELETON_DELAY_MS + 50);
 		route.unmount();
 		expect(reveals).toEqual([true]);
-		// The page's client component shows its own skeleton right after:
-		// no blank gap between the two.
+		// No blank gap between route skeleton and page skeleton.
 		const client = presence.mount();
 		expect(client.instant).toBe(true);
 		client.unmount();
@@ -78,8 +76,7 @@ describe("skeleton presence", () => {
 	});
 
 	it("a skeleton that stays on screen elsewhere does not skip the delay", () => {
-		// Regression: /design shows Skeleton samples permanently; counting
-		// them as "a skeleton is visible" made every other skeleton instant.
+		// Regression: permanent Skeleton samples made every other skeleton instant.
 		const { clock, presence } = setup();
 		presence.mount();
 		clock.advance(SKELETON_DELAY_MS * 4);

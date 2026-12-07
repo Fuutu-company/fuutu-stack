@@ -17,15 +17,12 @@ describe("Input date variant", () => {
 		"%s stretches the picker indicator over the empty field area",
 		(type) => {
 			const classes = classesOf(type);
-			// block (not flex) lets the inner edit container fill the field
 			expect(classes).toContain("block");
 			expect(classes).not.toContain("flex");
 			expect(classes).toContain(`${INDICATOR}:flex-1`);
 			expect(classes).toContain(`${INDICATOR}:cursor-pointer`);
-			// icon drawn with a token color, right-aligned
 			expect(classes).toContain(`${INDICATOR}:bg-muted-foreground`);
 			expect(classes.join(" ")).toMatch(/_right_center/);
-			// native picker follows light / dark
 			expect(classes).toContain("scheme-light");
 			expect(classes).toContain("dark:scheme-dark");
 		},

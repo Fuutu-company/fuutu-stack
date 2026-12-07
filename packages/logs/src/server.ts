@@ -1,16 +1,4 @@
-/**
- * @fuutu/logs/server — server-only initialization.
- *
- * This subpath export is separated from the main entry so that
- * `import("evlog")` and `import("./drains")` (which pull Node-only
- * modules like `node:fs`) never leak into browser bundles.
- *
- * Usage in instrumentation.ts or auth/src/index.ts:
- * ```ts
- * import { initLogs } from "@fuutu/logs/server";
- * await initLogs({ service: "saas" });
- * ```
- */
+/** Server-only entry: keeps evlog and the Node-only drains out of browser bundles. */
 import { initLogger as evlogInitLogger } from "evlog";
 import { logsConfig } from "./config";
 import { combineDrains, resolveDrains } from "./drains";
@@ -22,20 +10,9 @@ interface EvlogRegistry {
 }
 
 /**
- * Lock the evlog logger so nothing re-initializes it after us.
- *
- * Equivalent to evlog's `lockLogger()` — which is `@internal` and not
- * re-exported from the package root in evlog 2.x, while the internal
- * `dist/logger` entry isn't in the package's exports map at all. The
- * flag it sets lives on the process-wide config registry evlog
- * intentionally shares across duplicate installs via `Symbol.for`, so
- * we set it here directly. evlog's own integrations that would
- * otherwise re-init — `createEvlog()`/`evlogMiddleware`
- * (`configureHandler`), the instrumentation `register()`, `eve` —
- * check `isLoggerLocked()` and skip, so they can no longer wipe the
- * drains and `minLevel` initLogs configures (evlog `initLogger` is
- * last-call-wins). Duck-typed: if evlog reshapes the registry, this
- * no-ops instead of crashing init.
+ * Same as evlog's `lockLogger()`, which evlog 2.x does not export. Stops evlog
+ * integrations from re-initializing and wiping our drains (`initLogger` is
+ * last-call-wins). Duck-typed: no-ops if evlog reshapes the registry.
  */
 function lockEvlogLogger(): void {
 	// evlog records every loaded major under this unversioned global key.
@@ -51,18 +28,8 @@ function lockEvlogLogger(): void {
 }
 
 /**
- * Initialize evlog with configured drains.
- *
- * Called once at server boot. Safe to call multiple times — concurrent
- * and repeat calls share the first successful init. After a successful
- * init the evlog logger is locked (see `lockEvlogLogger`) so later
- * integration-level `initLogger` calls are skipped and can't wipe the
- * configured drains + `LOG_LEVEL` floor. If init throws, the in-flight
- * marker is cleared so the next call retries instead of staying
- * uninitialized forever.
- *
- * If not called, evlog defaults to console-only output, which is fine
- * for dev and tests.
+ * Initializes evlog with the configured drains, once per process; a failed init
+ * is retried on the next call. Without it evlog logs to the console only.
  */
 export function initLogs(options?: {
 	service?: string;

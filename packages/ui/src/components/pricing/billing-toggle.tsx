@@ -16,7 +16,6 @@ const OPTION =
 const ACTIVE = "bg-card text-foreground shadow-sm";
 const IDLE = "text-muted-foreground hover:text-foreground";
 
-/** Monthly / yearly switch, styled as the Tabs pill. */
 export function BillingToggle({
 	isYearly,
 	setIsYearly,

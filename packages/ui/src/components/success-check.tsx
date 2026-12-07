@@ -1,10 +1,6 @@
 import { cn } from "../lib/utils";
 
-/**
- * A check that draws itself: the circle pops in on the bouncy spring, then
- * the tick strokes in. Use it to confirm a finished action in place (button
- * success, saved row). Decorative — pair it with text or a live region.
- */
+/** Decorative: pair it with text or a live region. */
 function SuccessCheck({ className }: { className?: string }) {
 	return (
 		<svg

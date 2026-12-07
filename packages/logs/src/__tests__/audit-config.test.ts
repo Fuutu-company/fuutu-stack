@@ -21,12 +21,7 @@ describe("orgAuditRetentionDays", () => {
 		expect(orgAuditRetentionDays(400, retention)).toBe(400);
 	});
 
-	/**
-	 * Regression: a downgrade (Enterprise → Pro) or a past_due org (resolved
-	 * to a plan without audit logs) shrank the storage window to the new
-	 * plan's 30 days, so the next cleanup deleted the org's history for
-	 * good. The plan only limits what the org can SEE.
-	 */
+	// Regression: a downgrade shrank storage and the cleanup deleted history; plans limit visibility only.
 	it("keeps history on downgrade or past_due — storage is max(plan, systemDays)", () => {
 		expect(orgAuditRetentionDays(30, retention)).toBe(365);
 		expect(orgAuditRetentionDays(false, retention)).toBe(365);
@@ -81,10 +76,7 @@ describe("orgAuditVisibleDays", () => {
 	});
 });
 
-// Review D4: privacy by default — org admins see no IP or user agent
-// unless the app opts in, and personal data leaves rows after 90 days.
 describe("audit privacy defaults", () => {
-	// The kit's default values: kit-source/privacy-defaults.test.ts.
 	it("scrubs emails and identifier hashes, keeps account references", () => {
 		const { metadataKeys, labelTargetTypes } = auditPiiScrubFields();
 		expect(metadataKeys).toContain("identifierHash");

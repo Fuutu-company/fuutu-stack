@@ -1,15 +1,4 @@
-/**
- * @fuutu/logs/next — evlog Next.js integration re-export.
- *
- * Usage in the SaaS app:
- * ```ts
- * import { createEvlog, useLogger, createError } from "@fuutu/logs/next";
- *
- * export const { withEvlog, useLogger, log, createError } = createEvlog({
- *   service: "saas",
- * });
- * ```
- */
+/** evlog Next.js integration (`createEvlog`). */
 export {
 	createError,
 	createError as createEvlogError,

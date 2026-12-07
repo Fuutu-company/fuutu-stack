@@ -2,9 +2,7 @@ import { isSensitiveAuditKey } from "./audit-redact";
 import { logsConfig } from "./config";
 import type { AuditEvent, AuditSink } from "./types";
 
-// The writer already redacts every event (audit-redact.ts); the console
-// sink filters again so a direct `consoleAuditSink.record()` is safe too.
-/** Copy of audit metadata with sensitive keys removed — for console output. */
+// Filters again so a direct `consoleAuditSink.record()` is safe too.
 function safeMetadata(
 	metadata: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
@@ -13,18 +11,11 @@ function safeMetadata(
 	);
 }
 
-/**
- * Built-in console sink — `LOG_AUDIT_SINK` contains `console` (default:
- * `db,console`). Prints one `info` line per event so tests and the dev
- * shell see audit events without a database.
- *
- * Uses `console.info` (not evlog) so audit events don't re-enter the log
- * stream.
- */
+/** Uses `console.info`, not evlog, so audit events don't re-enter the log stream. */
 export const consoleAuditSink: AuditSink = {
 	async record(event) {
 		console.info(`[audit] ${event.action}`, {
-			// Metadata first — canonical fields must win on key collisions.
+			// Metadata first: canonical fields win on key collisions.
 			...safeMetadata(event.metadata),
 			userId: event.userId ?? null,
 			organizationId: event.organizationId ?? null,
@@ -34,12 +25,7 @@ export const consoleAuditSink: AuditSink = {
 	},
 };
 
-/**
- * Active sinks live on `globalThis`, not in module scope: Next.js may
- * evaluate this module once per bundle (instrumentation, route handlers,
- * server components), and the sinks registered at boot must be the ones
- * every bundle writes to. `null` = nothing registered yet.
- */
+/** On `globalThis`: Next.js may evaluate this module once per bundle. */
 const SINKS_KEY = Symbol.for("fuutu.audit.sinks");
 type SinkState = { sinks: AuditSink[] | null; warnedUnregistered: boolean };
 
@@ -51,12 +37,7 @@ function sinkState(): SinkState {
 	return scope[SINKS_KEY];
 }
 
-/**
- * Sinks before `registerAuditSinks()` (`@fuutu/db`) ran: only the built-in
- * console sink can exist here — `@fuutu/logs` never imports the database.
- * A configured `db` sink that was never registered is reported once, so a
- * process that forgot the boot call does not silently lose its trail.
- */
+/** Before `registerAuditSinks()`: console only; a missing `db` registration is reported once. */
 function unregisteredSinks(): AuditSink[] {
 	const ids = logsConfig.auditSinks;
 	const state = sinkState();
@@ -73,29 +54,26 @@ function unregisteredSinks(): AuditSink[] {
 	return ids.includes("console") ? [consoleAuditSink] : [];
 }
 
-/** Replaces every active sink — `registerAuditSinks()` calls this at boot. */
 export function setAuditSinks(sinks: readonly AuditSink[]): void {
 	sinkState().sinks = [...sinks];
 }
 
-/** Replaces every active sink with one sink. */
 export function setAuditSink(sink: AuditSink): void {
 	setAuditSinks([sink]);
 }
 
-/** Forgets registered sinks (tests) — back to the unregistered default. */
+/** Tests only. */
 export function resetAuditSinks(): void {
 	const state = sinkState();
 	state.sinks = null;
 	state.warnedUnregistered = false;
 }
 
-/** The sinks every audit event is written to, in order. */
 export function getAuditSinks(): readonly AuditSink[] {
 	return sinkState().sinks ?? unregisteredSinks();
 }
 
-/** One sink that writes to all active sinks; rejects with the first failure. */
+/** Rejects with the first failure. */
 export function getAuditSink(): AuditSink {
 	const sinks = getAuditSinks();
 	if (sinks.length === 1 && sinks[0]) return sinks[0];
@@ -107,7 +85,6 @@ export function getAuditSink(): AuditSink {
 	};
 }
 
-/** Writes `event` to every sink in parallel; returns the failures. */
 async function writeToSinks(
 	sinks: readonly AuditSink[],
 	event: AuditEvent,

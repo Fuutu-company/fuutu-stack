@@ -1,37 +1,13 @@
-/**
- * Fuutu Stack — motion.css (@fuutu/ui)
- *
- * One motion system for every app: duration and easing tokens, the
- * keyframes the components use, and the skeleton → content handoff.
- * Import it once per app after `tw-animate-css`:
- *
- *   @import "@fuutu/ui/motion.css";
- *
- * Rules (DESIGN.md §Motion):
- * - Feedback inside 100ms (`--duration-instant`), state changes 150–250ms,
- *   springs settle in under 500ms. No token is longer than 500ms.
- * - Exits are faster than enters: what leaves must not compete with what
- *   arrives.
- * - Only `transform`, `opacity` and `filter` animate (compositor-only, no
- *   layout work per frame).
- * - `prefers-reduced-motion: reduce` and `[data-motion="off"]` (on <html>
- *   or any subtree — E2E runs, a user setting) set every duration to zero,
- *   so state still changes but nothing moves.
- */
+/* Motion tokens and keyframes; import once per app after `tw-animate-css`.
+ * Rules: DESIGN.md §Motion. Docs: ui/motion */
 
-/* Tailwind theme tokens → `ease-standard`, `ease-spring`, … utilities. */
 @theme {
-	/* Standard curves. `enter` decelerates (things arrive and settle),
-	 * `exit` accelerates (things leave and get out of the way). */
 	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
 	--ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
 
-	/* Springs sampled from a damped harmonic oscillator into CSS linear().
-	 * soft:   stiffness 320, damping 34 — critically damped, no overshoot,
-	 *         settles in ~380ms. For movement: the tab indicator.
-	 * bouncy: stiffness 380, damping 24 — 8% overshoot, settles in ~480ms.
-	 *         For small toggles only: switch thumb, success check. */
+	/* Sampled springs. soft: stiffness 320, damping 34, no overshoot.
+	 * bouncy: stiffness 380, damping 24, 8% overshoot; small toggles only. */
 	--ease-spring: linear(
 		0,
 		0.032,
@@ -88,8 +64,7 @@
 	);
 }
 
-/* Durations are plain custom properties (Tailwind v4 has no duration
- * namespace): use them as `duration-(--duration-base)`. */
+/* Tailwind v4 has no duration namespace: use `duration-(--duration-base)`. */
 :root {
 	--duration-instant: 100ms; /* press, hover, focus: feedback < 100ms */
 	--duration-fast: 150ms; /* exits, small state changes */
@@ -99,7 +74,6 @@
 	--duration-spring-bouncy: 480ms; /* pairs with --ease-spring-bouncy */
 }
 
-/* Zero motion — the system's single off switch. */
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--duration-instant: 0ms;
@@ -118,8 +92,6 @@
 	--duration-spring: 0ms;
 	--duration-spring-bouncy: 0ms;
 }
-
-/* ── Keyframes ─────────────────────────────────────────────────────── */
 
 @keyframes motion-fade-in {
 	from {
@@ -152,11 +124,7 @@
 	}
 }
 
-/* ── Utilities ─────────────────────────────────────────────────────── */
-
-/* Content replacing a visible skeleton: a short fade (≤150ms, no rise) —
- * 0ms unless a skeleton just left (see "Loading" below). The skeleton has
- * the content's geometry, so nothing moves (CLS 0). */
+/* 0ms unless a skeleton just left; no rise, so CLS stays 0. */
 @utility motion-reveal {
 	animation: motion-fade-in var(--motion-reveal-duration) var(--ease-standard)
 		both;
@@ -169,7 +137,6 @@
 	animation: motion-pop var(--duration-spring-bouncy) var(--ease-spring-bouncy)
 		both;
 }
-/* SVG path with pathLength="1": strokes in after the pop has started. */
 @utility motion-check-draw {
 	stroke-dasharray: 1;
 	stroke-dashoffset: 1;
@@ -177,20 +144,14 @@
 		calc(var(--duration-fast) / 2) forwards;
 }
 
-/* ── Loading: skeleton → content ──────────────────────────────────── */
-
-/* A skeleton waits before it shows, then appears in one step (no fade):
- * a fast load never flashes one (it holds its space while hidden). `Skeleton` sets `data-instant` when it
- * takes over from another skeleton. Not zeroed by reduced motion — it is a
- * delay, not movement. Route changes do not animate (no View Transitions):
- * the shell stays put, the content area swaps. */
+/* Delayed so a fast load never flashes a skeleton. Not zeroed by reduced
+ * motion: it is a delay, not movement. */
 :root {
 	--skeleton-delay: 150ms;
 	--motion-reveal-duration: 0ms;
 }
 @utility motion-skeleton {
-	/* visibility, not opacity: the pulse animates opacity, and a running
-	 * animation blocks transitions on the same property. Layout is kept. */
+	/* Not opacity: the running pulse animation would block its transition. */
 	transition-property: visibility;
 	transition-duration: 0s;
 	transition-delay: var(--skeleton-delay);
@@ -202,10 +163,7 @@
 	}
 }
 
-/* Content that replaces a skeleton which was on screen fades in briefly;
- * `Skeleton` sets `data-motion-reveal` on <html> for that short window.
- * Everything else — a cached page, data that was already there — appears
- * at once. */
+/* `Skeleton` sets `data-motion-reveal` on <html> briefly after it leaves. */
 :root[data-motion-reveal] {
 	--motion-reveal-duration: var(--duration-fast);
 }

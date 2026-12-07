@@ -83,9 +83,7 @@ describe("motion tokens (motion.css)", () => {
 	});
 
 	it("has no route transitions to turn off: navigations swap, the shell stays put", () => {
-		// Route View Transitions were removed (owner feedback: transition +
-		// skeleton + reveal stacked up). skeleton-presence.test.ts covers the
-		// delayed skeleton and the conditional reveal.
+		// No route View Transitions: they stacked up with skeleton and reveal.
 		expect(MOTION_CSS).not.toMatch(/::view-transition/);
 	});
 
@@ -147,10 +145,7 @@ describe("Button status", () => {
 		expect(html).not.toContain("aria-disabled");
 	});
 
-	// Regression: Button passed `onClick={undefined}` (and `aria-disabled`)
-	// to its asChild child, which overwrote the child's own handler — the
-	// docs sidebar trigger (`<Button asChild><SidebarCollapseTrigger>`)
-	// stopped toggling.
+	// Regression: `onClick={undefined}` via asChild overwrote the child's own handler.
 	it("passes no undefined handler or status props to an asChild child", () => {
 		let received: Record<string, unknown> = {};
 		const Trigger = (props: Record<string, unknown>) => {

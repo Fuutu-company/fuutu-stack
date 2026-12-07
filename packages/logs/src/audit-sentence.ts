@@ -1,8 +1,4 @@
-/**
- * The values behind an audit row's sentence (`audit.sentences.<id>` in the
- * log views). Browser-safe, no i18n runtime: the views pick the message,
- * these helpers fill it and say whether it can be filled at all.
- */
+/** ICU values for an audit row's sentence. Browser-safe, no i18n runtime. */
 
 type Change = { from: unknown; to: unknown };
 
@@ -13,12 +9,7 @@ const asText = (value: unknown): string | null =>
 			? String(value)
 			: null;
 
-/**
- * ICU values of a sentence: every detail (lists joined), `<field>From` /
- * `<field>To` of each change, then `target` and `actor` — set last, so a
- * detail can never pose as the actor or the target. Missing data stays
- * missing (no "unknown"): `missingSentenceParams` then says so.
- */
+/** `target` and `actor` are set last so a detail can never pose as them. */
 export function auditSentenceValues(input: {
 	details: Record<string, unknown>;
 	changes: Record<string, Change> | null;
@@ -54,11 +45,7 @@ export function auditSentenceValues(input: {
 	return values;
 }
 
-/**
- * The argument names an ICU message uses (`{actor}`, `{role, select, …}`,
- * `{rows, plural, …}`), nested ones included — option texts such as
- * `owner {Owner}` are not arguments.
- */
+/** Argument names an ICU message uses, nested ones included. */
 export function icuMessageParams(message: string): string[] {
 	const names = new Set<string>();
 	let i = 0;
@@ -134,7 +121,6 @@ export function icuMessageParams(message: string): string[] {
 	return [...names];
 }
 
-/** The parameters `message` needs that `values` does not have. */
 export function missingSentenceParams(
 	message: string,
 	values: Record<string, unknown>,

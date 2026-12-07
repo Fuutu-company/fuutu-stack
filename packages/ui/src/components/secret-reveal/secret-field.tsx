@@ -8,7 +8,6 @@ import { copyToClipboard } from "./copy-to-clipboard";
 export type SecretFieldLabels = {
 	copy: string;
 	copied: string;
-	/** Shown when the clipboard write fails; the secret is selected instead. */
 	copyFailed: string;
 };
 
@@ -23,10 +22,6 @@ function selectContents(el: HTMLElement | null) {
 	selection.addRange(range);
 }
 
-/**
- * The full secret, wrapped (never truncated) and selectable, with a copy
- * button. Stacks below `sm`.
- */
 export function SecretField({
 	secret,
 	labels,

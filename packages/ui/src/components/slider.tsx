@@ -6,7 +6,6 @@ import type * as React from "react";
 import { cn } from "../lib/utils";
 
 type SliderProps = React.ComponentProps<typeof SliderPrimitive.Root> & {
-	/** Accessible name for the thumb (already translated by the caller). */
 	thumbLabel?: string;
 };
 

@@ -2,11 +2,7 @@ import type { i18nConfig } from "./config";
 import type { appTranslations } from "./translations/en/app/index";
 import type messages from "./translations/en/index";
 
-/**
- * App-owned message overlay (`translations/<locale>/app/index.ts`): sections
- * map to the kit namespaces and merge over them. `docs` stays nested under
- * `docs` when loaded without an app (like the kit's own `docs` namespaces).
- */
+/** App overlay (`translations/<locale>/app/index.ts`), merged over the kit namespaces. */
 export type AppTranslations = Partial<
 	Record<"common" | "marketing" | "saas" | "docs", Record<string, unknown>>
 >;
@@ -17,8 +13,7 @@ type IsObject<T> = T extends readonly unknown[]
 		? true
 		: false;
 
-// Mirrors the runtime deepmerge: objects merge recursively, everything else
-// (including arrays) is replaced by the overlay value.
+// Mirrors the runtime deepmerge: arrays are replaced, not merged.
 type DeepMerge<A, B> = [keyof B] extends [never]
 	? A
 	: {

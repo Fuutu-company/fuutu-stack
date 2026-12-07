@@ -86,8 +86,7 @@ describe("getSafeRedirect", () => {
 
 	describe("absolute-URL normalization tricks", () => {
 		it("rejects https:\\\\evil.com (backslash normalizes to //evil.com)", () => {
-			// `new URL` treats `\` as `/` for special schemes — the parsed origin
-			// is https://evil.com, which is not allow-listed.
+			// `new URL` treats `\` as `/` for special schemes.
 			expect(
 				getSafeRedirect("https:\\\\evil.com", {
 					allowedOrigins: ["https://app.example.com"],
@@ -96,8 +95,7 @@ describe("getSafeRedirect", () => {
 		});
 
 		it("rejects https://allowed.com@evil.com (userinfo trick)", () => {
-			// `allowed.com` is the userinfo, not the host — origin is
-			// https://evil.com and must be rejected.
+			// `allowed.com` is the userinfo, not the host.
 			expect(
 				getSafeRedirect("https://allowed.com@evil.com", {
 					allowedOrigins: ["https://allowed.com"],
@@ -114,8 +112,7 @@ describe("getSafeRedirect", () => {
 		});
 
 		it("normalizes backslash inside an allowed path to a same-origin URL", () => {
-			// `\\` becomes `/`, `@` stays in the path — the result is a
-			// normalized same-origin URL, not a redirect to evil.com.
+			// `@` stays in the path: same origin, not evil.com.
 			expect(
 				getSafeRedirect("https://app.example.com\\@evil.com", {
 					allowedOrigins: ["https://app.example.com"],
@@ -126,8 +123,7 @@ describe("getSafeRedirect", () => {
 
 	describe("allowedOrigins matching", () => {
 		it("requires exact origins — a trailing slash never matches", () => {
-			// Fail-closed: `url.origin` never has a trailing slash, so an
-			// entry like "https://app.example.com/" silently matches nothing.
+			// Fail-closed: `url.origin` never has a trailing slash.
 			expect(
 				getSafeRedirect("https://app.example.com/dashboard", {
 					allowedOrigins: ["https://app.example.com/"],
@@ -188,8 +184,7 @@ describe("getSafeRedirect", () => {
 
 	describe("percent-encoded bypass", () => {
 		it("returns /%5cevil.com as a literal relative path", () => {
-			// Safe: browsers do not percent-decode `%5c` to `\` in a Location
-			// path, so this can never normalize into `//evil.com`.
+			// Browsers don't decode `%5c` in a Location path.
 			expect(getSafeRedirect("/%5cevil.com")).toBe("/%5cevil.com");
 		});
 

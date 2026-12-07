@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Sitemaps and hreflang alternates list only URLs that route: with
-// `i18nConfig.enabled: false` the apps serve the default locale unprefixed
-// (`localePrefix: "never"`), so the other locales have no URLs of their own.
+// With `i18nConfig.enabled: false` only the default locale has URLs.
 const config = vi.hoisted(() => ({
 	i18nConfig: {
 		enabled: true,

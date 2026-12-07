@@ -7,18 +7,15 @@ import { Button } from "./button";
 export type ThemeToggleMode = "light" | "dark";
 
 export interface ThemeToggleProps {
-	/** The theme on screen (next-themes `resolvedTheme`); undefined before hydration. */
+	/** next-themes `resolvedTheme`; undefined before hydration. */
 	resolvedTheme: string | undefined;
-	/** Switches the theme (next-themes `setTheme`). */
 	onThemeChange: (theme: ThemeToggleMode) => void;
-	/** The modes the app allows (`config.theme.modes`). Fewer than two: no toggle. */
+	/** `config.theme.modes`; fewer than two renders no toggle. */
 	modes: readonly ThemeToggleMode[];
-	/** Accessible name from the app's translations. */
 	label: string;
 	className?: string;
 }
 
-/** The mode a click switches to: the next allowed mode after the current one. */
 export function nextThemeMode(
 	resolvedTheme: string | undefined,
 	modes: readonly ThemeToggleMode[],
@@ -31,13 +28,7 @@ export function nextThemeMode(
 const ICON =
 	"absolute size-4 transition-[rotate,scale,opacity] duration-200 ease-out motion-reduce:transition-none";
 
-/**
- * The one light/dark switch of every app (SaaS header and sidebar, marketing
- * navbar, docs shell). A ghost icon button showing the mode it switches to:
- * a moon in light, a sun in dark. The icon follows the `dark` class on
- * `<html>`, so server HTML and the first client render match without a
- * mounted check; the cross-fade is off under `prefers-reduced-motion`.
- */
+/** The icon follows the `dark` class on `<html>`, so SSR and first render match without a mounted check. */
 export function ThemeToggle({
 	resolvedTheme,
 	onThemeChange,

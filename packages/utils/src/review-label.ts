@@ -1,11 +1,7 @@
 /**
- * Review tab label — dev only. `pnpm dev:session review` marks each review
- * tab with `window.name = "fuutu-review:[id label]"`; `window.name` survives
- * reloads and same-site navigation. Each app's `instrumentation-client.ts`
- * calls `keepReviewLabel()` in development, so the `[id label]` title prefix
- * stays on the tab in every browser (Orca's built-in browser has no
- * extensions; Chromium also has the review extension). Tabs without the
- * marker are left alone.
+ * Dev only: keeps the `[id label]` title prefix of review tabs, which
+ * `pnpm dev:session review` marks via `window.name` (survives reloads).
+ * Docs: coding-agents/review-handover
  */
 
 const PREFIX = "fuutu-review:";
@@ -18,7 +14,7 @@ export function reviewTagFromWindowName(name: string): string | null {
 	return TAG.test(tag) ? tag : null;
 }
 
-/** `[id label] Page title` — replaces an older `[…]` prefix, never doubles. */
+/** Replaces an older `[…]` prefix, never doubles. */
 export function labelTitle(title: string, tag: string): string {
 	const rest = title.replace(/^\[[^\]]*\]\s*/, "");
 	return rest ? `${tag} ${rest}` : tag;
@@ -27,7 +23,6 @@ export function labelTitle(title: string, tag: string): string {
 type LabelTarget = {
 	name: string;
 	document: { title: string };
-	/** Calls `fix` whenever the title may have changed; returns a stop function. */
 	observe: (fix: () => void) => () => void;
 };
 

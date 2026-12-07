@@ -12,7 +12,6 @@ type SonnerProps = {
 	toastOptions?: { classNames?: Record<string, string> };
 };
 
-/** The element our Toaster hands to Sonner (one level, no DOM needed). */
 function sonnerProps(theme: "light" | "dark"): SonnerProps {
 	const element = Toaster({ theme }) as ReactElement<SonnerProps>;
 	expect(isValidElement(element)).toBe(true);
@@ -20,8 +19,7 @@ function sonnerProps(theme: "light" | "dark"): SonnerProps {
 }
 
 describe("Toaster", () => {
-	// Regression: the wrapper defaulted to theme="system", so toasts followed
-	// the OS (black in a light app on a dark-mode Mac) instead of the app.
+	// Regression: theme="system" made toasts follow the OS instead of the app.
 	it.each(["light", "dark"] as const)(
 		"passes the app theme %s to Sonner",
 		(theme) => {
@@ -30,8 +28,7 @@ describe("Toaster", () => {
 	);
 
 	it("colors toasts through Sonner's variables, from the kit tokens", () => {
-		// Sonner's CSS is unlayered and beats Tailwind utilities, so the
-		// surface must be set through its variables, not utility classes.
+		// Sonner's unlayered CSS beats Tailwind utilities.
 		const { style, richColors } = sonnerProps("light");
 		expect(richColors).toBe(true);
 		expect(style?.["--normal-bg"]).toBe("var(--popover)");

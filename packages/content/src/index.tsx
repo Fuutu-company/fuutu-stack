@@ -30,20 +30,8 @@ import WelcomePost, {
 import WelcomePostDe from "./posts/welcome.de";
 
 /**
- * Typed content collections for the marketing site.
- *
- * Posts and changelog entries are authored as `.tsx` modules with a typed
- * `frontmatter` export plus a default-exported body component per locale —
- * the same pattern used by `./legal/*.{en,de}.tsx`. This keeps the package
- * Edge-friendly.
- *
- * File-naming convention: the canonical English body carries no locale
- * suffix (`posts/welcome.tsx`), additional locales are suffixed
- * (`posts/welcome.de.tsx`). Legal documents are fully locale-paired with
- * no canonical fallback (`legal/privacy.en.tsx`, `legal/privacy.de.tsx`).
- *
- * Frontmatter is Zod-validated at collection load — an invalid
- * `publishedAt`/`updatedAt` fails fast instead of producing NaN sorts.
+ * Typed content collections for the marketing site, as `.tsx` modules (Edge-friendly).
+ * Docs: content
  */
 
 export interface PostFrontmatter {
@@ -53,13 +41,8 @@ export interface PostFrontmatter {
 	draft?: boolean;
 	authors?: string[];
 	tags?: string[];
-	/** Optional cover image — see `PostCover`. */
 	cover?: PostCover;
-	/**
-	 * Title and description per locale, for the locales the post has a body
-	 * in. `title` / `description` above are the canonical (English) text and
-	 * the fallback — a locale without an entry shows them.
-	 */
+	/** Per-locale title and description; missing locales show the canonical text. */
 	translations?: Record<string, { title: string; description?: string }>;
 }
 
@@ -74,7 +57,7 @@ export {
 export interface PostEntry {
 	slug: string;
 	frontmatter: PostFrontmatter;
-	/** Locale → body component. Fallback chain: requested → "en" → first. */
+	/** Fallback: requested → "en" → first. */
 	bodies: Record<string, ComponentType>;
 }
 
@@ -124,17 +107,12 @@ const kitPosts: PostEntry[] = [
 	},
 ];
 
-/**
- * Blog posts, newest first: the kit's demo posts with `appContent`
- * applied (`./app-content.ts` — hide kit posts, add your own). Listing,
- * post pages, static params and the sitemap all read this collection.
- */
+/** Blog posts, newest first, with `appContent` (`./app-content.ts`) applied. */
 export const posts: readonly PostEntry[] = applyAppContent(
 	kitPosts,
 	appContent,
 );
 
-/** Changelog bodies per slug — app-owned in `./app-changelog-bodies.tsx`. */
 const CHANGELOG_BODIES = appChangelogBodies;
 
 for (const { slug } of changelogDraftMeta) {
@@ -143,10 +121,7 @@ for (const { slug } of changelogDraftMeta) {
 	}
 }
 
-/**
- * Released entries, newest first — order and frontmatter come from
- * `changelogMeta`; drafts (`changelogDraftMeta`) are left out.
- */
+/** Released entries, newest first; drafts are left out. */
 export const changelog: readonly ChangelogEntry[] = Object.freeze(
 	changelogMeta.map(({ slug, frontmatter }) => {
 		const bodies = Object.hasOwn(CHANGELOG_BODIES, slug)
@@ -202,11 +177,7 @@ const KIT_LEGAL_REGISTRY: Record<string, Record<string, LegalDocument>> = {
 	},
 };
 
-/**
- * Legal documents per slug and locale: the kit's with `appContent.legal`
- * applied (`./app-content.ts` — replace a kit document, add a page). The
- * legal pages, their static params and the sitemap read it.
- */
+/** Legal documents per slug and locale, with `appContent.legal` applied. */
 const LEGAL_REGISTRY = applyAppLegal(KIT_LEGAL_REGISTRY, appContent.legal);
 
 export const legal: readonly LegalDocument[] = Object.freeze(
@@ -234,7 +205,6 @@ export function getChangelogEntry(slug: string): ChangelogEntry | undefined {
 	return changelog.find((c) => c.slug === slug);
 }
 
-/** Title and description of a post in `locale` — requested → canonical. */
 export function getPostText(
 	entry: PostEntry,
 	locale: string,
@@ -248,12 +218,10 @@ export function getPostText(
 	return description === undefined ? { title } : { title, description };
 }
 
-/** Resolve a post body component for the given locale (with fallback). */
 export function getPostBody(entry: PostEntry, locale: string): ComponentType {
 	return resolveBody(entry.bodies, locale);
 }
 
-/** Resolve a changelog body component for the given locale (with fallback). */
 export function getChangelogBody(
 	entry: ChangelogEntry,
 	locale: string,

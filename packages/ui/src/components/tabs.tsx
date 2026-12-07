@@ -7,13 +7,7 @@ import { cn } from "../lib/utils";
 
 const Tabs = TabsPrimitive.Root;
 
-/**
- * The active tab's pill slides to the new tab on the soft spring instead of
- * jumping. The list measures the active trigger and moves one indicator
- * (`--tab-x`, `--tab-w`); until it has measured (server render, no JS) the
- * active trigger paints its own background, so nothing is missing at first
- * paint. Reduced motion: the pill moves without animating.
- */
+// One sliding indicator; until measured (SSR, no JS) the active trigger paints its own background.
 function TabsList({
 	className,
 	children,

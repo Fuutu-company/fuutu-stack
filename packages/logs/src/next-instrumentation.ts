@@ -1,16 +1,4 @@
-/**
- * @fuutu/logs/next/instrumentation — evlog Next.js instrumentation re-export.
- *
- * Usage in instrumentation.ts:
- * ```ts
- * import { defineNodeInstrumentation } from "@fuutu/logs/next/instrumentation";
- *
- * export const { register, onRequestError } = defineNodeInstrumentation({
- *   service: "saas",
- *   captureOutput: true,
- * });
- * ```
- */
+/** evlog Next.js instrumentation (`defineNodeInstrumentation`). */
 export {
 	type CaptureOutputOptions,
 	type DefineNodeInstrumentationInput,

@@ -1,14 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/**
- * Menu items with an absolutely positioned indicator must reserve the space
- * the indicator occupies, or the indicator overlaps the label. The indicator
- * (`left-2` / `right-2`, `w-3.5`) needs `pl-8` / `pr-8` on its own side.
- *
- * Checked on the source because Radix renders menu items only while the menu
- * is open (portal), which a server render cannot reach.
- */
+// The indicator needs `pl-8` / `pr-8` on its side or it overlaps the label.
+// Checked on the source: Radix renders items only while the menu is open.
 function itemClasses(file: string, slot: string): string {
 	const src = readFileSync(
 		new URL(`../components/${file}`, import.meta.url),

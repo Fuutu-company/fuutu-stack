@@ -5,14 +5,8 @@ import type { ButtonStatus } from "../components/button";
 import { BUTTON_SUCCESS_MS, shouldFlashSuccess } from "../lib/motion";
 
 /**
- * Button status from the state a form already keeps:
- *
- *   const status = useButtonStatus(saving, !error);
- *   <Button type="submit" status={status} pendingLabel={t("common.saving")}>
- *
- * "pending" while `pending`; "success" for 1.2s when it turns false with
- * `succeeded` (no error); "idle" otherwise. For a dialog that closes on
- * success, `succeeded` can stay false — the check would never be seen.
+ * "pending", then "success" for 1.2s when `pending` ends with `succeeded`, else "idle".
+ * A dialog that closes on success can pass `succeeded: false`.
  */
 export function useButtonStatus(
 	pending: boolean,

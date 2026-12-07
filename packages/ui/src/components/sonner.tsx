@@ -7,21 +7,14 @@ import { TOAST_STATUS_TOKENS, TOAST_TINT_PERCENT } from "../lib/toast-tint";
 type SonnerProps = React.ComponentProps<typeof Sonner>;
 
 type ToasterProps = Omit<SonnerProps, "theme"> & {
-	/**
-	 * The app's resolved theme (next-themes `resolvedTheme`). Required: with
-	 * Sonner's own default the toasts follow the OS instead of the app.
-	 */
+	/** Required: Sonner's default follows the OS, not the app. */
 	theme: "light" | "dark";
 };
 
 const tint = (token: string, percent: number) =>
 	`color-mix(in srgb, var(--${token}) ${percent}%, var(--popover))`;
 
-/**
- * Sonner ships unlayered CSS, which beats Tailwind's `@layer utilities`, so
- * the surface colors go through Sonner's own CSS variables. Set inline on the
- * toaster element, they override both of its built-in light and dark palettes.
- */
+// Sonner's unlayered CSS beats Tailwind utilities, so colors go through its CSS variables.
 const TOKEN_VARS = {
 	"--normal-bg": "var(--popover)",
 	"--normal-text": "var(--popover-foreground)",
@@ -36,7 +29,6 @@ const TOKEN_VARS = {
 	),
 } as CSSProperties;
 
-/** Status color for the inline-start accent bar of each status toast. */
 const ACCENT = [
 	"data-[type=success]:border-s-4! data-[type=success]:border-s-success!",
 	"data-[type=error]:border-s-4! data-[type=error]:border-s-destructive!",

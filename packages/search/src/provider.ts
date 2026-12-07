@@ -6,10 +6,7 @@ import { postgresProvider } from "./providers/postgres";
 import { typesenseProvider } from "./providers/typesense";
 import type { SearchProvider } from "./types";
 
-/**
- * Resolve the active search provider. `SEARCH_PROVIDER` overrides
- * `searchConfig.provider` (same pattern as STORAGE_PROVIDER).
- */
+/** `SEARCH_PROVIDER` overrides `searchConfig.provider`. */
 export function resolveSearchProvider(): SearchProvider {
 	const configured = env.SEARCH_PROVIDER ?? searchConfig.provider;
 	switch (configured) {

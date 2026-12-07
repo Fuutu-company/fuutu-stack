@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Post tests run on fixture posts, not on what the app publishes: the app
- * may hide the kit's demo posts (`appContent.hidePosts`) and ship none of
- * its own. The mock hides every kit post and injects two fixtures through
- * `extraPosts`, so the suite holds under any `app-content.ts`.
- */
+// Fixture posts, so the suite holds under any `app-content.ts`.
 const fixtures = vi.hoisted(() => {
 	const body = (name: string) => {
 		const Body = () => null;
@@ -36,7 +31,7 @@ const fixtures = vi.hoisted(() => {
 vi.mock("../app-content", () => ({
 	appContent: {
 		hidePosts: () => true,
-		// Declared oldest first — the collection must sort them.
+		// Declared oldest first: the collection must sort them.
 		extraPosts: [fixtures.older, fixtures.newer],
 	},
 }));

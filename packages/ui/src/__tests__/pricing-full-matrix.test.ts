@@ -26,7 +26,6 @@ function renderMatrix() {
 	);
 }
 
-/** Class lists of every svg rendered inside a comparison-table value cell. */
 function cellIconClasses(html: string): string[] {
 	const cells = html.match(/<td class="[^"]*text-center[^"]*">[\s\S]*?<\/td>/g);
 	return (cells ?? []).flatMap((cell) =>

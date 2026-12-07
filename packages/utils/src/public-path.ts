@@ -1,8 +1,4 @@
-/**
- * A public-route entry: a string matches by path prefix on a segment
- * boundary (`"/api/hooks"` covers `/api/hooks` and `/api/hooks/x`, never
- * `/api/hooksx`), `{ exact }` matches only that path.
- */
+/** A string matches by prefix on a segment boundary; `{ exact }` matches only that path. */
 export type PublicPathEntry = string | { readonly exact: string };
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
@@ -10,7 +6,6 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
 	return pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 }
 
-/** True when `pathname` matches any entry of a public-route list. */
 export function matchesPublicPath(
 	pathname: string,
 	entries: readonly PublicPathEntry[],
