@@ -92,4 +92,26 @@ describe("assertMemberReadAllowed", () => {
 			check("/organization/list-members", {}, null),
 		).resolves.toBeUndefined();
 	});
+
+	it.each([{ organizationId: "org-1" }, {}])(
+		"refuses the invitation list to a plain member (%o)",
+		async (query) => {
+			await expect(
+				check("/organization/list-invitations", query, "member-1"),
+			).rejects.toMatchObject({ statusCode: 403 });
+		},
+	);
+
+	it.each(["owner-1", "admin-1"])(
+		"lets %s list the invitations",
+		async (userId) => {
+			await expect(
+				check(
+					"/organization/list-invitations",
+					{ organizationId: "org-1" },
+					userId,
+				),
+			).resolves.toBeUndefined();
+		},
+	);
 });

@@ -1,6 +1,6 @@
 import { auth } from "@fuutu/auth";
 import { createLogger } from "@fuutu/logs";
-import { hasRoleAtLeast, orgRoles, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { orgRoles, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -35,21 +35,16 @@ export const removeMember = authProcedure({
 		audited.delegated("org.member.removed", "organizationHooks (@fuutu/auth)"),
 	)
 	.handler(async ({ input, context }) => {
-		const actorRole = context.orgRole ?? "member";
 		const target = await findOrgMember(
 			input.organizationId,
 			context.org?.members,
 			input.memberIdOrEmail,
 		);
-		const targetRole = toOrgRole(target.role);
-		if (targetRole === "owner") {
+		if (toOrgRole(target.role) === "owner") {
 			throw new ORPCError("FORBIDDEN", { message: "Cannot remove owner" });
 		}
-		// Below owner, an actor never removes a member whose app role holds a grant it lacks itself.
 		if (
-			!hasRoleAtLeast(actorRole, "owner") &&
-			(hasRoleAtLeast(targetRole, actorRole) ||
-				!orgRoles().covers(context.membership?.role ?? "member", target.role))
+			!orgRoles().canRemove(context.membership?.role ?? "member", target.role)
 		) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot remove member with equal or higher role",

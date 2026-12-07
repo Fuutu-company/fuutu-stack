@@ -157,6 +157,19 @@ describe("assigning org roles (no escalation through app roles)", () => {
 		expect(resolver.covers("member", "admin")).toBe(true);
 	});
 
+	it("canRemove: never an owner; below owner only a lower rank the actor covers", () => {
+		expect(resolver.canRemove("owner", "owner")).toBe(false);
+		expect(resolver.canRemove("admin", "admin,owner")).toBe(false);
+		expect(resolver.canRemove("owner", "admin")).toBe(true);
+		expect(resolver.canRemove("owner", "closer")).toBe(true);
+		expect(resolver.canRemove("admin", "member")).toBe(true);
+		expect(resolver.canRemove("admin", "billing")).toBe(true);
+		expect(resolver.canRemove("admin", "admin")).toBe(false);
+		expect(resolver.canRemove("admin", "lead")).toBe(false);
+		expect(resolver.canRemove("admin", "closer")).toBe(false);
+		expect(resolver.canRemove("billing", "member")).toBe(false);
+	});
+
 	it("refuses unknown role names", () => {
 		expect(resolver.canAssign("owner", null, "root")).toBe(false);
 		expect(resolver.canAssign("owner", null, "admin,owner")).toBe(false);
