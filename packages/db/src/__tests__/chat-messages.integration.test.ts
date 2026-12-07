@@ -13,8 +13,7 @@ import {
 	saveChatMessage,
 } from "../../prisma/queries/chat";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"chat message queries (integration)",
 	() => {

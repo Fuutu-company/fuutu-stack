@@ -62,8 +62,6 @@ beforeEach(() => {
 	runTransactionsInline();
 });
 
-// ─── List ───────────────────────────────────────────────────────────────────
-
 describe("adminListOrganizations", () => {
 	it("defaults to newest first, page 1 of 25, with a stable tiebreak", async () => {
 		vi.mocked(db.organization.findMany).mockResolvedValueOnce([] as never);
@@ -233,8 +231,6 @@ describe("adminCountOrganizations", () => {
 	});
 });
 
-// ─── Detail ─────────────────────────────────────────────────────────────────
-
 describe("adminGetOrganizationDetail", () => {
 	it("returns null for an unknown organization", async () => {
 		vi.mocked(db.organization.findUnique).mockResolvedValueOnce(null);
@@ -326,8 +322,6 @@ describe("adminGetOrganizationDetail", () => {
 		expect(detail?.invitations[0]).not.toHaveProperty("user");
 	});
 });
-
-// ─── Members ────────────────────────────────────────────────────────────────
 
 describe("countOrganizationOwners", () => {
 	it("counts members holding the owner role", async () => {
@@ -556,8 +550,6 @@ describe("adminTransferOrganizationOwnership", () => {
 	});
 });
 
-// ─── Invitations ────────────────────────────────────────────────────────────
-
 describe("adminGetOrganizationInvitation", () => {
 	it("only matches an invitation of the given organization, with inviter and org name", async () => {
 		vi.mocked(db.invitation.findFirst).mockResolvedValueOnce(null);
@@ -634,8 +626,6 @@ describe("adminExtendOrganizationInvitation", () => {
 		});
 	});
 });
-
-// ─── Organization ───────────────────────────────────────────────────────────
 
 describe("adminRenameOrganization", () => {
 	it("changes the name only", async () => {

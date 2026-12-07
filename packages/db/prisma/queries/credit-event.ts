@@ -51,9 +51,7 @@ export const getCreditEventsForMeter = (params: {
 	meterKey: string;
 	limit?: number;
 }) => {
-	// Owner filters must be omitted entirely when unset — an OR clause
-	// containing `{ organizationId: undefined }` degenerates to `{}` and
-	// matches every row (cross-owner leak).
+	// Omit unset owner filters: `{ organizationId: undefined }` in an OR matches every row (cross-owner leak).
 	const ownerFilters: Prisma.CreditEventWhereInput[] = [
 		...(params.userId ? [{ userId: params.userId }] : []),
 		...(params.organizationId

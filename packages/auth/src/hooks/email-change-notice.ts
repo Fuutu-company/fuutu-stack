@@ -1,10 +1,6 @@
 /**
- * "Your email address was changed" notice to the previous address once
- * an email change is complete — so a takeover that moved the account to
- * another mailbox does not go unnoticed. `hooks.after` on
- * `/verify-email`: only a valid `change-email-verification` token (signed
- * with the auth secret) whose verification succeeded triggers it.
- * Best-effort: a mail failure never undoes the change.
+ * Notifies the previous address once an email change completes, so a takeover does not go unnoticed.
+ * Only a valid, successful change-email token triggers it; a mail failure never undoes the change.
  */
 import { getUserByEmail } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
@@ -14,7 +10,7 @@ import { logEmailChanged } from "./audit";
 
 const log = createLogger({ scope: "auth:email-change" });
 
-/** Error answers and redirects that carry `?error=` are failures. */
+/** Error answers and `?error=` redirects are failures. */
 function succeeded(returned: unknown): boolean {
 	if (!(returned instanceof Error) || !("statusCode" in returned)) {
 		return returned != null;

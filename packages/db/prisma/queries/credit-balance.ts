@@ -10,11 +10,7 @@ import {
 import { assertSingleOwner } from "./owner";
 import { isUniqueViolation, withSerializationRetry } from "./transaction";
 
-/**
- * Re-run a transaction when a unique index rejects a concurrent
- * first-touch insert. The retry re-reads the winner's row and takes
- * the update path instead.
- */
+/** Retries when a unique index rejects a concurrent first-touch insert; the retry takes the update path. */
 const withUniqueViolationRetry = async <T>(
 	fn: () => Promise<T>,
 ): Promise<T> => {
@@ -28,12 +24,7 @@ const withUniqueViolationRetry = async <T>(
 	}
 };
 
-/**
- * Owner where clause for polymorphic credit tables. ANDs both columns
- * so a lookup for one owner can never match the other owner's rows
- * (or orphan rows). Exactly one of userId/organizationId should be
- * set — every write path checks it with assertSingleOwner().
- */
+/** ANDs both owner columns so a lookup can never match another owner's (or orphan) rows. */
 const ownerWhere = (
 	userId?: string | null,
 	organizationId?: string | null,
@@ -66,12 +57,7 @@ export const getCreditBalancesForOrganization = (organizationId: string) =>
 		orderBy: { meterKey: "asc" },
 	});
 
-/**
- * Order packages are spent in: explicit `priority` first (lower first),
- * then the one expiring soonest — a never-expiring package last — then
- * the oldest. Without a custom priority, credits that would expire are
- * spent before credits that keep.
- */
+/** Spend order: `priority` (lower first), then soonest expiry (never-expiring last), then oldest. */
 export const PACKAGE_SPEND_ORDER: Prisma.CreditPackageOrderByWithRelationInput[] =
 	[
 		{ priority: "asc" },
@@ -79,32 +65,18 @@ export const PACKAGE_SPEND_ORDER: Prisma.CreditPackageOrderByWithRelationInput[]
 		{ createdAt: "asc" },
 	];
 
-// ─── Transactional operations ───────────────────────────────────────────────
-// These wrap multi-step credit operations in db.$transaction() so callers
-// never need direct access to the db client.
-
 export type ConsumeCreditsTxResult = {
 	ok: boolean;
 	consumed: number;
 	remaining: number;
 	source: "recurring" | "topup" | "overage" | "unlimited";
-	/**
-	 * `credits_exceeded`: the owner's credits do not cover the amount;
-	 * `member_limit_exceeded`: the acting member's cap or included share
-	 * ("perMember" + "block") does not.
-	 */
+	/** `credits_exceeded`: owner balance too low; `member_limit_exceeded`: member cap or share hit. */
 	error?: "credits_exceeded" | "member_limit_exceeded";
 	deduplicated?: boolean;
 };
 
-/**
- * P2002 raised by the partial unique indexes
- * credit_event_user_idempotency_key /
- * credit_event_organization_idempotency_key. The indexes are not in the
- * Prisma schema, so the error surfaces with the constraint or column names
- * in meta.target/message — match on those rather than assuming every P2002
- * inside consume is a dedup hit.
- */
+// The idempotency indexes are not in the Prisma schema, so match on meta.target/message:
+// not every P2002 inside consume is a dedup hit.
 const isIdempotencyViolation = (err: unknown): boolean => {
 	if (!isUniqueViolation(err)) return false;
 	const target = (err as { meta?: { target?: unknown } }).meta?.target;
@@ -118,22 +90,10 @@ const isIdempotencyViolation = (err: unknown): boolean => {
 	);
 };
 
-/**
- * Control-flow signal thrown by the wrapped credit-event insert when the
- * idempotency index rejects a duplicate consume. Escapes the transaction
- * (rolling back the debit) so the outer catch can answer from the
- * already-committed winner instead of retrying a guaranteed conflict.
- */
+/** Thrown on a duplicate consume to roll back the debit and replay the committed winner. */
 class CreditEventDedupSignal extends Error {}
 
-/**
- * P2002 raised by the partial unique index
- * credit_package_purchaseId_key. The index is not in the Prisma schema,
- * so the error surfaces with the constraint or column name in
- * meta.target/message — same shape as isIdempotencyViolation. Only a
- * violation targeting purchaseId is a duplicate top-up; any other P2002
- * is a real conflict and must propagate.
- */
+// Only a P2002 on purchaseId is a duplicate top-up; any other must propagate.
 const isPurchaseIdViolation = (err: unknown): boolean => {
 	if (!isUniqueViolation(err)) return false;
 	const target = (err as { meta?: { target?: unknown } }).meta?.target;
@@ -146,11 +106,7 @@ const isPurchaseIdViolation = (err: unknown): boolean => {
 	);
 };
 
-/**
- * Reserved metadata key on the keyed credit event: stores the result of
- * the original consume so a redelivery can replay the exact response.
- * Namespaced with a leading "__" to avoid collisions with user metadata.
- */
+/** Metadata key holding the original consume result for replay. */
 const DEDUP_METADATA_KEY = "__dedup";
 
 const DedupSnapshotSchema = z.object({
@@ -160,12 +116,7 @@ const DedupSnapshotSchema = z.object({
 });
 type DedupSnapshot = z.infer<typeof DedupSnapshotSchema>;
 
-/**
- * Replay a previously committed consume from the result snapshot stored on
- * the keyed event. Throws when the winner row or its snapshot is missing or
- * unparseable — a dedup hit must never report a debit that cannot be
- * proven.
- */
+// Throws when the winner or its snapshot is missing: a dedup hit must never report an unproven debit.
 const toDeduplicatedResult = (
 	event: Pick<CreditEvent, "metadata"> | null,
 ): ConsumeCreditsTxResult => {
@@ -183,23 +134,14 @@ const toDeduplicatedResult = (
 	return { ok: true, ...parsed.data, deduplicated: true };
 };
 
-/** `CreditEvent.source` (and reason) of a lazy plan grant — ensurePlanRecurringCreditsTx. */
+/** `CreditEvent.source` and reason of a lazy plan grant. */
 export const PLAN_GRANT_SOURCE = "plan_grant";
-/** `CreditEvent.reason` of a provider-subscription grant (grantRecurringCreditsTx default). */
+/** `CreditEvent.reason` of a provider-subscription grant. */
 export const SUBSCRIPTION_GRANT_REASON = "subscription_grant";
-/** `CreditEvent.reason` of a top-up purchase grant (grantTopUpCreditsTx default). */
+/** `CreditEvent.reason` of a top-up purchase grant. */
 export const TOPUP_PURCHASE_REASON = "topup_purchase";
 
-/**
- * Who set the current recurring period of a balance, read from the newest
- * recurring lifecycle event (grant, period reset, revoke — never top-up
- * packages or consumption):
- * - "plan": a lazy plan grant (free / lifetime plan, ensurePlanCredits)
- * - "subscription": the provider sync (activation grant, renewal, revoke)
- * - "manual": a recurring grant with any other reason — an operator's
- *   manual grant, never replaced while its period runs
- * - "none": no lifecycle event (e.g. an empty first-touch row)
- */
+/** Who set the balance's current recurring period; "manual" grants are never replaced while they run. */
 export type RecurringGrantOrigin = "plan" | "subscription" | "manual" | "none";
 
 type DbClient = Prisma.TransactionClient | typeof db;
@@ -232,16 +174,12 @@ export const getRecurringGrantOrigin = async (
 	if (!event) return "none";
 	if (event.source === PLAN_GRANT_SOURCE) return "plan";
 	if (event.source === "reset") return "subscription";
-	// Pre-release plan grants were written as admin_grant/plan_grant.
+	// Legacy plan grants were written as admin_grant/plan_grant.
 	if (event.reason === PLAN_GRANT_SOURCE) return "plan";
 	return event.reason === SUBSCRIPTION_GRANT_REASON ? "subscription" : "manual";
 };
 
-/**
- * Whether a recurring balance is spendable at `now`: strictly inside its
- * period. An ended period is over — it waits for its renewal (subscription
- * webhook, self-heal or ensurePlanCredits); there is no grace.
- */
+/** A recurring balance is spendable only strictly inside its period; there is no grace. */
 export const isRecurringPeriodLive = (
 	periodEnd: Date | null,
 	now: Date,
@@ -256,21 +194,11 @@ export const consumeCreditsTx = async (params: {
 	metadata?: Record<string, unknown>;
 	allowOverage: boolean;
 	idempotencyKey?: string;
-	/**
-	 * Who spent the credits (`CreditEvent.actorUserId`) — the acting member
-	 * on an org-owned consume. Attribution only; never an owner.
-	 */
+	/** Acting member on an org-owned consume (attribution only). */
 	actorUserId?: string;
-	/**
-	 * The owner's plan grants this meter "unlimited": record the usage as
-	 * one `source: "unlimited"` event and never touch or check a balance.
-	 */
+	/** Unlimited meter: record one `source: "unlimited"` event, never touch a balance. */
 	unlimited?: boolean;
-	/**
-	 * Org-owned consume by a member: apply the meter's member allocation
-	 * (cap, included share) and count the spend on the member's
-	 * `CreditMemberUsage` row in the same transaction.
-	 */
+	/** Org consume by a member: apply the member allocation and count it on `CreditMemberUsage`. */
 	member?: MemberAllocation;
 }): Promise<ConsumeCreditsTxResult> => {
 	assertSingleOwner(params);
@@ -293,10 +221,7 @@ export const consumeCreditsTx = async (params: {
 			db.$transaction(async (tx) => {
 				const owner = ownerWhere(userId, organizationId);
 
-				// Dedup fast-path: a sequentially redelivered consume finds the
-				// keyed event committed by the first delivery and replays its
-				// recorded result without debiting. The partial unique indexes
-				// still guard the concurrent race below.
+				// Dedup fast path for sequential redeliveries; the unique indexes guard the concurrent race.
 				if (idempotencyKey) {
 					const keyedEvent = await tx.creditEvent.findFirst({
 						where: { ...owner, meterKey, idempotencyKey },
@@ -305,7 +230,6 @@ export const consumeCreditsTx = async (params: {
 				}
 
 				if (unlimited) {
-					// `remaining` carries no meaning for an unlimited meter.
 					const snapshot: DedupSnapshot = {
 						consumed: amount,
 						remaining: 0,
@@ -340,8 +264,7 @@ export const consumeCreditsTx = async (params: {
 					where: { ...owner, meterKey },
 				});
 				if (!balance) {
-					// First touch — the partial unique indexes make this insert
-					// race-safe; a P2002 here is retried by withUniqueViolationRetry.
+					// First touch: a P2002 here is retried by withUniqueViolationRetry.
 					balance = await tx.creditBalance.create({
 						data: {
 							userId: userId ?? null,
@@ -373,9 +296,6 @@ export const consumeCreditsTx = async (params: {
 					(p) => p.amount - p.consumed > 0,
 				);
 
-				// A recurring balance is spendable only inside its period — an
-				// ended period is over until its renewal (subscription webhook,
-				// self-heal or ensurePlanCredits).
 				const now = new Date();
 				const recurringRemaining = isRecurringPeriodLive(
 					balance.recurringPeriodEnd,
@@ -388,8 +308,6 @@ export const consumeCreditsTx = async (params: {
 					0,
 				);
 
-				// Org member allocation: the member's share of the recurring
-				// pool and a hard limit (cap / "block" beyond the share).
 				const member =
 					memberAllocation && organizationId
 						? await (async () => {
@@ -421,11 +339,8 @@ export const consumeCreditsTx = async (params: {
 					};
 				}
 
-				// Exactly one event per consume carries the idempotency key —
-				// the first event insert. Keying every event would make a
-				// multi-source consume violate its own unique index. The keyed
-				// event's id is captured so the result snapshot can be recorded
-				// on it once the final outcome is known.
+				// Only the first event insert carries the key: keying every event would make
+				// a multi-source consume violate its own unique index.
 				let pendingDedupKey: string | null = idempotencyKey ?? null;
 				let dedupEventId: string | null = null;
 				const createConsumeEvent = async (
@@ -453,8 +368,7 @@ export const consumeCreditsTx = async (params: {
 					return event;
 				};
 
-				// Sufficiency check BEFORE any writes — returning ok:false must
-				// not leave a partial debit behind.
+				// Check before any write so ok:false never leaves a partial debit.
 				if (!allowOverage && amount > recurringSpendable + topupRemaining) {
 					return {
 						ok: false,
@@ -470,13 +384,12 @@ export const consumeCreditsTx = async (params: {
 				let topupDebit = 0;
 				let overageDebit = 0;
 
-				// 1. Consume from recurring first
 				if (recurringSpendable > 0 && remainingToConsume > 0) {
 					const fromRecurring = Math.min(
 						recurringSpendable,
 						remainingToConsume,
 					);
-					// Use conditional updateMany to prevent double-spend race condition
+					// Conditional updateMany prevents a double-spend race.
 					const result = await tx.creditBalance.updateMany({
 						where: {
 							id: balance.id,
@@ -502,16 +415,13 @@ export const consumeCreditsTx = async (params: {
 					remainingToConsume -= fromRecurring;
 				}
 
-				// 2. Consume from top-up packages
 				for (const pkg of activePackages) {
 					if (remainingToConsume <= 0) break;
 					const fromPkg = Math.min(
 						pkg.amount - pkg.consumed,
 						remainingToConsume,
 					);
-					// Use conditional updateMany to prevent double-spend race condition
-					// Re-checked on the row: a package revoked or expired since the
-					// read above (refund, dispute) must not be spent.
+					// Conditional updateMany prevents a double-spend; re-checks revoke/expiry on the row.
 					const result = await tx.creditPackage.updateMany({
 						where: {
 							id: pkg.id,
@@ -528,9 +438,8 @@ export const consumeCreditsTx = async (params: {
 							"Insufficient credits (concurrent consume from package)",
 						);
 					}
-					// The debit now holds the row lock. A revoke that won the race
-					// has committed its expiry; a timestamp taken before the lock
-					// would still pass it — so check again with a fresh one.
+					// The debit holds the row lock now; re-check expiry with a fresh timestamp
+					// so a revoke that won the race is not spent.
 					const debited = await tx.creditPackage.findUniqueOrThrow({
 						where: { id: pkg.id },
 						select: { expiresAt: true, revokedAt: true },
@@ -557,7 +466,6 @@ export const consumeCreditsTx = async (params: {
 					remainingToConsume -= fromPkg;
 				}
 
-				// 3. Overage
 				if (remainingToConsume > 0 && allowOverage) {
 					await tx.creditBalance.update({
 						where: { id: balance.id },
@@ -576,19 +484,12 @@ export const consumeCreditsTx = async (params: {
 					remainingToConsume = 0;
 				}
 
-				// Unreachable under the upfront sufficiency check — if a
-				// concurrent mutation slipped past the conditional guards above,
-				// roll back the whole transaction rather than commit a partial
-				// debit.
+				// A concurrent mutation slipped past the guards: roll back rather than commit a partial debit.
 				if (remainingToConsume > 0) {
 					throw new Error("Insufficient credits (concurrent consume)");
 				}
 
-				// `remaining`/`source` are best-effort snapshot values
-				// computed from the pre-debit reads — a concurrent consume
-				// committed after our snapshot can make them stale. They
-				// describe the state this transaction observed, not a
-				// guaranteed current balance.
+				// `remaining`/`source` describe the pre-debit snapshot and may be stale.
 				if (member && organizationId && memberAllocation) {
 					await recordMemberConsumeTx(tx, {
 						organizationId,
@@ -617,10 +518,7 @@ export const consumeCreditsTx = async (params: {
 							? ("topup" as const)
 							: ("overage" as const);
 
-				// Record the outcome on the keyed event so a redelivered
-				// consume replays the original response verbatim. Committed in
-				// the same transaction — a racing duplicate can only observe a
-				// keyed event that already carries its snapshot.
+				// Same transaction, so a racing duplicate only sees a keyed event that has its snapshot.
 				if (dedupEventId) {
 					const snapshot: DedupSnapshot = {
 						consumed: amount,
@@ -647,9 +545,6 @@ export const consumeCreditsTx = async (params: {
 			}),
 		);
 	} catch (err) {
-		// The idempotency index rejected a concurrent duplicate consume —
-		// the winner's keyed event is committed; replay its recorded result.
-		// A missing event or snapshot throws rather than fabricating a debit.
 		if (!(err instanceof CreditEventDedupSignal) || !idempotencyKey) {
 			throw err;
 		}
@@ -670,11 +565,7 @@ export const grantRecurringCreditsTx = async (params: {
 	meterKey: string;
 	amount: number;
 	periodEnd: Date;
-	/**
-	 * Ledger reason. Default "subscription_grant" (provider sync). Any other
-	 * reason marks a manual grant, which a lazy plan grant never replaces
-	 * while its period runs.
-	 */
+	/** Ledger reason (default "subscription_grant"); any other reason marks a manual grant. */
 	reason?: string;
 }): Promise<void> => {
 	assertSingleOwner(params);
@@ -691,16 +582,8 @@ export const grantRecurringCreditsTx = async (params: {
 			});
 
 			if (existing) {
-				// Compare-and-swap, same semantics as
-				// resetRecurringBalancesTx: apply only for a strictly newer
-				// periodEnd, or the same periodEnd carrying a different
-				// grant (plan change). A stale out-of-order grant (older
-				// periodEnd) never regresses recurringPeriodEnd or re-zeros
-				// recurringConsumed — that would re-spend consumed credits.
-				// The guard lives inside updateMany so the check is atomic,
-				// not a read-then-write race. A lazy plan grant (free plan)
-				// never blocks a subscription grant: it is replaced whatever
-				// its period end (e.g. recovery from dunning).
+				// Atomic compare-and-swap: a stale grant (older periodEnd) must never re-zero
+				// recurringConsumed. A lazy plan grant never blocks a subscription grant.
 				const planOwned =
 					(await getRecurringGrantOrigin(tx, {
 						userId,
@@ -754,12 +637,7 @@ export const grantRecurringCreditsTx = async (params: {
 	);
 };
 
-/**
- * Raise a running subscription period's recurring grant to `amount`
- * (per-seat credits after seats grew) — never lowers it, never touches
- * consumption or the period. A no-op unless the balance's period ends at
- * `periodEnd` and holds less. Returns whether it raised.
- */
+/** Raises a running period's grant to `amount` (seats grew); never lowers it. Returns whether it raised. */
 export const raiseRecurringGrantTx = async (params: {
 	userId?: string;
 	organizationId?: string;
@@ -804,15 +682,7 @@ export const raiseRecurringGrantTx = async (params: {
 	});
 };
 
-/**
- * A provider subscription leads a meter again (e.g. a bigger manual or
- * lifetime plan ended) while the balance still holds a running lazy plan
- * grant: the subscription's grant takes it over now — its amount and
- * period — instead of waiting up to a year for the plan period to end.
- * What was spent stays spent (`recurringConsumed` is kept). Only a
- * plan-origin balance is taken over; subscription and manual grants are
- * left alone. `true` when it took over.
- */
+/** A subscription takes over a running lazy plan grant (amount and period); consumption is kept. */
 export const takeOverPlanGrantTx = (params: {
 	userId?: string;
 	organizationId?: string;
@@ -863,25 +733,9 @@ export const takeOverPlanGrantTx = (params: {
 export type EnsurePlanGrantResult = "granted" | "current" | "capped";
 
 /**
- * Lazily grant the recurring credits of a plan that no subscription
- * renews (the free plan, a lifetime plan): the balance gets `amount` for
- * a fresh period ending at `periodEnd`, unless its current period still
- * runs and is either this plan's grant (same amount) or an operator's
- * manual grant. Anything else — no row, an ended period, an empty
- * first-touch row, the remains of an ended or revoked subscription — is
- * replaced. Ledger: one `source: "plan_grant"` event per period.
- *
- * `orgGrantCap` (organization owners): at most `cap` distinct
- * organizations of the creator receive a plan grant per window (events
- * since `since`, deleted organizations included — the creator and
- * organization id live in the event metadata). Over the cap → "capped",
- * nothing granted. `resolve` (creator and cap) runs only when a grant is
- * due — never on the fast path; `null` (no creator) → "capped".
- *
- * Concurrency-safe: the per-owner unique index and a compare-and-swap make
- * parallel calls grant exactly once; with `orgGrantCap` the transaction is
- * Serializable (retried on conflict), so parallel grants of one creator's
- * organizations never exceed the cap.
+ * Lazily grants a non-renewing plan's recurring credits (free, lifetime) unless its period still runs.
+ * Parallel calls grant once; `orgGrantCap` runs Serializable so a creator's orgs never exceed the cap.
+ * Docs: payments/credits
  */
 export const ensurePlanRecurringCreditsTx = async (params: {
 	userId?: string;
@@ -895,12 +749,7 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 		resolve: () => Promise<{ creatorUserId: string; cap: number } | null>;
 	};
 	metadata?: Record<string, unknown>;
-	/**
-	 * Per-seat grants: inside a running plan period a larger `amount`
-	 * (seats grew) only raises the grant by the difference — consumption
-	 * and period stay; a smaller one waits for the next period. Adding and
-	 * removing members never restarts a period.
-	 */
+	/** Per-seat grants: a larger amount inside a running period only raises the grant. */
 	growOnly?: boolean;
 }): Promise<EnsurePlanGrantResult> => {
 	assertSingleOwner(params);
@@ -930,10 +779,8 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 		return { balance, current, origin };
 	};
 
-	// Fast path without a transaction: the common call finds its period.
 	if ((await isCurrent(db)).current) return "current";
 
-	// A grant is due: only now look up who created the organization.
 	let cap: { creatorUserId: string; cap: number; since: Date } | null = null;
 	if (orgGrantCap && organizationId) {
 		const creator = await orgGrantCap.resolve();
@@ -948,7 +795,6 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 					const { balance, current, origin } = await isCurrent(tx);
 					if (current) return "current";
 
-					// Seats grew inside a running per-seat period: raise only.
 					if (params.growOnly && balance && origin === "plan") {
 						const raised = await tx.creditBalance.updateMany({
 							where: {
@@ -1048,9 +894,7 @@ export const ensurePlanRecurringCreditsTx = async (params: {
 					});
 					return "granted";
 				},
-				// Serializable only for the per-creator cap (a read-then-insert
-				// over other organizations' rows); the owner's own row is
-				// guarded by the unique index and the compare-and-swap.
+				// Serializable only for the per-creator cap (reads other orgs' rows).
 				cap ? { isolationLevel: "Serializable" } : undefined,
 			),
 		);
@@ -1069,12 +913,11 @@ export const grantTopUpCreditsTx = async (params: {
 	expiresAt?: Date | null;
 	purchaseId?: string | null;
 	priority?: number;
-	/** Ledger reason. Default "topup_purchase"; e.g. "manual_grant". */
+	/** Ledger reason (default "topup_purchase"). */
 	reason?: string;
-	/** Manual grants: why (history label) and the note shown to the customer. */
+	/** Manual grants: history label and customer note. */
 	category?: string | null;
 	customerNote?: string | null;
-	/** Ledger metadata of the grant event (e.g. who granted it). */
 	metadata?: Record<string, unknown>;
 }): Promise<string | null> => {
 	assertSingleOwner(params);
@@ -1122,21 +965,13 @@ export const grantTopUpCreditsTx = async (params: {
 			return pkg.id;
 		});
 	} catch (err) {
-		// A partial unique index on credit_package(purchaseId) makes a
-		// duplicate top-up grant (e.g. webhook redelivery) a no-op. Any
-		// other unique violation is a real conflict — re-throw it.
+		// Duplicate top-up (webhook redelivery) is a no-op.
 		if (isPurchaseIdViolation(err)) return null;
 		throw err;
 	}
 };
 
-/**
- * Take back the unused rest of a manual credit grant (a package with a
- * `category`, never a purchased top-up): it expires now, `revokedAt` is
- * set and a `reset` event records the amount taken back. Consumed credits
- * stay consumed. `null` when the package is no manual grant, already
- * revoked or expired.
- */
+/** Takes back the unused rest of a manual grant; `null` when not a manual grant or already revoked/expired. */
 export const revokeManualCreditPackageTx = (params: {
 	packageId: string;
 	reason: string;
@@ -1162,10 +997,7 @@ export const revokeManualCreditPackageTx = (params: {
 		) {
 			return null;
 		}
-		// Claim it in one conditional write: it waits for a consume debiting
-		// the package right now, and no later debit passes its revokedAt /
-		// expiry check — so the row read after the claim holds what was
-		// really left.
+		// One conditional write waits for an in-flight debit, so the row read after holds what was left.
 		const updated = await tx.creditPackage.updateMany({
 			where: {
 				id: pkg.id,
@@ -1204,7 +1036,7 @@ export const revokeManualCreditPackageTx = (params: {
 		};
 	});
 
-/** An owner's manual credit grants (packages with a category), newest first. */
+/** An owner's manual credit grants, newest first. */
 export const listManualCreditPackages = (params: {
 	userId?: string;
 	organizationId?: string;
@@ -1220,22 +1052,16 @@ export const listManualCreditPackages = (params: {
 	});
 };
 
-/** One credit package by id. */
 export const getCreditPackageById = (id: string) =>
 	db.creditPackage.findUnique({ where: { id } });
 
-/**
- * Reset every recurring balance owned by the given user or org inside a
- * single transaction. Balances are fetched inside the tx so the reset
- * cannot observe a stale snapshot (TOCTOU). Returns the reset balances
- * so callers can log per-meter results.
- */
+/** Resets an owner's recurring balances; reads inside the tx to avoid a stale snapshot (TOCTOU). */
 export const resetRecurringBalancesTx = (params: {
 	userId?: string | null;
 	organizationId?: string | null;
 	newPeriodEnd: Date;
 	newGranted?: Record<string, number>;
-	/** Only these meters (default: every meter of the owner). */
+	/** Only these meters (default: all). */
 	meterKeys?: string[];
 }): Promise<CreditBalance[]> => {
 	const { userId, organizationId, newPeriodEnd, newGranted, meterKeys } =
@@ -1251,18 +1077,14 @@ export const resetRecurringBalancesTx = (params: {
 		const reset: CreditBalance[] = [];
 		for (const balance of balances) {
 			const newAmount = newGranted?.[balance.meterKey];
-			// A lazy plan grant (free plan while the subscription was not
-			// access-gating) is replaced whatever its period end.
+			// A lazy plan grant is replaced whatever its period end.
 			const planOwned =
 				(await getRecurringGrantOrigin(tx, {
 					userId,
 					organizationId,
 					meterKey: balance.meterKey,
 				})) === "plan";
-			// Compare-and-swap: skip only rows that already reflect this exact
-			// reset — a redelivered renewal is a no-op, but a reset carrying a
-			// different grant (plan change) or a newer period still applies.
-			// A stale reset (older periodEnd) never regresses the row.
+			// Compare-and-swap: a redelivered renewal is a no-op; a stale reset never regresses the row.
 			const result = await tx.creditBalance.updateMany({
 				where: {
 					id: balance.id,
@@ -1289,8 +1111,7 @@ export const resetRecurringBalancesTx = (params: {
 				},
 			});
 			if (result.count === 0) continue;
-			// Return the applied post-update values — `balance` is the
-			// pre-update snapshot fetched before the CAS write.
+			// `balance` is the pre-update snapshot.
 			reset.push({
 				...balance,
 				recurringConsumed: 0,
@@ -1312,18 +1133,11 @@ export const resetRecurringBalancesTx = (params: {
 	});
 };
 
-/** Attempts per balance before a revocation gives up (concurrent consumes). */
 const REVOKE_ATTEMPTS = 3;
 
 /**
- * Revoke the unused rest of every recurring balance of one owner — after
- * a refund, a dispute or an unpaid trial end. `recurringGranted` drops to
- * what is already consumed (consumed credits stay consumed); the next
- * paid renewal grants again. The ledger records the revoked rest as a
- * debit (positive `amount`, source "reset"). A balance with nothing left is skipped, so a
- * redelivery is a no-op. Compare-and-swap per balance, re-read on a
- * concurrent consume; throws when it cannot settle, so the caller's
- * webhook delivery fails and is retried. Returns the revoked count.
+ * Revokes the unused rest of an owner's recurring balances (refund, dispute, unpaid trial end).
+ * Throws when it cannot settle so the webhook delivery is retried. Returns the revoked count.
  */
 export const revokeRecurringBalancesTx = async (params: {
 	userId?: string | null;
@@ -1383,11 +1197,7 @@ export const revokeRecurringBalancesTx = async (params: {
 	});
 };
 
-/**
- * Revoke the unused rest of the top-up package a purchase granted (refund
- * or dispute of that purchase): the package expires now, so nothing more
- * is consumed from it. No package, or one already expired → `false`.
- */
+/** Expires the top-up package of a refunded or disputed purchase; `false` when none or already expired. */
 export const revokeCreditPackageForPurchaseTx = (
 	purchaseId: string,
 	reason: string,
@@ -1396,10 +1206,7 @@ export const revokeCreditPackageForPurchaseTx = (
 		const found = await tx.creditPackage.findFirst({ where: { purchaseId } });
 		if (!found) return false;
 		const now = new Date();
-		// Expire it in one conditional write: it waits for a consume that is
-		// debiting the package right now, and no later consume passes the
-		// debit's expiry check — so the row read next holds what was
-		// really left.
+		// One conditional write waits for an in-flight debit, so the row read next holds what was left.
 		const claimed = await tx.creditPackage.updateMany({
 			where: {
 				id: found.id,
@@ -1428,7 +1235,7 @@ export const revokeCreditPackageForPurchaseTx = (
 		return true;
 	});
 
-/** Category and customer note of the given packages (credit history labels). */
+/** Category and customer note of the given packages. */
 export const getCreditPackageLabels = (ids: readonly string[]) =>
 	ids.length === 0
 		? Promise.resolve([])

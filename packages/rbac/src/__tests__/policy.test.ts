@@ -188,7 +188,6 @@ describe("ORG_POLICY", () => {
 		expect(hasOrgPermission(ac, "owner", PERMISSIONS.INVITE_MEMBER)).toBe(true);
 	});
 
-	// Member base tier — mirrors system user for shared resources
 	it("member can view, create and update api-keys", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.VIEW)).toBe(true);
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.CREATE)).toBe(
@@ -198,8 +197,7 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	// Revoking any org key (an admin's included) is admin-only; a member
-	// revokes the keys they created through the creator check in the procedure.
+	// Members revoke only their own keys, via the creator check in the procedure.
 	it("member cannot delete org api-keys", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.DELETE)).toBe(
 			false,
@@ -213,8 +211,6 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	// A webhook keeps receiving org events after its creator leaves —
-	// members see them, admins and owners manage them.
 	it("member can view webhooks but not create, update or delete them", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.VIEW)).toBe(true);
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.CREATE)).toBe(
@@ -276,7 +272,6 @@ describe("ORG_POLICY", () => {
 			false,
 		);
 	});
-	// Notifications are user-scoped, not org-scoped — not in ORG_POLICY
 	it("member has no notification permissions in org policy", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.NOTIFICATION.VIEW)).toBe(
 			false,

@@ -56,7 +56,7 @@ async function runTx(tx: unknown) {
 	);
 }
 
-/** Expired keys never count toward the limit (QA B10). */
+/** Expired keys never count toward the limit. */
 const UNEXPIRED = [
 	{ expiresAt: null },
 	{ expiresAt: { gt: expect.any(Date) } },
@@ -93,8 +93,7 @@ describe("createApiKeyWithinLimit", () => {
 		expect(result?.key).toMatch(/^futu_sk_/);
 	});
 
-	// QA B4-4: org keys the user created took slots of the personal limit
-	// (the dashboard meter counts personal keys only).
+	// The dashboard meter counts personal keys only.
 	it("counts only the user's personal keys for personal creates", async () => {
 		const tx = apiKeyTx(0);
 		await runTx(tx);

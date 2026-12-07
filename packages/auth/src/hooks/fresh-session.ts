@@ -1,9 +1,6 @@
 /**
- * Account-takeover steps need a recent sign-in: a stolen session cookie
- * alone must not move the account to another mailbox. `hooks.before`
- * guard; the limit is `authConfig.session.freshSessionMaxAge`. Better
- * Auth's own `session.freshAge` stays at its default because it also
- * gates `/list-sessions` (the settings sessions list).
+ * Account-takeover steps need a recent sign-in, so a stolen cookie alone cannot move the account.
+ * Better Auth's `session.freshAge` stays default because it also gates `/list-sessions`.
  */
 import { APIError } from "better-auth/api";
 import { authConfig } from "../config";
@@ -19,11 +16,7 @@ type SessionLookup = () => Promise<{
 	session: { createdAt: Date | string };
 } | null>;
 
-/**
- * Throws `APIError("FORBIDDEN")` (code `SESSION_NOT_FRESH`) when a
- * guarded endpoint is called from a session signed in more than
- * `maxAgeSeconds` ago. Sign in again to continue.
- */
+/** Throws `SESSION_NOT_FRESH` when the session signed in more than `maxAgeSeconds` ago. */
 export async function assertFreshSession(input: {
 	path: string | undefined;
 	getSession: SessionLookup;
@@ -36,7 +29,6 @@ export async function assertFreshSession(input: {
 	assertSessionSignedInRecently(session.session.createdAt, input);
 }
 
-/** Throws `SESSION_NOT_FRESH` unless the session was created recently. */
 export function assertSessionSignedInRecently(
 	createdAt: Date | string,
 	options: { maxAgeSeconds?: number; now?: number } = {},

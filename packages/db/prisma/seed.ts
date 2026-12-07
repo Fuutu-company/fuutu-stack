@@ -1,40 +1,7 @@
 /**
- * Development seed script.
- *
- * Creates a minimal but realistic dataset so new contributors can log in and
- * exercise the full SaaS surface without clicking through sign-up flows.
- *
- * Run with: `pnpm db:seed`
- *
- * Users
- *   - admin@fuutu.local  / DevPassword!2345  (role: admin)
- *   - member@fuutu.local / DevPassword!2345  (role: member)
- *   - two-factor@fuutu.local / DevPassword!2345  (role: member, no org —
- *     the two-factor E2E turns 2FA on for it; 2FA needs a verified email)
- *   - invitee@fuutu.local / DevPassword!2345  (role: member, verified, no
- *     org, onboarding open — the invitation E2E invites and removes it)
- *
- * Data
- *   - 1 Organization "Acme" with both users as members
- *   - 5 sample AuditLog entries
- *   - 36 demo-activity AuditLog entries over the last 29 days (dashboard chart)
- *   - 1 ai_tokens CreditBalance for the org + 14 usage CreditEvents
- *     (only with PAYMENTS_PRO_PRICE_ID set, i.e. when Acme resolves to Pro;
- *     without it the Pro plan and the demo AI-token balance do not appear.
- *     Databases seeded before this change keep the old balance — reset and
- *     re-seed (prisma migrate reset, then `pnpm db:seed`))
- *   - 1 active Purchase (SUBSCRIPTION, provider=creem) for the org
- *   - 3 demo API keys for the admin (org-scoped, user-scoped, expired)
- *   - 4 demo invoices for the acme org (2 paid, 1 open, 1 void)
- *   - 2 demo webhooks for the acme org (active + inactive)
- *   - 4 demo notifications for the admin (read/unread, mixed types; three
- *     carry `data.href`, the in-app link the bell follows)
- *   - your app's demo data: `prisma/app-seed.ts` runs last
- *
- * Safety: the script refuses `NODE_ENV === "production"` and any non-local
- * `DATABASE_URL` host (the compose host `postgres` only with
- * `FUUTU_ALLOW_SEED=1`). Production seeding is an explicit, ticketed operation —
- * not an auto-run.
+ * Development seed (`pnpm db:seed`): demo users (password `DevPassword!2345`), the "Acme" org and demo data.
+ * Refuses production and non-local database hosts (`postgres` only with `FUUTU_ALLOW_SEED=1`).
+ * Docs: concepts/database
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "@better-auth/utils/password";
@@ -46,25 +13,18 @@ import { db } from "./client";
 import { seedInvoiceCurrency } from "./seed-context";
 import { assertLocalHost } from "./seed-guards";
 
-// Dashboard demo data. Marked rows (`metadata.seed`) are inserted only while
-// none exist, so re-runs stay idempotent and real audit rows never block them.
+// Marked rows are inserted only while none exist, so re-runs stay idempotent.
 const DEMO_ACTIVITY_MARKER = "demo-activity";
-// The plan Acme is seeded on — seed-demo-data-guard checks its CREDITS and
-// price env var against @fuutu/payments/config (skipped once PLANS drop it).
+// seed-demo-data-guard checks this plan's CREDITS and price env var.
 const DEMO_PLAN_ID = "pro";
-// = CREDITS.pro.ai_tokens (@fuutu/payments/config) — the seed cannot import
-// payments; seed-demo-data-guard keeps the two aligned.
+// = CREDITS.pro.ai_tokens; the seed cannot import payments, seed-demo-data-guard keeps them aligned.
 const DEMO_AI_TOKENS_GRANTED = 500_000;
-// = CREDITS.pro.api_calls — Acme's purchase is a provider subscription whose
-// credits only its webhooks grant (never for seed data), so every counted
-// meter of the plan is seeded; seed-demo-data-guard keeps it aligned.
+// = CREDITS.pro.api_calls; provider-subscription credits come only from webhooks, so seed them.
 const DEMO_API_CALLS_GRANTED = 50_000;
 const DAY_MS = 1000 * 60 * 60 * 24;
-// = BILLING_CURRENCY (@fuutu/payments/config) — kit default or the app's
-// `appSeedConfig.invoiceCurrency`; seed-currency-guard keeps them aligned.
+// = BILLING_CURRENCY; seed-currency-guard keeps them aligned.
 const INVOICE_CURRENCY = seedInvoiceCurrency(appSeedConfig);
 
-/** Catalog fields of a seeded audit row (`@fuutu/logs` KIT_AUDIT_EVENTS). */
 function seedAuditEvent(eventId: string, scope: "org" | "user" | "system") {
 	const definition = resolveAuditEvent(eventId);
 	return {
@@ -135,11 +95,8 @@ const DEMO_AI_USAGE: [number, number, number][] = [
 	[28, 60, 2_600],
 ];
 
-// Password hashing MUST go through `@better-auth/utils/password` — Better-Auth
-// uses scrypt with `N=16384, r=16, p=1, dkLen=64` and `password.normalize("NFKC")`.
-// Hand-rolled `node:crypto.scryptSync` (default `r=8`) silently produces hashes
-// that do not verify, so the seeded users would fail to log in.
-
+// Hashes must come from `@better-auth/utils/password`: a hand-rolled scrypt
+// (default `r=8`) produces hashes that do not verify.
 async function main() {
 	if (env.NODE_ENV === "production") {
 		throw new Error(
@@ -147,26 +104,20 @@ async function main() {
 		);
 	}
 
-	// "postgres" = the compose / Actions service-container host: a throwaway
-	// DB in CI, the production DB inside a deployed compose stack — so it
-	// counts as local only with FUUTU_ALLOW_SEED=1.
 	assertLocalHost(env.DATABASE_URL, "database", {
 		allowComposeHost: env.FUUTU_ALLOW_SEED === "1",
 	});
 
 	console.log("Seeding development data…");
 
-	// Fixed ids: the UI renders them (admin audit log targets, admin links),
-	// so a fresh seed always looks the same — visual baselines included.
+	// Fixed ids keep a fresh seed looking the same (visual baselines).
 	const adminId = "7c4f2a9e-3b1d-4e8a-9f60-2d5b8c1e4a73";
 	const memberId = "b2e8d415-6a9c-4f37-8e21-c5a7f903d6b8";
 	const twoFactorId = "4d91c6f2-8e5a-4b03-a7d4-1f6e2b9c8a50";
 	const inviteeId = "e6a3b7d0-2c48-4f9e-b1a5-8d7c3e0f6b29";
 	const orgId = "9a1e5c3b-7f2d-4a86-8c4e-0b6d9f2a7e15";
 	const password = await hashPassword("DevPassword!2345");
-	// Every seeded list gets distinct `createdAt` values (1 s apart) so list
-	// order never depends on insert order or random ids — screenshots and
-	// tests see the same sequence on every seed.
+	// Distinct `createdAt` values keep list order stable for screenshots and tests.
 	const seedStart = Date.now();
 	const at = (n: number) => new Date(seedStart - (100 - n) * 1000);
 
@@ -281,10 +232,8 @@ async function main() {
 		},
 	});
 
-	// Resolve actual DB records (upserts above are keyed by email/slug, so the
-	// fixed ids only match on first run; older dev DBs keep theirs). Lookups
-	// keep re-runs idempotent — every FK reference below must use these
-	// resolved ids, never the ids declared at the top of main().
+	// Upserts are keyed by email/slug, so older dev DBs keep their own ids:
+	// every FK below must use these resolved ids.
 	const admin = await db.user.findUnique({
 		where: { email: "admin@fuutu.local" },
 		select: { id: true },
@@ -303,7 +252,6 @@ async function main() {
 		);
 	}
 
-	// Sample audit logs.
 	const existingLogs = await db.auditLog.count();
 	if (existingLogs === 0) {
 		await db.auditLog.createMany({
@@ -347,8 +295,7 @@ async function main() {
 		});
 	}
 
-	// Dashboard demo activity — guarded by its own marker, not by the total
-	// row count, so dev DBs that already have audit rows pick it up too.
+	// Guarded by its own marker so DBs with existing audit rows get it too.
 	const demoActivity = await db.auditLog.count({
 		where: { metadata: { path: ["seed"], equals: DEMO_ACTIVITY_MARKER } },
 	});
@@ -364,17 +311,12 @@ async function main() {
 		});
 	}
 
-	// Acme's purchase (below) uses the Pro price id the app resolves plans from
-	// (`PLANS.pro.priceIdEnvVars.month`). Unset env falls back to a placeholder
-	// that the app maps to Free.
+	// Unset env falls back to a placeholder the app maps to Free.
 	const proPriceId =
 		env.PAYMENTS_PRO_PRICE_ID ?? `seed_product_${DEMO_PLAN_ID}`;
 	const acmeOnPro = Boolean(env.PAYMENTS_PRO_PRICE_ID);
 
-	// Demo AI usage — the org's ai_tokens balance (pro grant) plus the usage
-	// events that consumed it. Only while Acme really is on Pro (a Free org
-	// gets no grant), and skipped when the org already has a balance (real
-	// usage or an earlier seed), so seeded numbers never overwrite real ones.
+	// Only while Acme is on Pro and has no balance yet, so seeded numbers never overwrite real ones.
 	const aiBalance = await db.creditBalance.findFirst({
 		where: { organizationId: acme.id, meterKey: "ai_tokens" },
 		select: { id: true },
@@ -408,9 +350,7 @@ async function main() {
 		]);
 	}
 
-	// The plan's API-call allowance, same rules as the AI tokens above —
-	// without it Acme on Pro showed "API Calls 0 of 0". Checked on its own,
-	// so databases seeded before it get the balance on the next seed run.
+	// Checked on its own so older seeded DBs get it on the next run.
 	const apiCallsBalance = await db.creditBalance.findFirst({
 		where: { organizationId: acme.id, meterKey: "api_calls" },
 		select: { id: true },
@@ -427,7 +367,6 @@ async function main() {
 		});
 	}
 
-	// Sample purchase — pretend the org bought the "pro" plan (see proPriceId).
 	await db.purchase.upsert({
 		where: {
 			provider_subscriptionId: {
@@ -449,7 +388,6 @@ async function main() {
 		},
 	});
 
-	// Demo API keys — one org-scoped, one user-scoped, one expired.
 	const existingKeys = await db.apiKey.count({
 		where: { userId: admin.id },
 	});
@@ -482,7 +420,6 @@ async function main() {
 		});
 	}
 
-	// Demo invoices — paid + open statuses for the acme org.
 	const existingInvoices = await db.invoice.count({
 		where: { organizationId: acme.id },
 	});
@@ -538,7 +475,6 @@ async function main() {
 		});
 	}
 
-	// Demo webhooks — one active, one inactive.
 	const existingWebhooks = await db.webhook.count({
 		where: { organizationId: acme.id },
 	});
@@ -569,7 +505,6 @@ async function main() {
 		});
 	}
 
-	// Demo notifications — mix of read/unread and different types.
 	const existingNotifications = await db.notification.count({
 		where: { userId: admin.id },
 	});
@@ -629,7 +564,7 @@ async function main() {
 		});
 	}
 
-	// App demo data (prisma/app-seed.ts) — last, so it can reference the kit rows.
+	// Last, so app data can reference the kit rows.
 	await appSeed({
 		db,
 		users: { admin, member },

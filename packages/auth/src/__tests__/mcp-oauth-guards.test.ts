@@ -249,8 +249,7 @@ describe("getUnverifiedErrorRedirect", () => {
 	});
 
 	it("rewrites a redirect from ctx.redirect (better-call's base APIError, not the better-auth subclass)", async () => {
-		// `ctx.redirect()` constructs better-call's own APIError — an
-		// `instanceof` check against better-auth's subclass misses it.
+		// `ctx.redirect()` throws better-call's own APIError, which `instanceof` misses.
 		const thrown = Object.assign(new Error(), {
 			name: "APIError",
 			status: "FOUND",

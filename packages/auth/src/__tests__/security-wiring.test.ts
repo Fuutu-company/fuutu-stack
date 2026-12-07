@@ -11,11 +11,7 @@ import {
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Better Auth options the kit's security depends on — checked on the real
- * `auth` instance, so a refactor of index.ts cannot silently drop them.
- */
-
+// Checked on the real `auth` instance, so a refactor of index.ts cannot silently drop these options.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -104,7 +100,6 @@ const post = (path: string, body: unknown) =>
 		}),
 	);
 
-/** Better Auth organization mutations the oRPC procedures wrap. */
 const ORGANIZATION_MUTATIONS = [
 	"/organization/create",
 	"/organization/update",
@@ -259,8 +254,7 @@ describe("deletion guards (L2, payments L2)", () => {
 		).rejects.toMatchObject({ statusCode: 409 });
 	});
 
-	// QA K1: Better Auth deletes sessions and credentials before the
-	// user-row hook — `beforeDelete` refuses before anything is deleted.
+	// Better Auth deletes sessions and credentials before the user-row hook.
 	it("refuses a sole owner in deleteUser.beforeDelete, before Better Auth deletes anything", async () => {
 		listSoleOwnedOrganizations.mockResolvedValue([
 			{ id: "org-1", name: "Acme", slug: "acme" },

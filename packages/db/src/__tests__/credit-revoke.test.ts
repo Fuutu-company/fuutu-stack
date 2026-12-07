@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Revocation after a refund, dispute or an unpaid trial end: the unused
-// rest of a grant goes, what was already consumed stays consumed.
-
 vi.mock("../../prisma/client", () => ({
 	db: { $transaction: vi.fn() },
 }));

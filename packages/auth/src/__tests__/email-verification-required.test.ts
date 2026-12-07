@@ -3,13 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * With `requireEmailVerification` an unverified account cannot sign in —
- * nor can a squatter — so the sign-up link must verify without a session
- * (hooks/email-verification-session.ts stays out of the way, or no one
- * could ever verify). Real `auth` instance on an in-memory database.
- */
-
+// With `requireEmailVerification` nobody unverified can sign in, so the link must verify without a session.
 vi.mock("../config", async (importOriginal) => {
 	const { authConfig } = await importOriginal<typeof import("../config")>();
 	return {

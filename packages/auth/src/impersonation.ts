@@ -1,8 +1,4 @@
-/**
- * Support impersonation (Better Auth admin plugin) — time limit shared by
- * the API context and the app's server guards. Pure: no Better Auth
- * import, so client-free server code and tests can use it directly.
- */
+// Pure (no Better Auth import), so server code and tests can use it directly.
 import { authConfig } from "./config";
 
 export type ImpersonationSessionLike = {
@@ -10,12 +6,7 @@ export type ImpersonationSessionLike = {
 	createdAt: Date | string;
 };
 
-/**
- * True when `session` is an impersonation session older than
- * `authConfig.admin.impersonationMinutes`. Counted from `createdAt`, not
- * `expiresAt`, so session refreshes and cached cookies never extend it.
- * An unreadable `createdAt` counts as expired — fail closed.
- */
+/** Counted from `createdAt`, so refreshes and cached cookies never extend it; unreadable counts as expired. */
 export function isImpersonationExpired(
 	session: ImpersonationSessionLike | null | undefined,
 	now: number = Date.now(),

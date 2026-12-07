@@ -1,15 +1,6 @@
 /**
- * Regression (QA K1 follow-up): the `/admin/remove-user` guard must decide
- * "may this caller remove users?" exactly as the admin plugin does. A copy
- * of the check that knew only the default roles skipped the guard for a
- * custom role or an `adminUserIds` entry — the plugin then deleted the
- * sessions and credentials of a sole owner before refusing (K1 again) —
- * and ran the subscription cancel for a role string the plugin rejects.
- *
- * The admin options are configured the way an app would: in
- * `adminPluginOptions` (admin-options.ts), the one object the plugin is
- * built from. Real Better Auth against the slot database
- * (`pnpm -F @fuutu/auth test:integration`).
+ * The `/admin/remove-user` guard must decide exactly as the admin plugin does (custom roles,
+ * `adminUserIds`), or the plugin deletes a sole owner's sessions before refusing.
  */
 import { db } from "@fuutu/db/internal/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -40,8 +31,7 @@ vi.mock("../admin-options", async (importOriginal) => {
 	};
 });
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule (as in packages/db).
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"account deletion guards with custom admin options (integration)",
 	() => {

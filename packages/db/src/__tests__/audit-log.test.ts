@@ -52,7 +52,7 @@ describe("createAuditLog", () => {
 		});
 	});
 
-	// QA B4-2: only a foreign-key failure means "acting user deleted".
+	// Only a foreign-key failure means "acting user deleted".
 	it("does not retry or hide other write errors", async () => {
 		const timeout = Object.assign(new Error("timeout"), { code: "P1008" });
 		vi.mocked(db.auditLog.create).mockRejectedValueOnce(timeout);
@@ -97,8 +97,6 @@ describe("findAuditLogsByOrg", () => {
 		);
 	});
 
-	// Regression (QA B11): the dashboard feed showed the generic
-	// `api.<procedure>` rows as "performed an action".
 	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 
@@ -221,8 +219,7 @@ describe("listAuditLogDates", () => {
 	});
 });
 
-// QA B5-7: the org chart reads the org log through the audit-log filters
-// (`orgAuditScope`), as the feed does.
+// The org chart reads the org log through the audit-log filters (`orgAuditScope`), as the feed does.
 describe("listFilteredAuditLogDates", () => {
 	const from = new Date("2026-10-15T00:00:00Z");
 
@@ -447,8 +444,6 @@ describe("listAuditLogsPage (keyset cursor)", () => {
 		});
 	});
 
-	// QA B4-4: the dashboard feed reads the org log through the audit log's
-	// own filters — still without the generic `api.<procedure>` rows.
 	it("leaves out the api.* safety-net rows with withoutApiNet", async () => {
 		vi.mocked(db.auditLog.findMany).mockResolvedValueOnce([] as never);
 		await listAuditLogsPage({ organizationId: "org1", withoutApiNet: true });

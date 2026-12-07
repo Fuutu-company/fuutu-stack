@@ -1,9 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-/**
- * Real-database tests (`*.integration.test.ts`): Better Auth against the
- * slot database — `pnpm -F @fuutu/auth test:integration`.
- */
+// Real-database tests (`*.integration.test.ts`).
 export default defineConfig({
 	test: {
 		globals: true,

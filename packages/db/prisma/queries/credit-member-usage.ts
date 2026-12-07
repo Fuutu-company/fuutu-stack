@@ -2,29 +2,20 @@ import { db } from "../client";
 import type { CreditMemberUsage, Prisma } from "../generated/client";
 
 /**
- * How an organization meter is shared between its members — resolved by
- * the caller from the meter's `organization` config (`@fuutu/credits`).
- * - "pool": every member spends the org's credits; only a cap limits one.
- * - "perMember": each member has `included` credits of the recurring
- *   pool; beyond it a member is blocked ("block") or spends what is left
- *   of the shared pool, then top-ups, then overage ("shared").
+ * How an org meter is shared: "pool" (only a cap limits a member) or "perMember"
+ * (`included` share each, then "block" or "shared" pool, top-ups, overage).
  */
 export type MemberAllocation = {
-	/** The acting member. */
 	userId: string;
 	allocation: "pool" | "perMember";
 	beyondIncluded: "block" | "shared";
-	/**
-	 * The member's default share per period under "perMember" (0 under
-	 * "pool") — computed live for every consume, so seats joining or
-	 * leaving change it for everyone at once.
-	 */
+	/** Default share per period under "perMember" (0 under "pool"); computed live, so seat changes apply at once. */
 	included: number;
 	/** Whether org admins may cap members on this meter. */
 	caps: boolean;
 };
 
-/** The member's counters for the current period (null: none yet). */
+/** The member's counters for the current period. */
 export type MemberUsageSnapshot = {
 	/** Extra share an org admin gave for this period. */
 	extra: number;
@@ -33,9 +24,8 @@ export type MemberUsageSnapshot = {
 } | null;
 
 export type MemberLimits = {
-	/** What the member has consumed this period. */
 	consumed: number;
-	/** The member's share this period: the live default plus the extra. */
+	/** Live default share plus the extra. */
 	included: number;
 	/** Recurring-pool credits the member may still spend. */
 	recurringLimit: number;
@@ -43,12 +33,7 @@ export type MemberLimits = {
 	hardLimit: number;
 };
 
-/**
- * Pure: the limits one member's consume runs under. The share is the
- * live default plus the admin's extra for this period. A snapshot of an
- * older period counts as a fresh one (consumed 0, no extra); the cap
- * carries over. Infinity means "no limit".
- */
+/** Pure limits of one member's consume. An older period's snapshot counts as fresh; the cap carries over. Infinity = no limit. */
 export function memberLimits(
 	allocation: MemberAllocation,
 	snapshot: MemberUsageSnapshot,
@@ -70,8 +55,7 @@ export function memberLimits(
 	return {
 		consumed,
 		included,
-		// "shared": past the share the member spends the shared pool
-		// first — overage only once the pool itself is used up.
+		// "shared": past the share, spend the shared pool before overage.
 		recurringLimit:
 			allocation.beyondIncluded === "shared"
 				? Number.POSITIVE_INFINITY
@@ -93,7 +77,7 @@ const memberKey = (
 	organizationId_userId_meterKey: { organizationId, userId, meterKey },
 });
 
-/** The member's row, as a snapshot of the period ending at `periodEnd`. */
+/** The member's row as a snapshot of the period ending at `periodEnd`. */
 export async function readMemberUsage(
 	client: DbClient,
 	params: {
@@ -116,13 +100,7 @@ export async function readMemberUsage(
 	};
 }
 
-/**
- * Add `amount` to the member's counter inside the consume transaction.
- * The increment is conditional on the member's hard limit (like the
- * balance debit), so concurrent consumes of one member cannot pass a cap
- * together; a losing race throws and the transaction rolls back. A row of
- * an older period is rolled into the current one.
- */
+/** Conditional on the member's hard limit, so concurrent consumes cannot pass a cap together. */
 export async function recordMemberConsumeTx(
 	tx: Prisma.TransactionClient,
 	params: {
@@ -138,8 +116,7 @@ export async function recordMemberConsumeTx(
 	const { organizationId, userId, meterKey, periodEnd, amount, limits, row } =
 		params;
 	if (!row) {
-		// Unique (org, user, meter): a racing first insert raises P2002 and
-		// the consume transaction is retried.
+		// A racing first insert raises P2002 and the consume transaction is retried.
 		await tx.creditMemberUsage.create({
 			data: {
 				organizationId,
@@ -173,11 +150,10 @@ export async function recordMemberConsumeTx(
 	}
 }
 
-/** The limits a member's consume runs under now (outside a transaction — checks). */
+/** A member's current limits, outside a transaction. */
 export const getMemberLimits = async (params: {
 	organizationId: string;
 	meterKey: string;
-	/** The org balance's current period end. */
 	periodEnd: Date;
 	allocation: MemberAllocation;
 }): Promise<MemberLimits> => {
@@ -190,7 +166,7 @@ export const getMemberLimits = async (params: {
 	return memberLimits(params.allocation, snapshot);
 };
 
-/** Member usage rows of an org meter (any period — the caller filters). */
+/** Member usage rows of an org meter (any period). */
 export const listCreditMemberUsage = (params: {
 	organizationId: string;
 	meterKey: string;
@@ -202,7 +178,6 @@ export const listCreditMemberUsage = (params: {
 		},
 	});
 
-/** One member's usage row of an org meter. */
 export const getCreditMemberUsage = (params: {
 	organizationId: string;
 	userId: string;
@@ -213,23 +188,15 @@ export const getCreditMemberUsage = (params: {
 	});
 
 /**
- * Org-admin changes to one member's allowance on a meter: `cap` (null
- * removes it) persists across periods; `included` raises the member's
- * total share for the current period ("give more" — never lowers it). Only
- * the admin's extra over the live default share is stored.
- *
- * Never writes `consumed` in the running period — a consume committing
- * meanwhile is kept. Only a row of an older period is rolled (consumed 0,
- * no extra); both writes are conditional on the period the row was read
- * in, and a lost race is retried.
+ * Org-admin allowance changes: `cap` (null removes it) persists across periods; `included` raises the
+ * current share only. Never writes `consumed` in the running period; a lost race is retried.
  */
 export const updateCreditMemberAllowance = async (params: {
 	organizationId: string;
 	userId: string;
 	meterKey: string;
-	/** The org balance's current period end. */
 	periodEnd: Date;
-	/** The member's default share this period (live). */
+	/** The member's live default share this period. */
 	defaultIncluded: number;
 	cap?: number | null;
 	included?: number;
@@ -254,7 +221,7 @@ export const updateCreditMemberAllowance = async (params: {
 					data: { organizationId, userId, meterKey, periodEnd, extra, cap },
 				});
 			} catch (err) {
-				// A first consume created the row meanwhile — read it again.
+				// A first consume created the row meanwhile; read it again.
 				if ((err as { code?: string }).code === "P2002") continue;
 				throw err;
 			}

@@ -22,11 +22,7 @@ export const getPurchasesByOrganizationId = (organizationId: string) =>
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
 
-/**
- * Every purchase a user checked out: their own, plus organization
- * purchases whose checkout metadata names them (`metadata.user_id`).
- * Newest first. Rows of deleted organizations are gone (cascade).
- */
+/** Purchases a user checked out: their own plus org purchases whose checkout metadata names them. */
 export const getPurchasesCheckedOutByUser = (userId: string) =>
 	db.purchase.findMany({
 		where: {
@@ -35,12 +31,7 @@ export const getPurchasesCheckedOutByUser = (userId: string) =>
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
 
-/**
- * Access-gating filter: ACTIVE/TRIALING, plus SCHEDULED_CANCEL while the
- * paid period still runs — "cancel at period end" keeps access until
- * currentPeriodEnd. Also self-heals: if the provider's cancel event
- * never arrives, access still stops at currentPeriodEnd.
- */
+/** Access-gating filter: ACTIVE/TRIALING, plus SCHEDULED_CANCEL until currentPeriodEnd (self-heals a lost cancel event). */
 export const accessGatingWhere = (
 	now: Date = new Date(),
 ): Prisma.PurchaseWhereInput => ({
@@ -51,11 +42,7 @@ export const accessGatingWhere = (
 	],
 });
 
-/**
- * Newest first: with several access-gating subscriptions (a base plan
- * plus an add-on, or an upgrade whose old-subscription cancel failed at
- * the provider) the latest one wins deterministically.
- */
+// With several access-gating subscriptions the newest wins deterministically.
 const NEWEST_FIRST: Prisma.PurchaseOrderByWithRelationInput[] = [
 	{ createdAt: "desc" },
 	{ id: "asc" },
@@ -75,10 +62,7 @@ export const getActiveSubscriptionForOrganization = (organizationId: string) =>
 
 export type PurchaseOwner = { userId: string } | { organizationId: string };
 
-/**
- * Every access-gating organization subscription with the org's current
- * member count — the seat reconcile compares it to the billed quantity.
- */
+/** Access-gating org subscriptions with the org's member count, for the seat reconcile. */
 export const getOrganizationSeatSubscriptions = async () => {
 	const rows = await db.purchase.findMany({
 		where: {
@@ -128,13 +112,7 @@ export const getActiveSubscriptionsForOwner = (owner: PurchaseOwner) =>
 		orderBy: NEWEST_FIRST,
 	});
 
-/**
- * Subscriptions whose recurring credits the provider sync manages: every
- * non-terminal one — access-gating (ACTIVE, TRIALING, SCHEDULED_CANCEL in
- * period) plus dunning (PAST_DUE, PAUSED), which loses access but must
- * not be treated as a free owner. INCOMPLETE never activated → excluded.
- * Newest first.
- */
+/** Non-terminal subscriptions whose credits the provider sync manages; dunning ones count, so the owner is not treated as free. */
 export const getCreditManagingSubscriptionsForOwner = (
 	owner: PurchaseOwner,
 	now: Date = new Date(),
@@ -153,12 +131,7 @@ export const getCreditManagingSubscriptionsForOwner = (
 		orderBy: NEWEST_FIRST,
 	});
 
-/**
- * Lifetime access: an ACTIVE one-time purchase of a plan product
- * (`billingType: "one_time"`). `productIds` are the plans' provider price
- * ids — credit top-ups are one-time purchases too and must not count.
- * Latest purchase first. No ids → no one-time plans configured → null.
- */
+/** ACTIVE one-time plan purchase (lifetime); `productIds` exclude credit top-ups, which are one-time too. */
 export const getActiveOneTimePlanPurchase = async (
 	owner: PurchaseOwner,
 	productIds: string[],
@@ -183,14 +156,9 @@ export const getPurchaseByProviderSubscriptionId = (
 		where: { provider_subscriptionId: { provider, subscriptionId } },
 	});
 
-/**
- * Key in `Purchase.metadata` that holds the provider's payment reference
- * of a one-time purchase (Stripe payment intent, Creem checkout, Polar
- * checkout/order) — a refund or dispute names the purchase by it.
- */
+/** `Purchase.metadata` key of a one-time purchase's provider payment reference (refunds and disputes name it). */
 export const PURCHASE_PAYMENT_REF_KEY = "fuutu_payment_ref";
 
-/** The one-time purchase a refund or dispute names by its payment reference. */
 export const getOneTimePurchaseByPaymentRef = (
 	provider: string,
 	paymentRef: string,
@@ -204,10 +172,7 @@ export const getOneTimePurchaseByPaymentRef = (
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 	});
 
-/**
- * Idempotency lookup for one-time checkouts by the provider's webhook event
- * id — backed by the partial unique index "purchase_provider_checkoutEventId_key".
- */
+/** Idempotency lookup by webhook event id (partial unique index). */
 export const getPurchaseByCheckoutEventId = (
 	provider: string,
 	checkoutEventId: string,
@@ -215,17 +180,8 @@ export const getPurchaseByCheckoutEventId = (
 	db.purchase.findFirst({ where: { provider, checkoutEventId } });
 
 /**
- * Trialing subscriptions ending within a reminder window, for the
- * subscription-reminder cron job. `currentPeriodEnd` must fall inside
- * [now, windowEnd] — trials already past their period end no longer
- * qualify for an "ending soon" reminder, and later-ending trials are
- * picked up by a subsequent daily run.
- *
- * Purchases are polymorphically owned (userId XOR organizationId). Org
- * members are returned unfiltered: `member.role` is a comma-separated
- * Better-Auth role string that SQL cannot exact-match (a `contains`
- * filter would also match custom roles like "co-owner"), so callers
- * filter for the org "owner" role themselves.
+ * Trialing subscriptions ending in [now, windowEnd], for the reminder job. Org members come
+ * unfiltered: SQL cannot exact-match the comma-separated role string, so callers filter for owners.
  */
 export const getTrialingSubscriptions = (now: Date, windowEnd: Date) =>
 	db.purchase.findMany({
@@ -262,7 +218,7 @@ export type CreatePurchaseInput = {
 	userId?: string | null;
 	organizationId?: string | null;
 	metadata?: unknown;
-	/** Provider webhook event id of a one-time checkout (idempotency key). */
+	/** Webhook event id of a one-time checkout (idempotency key). */
 	checkoutEventId?: string | null;
 };
 
@@ -289,13 +245,7 @@ export const createPurchase = (
 	});
 };
 
-/**
- * Create a subscription purchase of `provider` unless the owner already
- * holds a live one of that provider (ACTIVE / TRIALING, or
- * SCHEDULED_CANCEL before its end) — `null` then. Serializable and
- * retried on conflict, so two parallel calls never both create one (one
- * manual plan per owner).
- */
+/** Creates a subscription unless the owner holds a live one of `provider` (`null`); Serializable, so parallel calls never both create. */
 export const createExclusiveSubscriptionPurchase = (
 	input: CreatePurchaseInput,
 	now: Date = new Date(),
@@ -394,11 +344,10 @@ export const updatePaymentsCustomerId = (
 		})
 		.then(() => undefined);
 
-/** One purchase by id. */
 export const getPurchaseById = (id: string) =>
 	db.purchase.findUnique({ where: { id } });
 
-/** Purchases of an owner stored under one provider id, newest first. */
+/** Purchases of an owner under one provider, newest first. */
 export const getPurchasesForOwnerByProvider = (
 	owner: PurchaseOwner,
 	provider: string,
@@ -413,10 +362,7 @@ export const getPurchasesForOwnerByProvider = (
 		orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 	});
 
-/**
- * Timed subscriptions of one provider whose access ends inside
- * `[from, until)` — e.g. manual plans to remind their owners about.
- */
+/** Subscriptions of one provider whose access ends in `[from, until)`. */
 export const getSubscriptionsEndingBetween = (params: {
 	provider: string;
 	from: Date;
@@ -432,11 +378,7 @@ export const getSubscriptionsEndingBetween = (params: {
 		orderBy: { currentPeriodEnd: "asc" },
 	});
 
-/**
- * Who hears about an owner's billing: the user, or the organization's
- * members holding the owner or admin role (exact role match — the
- * Better Auth role string may hold several roles, "admin,owner").
- */
+/** The user, or the org's owners and admins (exact match: the role string may hold several roles). */
 export const getBillingNoticeRecipients = async (
 	owner: PurchaseOwner,
 ): Promise<{ userId: string; locale: string | null }[]> => {

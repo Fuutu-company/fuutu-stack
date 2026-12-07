@@ -9,8 +9,7 @@ import { getActiveCreditPackages } from "../../prisma/queries/credit-package";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"credit package spend order + actor attribution (integration)",
 	() => {

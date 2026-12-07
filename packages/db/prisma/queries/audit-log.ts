@@ -7,9 +7,9 @@ import {
 import { db, type JsonValue } from "../client";
 import type { Prisma } from "../generated/client";
 
-/** One audit row as the writer stores it (`prismaAuditSink`). */
+/** One audit row as the writer stores it. */
 export type AuditLogInput = {
-	/** Catalog id (`eventId`); `action` is accepted for older callers. */
+	/** Catalog id; `action` is accepted for older callers. */
 	eventId?: string;
 	/** @deprecated Use `eventId`. */
 	action?: string;
@@ -44,26 +44,18 @@ function toData(input: AuditLogInput): Prisma.AuditLogUncheckedCreateInput {
 	};
 }
 
-/** Rows keep `action` (= `eventId`) for API compatibility. */
 function withAction<T extends { eventId: string }>(
 	row: T,
 ): T & { action: string } {
 	return { ...row, action: row.eventId };
 }
 
-/** Prisma's foreign-key violation — `userId` is the table's only foreign key. */
+/** `userId` is the table's only foreign key. */
 const isForeignKeyViolation = (err: unknown) =>
 	err instanceof Error && "code" in err && err.code === "P2003";
 
-/**
- * `userId` of an account that no longer exists becomes NULL — the state
- * `onDelete: SetNull` gives rows written before the deletion. The writer
- * flushes after the request, so the events of a deleted account (self-
- * deletion, cleanup) arrive after its user row is gone; `actorId` keeps
- * the id like it does on those older rows. The account deletion erased
- * the account id from the details of the rows written up to then
- * (`eraseAuditPersonalData`) — a late row loses it the same way.
- */
+// The writer flushes after the request, so a deleted account's events can arrive after its
+// user row is gone: `userId` becomes NULL (as `onDelete: SetNull` does), `actorId` keeps the id.
 async function withoutDeletedUsers<
 	T extends { userId?: string | null; metadata?: unknown },
 >(rows: T[]): Promise<T[]> {
@@ -92,10 +84,7 @@ async function withoutDeletedUsers<
 	});
 }
 
-/**
- * Inserts first; only a foreign-key failure (an acting user deleted in the
- * meantime) costs the user lookup and a second insert.
- */
+/** Inserts first; only a foreign-key failure (acting user deleted meanwhile) costs a second insert. */
 export async function createAuditLog(input: AuditLogInput) {
 	const data = toData(input);
 	try {
@@ -107,10 +96,7 @@ export async function createAuditLog(input: AuditLogInput) {
 	}
 }
 
-/**
- * Bulk insert — one statement for a batch of audit rows. A deleted acting
- * user no longer fails the whole batch (see `createAuditLog`).
- */
+/** Bulk insert; a deleted acting user no longer fails the whole batch. */
 export async function createAuditLogs(inputs: readonly AuditLogInput[]) {
 	const data = inputs.map(
 		(input) => toData(input) as Prisma.AuditLogCreateManyInput,
@@ -127,11 +113,7 @@ const userSelect = { select: { id: true, email: true, name: true } } as const;
 
 type AuditTargetUser = { id: string; email: string; name: string | null };
 
-/**
- * Rows plus `targetUser` — the account a `user` target names, read in one
- * query for the whole page. The log never copies names or emails of
- * accounts; a deleted account (or a pseudonym) has none.
- */
+// The log never copies names or emails; user targets are joined per page.
 async function withTargetUsers<
 	T extends { targetType: string | null; targetId: string | null },
 >(rows: T[]): Promise<(T & { targetUser: AuditTargetUser | null })[]> {
@@ -158,10 +140,7 @@ async function withTargetUsers<
 	}));
 }
 
-/**
- * Exact id (old rows with a legacy id included) or, for a bare domain
- * without a dot, every id under it (`"member"` → `member.*`).
- */
+// Exact id, or for a bare domain without a dot every id under it (`"member"` → `member.*`).
 function eventIdFilter(action: string): Prisma.AuditLogWhereInput {
 	if (!action.includes(".")) {
 		return { eventId: { startsWith: `${action}.` } };
@@ -172,7 +151,6 @@ function eventIdFilter(action: string): Prisma.AuditLogWhereInput {
 		: { eventId: { in: variants } };
 }
 
-/** Without the `api.<procedure>` safety-net rows (`api.*` in the catalog). */
 const WITHOUT_API_NET = {
 	NOT: { eventId: { startsWith: "api." } },
 } as const satisfies Prisma.AuditLogWhereInput;
@@ -182,7 +160,7 @@ export const listAuditLogs = async (opts: {
 	/** With `userId`: only that user's rows inside this organization. */
 	organizationId?: string;
 	action?: string;
-	/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+	/** Leave out the generic `api.<procedure>` rows. */
 	withoutApiNet?: boolean;
 	take?: number;
 	skip?: number;
@@ -218,18 +196,14 @@ export const countAuditLogs = (opts: { userId?: string; action?: string }) =>
 		},
 	});
 
-/**
- * Find audit logs scoped to an organization.
- * Rows recorded before the `organizationId` column existed carry NULL here —
- * only events written via org-scoped call sites appear.
- */
+/** Audit logs of an organization; rows from before the `organizationId` column are not included. */
 export const findAuditLogsByOrg = async (
 	organizationId: string,
 	opts: {
 		action?: string;
-		/** Only rows at or after this time (the plan's visible window). */
+		/** Only rows at or after this time (plan window). */
 		since?: Date;
-		/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+		/** Leave out the generic `api.<procedure>` rows. */
 		withoutApiNet?: boolean;
 		take?: number;
 		skip?: number;
@@ -251,19 +225,12 @@ export const findAuditLogsByOrg = async (
 	return withTargetUsers(rows.map(withAction));
 };
 
-/**
- * Owner scope for `listAuditLogDates`: a user (personal — all of the user's
- * rows), an organization (all rows of that org), or a user inside one
- * organization (that member's own rows in that org only).
- */
+/** A user (all their rows), an organization, or a member inside one organization. */
 export type AuditLogDatesScope =
 	| { userId: string; organizationId?: never }
 	| { organizationId: string; userId?: string };
 
-/**
- * Action + timestamp of every audit row since `since`, for activity charts.
- * An owner is required — the series must never span tenants.
- */
+/** Action and timestamp of audit rows since `since`; an owner is required so series never span tenants. */
 export const listAuditLogDates = (
 	opts: AuditLogDatesScope & { since: Date; take?: number },
 ) => {
@@ -285,13 +252,12 @@ export const listAuditLogDates = (
 		.then((rows) => rows.map(withAction));
 };
 
-/** What a scoped delete may touch (`deleteAuditLogsBefore`). */
 export type AuditLogDeleteScope = {
 	/** One organization, or `null` for rows without one. */
 	organizationId?: string | null;
-	/** Only rows with one of these scopes (`null` = rows from before the catalog). */
+	/** `null` = rows from before the catalog. */
 	scopes?: (string | null)[];
-	/** Only rows without a stored `expiresAt` (the job decides their retention). */
+	/** Only rows without a stored `expiresAt`. */
 	withoutExpiry?: boolean;
 };
 
@@ -315,7 +281,7 @@ function deleteScopeWhere(
 	return where;
 }
 
-/** Rows per delete statement — keeps locks and WAL bursts small. */
+/** Small batches keep locks and WAL bursts small. */
 const DELETE_BATCH = 5000;
 
 async function deleteInBatches(where: Prisma.AuditLogWhereInput) {
@@ -336,22 +302,17 @@ async function deleteInBatches(where: Prisma.AuditLogWhereInput) {
 	return { count };
 }
 
-/** Delete audit rows older than `cutoff`, optionally limited by `scope`. */
+/** Deletes audit rows older than `cutoff`, optionally limited by `scope`. */
 export const deleteAuditLogsBefore = (
 	cutoff: Date,
 	scope?: AuditLogDeleteScope,
 ) => deleteInBatches({ createdAt: { lt: cutoff }, ...deleteScopeWhere(scope) });
 
-/** Delete every row whose stored `expiresAt` has passed. */
+/** Deletes every row whose stored `expiresAt` has passed. */
 export const deleteExpiredAuditLogs = (now: Date = new Date()) =>
 	deleteInBatches({ expiresAt: { lt: now } });
 
-/**
- * Scrub rows older than `cutoff` (`retention.piiDays`): IP and user agent,
- * the top-level metadata `metadataKeys`, and `metadata.targetLabel` on
- * rows whose target type is in `labelTargetTypes` (`auditPiiScrubFields`).
- * The rows themselves stay.
- */
+/** Scrubs IP, user agent and the PII metadata fields of rows older than `cutoff`; rows stay. */
 export const clearAuditLogPiiBefore = async (
 	cutoff: Date,
 	fields: { metadataKeys: string[]; labelTargetTypes: string[] } = {
@@ -381,10 +342,7 @@ export const clearAuditLogPiiBefore = async (
 	return { count };
 };
 
-/**
- * Organizations that have rows without a stored expiry older than
- * `cutoff` (GROUP BY, no row fetch).
- */
+/** Organizations with unexpiring rows older than `cutoff`. */
 export const listAuditLogOrganizationIdsBefore = async (
 	cutoff: Date,
 ): Promise<string[]> => {
@@ -417,10 +375,7 @@ export type AuditLogSearchScope =
 	| { userId: string }
 	| { organizationId: string };
 
-/**
- * Full-text search over audit logs.
- * `scope` is required — audit logs must never be searched across tenants.
- */
+/** Full-text search over audit logs; `scope` is required so search never crosses tenants. */
 export const searchAuditLogs = async (
 	text: string,
 	scope: AuditLogSearchScope,
@@ -433,8 +388,7 @@ export const searchAuditLogs = async (
 		mode: "insensitive",
 	};
 	if (action) {
-		// Same convention as findAuditLogsByOrg: a dotted action is an
-		// exact match, a bare domain matches as a prefix ("user" → "user.*").
+		// Dotted action: exact match; bare domain: prefix match.
 		if (action.includes(".")) {
 			actionFilter.equals = action;
 		} else {
@@ -468,21 +422,16 @@ export const countAuditLogsByOrg = (
 	});
 };
 
-/**
- * Audit-log filters. `userId`, `organizationId` and `action` match the
- * columns exactly. Support actions (`admin.*`) store the acting admin in
- * `userId` and their target in `targetType`/`targetId` (older rows: in
- * `metadata.targetUserId` / `metadata.targetOrganizationId`).
- */
+/** Audit-log filters. Support actions (`admin.*`) store the admin in `userId` and the target in `targetType`/`targetId`. */
 export type AuditLogFilters = {
 	userId?: string;
-	/** The user who performed the action (the `userId` column). */
+	/** The user who performed the action. */
 	actorUserId?: string;
 	organizationId?: string;
 	action?: string;
 	/** Raw prefix match on the event id, e.g. `"admin."`. */
 	actionPrefix?: string;
-	/** Rows a reader with these scopes may see (`null` = rows from before the catalog). */
+	/** `null` = rows from before the catalog. */
 	scopes?: (string | null)[];
 	categories?: string[];
 	outcome?: string;
@@ -492,11 +441,11 @@ export type AuditLogFilters = {
 	timelineUserId?: string;
 	/** Rows of the organization plus support actions targeting it. */
 	timelineOrganizationId?: string;
-	/** Leave these event ids out (e.g. member sessions hidden from org admins). */
+	/** e.g. member sessions hidden from org admins. */
 	excludeEventIds?: string[];
-	/** Leave out what support did while impersonating (`impersonatorId` set). */
+	/** Leave out what support did while impersonating. */
 	withoutImpersonation?: boolean;
-	/** Leave out the generic `api.<procedure>` rows (activity feeds). */
+	/** Leave out the generic `api.<procedure>` rows. */
 	withoutApiNet?: boolean;
 	from?: Date;
 	to?: Date;
@@ -518,11 +467,7 @@ const targetEquals = (
 	],
 });
 
-/**
- * Rows in `categories`. Rows from before the catalog have no `category`:
- * they match by their event id (current and legacy ids of the
- * categories' events, prefix events by prefix).
- */
+// Rows from before the catalog have no `category`: match them by event id.
 function categoryFilter(categories: string[]): Prisma.AuditLogWhereInput {
 	const events = allAuditEvents().filter((event) =>
 		categories.includes(event.category),
@@ -613,7 +558,6 @@ export const auditLogWhere = (
 	return and.length > 0 ? { ...where, AND: and } : where;
 };
 
-/** `listAuditLogs` with the support filters (`AuditLogFilters`). */
 export const listFilteredAuditLogs = async (
 	opts: AuditLogFilters & { take?: number; skip?: number },
 ) => {
@@ -631,11 +575,7 @@ export const listFilteredAuditLogs = async (
 export const countFilteredAuditLogs = (opts: AuditLogFilters) =>
 	db.auditLog.count({ where: auditLogWhere(opts) });
 
-/**
- * `listAuditLogDates` with the audit-log filters — an organization's
- * activity chart read through `orgAuditScope` (plan window, privacy).
- * The organization is required: the series must never span tenants.
- */
+/** Organization activity chart with the audit-log filters; the organization is required. */
 export const listFilteredAuditLogDates = (
 	opts: AuditLogFilters & { organizationId: string; take?: number },
 ) => {
@@ -672,12 +612,7 @@ function decodeAuditCursor(
 	return { createdAt, id };
 }
 
-/**
- * One page of audit rows, newest first, by keyset cursor — constant cost
- * on any page (no OFFSET, no COUNT). Pass the returned `nextCursor` for
- * the next page; `null` = last page. The actor is joined in the same
- * query, user targets in one more (`withTargetUsers`).
- */
+/** One page of audit rows, newest first, by keyset cursor (no OFFSET, no COUNT); `nextCursor: null` = last page. */
 export const listAuditLogsPage = async (
 	opts: AuditLogFilters & { cursor?: string | null; take?: number },
 ) => {
@@ -710,19 +645,13 @@ export const listAuditLogsPage = async (
 	};
 };
 
-/** `%`, `_` and `\\` as literals in a LIKE pattern. */
 const likeLiteral = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 const ERASE_BATCH = 500;
 
 /**
- * Erasure of one person's personal data from the audit log: every row
- * whose stored label, details or changes hold their email
- * (case-insensitive) or account id loses those values
- * (`scrubAuditMetadata`); what happened, when, and the ids stay. Runs on
- * account deletion and for an erasure request (`admin.auditLogs.erase`).
- * Returns the number of rows changed — with `dryRun`, the number that
- * would change, without writing (the admin dialog's preview).
+ * Erases one person's email and account id from audit rows (account deletion, erasure request).
+ * Returns the rows changed; with `dryRun` the rows that would change.
  */
 export async function eraseAuditPersonalData(
 	subject: AuditErasureSubject,
@@ -736,8 +665,7 @@ export async function eraseAuditPersonalData(
 	let rows = 0;
 	let after = "";
 	for (;;) {
-		// Candidates only: a text match on the JSON; the exact check is
-		// `scrubAuditMetadata` (whole values, not substrings).
+		// Candidates only; `scrubAuditMetadata` does the exact check on whole values.
 		const batch = await db.$queryRaw<{ id: string; metadata: unknown }[]>`
 			SELECT id, metadata FROM app.audit_log
 			WHERE metadata IS NOT NULL AND id > ${after}

@@ -187,11 +187,7 @@ describe("cancelActiveSubscriptionsForUser() — provider per purchase", () => {
 	});
 });
 
-/**
- * Support deletes (admin.users.delete, admin.organizations.delete) must not
- * remove an account while a subscription keeps billing — the strict
- * variants try every cancel, then throw.
- */
+// Support deletes must not remove an account while a subscription keeps billing.
 describe("cancelActiveSubscriptionsForUserOrThrow()", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

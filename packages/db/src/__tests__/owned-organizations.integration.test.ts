@@ -6,8 +6,7 @@ import {
 	countOwnedOrganizationsForUser,
 } from "../../prisma/queries/organization";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"countOwnedOrganizationsForUser (integration)",
 	() => {
@@ -59,7 +58,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			orgIds.length = 0;
 		});
 
-		// The owner's case: member of someone else's (Pro) org, owner of one.
 		it("counts owned orgs only — joined orgs never count", async () => {
 			await org([
 				{ userId: otherId, role: "owner" },

@@ -1,16 +1,7 @@
 /**
- * Seat-limit enforcement for organization membership.
- *
- * The cap is the org entitlement's `seatsTotal` (`null` = unlimited) —
- * by default derived from `LIMITS[planId].membersPerOrg`, or whatever a
- * registered entitlement resolver returns — unless an app seat gate
- * (`registerSeatGate`) returns another cap for the change. Wired into `organizationHooks`
- * so every membership mutation (direct add, invitation create,
- * invitation accept) is gated regardless of which endpoint triggers it.
- *
- * Trips by throwing a Better-Auth `APIError("PAYMENT_REQUIRED")` whose
- * body carries `seatsTotal` + `upgradeUrl`; oRPC procedures re-throw it
- * as a typed `PAYMENT_REQUIRED` error (see `@fuutu/api` seat-limit-error).
+ * Seat cap on every membership mutation via `organizationHooks`: the entitlement's `seatsTotal` unless
+ * a seat gate returns another. Throws `APIError("PAYMENT_REQUIRED")` with `seatsTotal` and `upgradeUrl`.
+ * Docs: organizations/seat-limits
  */
 import {
 	countOrganizationMembers,
@@ -23,11 +14,6 @@ import { APIError } from "better-auth/api";
 
 const SEAT_LIMIT_MESSAGE = "Organization seat limit reached";
 
-/**
- * Resolve the org's seat cap and throw when `usedSeats` meets/exceeds
- * it. `usedSeats` is callers' occupied count (members, or members +
- * pending invitations for the invite path).
- */
 async function assertWithinSeatLimit(
 	organizationId: string,
 	usedSeats: number,
@@ -50,7 +36,7 @@ async function assertWithinSeatLimit(
 	});
 }
 
-/** Gate before a member row is added (direct add / invitation accept). */
+/** Before a member row is added (direct add, invitation accept). */
 export const assertSeatAvailable = async (
 	organizationId: string,
 ): Promise<void> => {
@@ -58,10 +44,7 @@ export const assertSeatAvailable = async (
 	await assertWithinSeatLimit(organizationId, members, "member");
 };
 
-/**
- * Gate before an invitation is created — pending invitations reserve a
- * seat, so they count toward the cap alongside current members.
- */
+/** Pending invitations reserve a seat, so they count toward the cap. */
 export const assertInviteSeatAvailable = async (
 	organizationId: string,
 ): Promise<void> => {

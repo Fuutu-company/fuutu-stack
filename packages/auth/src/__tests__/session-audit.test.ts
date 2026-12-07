@@ -131,10 +131,7 @@ describe("logApiKeysRevoked", () => {
 	});
 });
 
-/**
- * Regression (security review #2): an invitee's email stored in org rows
- * stayed after the person deleted their account.
- */
+// An invitee's email in org rows must go when the person deletes their account.
 describe("eraseAccountFromAuditLog", () => {
 	it("erases the account's email and id after writing queued rows", async () => {
 		db.eraseAuditPersonalData.mockResolvedValueOnce({ rows: 2 });
@@ -217,8 +214,7 @@ describe("recordAuthRequest", () => {
 		expect(rows[0]?.metadata).not.toHaveProperty("identifierHash");
 	});
 
-	// Review D1: production without AUDIT_HASH_SECRET falls back to "none"
-	// — the attempt is recorded, its identifier is not.
+	// Production without AUDIT_HASH_SECRET records the attempt, not its identifier.
 	it("keeps no identifier in production without AUDIT_HASH_SECRET", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("AUDIT_HASH_SECRET", "");
@@ -318,11 +314,7 @@ describe("recordAuthRequest", () => {
 	});
 });
 
-/**
- * Regression (#7): signing out of an impersonation session recorded the
- * support agent's IP and user agent on the customer's row, without the
- * impersonating admin.
- */
+// An impersonation sign-out must name the admin and keep support's IP off the customer's row.
 describe("logSignOut", () => {
 	it("takes impersonatedBy from the session and keeps the agent's IP out", async () => {
 		await runWithAuditContext(
@@ -354,11 +346,7 @@ describe("logSignOut", () => {
 });
 
 describe("organizationAuditHooks", () => {
-	/**
-	 * Regression (#1): rejecting an invitation wrote the rejecting person's
-	 * IP and user agent into the inviting org's log — they are not a
-	 * member, and org admins must only see IPs of their own members.
-	 */
+	// Org admins must only see IPs of their own members, not of an invitee who rejects.
 	it("keeps a non-member's IP and user agent out of the org's log (rejected invitation)", async () => {
 		await runWithAuditContext(
 			{ userId: "invitee-1", ip: "203.0.113.50", userAgent: "Invitee UA" },

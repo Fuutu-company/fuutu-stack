@@ -7,8 +7,7 @@ import {
 	recordCronJobRun,
 } from "../../prisma/queries/cron-job-run";
 
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"cron job claim (integration)",
 	() => {

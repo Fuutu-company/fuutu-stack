@@ -11,8 +11,7 @@ import {
 	listAuditLogsPage,
 } from "../../prisma/queries/audit-log";
 
-// Requires a migrated database. process.env.RUN_DB_TESTS is a deliberate
-// test-flag exception to the no-process.env rule.
+// Requires a migrated database; RUN_DB_TESTS is a test-flag exception to the no-process.env rule.
 describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 	const runId = randomUUID();
 	const orgId = `it_audit_org_${runId}`;
@@ -31,10 +30,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		});
 	});
 
-	/**
-	 * Regression (security review #2): an invitee's email stored in org
-	 * rows had no erasure path.
-	 */
+	// An invitee's email stored in org rows needs an erasure path.
 	it("erases one person's email and id from labels, details and changes", async () => {
 		const eraseOrgId = `${orgId}_erase`;
 		const email = `Erase.${runId}@Example.com`;
@@ -158,12 +154,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		expect(count).toBe(25);
 	});
 
-	/**
-	 * Regression (QA B4-2): the writer flushes after the request, so the
-	 * event of an account deleted in it (self-deletion, cleanup) arrives
-	 * after the user row is gone. `userId` references the user: the insert
-	 * failed with a foreign-key error and took the whole batch with it.
-	 */
+	// The writer flushes after the request, so a deleted account's events arrive after its user row:
+	// a foreign-key failure must not take the whole batch with it.
 	it("writes events of a deleted actor without the user reference, and keeps the batch", async () => {
 		const goneOrgId = `${orgId}_gone`;
 		const newUser = (suffix: string) =>
@@ -214,15 +206,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		]);
 	});
 
-	/**
-	 * Regression (QA B5-6): the account deletion erases the account from
-	 * the rows written so far (`eraseAuditPersonalData` after a flush);
-	 * an event that arrives after it kept the account id in its details.
-	 * It ends up as the account's earlier rows: no user reference, the
-	 * account id gone from its details, `actorId` kept (ids stay — see
-	 * `scrubAuditMetadata`; a pseudonymizing identity mode already hashed
-	 * it at write time).
-	 */
+	// A late event of a deleted account must end up like its erased rows: no user reference,
+	// account id gone from details, `actorId` kept.
 	it("a late event of a deleted actor ends up as its rows erased on deletion", async () => {
 		const lateOrgId = `${orgId}_late`;
 		const user = await db.user.create({
@@ -273,7 +258,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("audit log (integration)", () => {
 		]);
 	});
 
-	// Review D4: after piiDays the row stays, its personal data goes.
+	// After piiDays the row stays, its personal data goes.
 	it("scrubs IP, user agent, personal details and personal labels of old rows", async () => {
 		const piiOrgId = `${orgId}_erase`;
 		const old = new Date(Date.now() - 100 * DAY);

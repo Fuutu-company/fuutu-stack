@@ -8,13 +8,7 @@ import {
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * The signed-in hint cookie (`<prefix>.signed_in=1`, readable by the
- * marketing site) follows the session cookie: set on sign-up / sign-in,
- * cleared on sign-out and when the session is gone. Real `auth` instance on
- * an in-memory database, with a port-slot cookie prefix.
- */
-
+// The hint cookie follows the session cookie. Real `auth` instance on an in-memory database.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",
@@ -114,7 +108,6 @@ function get(path: string, cookie: string): Promise<Response> {
 	);
 }
 
-/** The Set-Cookie entry for `name` (last one wins, like the browser). */
 function setCookie(res: Response, name: string): string | undefined {
 	return res.headers
 		.getSetCookie()
@@ -325,10 +318,8 @@ describe("resolveSignedInHintDomain", () => {
 	});
 });
 
-// Review D3: sharing the hint across subdomains is opt-in, and a cookie
-// prefix the marketing site does not know is said at boot.
+// Sharing across subdomains is opt-in; an unknown cookie prefix is reported at boot.
 describe("signed-in hint defaults", () => {
-	// The kit's default value: kit-source/privacy-defaults.test.ts.
 	it("host-only never shares the hint with a parent domain", () => {
 		expect(
 			resolveSignedInHintDomain(

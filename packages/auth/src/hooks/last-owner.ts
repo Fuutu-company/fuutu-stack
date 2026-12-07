@@ -1,12 +1,6 @@
 /**
- * An organization always keeps an owner. Better Auth checks the owner
- * count only for self-demotion and owner removal, and each request
- * checks before it writes — two owners demoting each other at once both
- * pass and leave none. `organizationHooks` wiring:
- *   - `beforeUpdateMemberRole` / `beforeRemoveMember`: refuse a change
- *     that leaves no owner (whoever makes it);
- *   - `afterUpdateMemberRole`: if concurrent demotions still left no
- *     owner, the demoted member is made owner again and the change fails.
+ * An organization always keeps an owner. Better Auth checks before writing, so two owners demoting each
+ * other at once both pass; the after-hook restores the demoted owner and fails the change.
  */
 import {
 	adminSetOrganizationMemberRole,
@@ -31,7 +25,6 @@ function noOwnerLeft(): APIError {
 	});
 }
 
-/** The member is an owner and the only one. */
 async function isLastOwner(member: MemberRef): Promise<boolean> {
 	if (!hasOwnerRole(member.role)) return false;
 	return (await countOrganizationOwners(member.organizationId)) <= 1;

@@ -83,8 +83,7 @@ describe("credit owner isolation", () => {
 			const where = vi.mocked(db.creditPackage.findMany).mock.calls[0]?.[0]
 				?.where as Record<string, unknown>;
 			const ownerClause = (where.AND as Record<string, unknown>[])[0];
-			// AND semantics: user-owned rows only — never org-owned rows of
-			// other tenants, never rows where userId differs.
+			// AND semantics: never another tenant's org rows or rows with a different userId.
 			expect(ownerClause).toEqual({
 				userId: "user-1",
 				organizationId: null,
@@ -182,8 +181,7 @@ describe("credit owner isolation", () => {
 
 			expect(result.ok).toBe(false);
 			expect(result.consumed).toBe(0);
-			// No partial debit: balance/package mutations and credit events
-			// must not have been written.
+			// No partial debit.
 			expect(tx.creditBalance.updateMany).not.toHaveBeenCalled();
 			expect(tx.creditBalance.update).not.toHaveBeenCalled();
 			expect(tx.creditPackage.updateMany).not.toHaveBeenCalled();

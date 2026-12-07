@@ -1,12 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Every Better Auth request of an impersonation session — not only the
- * guarded paths — ends once the time limit is over or the impersonating
- * admin lost the permission. A dropped `dont_remember` cookie would
- * otherwise let `/get-session` extend the row to the normal lifetime.
- */
-
+// A dropped `dont_remember` cookie would otherwise let `/get-session` extend the row to the normal lifetime.
 vi.mock("@fuutu/db", () => ({
 	getUserAccessState: vi.fn(),
 	isUserSessionLive: vi.fn(),

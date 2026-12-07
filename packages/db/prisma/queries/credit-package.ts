@@ -11,8 +11,7 @@ export const getActiveCreditPackages = (params: {
 			where: {
 				AND: [
 					{
-						// AND both owner columns — an OR with `?? null` matches
-						// IS NULL rows and leaks the other owner's packages.
+						// AND both owner columns: an OR with `?? null` would leak the other owner's packages.
 						userId: params.userId ?? null,
 						organizationId: params.organizationId ?? null,
 					},

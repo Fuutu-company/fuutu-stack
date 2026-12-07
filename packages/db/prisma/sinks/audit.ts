@@ -1,12 +1,4 @@
-/**
- * Prisma-backed AuditSink and the boot-time sink registration.
- *
- * `registerAuditSinks()` runs once per server process at startup
- * (`apps/saas/src/instrumentation.ts`; call it from any other entry point
- * that writes audit events — scripts, workers). It activates the sinks
- * named in `LOG_AUDIT_SINK` (default `db,console`) for every
- * `createAuditLogger(...).record(...)` call across the monorepo.
- */
+// Call `registerAuditSinks()` once per server process (and in any script or worker that writes audit events).
 import {
 	type AuditEvent,
 	type AuditSink,
@@ -55,25 +47,19 @@ export const prismaAuditSink: AuditSink = {
 	async record(event) {
 		await createAuditLog(toRow(event));
 	},
-	/** One INSERT for a whole batch (the writer flushes in bulk). */
 	async recordMany(events) {
 		await createAuditLogs(events.map(toRow));
 	},
 };
 
 /**
- * Activates the audit sinks named in `LOG_AUDIT_SINK` (or `ids`) for this
- * process. Idempotent — a second call replaces the first. Returns the ids.
- * Without a valid `AUDIT_HASH_SECRET` in production it warns once and
- * failed sign-ins are kept without an identifier; it throws only when a
- * `pseudonymize` identity mode is configured (no safe fallback).
+ * Activates the sinks in `LOG_AUDIT_SINK` (or `ids`); idempotent. Throws only when production has no
+ * valid `AUDIT_HASH_SECRET` and a `pseudonymize` identity mode is configured.
  */
 export function registerAuditSinks(
 	ids?: readonly AuditSinkId[],
 ): AuditSinkId[] {
-	// Production never hashes without a dedicated secret (no hard-coded or
-	// auth-secret fallback). Failed sign-in identifiers fall back to "none";
-	// configured pseudonyms cannot, so the boot stops.
+	// Production never hashes without a dedicated secret; configured pseudonyms cannot fall back, so boot stops.
 	const config = getActiveAuditConfig();
 	const secretProblem = auditHashSecretProblem(config);
 	if (secretProblem) {
@@ -83,14 +69,12 @@ export function registerAuditSinks(
 		);
 	}
 	const active = ids ?? logsConfig.auditSinks;
-	// Built per call, not at module load — importing @fuutu/db must not
-	// touch @fuutu/logs exports (test mocks of the logger stay minimal).
+	// Built per call: importing @fuutu/db must not touch @fuutu/logs exports.
 	const sinks: Record<AuditSinkId, AuditSink> = {
 		db: prismaAuditSink,
 		console: consoleAuditSink,
 	};
 	setAuditSinks(active.map((id) => sinks[id]));
-	// Config choices that weaken the trail are said once, at boot.
 	const warnings = auditConfigWarnings();
 	if (warnings.length > 0) {
 		const log = createLogger({ scope: "audit" });

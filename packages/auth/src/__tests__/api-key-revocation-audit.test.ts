@@ -3,12 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Account recovery revokes every live API key of the user (org keys
- * included) — never silently: an audit event records how many and why.
- * Real `auth` instance on an in-memory database.
- */
-
+// Account recovery revokes every live key, never silently. Real `auth` instance, in-memory database.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",

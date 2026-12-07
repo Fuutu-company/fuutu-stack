@@ -1,11 +1,4 @@
-/**
- * Business-logic hooks that keep external payment providers in sync with
- * membership/organization changes inside Better-Auth.
- *
- * Wired from auth hooks; actual provider calls delegate to
- * `@fuutu/payments`. Failures are logged but never propagate —
- * auth flows must not block on payment-provider availability.
- */
+/** Keeps payment providers in sync with membership changes; failures are logged, never block auth flows. */
 import { countOrganizationMembers, getPurchasesByUserId } from "@fuutu/db";
 import { createLogger } from "@fuutu/logs";
 import {
@@ -22,11 +15,7 @@ const log = createLogger({ scope: "auth:payments-sync" });
 
 type UserPurchase = Awaited<ReturnType<typeof getPurchasesByUserId>>[number];
 
-/**
- * Recomputes the current member count of the org and syncs it with the
- * payment provider. No-op when the org has no active subscription or
- * `paymentsConfig.seatSync` is "none".
- */
+/** Syncs the org's member count with the provider; no-op without a subscription or with `seatSync: "none"`. */
 export async function syncSeatsForOrganization(
 	organizationId: string,
 ): Promise<void> {
@@ -56,9 +45,7 @@ export async function cancelActiveSubscriptionsForUser(
 		return;
 	}
 
-	// Each subscription is cancelled through the provider it was created
-	// with — never through whichever provider is active now. `allSettled` so
-	// a single provider failure does not leave the rest dangling.
+	// Cancel through the provider each subscription was created with; `allSettled` so one failure leaves no others dangling.
 	const results = await Promise.allSettled(
 		purchases
 			.filter(
@@ -108,11 +95,7 @@ export async function cancelActiveSubscriptionsForOrganization(
 	}
 }
 
-/**
- * Thrown by the `…OrThrow` variants: at least one subscription is still
- * billing (provider rejected, provider unavailable or purchases
- * unreadable). Details are logged; the message stays generic.
- */
+/** At least one subscription is still billing; details are logged, the message stays generic. */
 export class SubscriptionCancellationError extends Error {
 	constructor(message = "Subscriptions could not be cancelled") {
 		super(message);
@@ -120,12 +103,7 @@ export class SubscriptionCancellationError extends Error {
 	}
 }
 
-/**
- * Strict `cancelActiveSubscriptionsForUser` for support deletes: tries
- * every cancel — every status that can still charge
- * (`CHARGEABLE_SUBSCRIPTION_STATUSES`) — then throws
- * `SubscriptionCancellationError` if any subscription is still billing.
- */
+/** Strict variant for support deletes: tries every chargeable subscription, then throws if any still bills. */
 export async function cancelActiveSubscriptionsForUserOrThrow(
 	userId: string,
 ): Promise<void> {
@@ -178,11 +156,7 @@ export async function cancelActiveSubscriptionsForUserOrThrow(
 	if (failed > 0) throw new SubscriptionCancellationError();
 }
 
-/**
- * Strict `cancelActiveSubscriptionsForOrganization` for support deletes:
- * throws `SubscriptionCancellationError` if any subscription is still
- * billing.
- */
+/** Strict variant for support deletes. */
 export async function cancelActiveSubscriptionsForOrganizationOrThrow(
 	organizationId: string,
 ): Promise<void> {

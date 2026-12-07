@@ -18,7 +18,6 @@ export const createConversation = (
 		},
 	});
 
-/** Title filter for the conversation search (case-insensitive contains). */
 const titleFilter = (query?: string) =>
 	query ? { title: { contains: query, mode: "insensitive" as const } } : {};
 
@@ -75,7 +74,7 @@ export const getConversation = async (
 	return owned;
 };
 
-/** The caller's conversation without messages — id + org scope, or null. */
+/** The caller's conversation scope without messages, or null. */
 export const getConversationScope = (id: string, userId: string) =>
 	db.chatConversation.findFirst({
 		where: { id, userId },
@@ -154,22 +153,16 @@ export const updateConversationTitle = async (
 	});
 };
 
-/** A chat message as the AI SDK chat stores it (`parts` = `UIMessage.parts`). */
+/** A chat message as the AI SDK stores it (`parts` = `UIMessage.parts`). */
 export type ChatMessageInput = {
 	id: string;
 	role: "user" | "assistant";
-	/** Plain text of the text parts. */
 	content: string;
 	parts: Prisma.InputJsonValue;
 	metadata?: Prisma.InputJsonValue;
 };
 
-/**
- * Creates or updates a message of the caller's conversation by its id (a
- * continued assistant reply keeps its id) and touches the conversation.
- * Null when the conversation is not the caller's or the id belongs to a
- * message of another conversation.
- */
+/** Upserts by id (a continued reply keeps its id); null when the conversation or message id is not the caller's. */
 export const saveChatMessage = async (
 	conversationId: string,
 	userId: string,
@@ -205,12 +198,7 @@ export const saveChatMessage = async (
 	});
 };
 
-/**
- * Deletes `messageId` and every later message of the caller's conversation
- * (edit and regenerate rewrite the tail). Returns the number deleted, 0
- * when the message is not in the conversation, null when the conversation
- * is not the caller's.
- */
+/** Deletes `messageId` and every later message (edit, regenerate); null when the conversation is not the caller's. */
 export const deleteChatMessagesFrom = async (
 	conversationId: string,
 	userId: string,
@@ -236,11 +224,8 @@ export const deleteChatMessagesFrom = async (
 };
 
 /**
- * Claims the caller's conversation for one reply (compare-and-set on
- * `replyStartedAt`): edit, regenerate, approvals and new messages of one
- * conversation never interleave. A lease older than `leaseMs` counts as
- * free (a crashed server). Returns the lease token, or null when the
- * conversation is busy or not the caller's.
+ * Compare-and-set lease on `replyStartedAt` so replies of one conversation never interleave.
+ * A lease older than `leaseMs` counts as free (crashed server). Null when busy or not the caller's.
  */
 export const claimChatReply = async (
 	conversationId: string,
@@ -262,7 +247,7 @@ export const claimChatReply = async (
 	return count === 1 ? now : null;
 };
 
-/** Ends the reply that holds `lease` (a newer claim is left alone). */
+/** A newer claim is left alone. */
 export const releaseChatReply = async (conversationId: string, lease: Date) => {
 	await db.chatConversation.updateMany({
 		where: { id: conversationId, replyStartedAt: lease },
@@ -270,13 +255,7 @@ export const releaseChatReply = async (conversationId: string, lease: Date) => {
 	});
 };
 
-/**
- * Replaces `fromMessageId` and every later message of the caller's
- * conversation with `messages` (in that order) in one transaction — edit
- * and regenerate rewrite the tail only once the new reply exists. Returns
- * the number of replaced messages, null when the conversation is not the
- * caller's.
- */
+/** Replaces the tail from `fromMessageId` in one transaction, so edit and regenerate apply only once the new reply exists. */
 export const replaceChatTail = async (
 	conversationId: string,
 	userId: string,
@@ -299,8 +278,7 @@ export const replaceChatTail = async (
 		const { count } = await tx.chatMessage.deleteMany({
 			where: { conversationId, id: { in: ids } },
 		});
-		// Explicit, increasing timestamps: messages written in one
-		// transaction would otherwise share `createdAt` and sort by id.
+		// Explicit timestamps: rows in one transaction would otherwise share `createdAt`.
 		const base = Date.now();
 		for (const [index, message] of messages.entries()) {
 			await tx.chatMessage.create({

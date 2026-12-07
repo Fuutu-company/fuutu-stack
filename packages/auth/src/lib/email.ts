@@ -1,13 +1,4 @@
-/**
- * Auth-side email adapter.
- *
- * Delegates to @fuutu/mail, which handles provider selection
- * (plunk / resend / nodemailer / postmark / mailgun / console / noop)
- * and template rendering.
- *
- * Kept as a thin wrapper so Better Auth config does not change
- * when providers are swapped.
- */
+// Thin wrapper over @fuutu/mail so the Better Auth config does not change when providers are swapped.
 import {
 	sendEmail as send,
 	type TemplateName,

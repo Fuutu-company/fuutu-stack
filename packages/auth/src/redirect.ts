@@ -2,15 +2,7 @@ import { env } from "@fuutu/env/public";
 import { getSafeRedirect as safeRedirect } from "@fuutu/utils/redirect";
 import { authConfig } from "./config";
 
-/**
- * Auth-scoped wrapper around the canonical `@fuutu/utils/redirect` helper.
- * Supplies the auth-specific fallback (`afterSignIn`) and the
- * same-origin allow-list derived from `env.NEXT_PUBLIC_SAAS_URL`.
- *
- * Prefer this helper inside `apps/saas/src/modules/auth/*` so the fallback
- * stays consistent. For non-auth flows call `@fuutu/utils/redirect` directly
- * with your own `fallback`.
- */
+// Auth wrapper around `@fuutu/utils/redirect` with the `afterSignIn` fallback and the app origin allow-list.
 function getAllowedOrigins(): string[] {
 	return [env.NEXT_PUBLIC_SAAS_URL].filter((origin): origin is string =>
 		Boolean(origin),
@@ -24,11 +16,7 @@ export function getSafeRedirect(redirect: string | null | undefined): string {
 	});
 }
 
-/**
- * Where the email-verification link lands (`callbackURL` of the sign-up
- * request): an explicit safe target such as an invitation link, else
- * `authConfig.redirects.afterEmailVerification`.
- */
+/** An explicit safe target (e.g. an invitation link), else `afterEmailVerification`. */
 export function getEmailVerificationRedirect(
 	redirect: string | null | undefined,
 ): string {
@@ -39,13 +27,8 @@ export function getEmailVerificationRedirect(
 }
 
 /**
- * Invitation-bound sign-up helper: returns the invitation id when the
- * redirect target is the accept-invitation page, else null.
- *
- * Always pass the SANITIZED target (`getSafeRedirect` output) — parsing
- * the raw `redirect` param would forward an invitation id from a URL the
- * sanitizer rejected (e.g. an external `https://evil/auth/accept-invitation?id=x`
- * that falls back to the default redirect).
+ * Invitation id when the target is the accept-invitation page, else null.
+ * Pass the SANITIZED target: the raw param could carry an id from an external URL the sanitizer rejected.
  */
 export function extractInvitationId(
 	redirectTo: string | null | undefined,
@@ -61,7 +44,7 @@ export function extractInvitationId(
 	}
 }
 
-/** Entry pages a signed-in visitor is bounced away from — never a target. */
+/** Pages a signed-in visitor is bounced away from; never a target (would loop). */
 const AUTH_ENTRY_PATHS = new Set(["/auth/sign-in", "/auth/sign-up"]);
 
 /** Decoded pathname without duplicate or trailing slashes; null if malformed. */
@@ -76,12 +59,8 @@ function normalizePathname(pathname: string): string | null {
 }
 
 /**
- * Where a signed-in visitor of sign-in / sign-up goes: the `redirect` param
- * when it is safe, else `authConfig.redirects.afterSignIn` (also when the
- * param points back at sign-in / sign-up, which would loop). `null` keeps
- * the page: a signed OAuth authorization request (`sig`) — the MCP
- * authorization server sends signed-in users there for `prompt=login` /
- * `prompt=create`.
+ * The safe `redirect` param, else `afterSignIn`. `null` keeps the page for a signed OAuth request (`sig`):
+ * the MCP authorization server sends signed-in users there for `prompt=login`.
  */
 export function getSignedInRedirect(
 	params: Record<string, string | string[] | undefined>,

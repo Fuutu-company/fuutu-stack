@@ -1,19 +1,7 @@
 /**
- * Invitation-only sign-up gate.
- *
- * When `authConfig.signup.invitationOnly` is true, new users may only sign up
- * if there is a matching pending `Invitation` row for their email address.
- *
- * `/sign-up/email` additionally requires `invitationId` in the request body
- * (the record schema allows unknown keys, so it reaches this hook via
- * `ctx.body`) — it must reference a pending invitation whose email matches,
- * which binds the sign-up to the exact invite token and prevents an invited
- * mailbox from being used to squat a different account.
- * `/magic-link/verify` and `/callback/*` keep the plain existence check:
- * those paths already prove mailbox/identity ownership.
- *
- * Implemented as a `databaseHooks.user.create.before` guard that throws a
- * Better-Auth `APIError` to short-circuit the sign-up endpoint.
+ * With `signup.invitationOnly`, sign-up needs a pending invitation for the email. `/sign-up/email` must
+ * also name the `invitationId`, binding it to the exact invite so an invited mailbox cannot squat another
+ * account; magic link and social callbacks already prove the mailbox.
  */
 import { findPendingInvitation, findPendingInvitationById } from "@fuutu/db";
 import { APIError } from "better-auth/api";
@@ -32,9 +20,7 @@ export async function assertInvitationForSignup(
 ): Promise<void> {
 	if (!invitationOnly) return;
 
-	// Same scoping as the sign-up gate: only self-service paths are gated.
-	// Admin provisioning (`/admin/create-user`) and context-free creations
-	// (seed/CLI scripts) must not require an invitation row.
+	// Only self-service paths; admin provisioning and scripts need no invitation.
 	if (!isSelfServiceSignupPath(context?.path)) return;
 
 	const email = user.email?.toLowerCase();

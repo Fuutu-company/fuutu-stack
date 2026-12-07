@@ -1,12 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { authClient } from "../client";
 
-/**
- * The admin plugin's client half stays registered: it types the admin
- * fields of the session (`user.role`, `user.banned`, `session.impersonatedBy`)
- * and `authClient.admin.*`. Whether those endpoints answer is the server's
- * call (`authConfig.admin.exposeAuthEndpoints`, `disabledPaths`).
- */
+// The client half types the admin session fields; whether the endpoints answer is the server's call.
 describe("authClient admin plugin", () => {
 	it("types the admin fields of the session", () => {
 		type Session = typeof authClient.$Infer.Session;

@@ -3,14 +3,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // Loads the full module inside a hook or test: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/**
- * Auth flows through the real `auth` instance on an in-memory database.
- *
- * Magic link with 2FA on: The session must never be created — a session that
- * is created and then ended in an after-hook leaves a window (and a cookie
- * a raw client may keep). Checked on the raw Set-Cookie list.
- */
-
+// Real `auth` on an in-memory database. With 2FA on, a magic link must never create a session:
+// created-then-ended leaves a window and a cookie a raw client may keep.
 vi.mock("@fuutu/env/saas", () => ({
 	env: {
 		BETTER_AUTH_URL: "http://localhost:3000",

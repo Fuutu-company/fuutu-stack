@@ -21,11 +21,7 @@ afterEach(() => {
 	else process.env.LOG_AUDIT_SINK = ORIGINAL;
 });
 
-/**
- * Regression: the db sink used to be registered as an import side-effect
- * of @fuutu/auth — processes that never imported it silently lost the
- * trail. Registration is now one explicit boot call.
- */
+// Registration is an explicit boot call; an import side effect silently lost the trail in some processes.
 describe("registerAuditSinks", () => {
 	it("registers db and console by default", () => {
 		delete process.env.LOG_AUDIT_SINK;
@@ -47,13 +43,8 @@ describe("registerAuditSinks", () => {
 		expect(getAuditSinks()).toEqual([consoleAuditSink]);
 	});
 
-	/**
-	 * Regression: pseudonyms fell back to a hard-coded secret (or the auth
-	 * secret) in production. Review D1: a missing AUDIT_HASH_SECRET no
-	 * longer stops the boot — failed sign-ins are kept without an
-	 * identifier and a warning says so once. A configured `pseudonymize`
-	 * identity mode still needs the secret.
-	 */
+	// No hard-coded fallback secret in production: without AUDIT_HASH_SECRET failed sign-ins keep no
+	// identifier, and a `pseudonymize` mode still requires the secret.
 	it("boots in production without AUDIT_HASH_SECRET, warning once", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("AUDIT_HASH_SECRET", "");

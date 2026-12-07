@@ -14,12 +14,8 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const FREE = 10_000;
 
-// Regression for "free-plan credits are never granted": the lazy plan
-// grant behind ensurePlanCredits, the period check in consume and the
-// unlimited consume path — against a migrated database (the partial unique
-// indexes are part of the concurrency guarantee).
-// process.env.RUN_DB_TESTS is a deliberate test-flag exception to the
-// no-process.env rule.
+// Lazy plan grants, the period check in consume and unlimited consume, against a migrated database
+// (the partial unique indexes are part of the concurrency guarantee). RUN_DB_TESTS: test-flag exception.
 describe.skipIf(!process.env.RUN_DB_TESTS)(
 	"plan credit grant (integration)",
 	() => {
@@ -173,8 +169,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 		});
 
 		it("replaces the empty balance an earlier consume created", async () => {
-			// Pre-fix data: the first-touch consume created a zero row with a
-			// future period end.
+			// Legacy data: a first-touch consume created a zero row with a future period end.
 			await consume({ userId }, 10);
 			const zero = await db.creditBalance.findFirstOrThrow({
 				where: { userId, meterKey },
@@ -256,8 +251,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 				}),
 			).toBe(1);
 		});
-
-		// ─── Review fixes ────────────────────────────────────────────────
 
 		it("records plan grants with their own source, apart from admin grants", async () => {
 			await ensureFor({ userId });
@@ -389,8 +382,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 			});
 			expect((await consume({ userId }, 500)).ok).toBe(true);
 
-			// The late renewal webhook for the same period is a no-op — it
-			// must not reset the consumption of the healed period.
+			// The late renewal for the same period must not reset the healed period's consumption.
 			await resetRecurringBalancesTx({
 				userId,
 				newPeriodEnd: providerPeriodEnd,
@@ -489,8 +481,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 					},
 				});
 
-			// Regression: every consume of a free organization loaded the
-			// creator's full entitlement before the fast path.
+			// A consume of a free org must not load the creator's entitlement before the fast path.
 			it("looks the creator up only when a grant is due", async () => {
 				creatorLookups = 0;
 				expect(await ensureOrg(organizationId, 1)).toBe("granted");

@@ -64,9 +64,7 @@ describe("getCreditEventsForMeter", () => {
 			limit: 5,
 		});
 
-		// A `{ OR: [{ userId }, { organizationId: undefined }] }` clause would
-		// degenerate to `{}` and match every owner's rows — the filter array
-		// must only contain entries for owners that were actually given.
+		// `{ organizationId: undefined }` in the OR would match every owner's rows.
 		expect(db.creditEvent.findMany).toHaveBeenCalledWith({
 			where: {
 				AND: [
