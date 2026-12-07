@@ -1,38 +1,16 @@
 @import "./brand.css";
 
-/**
- * Fuutu Stack — theme.css (kit-owned, do not edit)
- *
- * Colors, radius and fonts live in brand.css (the paste zone). This file
- * maps them into Tailwind v4 via `@theme inline` and adds the base layer.
- * Fonts are loaded in each app's layout via next/font.
- */
+/* Kit-owned, do not edit: colors, radius and fonts live in brand.css. Docs: ui/theme */
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- * @source — extend Tailwind v4's JIT class scanning to shared packages.
- * Without these, arbitrary utilities used inside @fuutu/ui (e.g.
- * `w-[var(--sidebar-width)]`) never get compiled and render at 0px.
- * Paths are relative to this file (packages/config/theme.css).
- *
- * Note: scanning UI-domain sources from this cross-cutting file is a
- * deliberate pragmatic choice — theme.css is the single stylesheet every
- * app imports, so the scan directives live here instead of being
- * duplicated (and drifting) per app.
- * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+/* Scan shared packages, else arbitrary utilities used there (e.g. `w-[var(--sidebar-width)]`) never compile. */
 @source "../ui/src/**/*.{ts,tsx}";
 @source "../mail/src/**/*.{ts,tsx}";
 @source "../analytics/src/**/*.{ts,tsx}";
 
-/* Class-based dark mode — next-themes toggles .dark on <html>.
- * Without this, Tailwind v4 defaults to prefers-color-scheme. */
+/* Class-based dark mode (next-themes sets .dark); Tailwind v4 defaults to prefers-color-scheme. */
 @custom-variant dark (&:is(.dark *));
 
-/**
- * Tailwind v4: expose the brand.css variables as theme tokens so utilities
- * like `bg-background`, `text-foreground`, `border-border`, `bg-primary`
- * are generated. Tolerated tweakcn extras (destructive-foreground,
- * font-serif, shadows) fall back to kit defaults when brand.css omits them.
- */
+/* tweakcn extras (destructive-foreground, font-serif, shadows) fall back to kit defaults. */
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -171,13 +149,7 @@
 	}
 }
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- * scrollbar-soft — overlay-style scroll area for rounded panels.
- * Thin rounded thumb in a muted foreground tint, transparent track, no
- * border; thumb appears on hover / keyboard focus. Edges fade out (only
- * while content is scrolled / overflowing) via scroll-driven animation
- * where supported. Forced-colors keeps the native scrollbar.
- * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+/* scrollbar-soft: thin overlay scrollbar with faded edges; forced-colors keeps the native one. */
 @property --scroll-fade-top {
 	syntax: "<length>";
 	inherits: false;
@@ -265,20 +237,7 @@
 	}
 }
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- * MeshGradient — animated CSS mesh gradient utility
- *
- * Lives in this cross-cutting file (not @fuutu/ui) because it is a pure
- * CSS utility keyed on the theme tokens — keeping it next to the tokens
- * guarantees every app gets it via the single theme.css import.
- *
- * Controlled via CSS custom properties:
- *   --mg-1      primary color   (default: var(--area-users))
- *   --mg-2      secondary color (default: var(--area-ai))
- *   --mg-3      base color      (default: var(--background))
- *   --mg-speed  animation duration, e.g. 12s (set to 0s to disable)
- *   --mg-opacity overall opacity
- * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+/* .mesh-gradient: animated mesh; tune via --mg-1/2/3 (colors), --mg-speed (0s = off), --mg-opacity. */
 @keyframes mg-drift-1 {
 	0%,
 	100% {

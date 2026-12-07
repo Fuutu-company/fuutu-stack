@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Review P4: no demo-only AI capability (scripted mock search, the demo
- * image painter, the mock models) can be switched on in a production
- * configuration — whatever chat and image provider the app sets. Only the
- * E2E servers (FUUTU_E2E_MOCK_AI=1) may run them in a production build;
- * @fuutu/env refuses AI_PROVIDER / AI_IMAGE_PROVIDER "mock" without it.
+ * No demo-only AI capability can be on in a production configuration; only
+ * E2E servers (FUUTU_E2E_MOCK_AI=1) may run them in a production build.
  */
 
 const mocks = vi.hoisted(() => ({

@@ -10,30 +10,29 @@ type StreamPart =
 		? P
 		: never;
 
-/** The prompt a model call receives (system, user, assistant and tool messages). */
 export type ScriptedPrompt = StreamOptions["prompt"];
 
-/** The full call options (offered tools, reasoning effort, …) — for tests. */
+/** Full call options, for tests. */
 export type ScriptedCall = StreamOptions;
 
-/** What one scripted model call answers, in order. */
+/** Answered in order. */
 export interface ScriptedReply {
 	parts: Array<
 		| { type: "reasoning"; text: string }
 		| { type: "text"; text: string }
 		| { type: "tool-call"; toolName: string; input: unknown }
 		| { type: "source"; url: string; title: string }
-		/** A generated file, e.g. an image (base64 data). */
+		/** E.g. an image (base64). */
 		| { type: "file"; mediaType: string; base64: string }
 		| { type: "error"; message: string }
 	>;
-	/** Delay between streamed chunks. Default 15ms. */
+	/** Default 15ms. */
 	chunkDelayMs?: number;
 }
 
 const CHARS_PER_TOKEN = 4;
 
-/** Splits text into word-sized deltas so the stream looks like a model's. */
+/** Word-sized deltas, like a real model stream. */
 function deltas(text: string): string[] {
 	return text.match(/\S+\s*|\s+/g) ?? [];
 }
@@ -42,12 +41,7 @@ function promptChars(prompt: ScriptedPrompt): number {
 	return JSON.stringify(prompt).length;
 }
 
-/**
- * An AI SDK language model that answers from a script instead of a
- * provider — for the `mock` and `noop` providers, tests and demos. It
- * streams reasoning, text, tool calls and errors exactly like a real
- * model and reports usage (characters / 4) so metering works end to end.
- */
+/** Scripted AI SDK model (mock/noop providers, tests); reports usage as chars / 4 so metering works end to end. */
 export function createScriptedModel(
 	modelId: string,
 	script: (prompt: ScriptedPrompt, call: ScriptedCall) => ScriptedReply,

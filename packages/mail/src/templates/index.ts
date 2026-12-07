@@ -12,12 +12,6 @@ import { notificationTemplate } from "./notification";
 import { organizationInvitationTemplate } from "./organization-invitation";
 import { passwordResetTemplate } from "./password-reset";
 
-/**
- * Template registry — renderer lookup by name.
- * Using `unknown` in the value position because each renderer has a
- * different payload; the public renderTemplate() function below adds
- * type-safe access.
- */
 const registry = {
 	"password-reset": passwordResetTemplate,
 	"magic-link": magicLinkTemplate,

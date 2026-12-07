@@ -49,10 +49,7 @@ function hash(text: string): number {
 	return h >>> 0;
 }
 
-/**
- * A generated "image" for the image tool: an SVG landscape whose colours
- * follow the prompt — deterministic, no network, no image model.
- */
+/** Deterministic SVG landscape from the prompt; no network, no image model. */
 export function mockImage(prompt: string): {
 	mediaType: string;
 	base64: string;
@@ -95,8 +92,7 @@ const DEMO_SOURCES = [
 	},
 ];
 
-// The refresh is harmless here (same page, 10 min) — it lets the E2E test
-// check that the chat preview strips `<meta http-equiv>` tags.
+// The refresh lets the E2E test check that the preview strips `<meta http-equiv>`.
 const DEMO_HTML = [
 	"<!doctype html>",
 	'<html lang="en">',
@@ -126,24 +122,11 @@ const DEMO_HTML = [
 ].join("\n");
 
 /**
- * The script of the `mock` provider: deterministic, keyword-driven replies
- * that exercise every chat feature without an API key. The composer's
- * capabilities (`Capabilities: …` in the instructions) pick the demo first:
- *
- * - `image` → calls the `generateImage` tool (it paints the image)
- * - `search`, or "search" / "research" / "suche" → sources + inline citations
- * - `reasoning` (or the `mock-reasoning` model) → long, stepwise reasoning,
- *   on top of any of the replies below
- * - "plan" → calls `createPlan` (runs automatically) — plan and task steps
- * - "html" / "landing page" / "website" → an HTML artifact with a live preview
- * - "time" / "zeit" → calls `getCurrentTime` (runs automatically)
- * - "rename" / "umbenennen" → calls `renameConversation` (needs approval)
- * - "error" → the stream fails after a partial answer
- * - "slow" → a long answer streamed slowly (to try stop)
- * - "outage" → the provider fails before its first token
- * - "image" / "bild" → markdown with remote images, the way a prompt
- *   injection would exfiltrate data (the chat must never load them)
- * - anything else → reasoning, then markdown with a code block
+ * Deterministic, keyword-driven replies for every chat feature. Composer
+ * capabilities win: `image` → generateImage tool, `search` → sources +
+ * citations, `reasoning` → long reasoning. Keywords: "plan", "html", "time",
+ * "rename" (approval), "error", "slow", "outage", "image"/"bild" (remote
+ * images the chat must never load).
  */
 export function mockReply(
 	prompt: ScriptedPrompt,
@@ -197,7 +180,6 @@ export function mockReply(
 		capabilities.has("reasoning") || options.modelId === "mock-reasoning";
 	const reply = scriptFor(userText, lower, capabilities);
 	if (!deep) return reply;
-	// Reasoning on: the long, stepwise reasoning replaces the short one.
 	return {
 		...reply,
 		parts: [
@@ -215,7 +197,6 @@ const DEEP_REASONING = [
 	"Reviewing: the example compiles and the answer is complete.",
 ].join("\n");
 
-/** The reply for the user's text and the enabled capabilities. */
 function scriptFor(
 	userText: string,
 	lower: string,
@@ -423,11 +404,7 @@ function scriptFor(
 	};
 }
 
-/**
- * Mock provider — scripted, keyword-driven replies for development, E2E
- * and demos without an API key (`AI_PROVIDER=mock`). Not for production:
- * every user gets the same canned answers.
- */
+/** Scripted replies for development, E2E and demos (`AI_PROVIDER=mock`). Not for production. */
 export class MockProvider implements AIProvider {
 	readonly id = "mock";
 
@@ -442,7 +419,6 @@ export class MockProvider implements AIProvider {
 		messages: AIMessage[],
 		_options?: AIChatOptions,
 	): Promise<AIChatResponse> {
-		// The scripted model only streams; collect the text.
 		const result = streamText({
 			model: this.languageModel(),
 			messages: messages.filter((m) => m.role !== "system") as ModelMessage[],

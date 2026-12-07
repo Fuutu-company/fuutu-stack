@@ -5,13 +5,7 @@ import { consentWithdrawalStrategy } from "../consent-withdrawal";
 import * as analytics from "../index";
 import type { AnalyticsProvider } from "../types";
 
-/**
- * Guard: withdrawing consent must stop an analytics script that is
- * already loaded. Every exported provider that injects a script
- * (`getScriptProps`) either implements `installConsentGate` (the script
- * asks before every send) or is covered by the reload path in
- * <AnalyticsScript />, which reloads the page so the script is gone.
- */
+/** Every provider that injects a script either has `installConsentGate` or is covered by the reload path. */
 
 const SCRIPT_FILE = join(import.meta.dirname, "../script.tsx");
 

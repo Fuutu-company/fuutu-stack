@@ -1,16 +1,4 @@
-/**
- * Cross-cutting configuration — truly shared across every app and package.
- *
- * Domain-specific configuration lives with its owner:
- *   - i18n       → @fuutu/i18n/config
- *   - auth       → @fuutu/auth/config
- *   - api        → @fuutu/api/config
- *   - email      → @fuutu/mail/config
- *   - payments   → @fuutu/payments/config
- *   - rbac       → @fuutu/rbac
- *
- * Only values that multiple unrelated domains consume belong here.
- */
+/** Cross-cutting config only; domain config lives with its owner (`authConfig`, `paymentsConfig`, …). */
 /**
  * Fuutu Starter-Kit fingerprint — name + release version.
  *
@@ -57,11 +45,7 @@ export const KIT_GENERATOR_META = `${KIT_NAME} ${KIT_VERSION}` as const;
 
 export const config = {
 	app: {
-		/**
-		 * YOUR app's display name — single source for titles, manifests,
-		 * auth/onboarding copy (`{appName}`), 2FA issuer, passkey RP name and
-		 * the API/MCP server name. Not the kit name (`KIT_NAME`).
-		 */
+		/** Your app's display name (titles, 2FA issuer, passkey RP, API/MCP server name). Not `KIT_NAME`. */
 		name: "Fuutu Stack",
 		kitName: KIT_NAME,
 		kitVersion: KIT_VERSION,
@@ -69,16 +53,12 @@ export const config = {
 			email: "hello@fuutustack.com",
 			github: "github.com/Fuutu-company/fuutu-stack",
 			githubUrl: "https://github.com/Fuutu-company/fuutu-stack",
-			/** Optional support inbox shown to users — unset = not shown. */
+			/** Unset = not shown. */
 			supportEmail: undefined as string | undefined,
-			/** Optional community/support Discord invite URL — unset = not shown. */
+			/** Unset = not shown. */
 			discordUrl: undefined as string | undefined,
 		},
-		/**
-		 * Domains that ship with a swappable provider interface — one
-		 * active provider each, selected via its own `<domain>Config`.
-		 * Consumers needing the count use `config.app.swappableDomains.length`.
-		 */
+		/** Domains with one swappable provider each, chosen in their `<domain>Config`. */
 		swappableDomains: [
 			"mail",
 			"payments",
@@ -88,51 +68,25 @@ export const config = {
 			"db",
 		],
 	},
-	/**
-	 * High-level product feature flags.
-	 * These toggle whole domains on/off and are read by auth, api and ui
-	 * simultaneously — hence cross-cutting.
-	 */
+	/** Feature flags read by auth, api and ui alike. */
 	features: {
 		/**
-		 * Organization mode:
-		 * - "off": no org features, billing is personal
-		 * - "on": orgs optional, user can switch between personal and org
-		 * - "forced": org-only, no personal workspace. A user without an org is
-		 *   sent to /organizations; /dashboard (the post-sign-in landing) and
-		 *   /chat open the last active org (else the only one, else
-		 *   /organizations). No personal chat or credits; the account settings
-		 *   (profile, security, API keys, deletion) stay personal.
+		 * "off": personal only · "on": orgs optional · "forced": org-only, no personal
+		 * workspace (account settings stay personal). Docs: organizations/modes
 		 */
 		organizationsMode: "on" as "off" | "on" | "forced",
 		payments: true,
-		/**
-		 * Credits system (usage-based metering + top-up packages).
-		 * When false: credit pages, tabs, and routes are hidden.
-		 * The @fuutu/credits package and webhook sync logic remain
-		 * in the codebase but are not surfaced to the user.
-		 */
+		/** Off: credit pages and routes hidden; the package stays in place. */
 		credits: true,
 		aiChat: true,
 		crm: true,
-		/**
-		 * Outgoing webhooks: org settings page, `webhooks.*` API, delivery
-		 * retry job, event dispatch. Incoming provider webhooks
-		 * (`/api/webhooks/payments`) are never affected.
-		 */
+		/** Outgoing webhooks only; incoming provider webhooks are never affected. */
 		webhooks: true,
-		/**
-		 * Live design-system page at `/design`: the link under "Administration"
-		 * in the sidebar and the route itself. Off: link hidden, route 404s.
-		 * A selling point of the demo — turn it off before you launch.
-		 * Deleting the module is safe, its guards skip.
-		 */
+		/** Live design-system page at `/design`. Turn off before launch. */
 		designSystem: true,
 		/**
-		 * Links to the marketing site's imprint and privacy pages from the
-		 * saas app (auth pages, user menu), the docs app (sidebar, home
-		 * footer) and the consent banner (§ 5 DDG: reachable from every
-		 * page). Off: no links. Also hidden without NEXT_PUBLIC_MARKETING_URL.
+		 * Links to the marketing imprint/privacy pages (§ 5 DDG: reachable from every
+		 * page). Also hidden without NEXT_PUBLIC_MARKETING_URL.
 		 */
 		legalPages: true,
 	},

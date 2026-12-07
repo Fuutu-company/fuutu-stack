@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppMail } from "../types";
 
-/**
- * `appMail.legalFooter` (app-owned `src/app-mail.ts`): company details
- * under every transactional email, e.g. what § 35a GmbHG requires of a
- * German GmbH. Unset, every template renders exactly as before.
- */
+// Unset, every template renders exactly as before.
 
 const app = vi.hoisted(() => ({ appMail: {} as AppMail }));
 

@@ -25,19 +25,11 @@ type TrialingPurchase = Awaited<
 
 type ReminderRecipient = { userId: string; locale: string | null };
 
-/**
- * Reminder lead time: notify when a trial's `currentPeriodEnd` falls
- * within this many days. Matches the "ending soon" promise of the
- * `cron.subscriptionReminder` message copy.
- */
+/** Days; matches the "ending soon" promise of the message copy. */
 const TRIAL_REMINDER_WINDOW_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Build a deterministic notification ID so the job is idempotent across
- * restarts, concurrent runners, and manual `runJob` invocations.
- * One reminder per purchase per recipient per day.
- */
+/** Deterministic id (also the primary key): one reminder per purchase, recipient and day. */
 const buildReminderNotificationId = (
 	purchaseId: string,
 	userId: string,
@@ -49,22 +41,14 @@ const buildReminderNotificationId = (
 	return `${purchaseId}-${userId}-${yyyy}-${mm}-${dd}`;
 };
 
-/**
- * `member.role` is a comma-separated Better-Auth role string
- * (e.g. "admin,owner"). Exact-match "owner" — never a substring check,
- * which would also match custom roles like "co-owner".
- */
+/** Exact match on the comma-separated role string; a substring check would match "co-owner". */
 const isOrgOwner = (role: string): boolean =>
 	role
 		.split(",")
 		.map((part) => part.trim())
 		.includes("owner");
 
-/**
- * Resolve who receives the reminder for a purchase.
- * User-owned purchases notify that user; organization-owned purchases
- * (userId is null) notify all members holding the org "owner" role.
- */
+/** User-owned: that user. Org-owned: every member with the "owner" role. */
 const resolveReminderRecipients = (
 	purchase: TrialingPurchase,
 ): ReminderRecipient[] => {
@@ -79,18 +63,7 @@ const resolveReminderRecipients = (
 		}));
 };
 
-/**
- * True when `err` is (or aggregates) only unique violations on the
- * deterministic notification ID — the signature of a lost concurrent-
- * runner race: the winner's row landed between our existence check and
- * our send, so our in-app insert hit P2002.
- *
- * Every other failure must be recorded. Our own `notify()` may create
- * the in-app row and then fail on another channel — a post-failure
- * existence check cannot tell that partial row apart from a winner's
- * row, so the error itself is the only honest signal.
- */
-/** Surface the inner channel failures of a provider AggregateError. */
+/** Inner channel failures of a provider AggregateError. */
 const errorMessage = (err: unknown): string => {
 	if (err instanceof AggregateError) {
 		const inner = err.errors
@@ -101,16 +74,13 @@ const errorMessage = (err: unknown): string => {
 	return err instanceof Error ? err.message : String(err);
 };
 
+// Only unique violations on our id mean a lost race; our own partial send must still count as an error.
 const isLostRaceError = (err: unknown): boolean => {
 	const failures = err instanceof AggregateError ? err.errors : [err];
 	return failures.length > 0 && failures.every(isUniqueViolation);
 };
 
-/**
- * Manual billing (`paymentsConfig.manualBilling`): remind the owners of
- * a timed manual plan `reminderDays` before it ends — once per end date
- * (an extended plan is reminded again before its new end).
- */
+/** Remind owners of a timed manual plan `reminderDays` before each end date. */
 async function remindManualPlansEnding(
 	now: Date,
 	errors: string[],
@@ -144,14 +114,7 @@ async function remindManualPlansEnding(
 	return sent;
 }
 
-/**
- * Find trialing subscriptions ending soon and send reminder
- * notifications. Idempotent: constructs a deterministic notification ID
- * from `{purchaseId}-{userId}-{YYYY-MM-DD}` and skips if a notification
- * with that ID already exists. The ID is also the notification primary
- * key, so a concurrent runner that wins the insert race surfaces as a
- * unique-violation error — treated as "already sent", not a job error.
- */
+/** Trials ending soon; a lost insert race on the deterministic id counts as "already sent". */
 export const subscriptionReminderJob: CronJob = {
 	name: "subscription-reminder",
 	schedule: "0 9 * * *",
@@ -206,8 +169,6 @@ export const subscriptionReminderJob: CronJob = {
 						);
 						processed++;
 					} catch (err) {
-						// Lost a concurrent-runner race: the deterministic ID was
-						// created between our check and the insert. Already sent.
 						if (isLostRaceError(err)) continue;
 						errors.push(
 							`purchase ${purchase.id} user ${recipient.userId}: ${errorMessage(err)}`,

@@ -14,22 +14,13 @@ import type {
 export interface GoogleProviderOptions {
 	apiKey?: string;
 	model?: string;
-	/** Whether to apply the AI SDK devtools middleware. Defaults to false. */
+	/** AI SDK devtools middleware. Default false. */
 	devtools?: boolean;
 	/** Reply cap when a call sets no `maxTokens`. Default 1024. */
 	maxOutputTokens?: number;
 }
 
-/**
- * Google Gemini provider — functional, non-default (OpenRouter is the v1 default).
- *
- * Wraps `@ai-sdk/google` behind the `AIProvider` interface so callers stay
- * provider-agnostic. The devtools middleware is applied only when
- * `devtools: true` is passed (the resolver sets this in development) to
- * surface stream events in the AI SDK devtools UI. The constructor does
- * not access `env` directly so it can be instantiated in tests without
- * full env validation.
- */
+/** Functional, non-default. Reads no `env`, so tests can construct it. */
 export class GoogleProvider implements AIProvider {
 	readonly id = "google";
 
@@ -75,9 +66,6 @@ export class GoogleProvider implements AIProvider {
 		try {
 			const result = await generateText({
 				model: this.model,
-				// AIMessage is a simplified {role, content} shape; cast to
-				// ModelMessage (the SDK's discriminated union) since the
-				// mapped objects are structurally compatible.
 				messages: messages.map((m) => ({
 					role: m.role,
 					content: m.content,
@@ -102,9 +90,6 @@ export class GoogleProvider implements AIProvider {
 		try {
 			const result = streamText({
 				model: this.model,
-				// AIMessage is a simplified {role, content} shape; cast to
-				// ModelMessage (the SDK's discriminated union) since the
-				// mapped objects are structurally compatible.
 				messages: messages.map((m) => ({
 					role: m.role,
 					content: m.content,
@@ -112,9 +97,7 @@ export class GoogleProvider implements AIProvider {
 				temperature: options?.temperature,
 				maxOutputTokens: options?.maxTokens ?? this.maxOutputTokens,
 			});
-			// Plain UTF-8 text chunks (not SSE UI-message frames) — the API
-			// accumulates the raw text for persistence and the client renders
-			// it directly as text/plain.
+			// Plain UTF-8 text, not SSE UI-message frames.
 			const response = result.toTextStreamResponse();
 			return (
 				response.body ??

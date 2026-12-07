@@ -22,23 +22,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 /**
- * Delete expired audit rows (`auditConfig.retention`), in batches:
- * 1. rows whose `expiresAt` (set at write time) has passed;
- * 2. rows without an organization and without `expiresAt`: `userDays` for
- *    user rows, `systemDays` for system rows and rows from before the
- *    catalog;
- * 3. organization rows without `expiresAt`: max(the org's plan window,
- *    `systemDays`) — the plan (`auditLogDays` of its entitlement, so
- *    custom resolvers apply) only limits what the org sees, a downgrade
- *    or past_due never deletes history earlier; `"unlimited"` capped at
- *    `unlimitedCapDays`, `false` uses `orgFallbackDays`; rows of deleted
- *    organizations after `systemDays`;
- * 4. with `piiDays` set (default 90): IP, user agent and personal
- *    details (`auditPiiScrubFields`) cleared on older rows.
- *
- * `null` in a retention setting means "keep forever". Only organizations
- * with rows older than the shortest plan window are resolved (one GROUP
- * BY). An org that cannot be resolved is reported and skipped.
+ * Deletes expired audit rows per `auditConfig.retention` (`null` = keep
+ * forever). Org rows keep max(plan window, `systemDays`), so a downgrade never
+ * deletes history early. Docs: observability/logging/audit-config
  */
 export const auditLogCleanupJob: CronJob = {
 	name: "audit-log-cleanup",
@@ -89,7 +75,7 @@ export const auditLogCleanupJob: CronJob = {
 			errors.push(err instanceof Error ? err.message : String(err));
 		}
 
-		// Deleting audit rows is itself on the record (system admins).
+		// Deleting audit rows is itself on the record.
 		if (processed > 0) {
 			await audit
 				.record("system.audit_log.cleaned", {
@@ -117,8 +103,7 @@ async function deleteOrganizationRows(errors: string[]): Promise<number> {
 	if (organizationIds.length === 0) return 0;
 
 	const existing = await listExistingOrganizationIds(organizationIds);
-	// Loaded on use: the entitlement resolver pulls the billing stack, which
-	// no other job (or the job registry's importers) needs.
+	// Lazy: the entitlement resolver pulls the billing stack no other job needs.
 	const { getOrgEntitlement } = await import("@fuutu/payments");
 	let processed = 0;
 	for (const organizationId of organizationIds) {
@@ -142,11 +127,7 @@ async function deleteOrganizationRows(errors: string[]): Promise<number> {
 	return processed;
 }
 
-/**
- * The shortest window any organization row can have across the plan
- * catalog (`LIMITS`) — rows younger than this are never deleted, so their
- * orgs need no entitlement lookup. `null` when every plan keeps forever.
- */
+/** Rows younger than this need no entitlement lookup; null when every plan keeps forever. */
 function shortestOrgRetentionDays(): number | null {
 	const windows = [
 		...Object.values(LIMITS).map((limits) =>

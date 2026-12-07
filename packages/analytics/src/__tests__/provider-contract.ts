@@ -2,16 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { AnalyticsProvider, AnalyticsProviderId } from "../types";
 
 export interface AnalyticsProviderContractOptions {
-	/** Expected provider id. */
 	readonly id: AnalyticsProviderId;
 }
 
-/**
- * Shared contract every AnalyticsProvider must satisfy.
- *
- * Analytics skeletons are SILENT no-ops by design — analytics must never
- * break a page render. So the contract asserts no-throws for ALL providers.
- */
+/** Contract every AnalyticsProvider must satisfy; skeletons are silent, so nothing may throw. */
 export function testAnalyticsProviderContract(
 	createProvider: () => AnalyticsProvider,
 	options: AnalyticsProviderContractOptions,

@@ -24,10 +24,7 @@ describe("buildConsentCookie", () => {
 	});
 
 	it("does not set a domain attribute by default (host-scoped)", () => {
-		// Regression: deriving `domain=` from the hostname sliced the last
-		// two labels, so app.example.co.uk produced `domain=.co.uk` — a
-		// public suffix browsers reject, meaning consent never persisted.
-		// Host-scoped cookies (no domain attribute) always persist.
+		// Regression: a derived `domain=.co.uk` is a public suffix browsers reject.
 		expect(buildConsentCookie("granted")).not.toContain("domain=");
 	});
 

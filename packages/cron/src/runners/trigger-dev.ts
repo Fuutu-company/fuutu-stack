@@ -1,18 +1,7 @@
 import { allJobs } from "../jobs";
 import type { CronJob, CronJobResult, JobRunner } from "../types";
 
-/**
- * Trigger.dev job runner — skeleton (inactive in v1).
- *
- * Delegates job execution to Trigger.dev's managed scheduler. To activate:
- * 1. Install `@trigger.dev/sdk` and `@trigger.dev/build`
- * 2. Register each `CronJob` as a Trigger.dev task with its cron schedule
- * 3. Set `CRON_PROVIDER=trigger-dev` and the required Trigger.dev env vars
- * 4. Replace the throw stubs below with `io.runTask(...)` calls
- *
- * The job definitions (names, schedules, run logic) stay in `jobs/` — only
- * the execution backend changes.
- */
+/** Skeleton. To activate, register each `CronJob` as a Trigger.dev task and replace the throws. */
 export class TriggerDevJobRunner implements JobRunner {
 	readonly id = "trigger-dev";
 

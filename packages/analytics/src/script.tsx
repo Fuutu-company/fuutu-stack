@@ -7,17 +7,8 @@ import { needsReloadOnConsentChange } from "./consent-withdrawal";
 import { hasTrackingConsent, resolveAnalyticsProvider } from "./index";
 
 /**
- * Loads the active analytics provider's script tag once tracking is
- * allowed — immediately for consent-free providers, otherwise only
- * after the user grants consent (GDPR). Subscribes to the
- * `fuutu:consent` event so it activates the moment the consent banner
- * is dismissed.
- *
- * Script injection is provider-driven via `getScriptProps()`.
- *
- * Withdrawing consent stops a loaded script: through the provider's
- * `installConsentGate`, or — for a provider without one — by reloading
- * the page, which then injects no script.
+ * Loads the provider script once tracking is allowed. On withdrawal a loaded
+ * script stops via `installConsentGate`, else the page reloads without it.
  */
 export function AnalyticsScript() {
 	const [granted, setGranted] = useState(false);
@@ -25,7 +16,7 @@ export function AnalyticsScript() {
 
 	useEffect(() => {
 		const provider = resolveAnalyticsProvider();
-		// Before the script loads: an opt-out must also stop a loaded script.
+		// Before the script loads, so an opt-out stops a loaded script too.
 		provider.installConsentGate?.(hasTrackingConsent);
 		const read = () => {
 			const next = hasTrackingConsent();

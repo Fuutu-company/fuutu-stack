@@ -9,30 +9,29 @@ import {
 } from "./config";
 import { getAIProvider } from "./provider";
 
-/** The capabilities one message asks for (all off when omitted). */
+/** All off when omitted. */
 export type ChatCapabilityRequest = {
-	/** Reasoning with this effort; omitted = off. */
+	/** Omitted = off. */
 	reasoning?: ReasoningEffort;
 	search?: boolean;
 	image?: boolean;
 };
 
-/** What the chat answers with: the model, its option and the capabilities. */
 export type ResolvedChatModel = {
 	option: ChatModelOption;
-	/** The capabilities in use for this message (offered and supported). */
+	/** Offered and supported. */
 	capabilities: ChatCapabilityRequest;
-	/** Resolves the provider model — call it after the credit check. */
+	/** Call it after the credit check. */
 	languageModel: () => LanguageModel;
-	/** The answer is scripted demo output (a demo capability is on). */
+	/** A demo capability is on. */
 	demo: boolean;
-	/** The `reasoning` call option for the provider; undefined = provider default. */
+	/** Undefined = provider default. */
 	reasoning: ReasoningEffort | undefined;
-	/** Flat credits per use (0 when not charged: off, demo or unset). */
+	/** 0 when off, demo or unset. */
 	surcharge: { searchPerRequest: number; imagePerImage: number };
 };
 
-/** Whether `option` can do `capability` (the composer gates its toggles on this). */
+/** The composer gates its toggles on this. */
 export function modelSupports(
 	option: ChatModelOption,
 	capability: ChatCapabilityId,
@@ -52,7 +51,6 @@ const CAPABILITY_INSTRUCTIONS: Record<ChatCapabilityId, string> = {
 
 const ORDER: ChatCapabilityId[] = ["reasoning", "search", "image"];
 
-/** The enabled capability ids of a request, in a stable order. */
 export function enabledCapabilities(
 	request: ChatCapabilityRequest,
 ): ChatCapabilityId[] {
@@ -61,11 +59,7 @@ export function enabledCapabilities(
 	);
 }
 
-/**
- * The chat instructions for one request: the server-owned base plus a
- * `Capabilities: …` line for what is switched on (the mock provider
- * reads it).
- */
+/** Base instructions plus a `Capabilities: …` line (the mock provider reads it). */
 export function chatInstructionsFor(request: ChatCapabilityRequest): string {
 	const enabled = enabledCapabilities(request);
 	if (enabled.length === 0) return aiConfig.chatInstructions;
@@ -82,11 +76,8 @@ const charge = (capability: ChatCapabilityOption | undefined) =>
 		: 0;
 
 /**
- * Resolves the model and capabilities a chat request asked for — only
- * ids listed in `aiConfig.chatModels`, only capabilities listed in
- * `aiConfig.chatCapabilities` that the model supports; null for anything
- * else. Demo web search answers with the mock provider's scripted output;
- * real web search on OpenRouter uses the model's `:online` variant.
+ * Only ids in `aiConfig.chatModels` and offered capabilities the model
+ * supports; null otherwise. Real web search on OpenRouter uses `:online`.
  */
 export function resolveChatModel(
 	modelId: string | undefined,
@@ -118,7 +109,7 @@ export function resolveChatModel(
 	};
 	const providerId = option.provider ?? aiConfig.provider;
 	const reasoning = request.reasoning;
-	// Demo web search: the provider cannot search, the mock answers.
+	// Demo web search: the provider cannot search, so the mock answers.
 	if (search?.demo && providerId !== "mock") {
 		return {
 			option,
