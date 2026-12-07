@@ -79,13 +79,11 @@ type PlanInput = {
 
 type ChatMessagePartsProps = {
 	message: UIMessage;
-	/** This message is the one currently streaming. */
 	streaming: boolean;
 	onApproval: (approvalId: string, approved: boolean) => void;
 	onOpenArtifact: (artifact: HtmlArtifact) => void;
 };
 
-/** Reasoning with this many lines or more reads as a chain of thought. */
 const CHAIN_MIN_STEPS = 3;
 
 function PlanView({
@@ -136,7 +134,6 @@ function PlanView({
 	);
 }
 
-/** Renders one message's parts: text, reasoning, sources, files and tool calls. */
 export function ChatMessageParts({
 	message,
 	streaming,

@@ -5,20 +5,16 @@ import type { ComponentProps } from "react";
 
 /*
  * Adapted from AI Elements `context` (vercel/ai-elements, Apache-2.0).
- * Kit changes: a tooltip instead of hover-card, no `tokenlens` cost
- * lookup (prices differ per provider and plan — the kit meters credits,
- * not dollars), translated labels from the caller, a CSS ring.
+ * Kit changes: a tooltip, no `tokenlens` cost lookup (the kit meters credits), translated labels.
  */
 
 export type ContextProps = Omit<ComponentProps<"button">, "children"> & {
-	/** Tokens in use (the last reply's prompt + answer). */
+	/** The last reply's prompt + answer. */
 	usedTokens: number;
-	/** The model's context window. */
 	maxTokens: number;
 	inputTokens?: number;
 	outputTokens?: number;
 	labels: {
-		/** e.g. "Context: 12% used" — the button's accessible name. */
 		trigger: string;
 		title: string;
 		input: string;
@@ -29,7 +25,6 @@ export type ContextProps = Omit<ComponentProps<"button">, "children"> & {
 
 const RING = 2 * Math.PI * 7;
 
-/** A ring that fills with the context in use; details on hover / focus. */
 export const Context = ({
 	usedTokens,
 	maxTokens,

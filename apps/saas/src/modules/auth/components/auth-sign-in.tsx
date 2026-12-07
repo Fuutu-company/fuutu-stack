@@ -28,14 +28,9 @@ import { useIsPreview } from "@/modules/shared/components/preview-frame";
 
 const MARKETING_URL = env.NEXT_PUBLIC_MARKETING_URL ?? "http://localhost:3001";
 
-/** Soft users-area ring on the button of the last used sign-in method. */
 const LAST_USED_RING = "ring-2 ring-area-users";
 
-/**
- * "Last used" chip sitting on the top-right edge of a sign-in button. It is a
- * sibling of the button (not inside it), so the button keeps its accessible
- * name; the button points at it with `aria-describedby`.
- */
+/** A sibling of the button, so the button keeps its accessible name (`aria-describedby`). */
 function LastUsedChip({ id, label }: { id: string; label: string }) {
 	return (
 		<span
@@ -60,34 +55,26 @@ export function AuthSignIn({
 	...props
 }: React.ComponentProps<"div"> & {
 	methods: AuthMethods;
-	/** Heading level of the card title — lower inside a page that has its h1. */
 	titleAs?: AuthCardProps["titleAs"];
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
-	// `/design` preview: the frame blocks submits; social and passkey stay inert.
 	const inert = useIsPreview();
 	const searchParams = useSearchParams();
 	const redirectParam = searchParams.get("redirect");
 	const redirectTo = getSafeRedirect(redirectParam);
-	// Forward the redirect target to sign-up so invite links survive the
-	// sign-in → sign-up hop (the invitation id is embedded in it).
+	// Invite links survive the sign-in → sign-up hop.
 	const signUpHref = redirectParam
 		? `/auth/sign-up?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-up";
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Magic link is the only credential form when email/password is off.
 	const [isMagicLinkMode, setIsMagicLinkMode] = useState(
 		!methods.emailPassword && methods.magicLink,
 	);
 	const [magicLinkSent, setMagicLinkSent] = useState(false);
 
-	// Read the last used login method from the cookie set by the
-	// lastLoginMethod plugin. Returns "google" | "github" | "email" |
-	// "passkey" | "magic-link" | null.
-	// Must be read client-side only (after mount) to avoid hydration
-	// mismatches — the cookie doesn't exist during SSR.
+	// After mount only: the cookie doesn't exist during SSR (hydration mismatch).
 	const [lastMethod, setLastMethod] = useState<string | null>(null);
 	useEffect(() => {
 		setLastMethod(authClient.getLastUsedLoginMethod());
@@ -121,8 +108,7 @@ export function AuthSignIn({
 				return;
 			}
 
-			// 2FA users: the password was accepted but the session is withheld
-			// until the second factor is verified.
+			// 2FA: the session is withheld until the second factor is verified.
 			if (isTwoFactorRedirect(result.data)) {
 				router.push(getTwoFactorPath(redirectTo));
 				return;
@@ -194,9 +180,7 @@ export function AuthSignIn({
 	const hasSocial = methods.google || methods.github;
 	const hasCredentialForm = methods.emailPassword || methods.magicLink;
 
-	// Passkey leads the card, social buttons follow the credential form. Each
-	// is rendered only when the server registers that method (`getAuthMethods`,
-	// same predicate as the provider/plugin registration in @fuutu/auth).
+	// Each method renders only when the server registers it (same predicate as @fuutu/auth).
 	const passkeyOption = methods.passkey && (
 		<>
 			<Field>

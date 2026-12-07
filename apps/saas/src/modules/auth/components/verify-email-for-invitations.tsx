@@ -11,12 +11,7 @@ const log = createLogger({ scope: "verify-email-for-invitations" });
 
 type SendState = "idle" | "sending" | "sent" | "failed";
 
-/**
- * Invitations are listed and accepted only with a verified email (anyone
- * can sign up with an invited address). Shown to unverified users where
- * invitations would appear, with a resend of the verification email that
- * returns them to `callbackPath`.
- */
+/** Invitations need a verified email: anyone can sign up with an invited address. */
 export function VerifyEmailForInvitations({
 	email,
 	callbackPath,

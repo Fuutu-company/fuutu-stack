@@ -18,10 +18,8 @@ import type { InlineCitationSource } from "./inline-citation";
 
 /*
  * Adapted from AI Elements `message` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, a branch selector driven by the
- * caller (MessageBranchSelector) instead of the branch context, Tactile
- * bubble; the markdown renderer (./markdown: Streamdown with the code
- * plugin only, no remote images, no raw HTML) is loaded lazily.
+ * Kit changes: @fuutu/ui imports, caller-driven branch selector, the
+ * markdown renderer (no remote images, no raw HTML) loaded lazily.
  */
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -108,11 +106,9 @@ export const MessageAction = ({
 };
 
 export type MessageResponseProps = ComponentProps<typeof Streamdown> & {
-	/** Sources the reply cites as `[n]` — rendered as inline citations. */
 	citations?: InlineCitationSource[];
 };
 
-/** The markdown renderer (Streamdown + Shiki) — loaded with the first reply. */
 const LazyMarkdown = lazy(() => import("./markdown"));
 
 const MARKDOWN_KEYS = [
@@ -137,7 +133,6 @@ const MARKDOWN_KEYS = [
 	"viewFullscreen",
 ] as const satisfies readonly (keyof StreamdownTranslations)[];
 
-/** Streamdown's own control labels from `chat.markdown.*`. */
 export function useStreamdownTranslations(): Partial<StreamdownTranslations> {
 	const t = useTranslations("chat.markdown");
 	return useMemo(
@@ -146,7 +141,7 @@ export function useStreamdownTranslations(): Partial<StreamdownTranslations> {
 	);
 }
 
-/** Plain text while the renderer loads — no layout jump, nothing lost. */
+/** Plain text while the renderer loads: no layout jump. */
 export function MarkdownFallback({ children }: { children?: ReactNode }) {
 	return <div className="whitespace-pre-wrap">{children}</div>;
 }
@@ -190,14 +185,12 @@ export const MessageToolbar = ({
 );
 
 export type MessageBranchSelectorProps = ComponentProps<"div"> & {
-	/** 0-based index of the shown branch. */
 	index: number;
 	total: number;
 	onBranchChange: (index: number) => void;
 	labels: { previous: string; next: string; position: string };
 };
 
-/** ‹ 2 / 3 › — switches between versions of a reply. */
 export const MessageBranchSelector = ({
 	index,
 	total,

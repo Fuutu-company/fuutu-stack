@@ -30,24 +30,14 @@ import {
 } from "./use-create-organization";
 
 export interface CreateOrganizationFormProps {
-	/** After a successful create (before navigation, if any). */
 	onCreated?: (org: CreatedOrganization) => void;
-	/** Renders a cancel button when set. */
 	onCancel?: () => void;
-	/** Open the new org's dashboard after creating (default true). */
 	navigate?: boolean;
-	/** Overrides the submit label (onboarding: "Create organization"). */
 	submitLabel?: string;
-	/** Extra secondary action next to submit (onboarding: "Skip for now"). */
 	secondaryAction?: React.ReactNode;
 }
 
-/**
- * The organization create form — name, slug (suggested from the name,
- * editable), optional logo, and the owned-org cap before submit. Used by
- * `CreateOrganizationDialog` and inline by onboarding; at the cap it shows
- * why instead of the fields. Logic lives in `useCreateOrganization()`.
- */
+/** At the owned-org cap it explains why instead of the fields; logic in `useCreateOrganization()`. */
 export function CreateOrganizationForm({
 	onCreated,
 	onCancel,
@@ -89,9 +79,8 @@ export function CreateOrganizationForm({
 		}
 	}
 
-	// Read the file now: a file the browser cannot read (an online-only
-	// cloud file) or a wrong type is refused here with a message, never
-	// accepted silently and lost after the org exists.
+	// Read now: an unreadable (online-only cloud) file or wrong type is refused
+	// here, never lost after the org exists.
 	async function onLogoChange(file: File | undefined) {
 		setLogoError(null);
 		if (!file) return;

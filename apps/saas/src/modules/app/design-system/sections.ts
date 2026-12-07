@@ -1,4 +1,4 @@
-/** Page sections in render order. `id` is the anchor, `key` the i18n key under `designSystem.sections`. */
+/** Render order; `key` is the i18n key under `designSystem.sections`. */
 export const DESIGN_SECTIONS = [
 	{ id: "foundations", key: "foundations" },
 	{ id: "components", key: "components" },

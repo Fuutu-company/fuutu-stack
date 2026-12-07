@@ -5,7 +5,6 @@ import { BillingToggle, SeatSelector } from "@fuutu/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-/** The two pricing controls on their own: billing interval and seat count. */
 export function PricingParts() {
 	const t = useTranslations("payments");
 	const locale = useLocale();

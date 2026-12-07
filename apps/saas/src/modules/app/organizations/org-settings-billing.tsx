@@ -55,7 +55,7 @@ type ActiveSubscription = {
 	id: string;
 	status: string;
 	productId: string;
-	/** Resolved on the server — covers no-trial products too. */
+	/** Covers no-trial products too. */
 	planId: PlanId | null;
 	interval: BillingInterval | null;
 	currentPeriodEnd?: Date;
@@ -68,7 +68,6 @@ export function OrgSettingsBilling({
 }: {
 	slug: string;
 	paymentsEnabled: boolean;
-	/** Maps plan IDs to their provider-side price IDs (env-backed). */
 	productIds: Partial<Record<PlanId, PlanPriceIds>>;
 }) {
 	const t = useTranslations();
@@ -76,12 +75,10 @@ export function OrgSettingsBilling({
 	const locale = useLocale();
 	const orgQuery = useFullOrganization(slug);
 	const invalidateOrganization = useInvalidateOrganization();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const orgId = org?.id;
 	const [activeSub, setActiveSub] = useState<ActiveSubscription | null>(null);
 	const [subLoading, setSubLoading] = useState(paymentsEnabled);
-	// The plan the org is on — every plan it holds, a manual one too.
 	const planQuery = useQuery(
 		orpc.payments.subscription.plan.queryOptions({
 			input: { organizationId: orgId ?? "" },
@@ -93,13 +90,9 @@ export function OrgSettingsBilling({
 	const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [seatCount, setSeatCount] = useState(1);
-	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
-	// The seat-priced plan (first `seatBased` plan an organization may buy)
-	// prices the selector — none for an assign-only plan.
 	const seatPlan = getSeatPlan("organization")?.plan;
-	// Orgs without a matching subscription are on the free plan.
 	const freePlanId = getFreePlanId();
 
 	const loadSubscription = useCallback(async () => {
@@ -109,7 +102,6 @@ export function OrgSettingsBilling({
 		}
 		setSubLoading(true);
 		try {
-			// Active subscription for this org from the Purchase table
 			const sub = await orpc.payments.subscription.active.call({
 				organizationId: orgId,
 			});
@@ -127,7 +119,7 @@ export function OrgSettingsBilling({
 			log.warn("subscription fetch failed", { err });
 		} finally {
 			setSubLoading(false);
-			// Returning from checkout/portal lands here — refresh the switcher badge.
+			// Back from checkout/portal: refresh the switcher badge.
 			void invalidateOrganization(slug, { plansOnly: true });
 		}
 	}, [orgId, paymentsEnabled, slug, invalidateOrganization]);
@@ -136,16 +128,14 @@ export function OrgSettingsBilling({
 		void loadSubscription();
 	}, [loadSubscription]);
 
-	// The entitlement's plan is current (a plan support assigned by hand
-	// too); the provider subscription adds its billing interval.
+	// The entitlement's plan is current (manual too); the subscription adds its interval.
 	const { planId: activePlanId, interval: activeInterval } = currentPlanOf({
 		entitlementPlanId: planQuery.data?.planId,
 		subscription: activeSub,
 		priceIds,
 		freePlanId,
 	});
-	// A paid plan without a provider subscription (assigned by support,
-	// lifetime) is no "No active subscription · Free".
+	// A paid plan without a provider subscription (manual, lifetime) is not "Free".
 	const onHeldPlan =
 		!activeSub && activePlanId !== undefined && activePlanId !== freePlanId;
 
@@ -229,7 +219,6 @@ export function OrgSettingsBilling({
 			(PLANS[id] as Plan).seatBased ? seatCount : undefined,
 	});
 
-	// Mark current plan as disabled (can't "upgrade" to current plan)
 	const tiersWithCurrent = tiers.map((tier) => ({
 		...tier,
 		disabled:
@@ -257,7 +246,7 @@ export function OrgSettingsBilling({
 
 			<ManualPlanNotice organizationId={org.id} />
 
-			{/* Current plan summary */}
+			{/* Current plan */}
 			<Card className="py-0">
 				<CardContent className="space-y-4 p-6 md:p-8">
 					<div className="flex flex-wrap items-center justify-between gap-4">
@@ -320,7 +309,7 @@ export function OrgSettingsBilling({
 				</CardContent>
 			</Card>
 
-			{/* Plan selection */}
+			{/* Plans */}
 			<div>
 				<h2 className="font-bold font-heading text-lg tracking-heading">
 					{t("organizations.settings.billingChoosePlan")}

@@ -45,7 +45,7 @@ import type { ChatSettings } from "./chat-types";
 
 const log = createLogger({ scope: "chat-layout" });
 
-/** Messages loaded when a conversation opens (the API's page cap). */
+/** The API's page cap. */
 const MESSAGE_PAGE = 100;
 
 const fullOrgSchema = z.object({ id: z.string() });
@@ -57,29 +57,19 @@ type ChatLayoutProps = {
 	settings: ChatSettings;
 };
 
-/**
- * The AI chat: full height inside the app shell, just the conversation —
- * two header buttons open the chat search (a command palette) or start a
- * new chat. The open conversation is in the URL (`?c=<id>`) so a reload
- * keeps it.
- */
+/** The open conversation lives in the URL (`?c=<id>`) so a reload keeps it. */
 export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	const t = useTranslations("chat");
 	const queryClient = useQueryClient();
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
-	// Personal route (no `slug`): the user's own chat on personal credits.
-	// Org route: the org in the URL — never the session's active org, so a
-	// stale one cannot turn the personal chat into an org chat.
+	// The org in the URL, never the session's active org: a stale one would turn
+	// the personal chat into an org chat.
 	const parsedOrg = fullOrgSchema.safeParse(useFullOrganization(slug).data);
 	const organizationId = slug && parsedOrg.success ? parsedOrg.data.id : null;
-	// Org route: nothing loads or is created until the org has resolved —
-	// otherwise the first requests would run in the personal scope.
+	// Nothing loads until the org resolved, else requests run in the personal scope.
 	const scopeReady = !slug || organizationId !== null;
-	// Who may buy credits for this chat's owner: anyone for themselves; in
-	// the URL's org the members `topupCheckout.create` lets buy
-	// (PAYMENT.CREATE).
 	const role = useOrgRole(slug ?? null);
 	const canTopUp =
 		!slug ||
@@ -93,9 +83,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		message: PromptInputMessage;
 	} | null>(null);
 
-	// The first message of a new chat is sent once, by its thread. Leaving
-	// that chat ends it — coming back loads the stored messages instead of
-	// mounting a thread that would send the first message again.
+	// Leaving a new chat ends its one-time first send; coming back loads stored messages.
 	const previousActiveId = useRef(activeId);
 	useEffect(() => {
 		if (previousActiveId.current === activeId) return;
@@ -103,8 +91,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		previousActiveId.current = activeId;
 	}, [activeId, pending]);
 
-	// The History API (not the router): Next keeps `useSearchParams` in
-	// sync without re-rendering the page on the server.
+	// History API, not the router: avoids a server re-render.
 	const setActive = useCallback(
 		(id: string | null, mode: "push" | "replace" = "push") => {
 			const params = new URLSearchParams(searchParams.toString());
@@ -118,19 +105,14 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 		[pathname, searchParams],
 	);
 
-	// Every cached conversation list (the search dialog's) — refreshed when
-	// a chat is created or a reply may have changed a title or the order.
 	const listKey = orpc.chat.conversations.list.key();
 
 	const messagesQuery = useQuery({
 		...orpc.chat.messages.list.queryOptions({
 			input: { conversationId: activeId ?? "", limit: MESSAGE_PAGE },
 		}),
-		// Org route: wait for the URL's org like every chat request.
 		enabled: scopeReady && Boolean(activeId) && pending?.id !== activeId,
-		// One retry, then the chat's own error state with "Try again" — no
-		// long spinner and no global error toast on top of it. A chat that
-		// does not exist is not retried: it is simply a new chat.
+		// One retry, then the chat's own error state; a missing chat is just a new chat.
 		retry: (failures, error) => !isNotFound(error) && failures < 1,
 		meta: { silent: true },
 		staleTime: Number.POSITIVE_INFINITY,
@@ -156,8 +138,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 
 	const onDeleted = useCallback(
 		(id: string) => {
-			// Leave the chat first: dropping its messages while it is still the
-			// open one would make the thread query load it again (it is gone).
+			// Leave first, else the thread query would reload the deleted chat.
 			if (activeId === id) setActive(null);
 			queryClient.removeQueries({
 				queryKey: orpc.chat.messages.list.key({
@@ -183,7 +164,6 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 
 	const newChat = useCallback(() => setActive(null), [setActive]);
 
-	// ⌘/Ctrl + Shift + O — new chat, ⌘/Ctrl + K — search chats (as in ChatGPT).
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (!(e.metaKey || e.ctrlKey)) return;
@@ -201,8 +181,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	}, [newChat]);
 
 	const isPendingThread = pending !== null && pending.id === activeId;
-	// A `?c=` id that does not exist (deleted, mistyped, someone else's) is
-	// a new chat — the stale id leaves the address bar.
+	// A `?c=` id that does not exist is a new chat; the stale id leaves the URL.
 	const threadGone =
 		Boolean(activeId) && !isPendingThread && isNotFound(messagesQuery.error);
 	useEffect(() => {
@@ -210,8 +189,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	}, [threadGone, setActive]);
 	const loadingThread =
 		Boolean(activeId) && !isPendingThread && messagesQuery.isPending;
-	// Loading a stored conversation failed (network, server): a calm error
-	// with "Try again" — never an empty thread that would look like a new chat.
+	// Never an empty thread that would look like a new chat.
 	const threadFailed =
 		Boolean(activeId) &&
 		!isPendingThread &&
@@ -301,7 +279,6 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	);
 }
 
-/** An icon button in the chat header, with its name and shortcut as tooltip. */
 function HeaderButton({
 	label,
 	shortcut,

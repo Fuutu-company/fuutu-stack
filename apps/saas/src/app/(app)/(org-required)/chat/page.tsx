@@ -5,7 +5,7 @@ import { PageHeader } from "@fuutu/ui";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-/** The personal chat; forced mode redirects from `./layout.tsx` (QA N4). */
+/** The personal chat; forced mode redirects from `./layout.tsx`. */
 export default async function ChatPage() {
 	if (!config.features.aiChat) notFound();
 	const t = await getTranslations("chat");

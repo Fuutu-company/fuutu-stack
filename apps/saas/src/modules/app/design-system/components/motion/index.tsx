@@ -10,7 +10,6 @@ import {
 	TabsSwitchDemo,
 } from "./motion-demos";
 
-/** /design → Motion: the tokens and every animated component, live. */
 export async function MotionShowcase() {
 	const t = await getTranslations("designSystem.motion");
 	return (

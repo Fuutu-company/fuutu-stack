@@ -28,20 +28,14 @@ type ChatArtifactPanelProps = {
 	className?: string;
 };
 
-/**
- * The artifact a reply built: its code (the default) or a sandboxed
- * preview, with copy and download. The preview is static — scripts run
- * only after "Run scripts", per artifact and never remembered, because
- * model-written code can send data to other websites. Loaded lazily.
- */
+/** Scripts run only after "Run scripts", per artifact: model-written code can send data out. */
 export default function ChatArtifactPanel({
 	artifact,
 	onClose,
 	className,
 }: ChatArtifactPanelProps) {
 	const t = useTranslations("chat.artifact");
-	// Both are tied to this artifact object: another artifact starts again
-	// in the code view with scripts off.
+	// Tied to this artifact: another one starts in the code view with scripts off.
 	const [previewOf, setPreviewOf] = useState<HtmlArtifact | null>(null);
 	const [scriptsOf, setScriptsOf] = useState<HtmlArtifact | null>(null);
 	const view = previewOf === artifact ? "preview" : "code";

@@ -2,7 +2,6 @@ import { eventIteratorToUnproxiedDataStream } from "@orpc/client";
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { isToolUIPart } from "ai";
 
-/** The capabilities switched on for a message (`aiConfig.chatCapabilities`). */
 export type SendCapabilities = {
 	reasoning?: "low" | "medium" | "high";
 	search?: boolean;
@@ -11,7 +10,7 @@ export type SendCapabilities = {
 
 const EFFORTS = ["low", "medium", "high"] as const;
 
-/** Only the known capability fields, typed — anything else is dropped. */
+/** Unknown fields are dropped. */
 export function toSendCapabilities(value: unknown): SendCapabilities {
 	if (!value || typeof value !== "object") return {};
 	const raw = value as Record<string, unknown>;
@@ -23,7 +22,6 @@ export function toSendCapabilities(value: unknown): SendCapabilities {
 	};
 }
 
-/** The `chat.messages.send` input (see packages/api …/procedures/send.ts). */
 export type SendMessageRequest =
 	| {
 			trigger: "submit";
@@ -58,11 +56,7 @@ export type SendMessageRequest =
 			}>;
 	  };
 
-/**
- * Maps a `useChat` request onto the API: the server keeps the history, so
- * only the new user message, the message to regenerate or the approval
- * decisions are sent. `null` when there is nothing to send.
- */
+/** The server keeps the history, so only the new message, regenerate target or approvals are sent. */
 export function toSendRequest(options: {
 	conversationId: string;
 	trigger: "submit-message" | "regenerate-message";
@@ -129,12 +123,7 @@ type SendFn = (
 	options: { signal?: AbortSignal },
 ) => Promise<AsyncIterator<unknown>>;
 
-/**
- * `useChat` transport over the oRPC `chat.messages.send` procedure — same
- * cookie auth, rate limits and error format as every other API call. The
- * conversation id is the chat id; `body.model` and `body.capabilities`
- * pick the model and what it may use.
- */
+/** `useChat` transport over `chat.messages.send`: same auth, rate limits and errors as other calls. */
 export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	constructor(private readonly send: SendFn) {}
 
@@ -163,7 +152,6 @@ export class OrpcChatTransport implements ChatTransport<UIMessage> {
 	}
 
 	async reconnectToStream(): Promise<ReadableStream<UIMessageChunk> | null> {
-		// Replies are not resumable; a reload shows the stored messages.
 		return null;
 	}
 }

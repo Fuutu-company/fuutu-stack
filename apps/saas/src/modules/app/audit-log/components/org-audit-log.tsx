@@ -21,7 +21,6 @@ import {
 } from "./audit-log-filters";
 import { AuditPager, useAuditCursor } from "./audit-pager";
 
-/** What an organization's log can contain. */
 const ORG_CATEGORIES = [
 	"members",
 	"invitations",
@@ -115,7 +114,6 @@ export function OrgAuditLog({
 		onError: () => toast.error(t("exportFailed")),
 	});
 
-	// New filters start from the newest entry again.
 	const set = (key: keyof Filters) => (value: string) => {
 		pager.reset();
 		setFilters((current) => ({ ...current, [key]: value }));

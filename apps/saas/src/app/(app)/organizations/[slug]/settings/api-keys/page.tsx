@@ -9,7 +9,7 @@ interface Props {
 
 export default async function OrgApiKeysPage({ params }: Props) {
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	const { session } = await requireOrgMembership(slug);
 	return (
 		<div className="mx-auto max-w-4xl">

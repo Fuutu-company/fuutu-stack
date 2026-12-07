@@ -6,8 +6,7 @@ import { memo } from "react";
 
 /*
  * Adapted from AI Elements `shimmer` (vercel/ai-elements, Apache-2.0).
- * Kit change: a CSS pulse instead of the `motion` dependency, off under
- * `prefers-reduced-motion`.
+ * Kit change: a CSS pulse instead of `motion`, off under reduced motion.
  */
 
 export interface TextShimmerProps {

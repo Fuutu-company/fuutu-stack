@@ -11,13 +11,8 @@ import {
 	TitleSkeleton,
 } from "./skeletons";
 
-/**
- * One skeleton per page, shaped like the loaded page. Each is rendered by
- * the route's `loading.tsx` (inside `RouteSkeleton`) and by the page's
- * client component while its data loads — the same boxes both times.
- */
+/** Each skeleton is shaped like its page; `loading.tsx` and the page's client component share it. */
 
-/** Org settings → General: logo card + name form. */
 export function OrgGeneralSkeleton() {
 	return (
 		<>
@@ -35,7 +30,6 @@ export function OrgGeneralSkeleton() {
 	);
 }
 
-/** Org settings → Members: invite form + member list. */
 export function MembersSkeleton() {
 	return (
 		<CardSkeleton>
@@ -49,12 +43,10 @@ export function MembersSkeleton() {
 	);
 }
 
-/** Org settings → Danger zone: one destructive panel. */
 export function DangerSkeleton() {
 	return <Skeleton className="h-36 w-full rounded-2xl" />;
 }
 
-/** Org / user billing: current plan, plan picker, enterprise card. */
 export function BillingSkeleton() {
 	return (
 		<>
@@ -73,7 +65,6 @@ export function BillingSkeleton() {
 	);
 }
 
-/** Credits (user / org): balance cards, top-up packs, history. */
 export function CreditsSkeleton() {
 	return (
 		<>
@@ -85,7 +76,6 @@ export function CreditsSkeleton() {
 	);
 }
 
-/** API keys (user / org): create action + keys table. */
 export function ApiKeysSkeleton() {
 	return (
 		<>
@@ -98,7 +88,6 @@ export function ApiKeysContentSkeleton() {
 	return <TableSkeleton rows={3} columns={6} />;
 }
 
-/** Webhooks: add action + endpoint cards. */
 export function WebhooksSkeleton() {
 	return (
 		<>
@@ -111,7 +100,6 @@ export function WebhooksContentSkeleton() {
 	return <CardStackSkeleton count={2} className="h-32" />;
 }
 
-/** Invoices (org / user billing): date filter + table. */
 export function InvoicesSkeleton() {
 	return (
 		<>
@@ -124,7 +112,6 @@ export function InvoicesContentSkeleton() {
 	return <TableSkeleton rows={4} columns={4} />;
 }
 
-/** Org audit log: filter + event table. */
 export function AuditLogSkeleton() {
 	return (
 		<>
@@ -134,7 +121,6 @@ export function AuditLogSkeleton() {
 	);
 }
 
-/** Notifications: mark-all action + rows. */
 export function NotificationsSkeleton() {
 	return (
 		<>
@@ -159,7 +145,6 @@ export function NotificationsContentSkeleton() {
 	);
 }
 
-/** Organizations list: create action + organization tiles. */
 export function OrganizationsSkeleton() {
 	return (
 		<>
@@ -172,7 +157,6 @@ export function OrganizationsContentSkeleton() {
 	return <GridSkeleton count={3} className="h-20" />;
 }
 
-/** Admin users / organizations: search and filters over the table, in one card. */
 export function AdminTableSkeleton({ filters = 3 }: { filters?: number }) {
 	return (
 		<Card className="overflow-hidden py-0">
@@ -188,7 +172,6 @@ export function AdminTableSkeleton({ filters = 3 }: { filters?: number }) {
 		</Card>
 	);
 }
-/** The table part of an admin list, flush with its card's edges. */
 export function AdminTableRowsSkeleton() {
 	return (
 		<div className="-mx-6 border-t">
@@ -197,7 +180,6 @@ export function AdminTableRowsSkeleton() {
 	);
 }
 
-/** Admin audit logs: six filters over the event table, in one card. */
 export function AdminAuditLogsSkeleton() {
 	return (
 		<Card className="overflow-hidden py-0">
@@ -216,7 +198,6 @@ export function AdminAuditLogsSkeleton() {
 	);
 }
 
-/** An admin activity tab: a timeline of audit events. */
 export function AdminActivityRowsSkeleton() {
 	return (
 		<div className="space-y-4">
@@ -230,7 +211,6 @@ export function AdminActivityRowsSkeleton() {
 	);
 }
 
-/** Admin user / organization detail: identity card, tabs, facts card. */
 export function AdminDetailSkeleton() {
 	return (
 		<div className="space-y-6">
@@ -253,7 +233,6 @@ export function AdminDetailSkeleton() {
 	);
 }
 
-/** Admin system: database + versions, providers, jobs, flags. */
 export function AdminSystemSkeleton() {
 	return (
 		<div className="space-y-6">
@@ -265,7 +244,6 @@ export function AdminSystemSkeleton() {
 	);
 }
 
-/** CRM: new-contact action, search, contact rows. */
 export function CrmSkeleton() {
 	return (
 		<>
@@ -289,7 +267,6 @@ export function CrmRowsSkeleton() {
 	);
 }
 
-/** Chat: the full-bleed conversation surface, edge to edge below the header. */
 export function ChatSkeleton() {
 	return (
 		<div className="-mx-4 -mt-4 -mb-10 md:-mx-8 md:mt-0">
@@ -298,7 +275,6 @@ export function ChatSkeleton() {
 	);
 }
 
-/** Choose plan: billing toggle, plan cards, enterprise card. */
 export function ChoosePlanSkeleton() {
 	return (
 		<>
@@ -309,7 +285,6 @@ export function ChoosePlanSkeleton() {
 	);
 }
 
-/** Account settings (profile tab — the default): profile + email forms. */
 export function AccountSettingsSkeleton() {
 	return (
 		<>
@@ -323,7 +298,6 @@ export function AccountSettingsSkeleton() {
 	);
 }
 
-/** Onboarding: centered heading, steps, one step card. */
 export function OnboardingSkeleton() {
 	return (
 		<div className="mx-auto flex w-full max-w-lg flex-col gap-6">
@@ -336,7 +310,6 @@ export function OnboardingSkeleton() {
 	);
 }
 
-/** The app's fallback for a route without its own loading.tsx. */
 export function PageSkeleton() {
 	return (
 		<>

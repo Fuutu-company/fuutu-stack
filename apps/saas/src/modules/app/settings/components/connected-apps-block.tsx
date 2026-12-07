@@ -12,7 +12,6 @@ import { ListSkeleton } from "@/modules/app/components/skeletons";
 
 const log = createLogger({ scope: "settings-connected-apps" });
 
-/** OAuth clients (MCP) the user authorized — list + revoke. */
 export function ConnectedAppsBlock() {
 	const t = useTranslations();
 	const format = useFormatter();

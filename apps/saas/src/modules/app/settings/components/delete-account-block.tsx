@@ -31,8 +31,7 @@ export function DeleteAccountBlock() {
 	const [password, setPassword] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Passwordless accounts (social, magic link, passkey) confirm with a
-	// recent sign-in instead. Unknown until loaded: ask for the password.
+	// Passwordless accounts confirm with a recent sign-in. Unknown until loaded: ask for the password.
 	const [hasPassword, setHasPassword] = useState(true);
 
 	useEffect(() => {
@@ -71,8 +70,7 @@ export function DeleteAccountBlock() {
 				);
 				return;
 			}
-			// The root layout's toaster outlives the navigation: the sign-in
-			// page confirms the deletion (QA B20).
+			// The root toaster outlives the navigation.
 			toast.success(t("settings.danger.deleted"));
 			router.push(authConfig.redirects.afterSignOut);
 			router.refresh();

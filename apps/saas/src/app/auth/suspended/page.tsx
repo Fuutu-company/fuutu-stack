@@ -10,7 +10,6 @@ import { getCurrentUser } from "@/lib/auth-server";
 export default async function SuspendedPage() {
 	const user = (await getCurrentUser()) as UserWithRole | null;
 
-	// If not logged in or not banned, redirect
 	if (!user?.banned) {
 		redirect("/auth/sign-in");
 	}

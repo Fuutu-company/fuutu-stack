@@ -11,11 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	};
 }
 
-/**
- * OAuth consent for MCP clients. Everything shown (client, redirect host,
- * organization) is read server-side from the provider-signed query — a
- * tampered or expired request renders the error state.
- */
+/** Everything shown is read from the provider-signed query; a tampered request renders the error state. */
 export default async function ConsentPage({
 	searchParams,
 }: {

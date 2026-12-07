@@ -9,7 +9,6 @@ import { AuditOutcome } from "./audit-event";
 
 type Change = { from: unknown; to: unknown };
 
-/** What `AuditEntry` reads of a log row (`toAuditLogView`). */
 export type AuditEntryRow = {
 	eventId: string;
 	outcome: string;
@@ -19,7 +18,7 @@ export type AuditEntryRow = {
 		type: string;
 		id: string | null;
 		label: string | null;
-		/** A user target who is no longer a member of the reading organization. */
+		/** A user target no longer in the reading organization. */
 		former?: boolean;
 	} | null;
 	targetEmail?: string | null;
@@ -27,13 +26,6 @@ export type AuditEntryRow = {
 	changes: Record<string, Change> | null;
 };
 
-/**
- * One audit event as people read it: a sentence ("Anna invited
- * bob@example.com as Member") from `audit.sentences.<id>`, else the
- * event's label, the stable id below it, its outcome when not a success,
- * and — when the row has any — an expandable view of target, details and
- * before/after values.
- */
 export function AuditEntry({ row }: { row: AuditEntryRow }) {
 	const t = useTranslations("audit");
 	const audit = useAuditSentence();
@@ -95,13 +87,11 @@ export function AuditEntry({ row }: { row: AuditEntryRow }) {
 	);
 }
 
-/** Target, details and before/after values as a definition list. */
 function AuditEntryDetails({ row }: { row: AuditEntryRow }) {
 	const t = useTranslations("audit");
 	const format = useFormatter();
 	const { targetName } = useAuditSentence();
-	// Named like the sentence: a user target by name or as "a former
-	// member" — never by its account id.
+	// A user target by name or "a former member", never by account id.
 	const target = targetName(row.target);
 	const showTargetId = !!row.target?.id && row.target.type !== "user";
 	const fieldLabel = (field: string) =>

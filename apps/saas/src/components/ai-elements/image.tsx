@@ -3,14 +3,12 @@ import type { ComponentProps } from "react";
 
 /*
  * Adapted from AI Elements `image` (vercel/ai-elements, Apache-2.0).
- * Kit changes: takes a file part's data URL. Only `data:` URLs of image
- * types render — a reply never makes the browser fetch a remote image
- * (see markdown.tsx), so a generated image is inlined by the server.
+ * Kit changes: only `data:` image URLs render, so a reply never makes the
+ * browser fetch a remote image.
  */
 
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/;
 
-/** True for an inline image the chat may render. */
 export function isSafeImageUrl(url: string): boolean {
 	return SAFE_IMAGE.test(url);
 }

@@ -22,31 +22,20 @@ const log = createLogger({ scope: "create-organization" });
 export type CreateOrganizationInput = {
 	name: string;
 	slug: string;
-	/** Optional; uploaded after the org exists (the presign needs its id). */
+	/** Uploaded after the org exists (the presign needs its id). */
 	logo?: File | null;
 };
 
 export type CreatedOrganization = {
 	id: string;
 	slug: string;
-	/** The org was created but its logo upload failed. */
 	logoFailed: boolean;
 };
 
 /**
- * The one way the SaaS UI creates an organization — the create dialog,
- * the organizations page, onboarding and the personal home all go
- * through it, so slug check, limit, logo, client refresh and landing
- * stay in one place. Build your own create UI on it:
- *
- * 1. `checkSlug` (a taken slug never reaches the API)
- * 2. `organizations.create` — Better Auth makes the new org active
- * 3. optional logo upload; a failure never undoes the create
- * 4. `syncOrganizationState()` — switcher + session see the new org
- * 5. `navigate` (default): open `/organizations/<slug>/dashboard`
- *
- * `quota` is `organizations.quota` (owned orgs vs the plan cap), loaded
- * only for users the creation gate lets through (`allowed`).
+ * The one way the UI creates an org: slug check, create (Better Auth makes it
+ * active), optional logo (a failure never undoes the create), client sync,
+ * then navigate. Build your own create UI on it. Docs: organizations/create
  */
 export function useCreateOrganization() {
 	const t = useTranslations();
@@ -60,7 +49,6 @@ export function useCreateOrganization() {
 	);
 	const [isPending, setIsPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// A taken slug belongs on the slug field, not the form-wide error.
 	const [slugError, setSlugError] = useState<string | null>(null);
 
 	async function create(
@@ -103,13 +91,11 @@ export function useCreateOrganization() {
 			log.error("organization create failed", { err });
 			const limitKey = organizationLimitKey(err);
 			if (limitKey) {
-				// Reached meanwhile (another tab) — show the cap, not a form.
-				// Better Auth's membership limit counts joined orgs too, so it
-				// says so (the quota shown counts owned orgs only).
+				// Reached meanwhile (another tab). Better Auth's limit counts joined orgs too.
 				void quotaQuery.refetch();
 				setError(t(limitKey));
 			} else if (isSlugTakenError(err)) {
-				// Taken meanwhile (a create race past checkSlug).
+				// A create race past checkSlug.
 				setSlugError(t("organizations.list.slugTaken"));
 			} else {
 				setError(planGateMessage(err, t, "organizations.list.failed"));
@@ -126,7 +112,6 @@ export function useCreateOrganization() {
 		quota: quotaQuery.data,
 		isPending,
 		error,
-		/** The slug is taken — shown on the slug field. */
 		slugError,
 		clearError: () => setError(null),
 		clearSlugError: () => setSlugError(null),

@@ -15,10 +15,7 @@ interface Props {
 	params: Promise<{ slug: string }>;
 }
 
-/**
- * Per-provider credential check. `custom` can't be verified statically
- * (kit users wire their own provider), `noop` is never a real provider.
- */
+/** `custom` can't be verified statically; `noop` is never a real provider. */
 const PROVIDER_CREDENTIALS_CONFIGURED: Record<PaymentProviderId, boolean> = {
 	polar: Boolean(env.POLAR_ACCESS_TOKEN),
 	stripe: Boolean(env.STRIPE_SECRET_KEY),
@@ -32,7 +29,7 @@ export default async function BillingPage({ params }: Props) {
 		redirect("/dashboard");
 	}
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 	const paymentsEnabled =
 		isPaymentsEnabled() &&

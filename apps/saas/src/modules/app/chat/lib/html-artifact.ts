@@ -1,11 +1,6 @@
-/** An HTML document a reply wrote — previewable as an artifact. */
 export type HtmlArtifact = { title: string; html: string };
 
-/**
- * The first complete ```html fenced block of a reply that is a page (has
- * markup), with its `<title>` as the name. Null while the fence is still
- * streaming or when there is none.
- */
+/** The first complete ```html block that is a page; null while still streaming. */
 export function extractHtmlArtifact(markdown: string): HtmlArtifact | null {
 	const match = markdown.match(/```html[^\n]*\n([\s\S]*?)\n```/i);
 	const html = match?.[1]?.trim();

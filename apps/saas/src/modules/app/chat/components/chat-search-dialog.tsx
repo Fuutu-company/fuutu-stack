@@ -33,7 +33,7 @@ import { groupConversations } from "../lib/group-conversations";
 
 const log = createLogger({ scope: "chat-search" });
 
-/** Conversations the dialog shows (newest first, the API's page cap). */
+/** The API's page cap. */
 const LIMIT = 100;
 const SEARCH_DEBOUNCE_MS = 200;
 
@@ -42,14 +42,12 @@ type Conversation = { id: string; title: string; updatedAt: string | Date };
 type ChatSearchDialogProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** The org whose chats to list; null for the personal chat. */
 	organizationId: string | null;
-	/** False until an org route knows its org — nothing loads before. */
+	/** False until an org route knows its org. */
 	enabled: boolean;
 	activeId: string | null;
 	onSelect: (id: string) => void;
 	onNew: () => void;
-	/** A conversation was deleted (the open one → start a new chat). */
 	onDeleted: (id: string) => void;
 };
 
@@ -62,11 +60,6 @@ function useDebounced<T>(value: T, ms: number): T {
 	return debounced;
 }
 
-/**
- * Search chats: a command palette over the conversations — search by
- * title, grouped by date, rename (F2) and delete (⌘/Ctrl + ⌫) inline,
- * fully keyboard navigable. The first option starts a new chat.
- */
 export function ChatSearchDialog({
 	open,
 	onOpenChange,
@@ -102,25 +95,20 @@ export function ChatSearchDialog({
 		placeholderData: (previous) => previous,
 	});
 	const conversations: Conversation[] = conversationsQuery.data?.items ?? [];
-	// One "now" per opening: groups and relative times agree with each other.
+	// One "now" per opening, so groups and relative times agree.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the trigger
 	const now = useMemo(() => new Date(), [open]);
 	const groups = useMemo(
 		() => groupConversations(conversations, now),
 		[conversations, now],
 	);
-	/**
-	 * A chat's last change, relative to `now`. The server's clock may run
-	 * ahead of the browser's (a reply just finished): a time in the future
-	 * is "just now", never "in 2 seconds".
-	 */
+	/** The server clock may run ahead: a future time is "just now". */
 	const relativeUpdated = (updatedAt: string | Date) => {
 		const updated = new Date(updatedAt);
 		return updated.getTime() >= now.getTime()
 			? t("justNow")
 			: format.relativeTime(updated, now);
 	};
-	/** Options in order: "New chat", then the conversations by group. */
 	const options = useMemo(
 		() => [null, ...groups.flatMap((g) => g.items)] as (Conversation | null)[],
 		[groups],
@@ -139,8 +127,7 @@ export function ChatSearchDialog({
 			}),
 		onSuccess: (renamed) => {
 			setRenaming(null);
-			// Every cached list (the header's title too) shows the new title at
-			// once — not only after its refetch.
+			// Update every cached list (the header title too) without waiting for a refetch.
 			queryClient.setQueriesData<{ items: Conversation[] }>(
 				{ queryKey: orpc.chat.conversations.list.key() },
 				(old) =>

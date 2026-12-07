@@ -7,12 +7,7 @@ type Balance = Awaited<
 	ReturnType<typeof orpc.credits.balance.call>
 >["balances"][number];
 
-/**
- * A meter's credit packages: purchased top-ups and, apart from them, the
- * credits support granted by hand ("Credits from support" — not a
- * purchase). `balance.topups` holds every package; `balance.manual` is the
- * support part of it.
- */
+/** `balance.topups` holds every package; `balance.manual` is the support-granted part. */
 export function CreditPackagesSummary({ balance }: { balance: Balance }) {
 	const t = useTranslations("credits");
 	const format = useFormatter();

@@ -16,7 +16,6 @@ export function MobileHeader() {
 	const tNav = useTranslations("navigation");
 	const { toggleSidebar } = useSidebar();
 	const orgsOn = config.features.organizationsMode !== "off";
-	// Onboarding is a focused flow: no navigation sheet, just a way out.
 	const focused = isFocusedRoute(useShellPathname());
 
 	return (
@@ -60,11 +59,7 @@ export function MobileHeader() {
 	);
 }
 
-/**
- * The context the page is in (org or Personal), so "where am I?" is
- * answered without opening the sidebar sheet. Forced organizations mode
- * has no personal workspace: outside an org route it says "Organizations".
- */
+/** Answers "where am I?" without the sheet; forced mode outside an org says "Organizations". */
 function MobileContext() {
 	const tNav = useTranslations("navigation");
 	const { routeSlug, active } = useShellContext();

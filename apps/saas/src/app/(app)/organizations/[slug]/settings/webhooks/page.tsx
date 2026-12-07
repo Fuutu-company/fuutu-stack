@@ -10,7 +10,7 @@ interface Props {
 export default async function OrgWebhooksPage({ params }: Props) {
 	if (!config.features.webhooks) notFound();
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 	return (
 		<div className="mx-auto max-w-4xl">

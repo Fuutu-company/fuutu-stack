@@ -5,36 +5,23 @@ import type { ComponentProps } from "react";
 
 /*
  * Adapted from AI Elements `web-preview` (vercel/ai-elements, Apache-2.0).
- * Kit changes: renders model-written HTML from `srcDoc` only — never a
- * URL — in a sandbox WITHOUT `allow-same-origin` (the page cannot reach
- * the app's cookies, storage or DOM) and behind a CSP that blocks fetches,
- * remote scripts, images, fonts and form posts.
- *
- * The CSP does NOT stop navigation: a script can still send data out by
- * navigating the frame (`location = …`), and WebRTC is not covered by
- * `connect-src`. So scripts are OFF by default (`sandbox=""`) and
- * `<meta http-equiv>` (refresh) is stripped — the static page cannot leave
- * on its own. `allowScripts` is for an explicit, warned user action only.
- * A link the user clicks can still navigate the frame.
- * No navigation bar or console: there is nothing to navigate to.
+ * Model-written HTML via `srcDoc` only, sandboxed WITHOUT `allow-same-origin`
+ * and behind a CSP. The CSP does not stop navigation (`location = …`) or
+ * WebRTC, so scripts are off by default and `<meta http-equiv>` is stripped;
+ * `allowScripts` only after an explicit, warned user action.
  */
 
 /** CSP of the preview document: inline code and data: media only. */
 const PREVIEW_CSP =
 	"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'";
 
-/** `<meta http-equiv=…>` tags (refresh, a weaker CSP, cookies) — regex fallback. */
+/** Regex fallback outside a browser. */
 const META_HTTP_EQUIV = /<meta\b[^>]*\bhttp-equiv\b[^>]*>/gi;
-/** `<script>` elements — regex fallback. */
 const SCRIPT = /<script\b[\s\S]*?<\/script\s*>/gi;
 
 /**
- * Cleans the model's page: drops every `<meta http-equiv>` — a `refresh`
- * would navigate the frame (and carry data in its URL) without any
- * script — and, for the static preview, its `<script>` elements (they
- * could not run anyway; this keeps the console free of sandbox errors).
- * The browser's parser decodes the attributes, so encoded tricks are
- * caught too; outside a browser a regex does the same job.
+ * Drops `<meta http-equiv>` (a refresh navigates without script and can carry
+ * data in its URL) and, for the static preview, `<script>` elements.
  */
 export function sanitizePreview(
 	html: string,
@@ -53,10 +40,7 @@ export function sanitizePreview(
 	return doc.documentElement.outerHTML;
 }
 
-/**
- * The preview document: the locking CSP comes first, before anything the
- * model wrote — a script placed ahead of `<head>` must not run unlocked.
- */
+/** The locking CSP comes first: a script ahead of `<head>` must not run unlocked. */
 export function previewDocument(html: string, scripts = false): string {
 	const body = sanitizePreview(html, { scripts }).replace(
 		/^\s*<!doctype[^>]*>/i,
@@ -80,10 +64,7 @@ export type WebPreviewBodyProps = Omit<
 > & {
 	html: string;
 	title: string;
-	/**
-	 * Runs the page's scripts (`sandbox="allow-scripts"`). Only after the
-	 * user chose it for this page — scripts can send data out (see above).
-	 */
+	/** Only after the user chose it for this page: scripts can send data out. */
 	allowScripts?: boolean;
 };
 

@@ -21,8 +21,7 @@ export async function DashboardLayout({ children }: DashboardLayoutProps) {
 	const defaultOpen = sidebarCookie?.value !== "false";
 	const t = await getTranslations("navigation");
 	const seesAdmin = await viewerSeesAdmin();
-	// Rendered here (server) so a server component works in the client header;
-	// unset, AppHeader gets no prop at all — its RSC props stay as before.
+	// Rendered on the server so a server component works in the client header.
 	const headerActions = renderSlot(appSlots.headerActions, {});
 
 	return (
@@ -42,7 +41,7 @@ export async function DashboardLayout({ children }: DashboardLayoutProps) {
 				<ImpersonationBanner />
 				<MobileHeader />
 				{headerActions ? <AppHeader actions={headerActions} /> : <AppHeader />}
-				{/* The document scrolls, not this column: `overflow-x-clip` contains wide content without becoming a scroll container, so `position: sticky` inside pages works. */}
+				{/* `overflow-x-clip` contains wide content without a scroll container, so `position: sticky` works. */}
 				<div className="min-w-0 flex-1 overflow-x-clip bg-background px-4 pt-4 pb-10 md:px-8 md:pt-0">
 					<div className="mx-auto w-full max-w-7xl">{children}</div>
 				</div>

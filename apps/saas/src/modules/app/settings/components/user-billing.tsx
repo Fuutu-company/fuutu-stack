@@ -36,7 +36,7 @@ type ActiveSubscription = {
 	id: string;
 	status: string;
 	productId: string | null;
-	/** Resolved on the server — covers no-trial products too. */
+	/** Covers no-trial products too. */
 	planId: PlanId | null;
 	interval: BillingInterval | null;
 	currentPeriodEnd?: Date | null;
@@ -51,7 +51,6 @@ export function UserSettingsBilling({
 	const tp = useTranslations("payments");
 	const [activeSub, setActiveSub] = useState<ActiveSubscription | null>(null);
 	const [subLoading, setSubLoading] = useState(true);
-	// The plan the user is on — every plan they hold, a manual one too.
 	const planQuery = useQuery(
 		orpc.payments.subscription.plan.queryOptions({ input: {} }),
 	);
@@ -59,7 +58,6 @@ export function UserSettingsBilling({
 	const freePlanId = getFreePlanId();
 	const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	// Checkout and portal refuse impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
 	const load = useCallback(async () => {
@@ -87,8 +85,7 @@ export function UserSettingsBilling({
 		void load();
 	}, [load]);
 
-	// The entitlement's plan is current (a plan support assigned by hand
-	// too); the provider subscription adds its billing interval.
+	// The entitlement's plan is current (manual too); the subscription adds its interval.
 	const { planId: activePlanId = "free", interval: activeInterval } =
 		currentPlanOf({
 			entitlementPlanId: planQuery.data?.planId,
@@ -96,8 +93,7 @@ export function UserSettingsBilling({
 			priceIds,
 			freePlanId,
 		});
-	// A paid plan without a provider subscription (assigned by support,
-	// lifetime) is no "No active subscription · Free".
+	// A paid plan without a provider subscription (manual, lifetime) is not "Free".
 	const onHeldPlan = !activeSub && activePlanId !== (freePlanId ?? "free");
 
 	async function checkout(planId: PlanId, interval?: BillingInterval) {

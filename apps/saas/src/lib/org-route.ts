@@ -4,15 +4,9 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requireOnboarded } from "./auth-server";
 
-/** Where a personal URL of an org-only feature sends a user without an org. */
 export const ORG_PICKER_PATH = "/organizations";
 
-/**
- * Query params of the personal URL that travel into the org route: the
- * auth notice (`?error=forbidden`, `ErrorToast`) and the bell's open
- * request (`?notifications=open`, `NotificationBell` — old `/notifications`
- * links).
- */
+/** Query params that travel into the org route (auth notice, bell open request). */
 const FORWARDED_PARAMS = ["error", "notifications"] as const;
 
 type ForwardedQuery = Partial<
@@ -20,11 +14,8 @@ type ForwardedQuery = Partial<
 >;
 
 /**
- * The org a personal URL of an org-only feature (e.g. `/crm`) opens: the
- * last-used org while the user is still a member of it, else their only
- * org; `null` (→ org picker) when that is ambiguous or they have none.
- * `lastUsedOrgId` is the session's active org — used only to pick a
- * redirect target, never as the data scope of a page.
+ * Last-used org while still a member, else the only org; null when
+ * ambiguous. The active org only picks a target, never a page's data scope.
  */
 export function pickOrgSlugForRedirect(
 	memberships: readonly { id: string; slug: string }[],
@@ -38,11 +29,7 @@ export function pickOrgSlugForRedirect(
 	return only && others.length === 0 ? only.slug : null;
 }
 
-/**
- * The `FORWARDED_PARAMS` of the request's query, for a route layout that
- * redirects on (layouts get no `searchParams`): `x-search`, which the
- * proxy sets from the request URL.
- */
+/** Layouts get no `searchParams`; reads `x-search`, set by the proxy. */
 export async function forwardedQuery(): Promise<ForwardedQuery> {
 	const query = new URLSearchParams((await headers()).get("x-search") ?? "");
 	const notice: ForwardedQuery = {};
@@ -54,15 +41,10 @@ export async function forwardedQuery(): Promise<ForwardedQuery> {
 }
 
 /**
- * Org-only features have no personal route: their personal URL redirects
- * to `/organizations/<slug>/<segment>` of the org `pickOrgSlugForRedirect`
- * chooses, or to the org picker. The org page then scopes everything by
- * the slug in its URL (`requireOrgMembership`). 404 with orgs switched off.
- * The `FORWARDED_PARAMS` of `notice` (`forwardedQuery()`) travel along.
- * Call it from the route's own `layout.tsx`, above its `loading.tsx` (a
- * real 307, not a meta refresh after a streamed skeleton) — never from a
- * layout shared with other routes, nor below a `loading.tsx`
- * (QA B01 / B4-3; `org-redirect-status-guard.test.ts`).
+ * Redirects an org-only feature's personal URL into an org (or the picker);
+ * 404 with orgs off. Call from the route's own `layout.tsx`, above its
+ * `loading.tsx` (a real 307, not a meta refresh after a streamed skeleton),
+ * never from a shared layout.
  */
 export async function redirectToOrgRoute(
 	segment: string,

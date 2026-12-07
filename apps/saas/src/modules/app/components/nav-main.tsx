@@ -40,9 +40,7 @@ export function NavMain() {
 	const pathname = useShellPathname();
 	const t = useTranslations();
 	const orgSlug = orgSlugOf(pathname);
-	// A shell preview never loads a real organization, and the shell loads
-	// only the user's own: a soft navigation to another slug must not ask
-	// the API about it (owner review K13).
+	// Only the user's own orgs are loaded: never ask the API about another slug.
 	const { active } = useShellContext();
 	const liveOrgRole = useOrgRole(preview || !active ? null : orgSlug);
 	const orgRole = preview ? preview.orgRole : liveOrgRole;
@@ -51,7 +49,6 @@ export function NavMain() {
 	const can = (permission: KnownPermission): boolean =>
 		orgRole ? hasOrgPermission(orgAC, toOrgRole(orgRole), permission) : false;
 	const canViewAuditLog = can(PERMISSIONS.AUDIT_LOG.VIEW);
-	// Kit items (org-scoped inside an org) + app items (app-main-nav.ts).
 	const platformItems = getMainItems(orgSlug, can);
 	const showOrgGroup = inOrg && config.features.organizationsMode !== "off";
 
@@ -101,9 +98,7 @@ export function NavMain() {
 				</SidebarGroup>
 			)}
 
-			{/* Account (and Administration after it) sit at the bottom, so the
-			    Organization group appears in free space instead of pushing them
-			    down when switching personal ↔ org. */}
+			{/* At the bottom, so switching personal ↔ org never pushes them down. */}
 			<SidebarGroup className="mt-auto">
 				<SidebarGroupLabel>{t("navigation.groupAccount")}</SidebarGroupLabel>
 				<SidebarMenu>

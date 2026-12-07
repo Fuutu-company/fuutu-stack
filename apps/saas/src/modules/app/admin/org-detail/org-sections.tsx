@@ -30,7 +30,6 @@ import type {
 const KEY_MASK = "••••";
 const WARNING = "border-transparent bg-warning text-warning-foreground";
 const SUCCESS = "border-transparent bg-success text-success-foreground";
-/** Statuses whose subscription quantity is the organization's seat count. */
 const SEAT_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE", "SCHEDULED_CANCEL"];
 
 const th =
@@ -259,11 +258,10 @@ export function BillingSection({ org }: SectionProps) {
 		(p) =>
 			p.type === "SUBSCRIPTION" &&
 			SEAT_STATUSES.includes(p.status) &&
-			// A plan assigned by hand bills no seats.
+			// A manual plan bills no seats.
 			p.provider !== "manual",
 	);
-	// The plan the org is on (a manual one too) — not "no active
-	// subscription" just because no seats are billed.
+	// The held plan (manual too), even when no seats are billed.
 	const heldPlanId =
 		org.plan.planId !== getFreePlanId() && tPlans.has(`${org.plan.planId}.name`)
 			? org.plan.planId

@@ -15,7 +15,7 @@ import {
 	Webhook,
 } from "lucide-react";
 
-/** Palette tokens by role group; `key` is the i18n key under `designSystem.foundations.palette.groups`. */
+/** `key` is the i18n key under `designSystem.foundations.palette.groups`. */
 export const PALETTE_GROUPS = [
 	{
 		key: "surfaces",
@@ -98,7 +98,6 @@ export type ContrastGroup =
 	| "nonText"
 	| "toastTint";
 
-/** Display order of the contrast groups; `key` doubles as the i18n key. */
 export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
 	"roles",
 	"textUse",
@@ -111,10 +110,7 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
 	"toastTint",
 ];
 
-/**
- * A surface and its own foreground (`card` + `card-foreground`) is a role
- * pair. `foreground` belongs to `background`.
- */
+/** `foreground` belongs to `background`. */
 function isPartnerPair({ fg, bg }: ContrastPair): boolean {
 	return fg === "foreground" ? bg === "background" : fg === `${bg}-foreground`;
 }
@@ -135,10 +131,7 @@ export function contrastPairKey(pair: ContrastPair): string {
 	return pair.effective ? `${base}-${pair.effective}` : base;
 }
 
-/**
- * Type roles from DESIGN.md. Class strings are literal so Tailwind compiles
- * them; `sample` and `use` are i18n keys under `designSystem.foundations.type`.
- */
+/** Literal class strings so Tailwind compiles them; `sample`/`use` are i18n keys. */
 export const TYPE_ROLES = [
 	{
 		key: "display",
@@ -179,7 +172,7 @@ export const TYPE_ROLES = [
 	},
 ] as const;
 
-/** Spacing steps in 4px units. `note` is true when the step has a documented role. */
+/** 4px units. */
 export const SPACING_STEPS = [
 	{ unit: 1, note: true },
 	{ unit: 2, note: false },
@@ -201,7 +194,6 @@ export const RADIUS_STEPS = [
 	{ key: "4xl", className: "rounded-4xl" },
 ] as const;
 
-/** Tactile elevation is shadow plus a faint ring, never a border. */
 export const ELEVATION_LEVELS = [
 	{ key: "2xs", className: "shadow-2xs ring-1 ring-foreground/5" },
 	{ key: "xs", className: "shadow-xs ring-1 ring-foreground/5" },
@@ -212,7 +204,6 @@ export const ELEVATION_LEVELS = [
 	{ key: "2xl", className: "shadow-2xl ring-1 ring-foreground/5" },
 ] as const;
 
-/** Lucide icons the app's navigation and settings already use. */
 export const ICON_SET: readonly { name: string; icon: LucideIcon }[] = [
 	{ name: "LayoutDashboard", icon: LayoutDashboard },
 	{ name: "Settings", icon: Settings },

@@ -85,8 +85,6 @@ export async function Patterns() {
 	};
 	const tooltips = rawFeatures.tooltips as Record<string, string>;
 	const groups = rawFeatures.groups as Record<string, string>;
-	// Matrix rows: every feature of the contact-sales (custom) plan — the
-	// top of the catalog — else of the last plan.
 	const matrixPlanId =
 		PLAN_IDS.find((id) => (PLANS[id] as Plan).billingType === "custom") ??
 		PLAN_IDS.at(-1);

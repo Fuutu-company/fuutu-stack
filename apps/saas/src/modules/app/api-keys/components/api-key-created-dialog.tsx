@@ -13,7 +13,6 @@ export function ApiKeyCreatedDialog({
 	apiKey: string | null;
 	open: boolean;
 	onClose: () => void;
-	/** Next step shown under the key, e.g. where to store it. */
 	hint?: ReactNode;
 }) {
 	const t = useTranslations("apiKeys.createdDialog");

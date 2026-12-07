@@ -16,8 +16,7 @@ const orgAC = new OrgAccessControl(ORG_POLICY);
 
 export default async function UserApiKeysPage() {
 	const session = await requireAuth();
-	// Org picker: the user's orgs where their role may create API keys.
-	// UI convenience only — apiKeys.create re-checks membership + permission.
+	// UI convenience only; apiKeys.create re-checks membership and permission.
 	const memberships =
 		config.features.organizationsMode === "off"
 			? []

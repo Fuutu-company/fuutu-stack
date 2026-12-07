@@ -42,27 +42,20 @@ type ApiKeyResult = {
 	prefix: string;
 };
 
-/** An org the user may create keys for (user settings org picker). */
 export type ApiKeyOrgOption = { id: string; name: string };
 
-/** "personal" → user-owned key · "org" → organization key carrying scopes. */
 type KeyType = "personal" | "org";
 
 const log = createLogger({ scope: "api-keys" });
 
 export type ApiKeyCreateDialogProps = {
-	/** Fixed org context (org settings page) — no picker, no personal keys. */
+	/** Fixed org context: no picker, no personal keys. */
 	organizationId?: string;
-	/** Orgs offered in the picker when there is no fixed org (user settings). */
 	orgs?: readonly ApiKeyOrgOption[];
-	/** Shows admin-only scopes — UI only, the API enforces it (FORBIDDEN). */
+	/** Shows admin-only scopes; UI only, the API enforces it. */
 	isSystemAdmin?: boolean;
-	/**
-	 * Scopes checked on open instead of `API_KEY_DEFAULT_SCOPES`. Entries the
-	 * viewer is not offered are dropped; nothing left → submit stays disabled.
-	 */
+	/** Replaces `API_KEY_DEFAULT_SCOPES`; entries not offered are dropped. */
 	presetScopes?: readonly ApiKeyScope[];
-	/** Trigger button text. Default: `apiKeys.create`. */
 	triggerLabel?: string;
 	triggerVariant?: ComponentProps<typeof Button>["variant"];
 	onCreated: (key: ApiKeyResult, scopes: readonly ApiKeyScope[]) => void;
@@ -99,17 +92,14 @@ export function ApiKeyCreateDialog({
 	const [pickedOrgId, setPickedOrgId] = useState("");
 	const [creating, setCreating] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// apiKeys.create refuses impersonation sessions (denyImpersonation).
 	const impersonating = useImpersonating();
 
-	// The org id can resolve after mount (loaded async by the parent) —
-	// re-apply the context default when it changes.
+	// The org id can resolve after mount.
 	useEffect(() => {
 		setType(defaultType);
 	}, [defaultType]);
 
-	// Every open starts from the defaults — a cancelled draft never leaks
-	// into the next key.
+	// Every open starts from the defaults; a cancelled draft never leaks into the next key.
 	function changeOpen(next: boolean) {
 		if (next) {
 			setName("");
@@ -124,20 +114,16 @@ export function ApiKeyCreateDialog({
 
 	const canCreateOrgKeys = Boolean(organizationId) || orgs.length > 0;
 	const isOrgKey = type === "org";
-	// A stale pick (org list changed) falls back to the first offered org.
 	const targetOrgId =
 		organizationId ??
 		(orgs.some((org) => org.id === pickedOrgId) ? pickedOrgId : orgs[0]?.id);
-	// Only offered scopes count (an admin-only default is dropped for others).
 	const scopes = offeredScopes.filter((scope) =>
 		selectedScopes.includes(scope),
 	);
-	// The earliest expiry is tomorrow; a typed earlier day gets a message
-	// (the API refuses a past expiry too).
+	// The earliest expiry is tomorrow (the API refuses a past one too).
 	const minExpiry = dayInputFromToday(1);
 	const expiryTooEarly = isDayBefore(expiresAt, minExpiry);
-	// New keys need >= 1 scope. The API itself still accepts an empty list so
-	// existing unscoped keys keep working as full oRPC/REST credentials.
+	// New keys need >= 1 scope; the API still accepts none so old unscoped keys keep working.
 	const canSubmit =
 		name.trim().length > 0 &&
 		!expiryTooEarly &&
@@ -165,8 +151,7 @@ export function ApiKeyCreateDialog({
 				name,
 				...(isOrgKey && targetOrgId ? { organizationId: targetOrgId } : {}),
 				...(isOrgKey ? { scopes } : {}),
-				// The start of the picked day in the viewer's time zone — never
-				// UTC midnight, which can already be past in the evening.
+				// Local start of the picked day, never UTC midnight (can be past in the evening).
 				...(expiresAt ? { expiresAt: new Date(`${expiresAt}T00:00:00`) } : {}),
 			});
 			setOpen(false);

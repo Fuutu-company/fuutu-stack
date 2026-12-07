@@ -7,11 +7,7 @@ import {
 import { getOrganizationQuota } from "@fuutu/payments";
 import type { PersonalHomeProps } from "./components/personal-home";
 
-/**
- * Server data for the personal home: the user's organizations, pending
- * invitations (verified email only), account security and the owned-org
- * quota — one round of queries, no client waterfall.
- */
+/** One round of queries, no client waterfall. */
 export async function loadPersonalHome(user: {
 	id: string;
 	email: string;
@@ -21,8 +17,7 @@ export async function loadPersonalHome(user: {
 	const creation = authConfig.organizations.allowUserToCreateOrganization;
 	const canCreateOrg =
 		creation === "all" || (creation === "admin" && user.role === "admin");
-	// Unverified: no invitations (anyone can sign up with an invited
-	// address) — the card asks the user to verify the email instead.
+	// Unverified: no invitations (anyone can sign up with an invited address).
 	const emailVerified = user.emailVerified === true;
 	const [organizations, invitations, security, quota] = await Promise.all([
 		listOrganizationCardsForUser(user.id),

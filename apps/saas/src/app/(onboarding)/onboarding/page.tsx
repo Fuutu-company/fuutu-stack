@@ -15,15 +15,13 @@ export default async function OnboardingPage() {
 		orgCreation === "all" ||
 		(orgCreation === "admin" &&
 			(session.user as { role?: string }).role === "admin");
-	// Owned orgs vs the personal plan cap — shown before submit; the
-	// create procedure stays the source of truth.
+	// Shown before submit; the create procedure stays the source of truth.
 	const orgLimitReached =
 		config.features.organizationsMode !== "off" &&
 		creationAllowed &&
 		!(await getOrganizationQuota(session.user.id)).canCreate;
 	const canCreateOrg = creationAllowed && !orgLimitReached;
-	// Unverified: no invitations (anyone can sign up with an invited
-	// address) — the page asks the user to verify the email instead.
+	// Unverified: no invitations (anyone can sign up with an invited address).
 	const emailVerified = session.user.emailVerified === true;
 	const pendingInvitations = emailVerified
 		? (
@@ -37,9 +35,7 @@ export default async function OnboardingPage() {
 				role: inv.role ?? "member",
 			}))
 		: [];
-	// One membership (created here or an accepted invitation) completes the
-	// org step — a reload, new tab or second visit never offers "Create"
-	// again (QA B12). Forced mode leaves the step out entirely.
+	// A membership completes the org step, so "Create" is never offered again.
 	const belongsToOrganization =
 		config.features.organizationsMode !== "off" &&
 		(await countOrganizationsForUser(session.user.id)) > 0;

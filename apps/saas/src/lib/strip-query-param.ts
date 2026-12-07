@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-/** `href` as path + query + hash without `name`, or null when it has none. */
 export function urlWithoutQueryParam(
 	href: string,
 	name: string,
@@ -12,10 +11,8 @@ export function urlWithoutQueryParam(
 }
 
 /**
- * Drops a one-time secret (`?token=`) from the address bar once the page
- * has read it — it then stays out of history, shared URLs and Referer
- * headers. Read the value into state first: `useSearchParams()` follows
- * the replaced URL.
+ * Drops a one-time secret from the URL (history, shared links, Referer).
+ * Read the value into state first: `useSearchParams()` follows the new URL.
  */
 export function useStripQueryParam(name: string, value: string | null): void {
 	useEffect(() => {

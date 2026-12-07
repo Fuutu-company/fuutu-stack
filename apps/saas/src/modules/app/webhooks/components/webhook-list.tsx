@@ -62,7 +62,6 @@ export function WebhookList({ slug }: { slug: string }) {
 	const t = useTranslations("webhooks");
 	const tRoot = useTranslations();
 	const tCommon = useTranslations("common");
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (useFullOrganization(slug).data ?? null) as FullOrg | null;
 	const role = useOrgRole(slug);
 	const canCreate = role
@@ -204,7 +203,7 @@ export function WebhookList({ slug }: { slug: string }) {
 				</div>
 			)}
 
-			{/* Secret dialog — shown once after creation */}
+			{/* Shown once after creation */}
 			<SecretRevealDialog
 				open={secretWebhook !== null}
 				secret={secretWebhook?.secret ?? null}
@@ -220,7 +219,7 @@ export function WebhookList({ slug }: { slug: string }) {
 				}}
 			/>
 
-			{/* Delete confirmation */}
+			{/* Delete */}
 			<AlertDialog
 				open={deleteId !== null}
 				onOpenChange={(v) => {

@@ -4,10 +4,7 @@ import { Button } from "@fuutu/ui";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
-/**
- * Cursor paging over a newest-first log: a stack of the cursors that led
- * to the current page. `reset()` when the filters change.
- */
+/** Cursor stack over a newest-first log; `reset()` when the filters change. */
 export function useAuditCursor() {
 	const [stack, setStack] = useState<string[]>([]);
 	const reset = useCallback(() => setStack([]), []);

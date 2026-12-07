@@ -45,34 +45,22 @@ interface OnboardingWizardProps {
 	/** Unverified: invitations stay hidden until the email is verified. */
 	emailVerified: boolean;
 	canCreateOrg: boolean;
-	/**
-	 * The user owns as many orgs as their plan allows — create is off and
-	 * the step explains why (`canCreateOrg` is false then).
-	 */
+	/** Create is off and the step explains why. */
 	orgLimitReached?: boolean;
 	/** Support impersonation: Better Auth refuses `/update-user` (403). */
 	impersonating: boolean;
-	/**
-	 * Forced organizations mode and the user already belongs to an org —
-	 * the org step is left out of the flow.
-	 */
+	/** Forced mode and already a member: the org step is left out. */
 	hasOrganization: boolean;
-	/**
-	 * The user is a member of an org (created here or an accepted
-	 * invitation) — the org step counts as done, so a new tab resumes
-	 * after it instead of starting over.
-	 */
+	/** A member already: the org step counts as done when a new tab resumes. */
 	belongsToOrganization?: boolean;
 }
 
 type SavedProgress = {
 	step: string;
 	orgCreated: boolean;
-	/** Slug of the org created in this run — finishing lands there. */
 	orgSlug: string | null;
 };
 
-/** Progress of this tab's run, so a reload resumes instead of restarting. */
 function readProgress(key: string): SavedProgress | null {
 	try {
 		const raw = window.sessionStorage.getItem(key);
@@ -127,8 +115,7 @@ export function OnboardingWizard({
 	const [name, setName] = useState(initialName);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Created in this flow — navigating back or forward (or reloading)
-	// skips the org step so "Create" can't run a second time.
+	// Skip the org step on back/forward/reload so "Create" can't run twice.
 	const [orgCreated, setOrgCreated] = useState(false);
 	const [orgSlug, setOrgSlug] = useState<string | null>(null);
 	const completed = orgCreated || belongsToOrganization ? ["organization"] : [];
@@ -136,11 +123,9 @@ export function OnboardingWizard({
 	const [step, setStep] = useState<string>(() =>
 		resumeOnboardingStep(steps, completed, null, reached),
 	);
-	// Saving starts on the render after the restore — the first commit
-	// still holds the initial step and must not overwrite the saved one.
+	// The first commit still holds the initial step and must not overwrite the saved one.
 	const [restored, setRestored] = useState(false);
 
-	// After hydration: pick up where this tab left off.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once on mount
 	useEffect(() => {
 		const saved = readProgress(progressKey);
@@ -191,8 +176,7 @@ export function OnboardingWizard({
 	async function finish() {
 		setIsLoading(true);
 		try {
-			// Forced mode requires real membership before onboarding completes —
-			// otherwise requireOrg() bounces the user back anyway.
+			// Forced mode: requireOrg() would bounce the user back without a membership.
 			if (forcedOrgs) {
 				const res = await authClient.organization.list();
 				const orgs = Array.isArray(res?.data) ? res.data : [];
@@ -208,17 +192,13 @@ export function OnboardingWizard({
 				return;
 			}
 			writeProgress(progressKey, null);
-			// Refresh the cached session cookie so the server-side onboarding
-			// guard sees onboardingComplete=true immediately (cookie cache TTL
-			// would otherwise keep redirecting to /onboarding for minutes).
+			// Refresh the cookie cache, else the onboarding guard redirects back for minutes.
 			await authClient.getSession({
 				query: { disableCookieCache: true },
 			});
 		} finally {
 			setIsLoading(false);
 		}
-		// Land where the user just set things up: the org created in this
-		// run (Better Auth made it the active one), else the personal home.
 		router.push(
 			orgSlug
 				? `/organizations/${encodeURIComponent(orgSlug)}/dashboard`
@@ -327,8 +307,6 @@ export function OnboardingWizard({
 								</p>
 							</div>
 							{canCreateOrg ? (
-								// Same form as the create dialog; stays in the wizard and
-								// lands in the org on "Go to dashboard".
 								<CreateOrganizationForm
 									navigate={false}
 									submitLabel={t("org.create")}

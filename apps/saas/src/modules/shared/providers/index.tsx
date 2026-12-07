@@ -5,9 +5,7 @@ import type { PropsWithChildren } from "react";
 import { QueryProvider } from "./query-provider";
 import { ThemeProvider } from "./theme-provider";
 
-// SaaS root layout mounts <ConsentBanner /> + <AnalyticsScript /> — both
-// rely on <ConsentProvider> via useConsent(). Mounting it here keeps the
-// auth-wall analytics path consistent with the marketing app.
+// The root layout's consent banner and analytics script need the ConsentProvider.
 export function Providers({ children }: PropsWithChildren) {
 	return (
 		<ThemeProvider>

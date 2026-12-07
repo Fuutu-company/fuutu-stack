@@ -8,10 +8,7 @@ type StoredMessage = {
 	metadata?: unknown;
 };
 
-/**
- * Stored chat rows → `useChat` messages. Rows from before the `parts`
- * column (or written by the text-only API) become one text part.
- */
+/** Rows from before the `parts` column become one text part. */
 export function toUIMessages(rows: StoredMessage[]): UIMessage[] {
 	return rows.flatMap((row): UIMessage[] => {
 		if (row.role !== "user" && row.role !== "assistant") return [];
@@ -31,7 +28,6 @@ export function toUIMessages(rows: StoredMessage[]): UIMessage[] {
 	});
 }
 
-/** Plain text of a message's text parts. */
 export function textOf(message: Pick<UIMessage, "parts">): string {
 	return message.parts
 		.map((part) => (part.type === "text" ? part.text : ""))

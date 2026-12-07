@@ -12,8 +12,7 @@ import { hostOf } from "./sources";
 
 /*
  * Adapted from AI Elements `inline-citation` (vercel/ai-elements, Apache-2.0).
- * Kit changes: a tooltip instead of hover-card + carousel (no extra
- * dependencies), one source per citation, the badge is the link itself.
+ * Kit changes: a tooltip instead of hover-card + carousel, one source per citation.
  */
 
 export type InlineCitationSource = { url: string; title?: string };
@@ -23,7 +22,6 @@ export type InlineCitationProps = ComponentProps<"a"> & {
 	source: InlineCitationSource;
 };
 
-/** A numbered citation badge: hover or focus shows the source, click opens it. */
 export const InlineCitation = ({
 	index,
 	source,
@@ -56,11 +54,7 @@ export const InlineCitation = ({
 	</TooltipProvider>
 );
 
-/**
- * Turns the `[1]`, `[2]` … citations of a reply into markdown links the
- * renderer shows as inline citations (`#cite-1`). Only numbers that have a
- * source are linked; fenced and inline code stay untouched.
- */
+/** `[n]` → `#cite-n` links for numbers that have a source; code stays untouched. */
 export function linkCitations(markdown: string, sourceCount: number): string {
 	if (sourceCount === 0) return markdown;
 	return markdown
@@ -78,7 +72,6 @@ export function linkCitations(markdown: string, sourceCount: number): string {
 		.join("");
 }
 
-/** The source number of a citation link (`#cite-2` → 2), else null. */
 export function citationNumber(href: string | undefined): number | null {
 	const match = href?.match(/^#cite-(\d{1,2})$/);
 	return match ? Number(match[1]) : null;

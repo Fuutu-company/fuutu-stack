@@ -26,12 +26,7 @@ const POLL_MS = 30_000;
 
 type Pages = NotificationPages<NotificationView>;
 
-/**
- * Data + actions behind the bell: the unread count (always polled), the
- * paged list (only while the panel is open) and optimistic mark read /
- * unread / all read / dismiss that roll back and toast on failure.
- * `enabled: false` loads nothing (a shell preview on `/design`).
- */
+/** Count always polled, list only while open; optimistic updates roll back on failure. */
 export function useNotifications({
 	open,
 	enabled = true,
@@ -66,7 +61,6 @@ export function useNotifications({
 		input: {},
 	});
 
-	/** Apply an optimistic change; returns a rollback. */
 	async function optimistic(
 		updateList: (data: Pages | undefined) => Pages | undefined,
 		countDelta: number | "zero",

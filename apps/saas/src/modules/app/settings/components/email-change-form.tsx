@@ -24,7 +24,7 @@ export function EmailChangeForm() {
 	const [newEmail, setNewEmail] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState<string | null>(null);
-	// Email changes need a verified current address (confirmation goes there).
+	// The confirmation goes to the current address, so it must be verified.
 	const [needsVerification, setNeedsVerification] = useState(false);
 	const submitStatus = useButtonStatus(
 		saving,
@@ -63,8 +63,7 @@ export function EmailChangeForm() {
 		try {
 			const res = await authClient.changeEmail({
 				newEmail,
-				// The landing page reports success only once the session
-				// carries this address.
+				// The landing page reports success only once the session carries this address.
 				callbackURL: `/auth/verify-email-change?email=${encodeURIComponent(newEmail)}`,
 			});
 			if (res.error?.code === "SESSION_NOT_FRESH") {

@@ -64,7 +64,6 @@ import { DesignSubsection } from "../design-subsection";
 import { LocaleSwitcherDemo } from "./locale-switcher-demo";
 import { ToastDemo } from "./toast-demo";
 
-/** Demo value only — a real key comes from the create response, once. */
 const DEMO_SECRET = "futu_sk_demo0000000000000000000000000000000";
 
 function OverlayCard({

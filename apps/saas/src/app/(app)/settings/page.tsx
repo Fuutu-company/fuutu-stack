@@ -38,7 +38,6 @@ export default async function SettingsPage({
 	const t = await getTranslations("settings");
 	const { tab } = await searchParams;
 	const showBillingTab = paymentsConfig.billingAttachedTo === "user";
-	// Forced organizations mode: no personal credits (QA N4).
 	const showCreditsTab = personalCreditsEnabled();
 	const validTabs = [
 		...BASE_TABS,

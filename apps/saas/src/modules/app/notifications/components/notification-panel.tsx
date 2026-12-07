@@ -19,7 +19,6 @@ import {
 
 type Notifications = ReturnType<typeof useNotifications>;
 
-/** A text button: a menu item in the dropdown, a plain button in the sheet. */
 function PanelButton({
 	surface,
 	onAction,
@@ -110,11 +109,6 @@ function Group({
 	);
 }
 
-/**
- * The whole notification inbox: header with "mark all as read", today /
- * earlier groups, infinite loading and the empty / error states. Rendered
- * inside the desktop dropdown (`menu`) or the mobile bottom sheet (`sheet`).
- */
 export function NotificationPanel({
 	surface,
 	notifications,
@@ -123,7 +117,6 @@ export function NotificationPanel({
 }: {
 	surface: NotificationSurface;
 	notifications: Notifications;
-	/** The heading element (menu label or sheet title). */
 	title: ReactNode;
 	onNavigate: () => void;
 }) {
@@ -134,7 +127,6 @@ export function NotificationPanel({
 	const { items, hasMore, isLoadingMore, loadMore } = notifications;
 	const { today, earlier } = groupByDay(items, now);
 
-	// Infinite loading: fetch the next page when the end scrolls into view.
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
 		if (!sentinel || !hasMore || typeof IntersectionObserver === "undefined") {
@@ -220,7 +212,7 @@ export function NotificationPanel({
 			<div
 				className={cn(
 					"flex shrink-0 items-center justify-between gap-2 border-b py-2 pl-4",
-					// The sheet's own close button sits in the top-right corner.
+					// Room for the sheet's own close button.
 					surface === "sheet" ? "pr-12" : "pr-2",
 				)}
 			>

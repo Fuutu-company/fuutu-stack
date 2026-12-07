@@ -24,8 +24,6 @@ import { getTranslations } from "next-intl/server";
 import { getSession, requireOrgMembership } from "@/lib/auth-server";
 import { OrgAuditLog } from "@/modules/app/audit-log/components/org-audit-log";
 
-// Org audit log is gated by policy permission (admin+ in ORG_POLICY),
-// not bare membership — mirrors the API-side enforcement model.
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
 interface Props {
@@ -34,7 +32,7 @@ interface Props {
 
 export default async function OrgAuditLogPage({ params }: Props) {
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 	const t = await getTranslations("organizations");
 
@@ -62,8 +60,6 @@ export default async function OrgAuditLogPage({ params }: Props) {
 		redirect("/organizations");
 	}
 
-	// The plan decides whether the org sees its log and how far back
-	// (`LIMITS[plan].auditLogDays`, "unlimited" capped by auditConfig).
 	const { limits } = await getOrgEntitlement(org.id);
 	const visibleDays = orgAuditVisibleDays(limits.auditLogDays);
 	if (visibleDays === false) {

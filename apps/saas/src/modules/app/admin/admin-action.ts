@@ -9,19 +9,13 @@ import { adminErrorKey } from "./admin-error";
 
 const log = createLogger({ scope: "admin-actions" });
 
-/** Runs an admin call, toasts the outcome and refreshes admin queries. */
 export function useAdminAction<TVars, TResult = unknown>(options: {
 	mutationFn: (vars: TVars) => Promise<TResult>;
-	/** Translation key under `admin.*`; a function picks it from the result. */
+	/** Key under `admin.*`; a function picks it from the result. */
 	successKey: string | ((result: TResult) => { key: string; warn?: boolean });
 	onSuccess?: () => void;
-	/**
-	 * The success handler leaves the page with a full navigation (new
-	 * session cookies). Admin queries are cancelled instead of refetched:
-	 * a refetch would run with the new cookie and answer 403.
-	 */
+	/** Full navigation (new cookies): cancel admin queries, a refetch would 403. */
 	navigatesAway?: boolean;
-	/** A specific error text; `null` falls back to the generic one. */
 	errorMessage?: (error: unknown) => string | null;
 }) {
 	const t = useTranslations("admin");

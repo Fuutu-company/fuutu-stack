@@ -12,10 +12,6 @@ import { orpc } from "@/utils/orpc";
 
 const PAGE_SIZE = 20;
 
-/**
- * The signed-in user's own security trail (`activity.security`): sign-ins
- * with IP and device, password, 2FA, passkey, session and API-key events.
- */
 export function SecurityActivityBlock() {
 	const t = useTranslations("audit");
 	const tCommon = useTranslations("common");

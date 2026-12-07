@@ -1,23 +1,17 @@
 import type { BillingInterval, PlanId } from "@fuutu/payments/config";
 
-/** Provider-side price IDs per plan, keyed by billing interval. */
 export type PlanPriceIds = { monthly?: string; yearly?: string };
 
-/** The provider subscription the customer manages (`subscription.active`). */
 export type ProviderSubscription = {
-	/** Resolved on the server — covers no-trial products too. */
+	/** Covers no-trial products too. */
 	planId: PlanId | null;
 	interval: BillingInterval | null;
 	productId: string | null;
 };
 
 /**
- * The plan a billing page shows as current. The entitlement's plan
- * (`payments.subscription.plan`: every plan the owner holds — provider,
- * assigned by support, lifetime, free) decides; the provider subscription
- * only adds its billing interval when it is that plan. Before the
- * entitlement loads, the subscription's plan stands in (a yearly
- * subscription carries the yearly price ID — both are checked).
+ * The entitlement's plan decides; the subscription only adds its interval.
+ * Before the entitlement loads, the subscription's plan stands in.
  */
 export function currentPlanOf({
 	entitlementPlanId,

@@ -8,11 +8,7 @@ import { Gift } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { orpc } from "@/utils/orpc";
 
-/**
- * The plan support assigned by hand (`paymentsConfig.manualBilling`), on
- * the customer's billing page: which plan, until when, and support's note.
- * Renders nothing when there is none or the module is off.
- */
+/** Renders nothing when there is none or the module is off. */
 export function ManualPlanNotice({
 	organizationId,
 }: {

@@ -8,8 +8,7 @@ import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 /*
  * Adapted from AI Elements `conversation` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui, no default (English) strings — the
- * caller passes translated labels, no markdown download.
+ * Kit changes: @fuutu/ui imports, translated labels, no markdown download.
  */
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;

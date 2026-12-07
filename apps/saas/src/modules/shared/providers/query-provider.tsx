@@ -35,8 +35,7 @@ export function QueryProvider({ children }: PropsWithChildren) {
 					toast.error(t("somethingWentWrong"), {
 						action: {
 							label: t("retry"),
-							// Refetch through the client: `query.invalidate` loses its
-							// `this` when Sonner calls it, and only marks the query stale.
+							// Via the client: `query.invalidate` loses its `this` when Sonner calls it.
 							onClick: () => {
 								void client.invalidateQueries({
 									queryKey: query.queryKey,
@@ -56,9 +55,7 @@ export function QueryProvider({ children }: PropsWithChildren) {
 		return client;
 	});
 
-	// Hide DevTools in E2E tests to prevent pointer event interception.
-	// Deferred to useEffect to avoid hydration mismatch — server renders
-	// false, client initially renders false, then updates after mount.
+	// Hidden in E2E (pointer interception); set after mount to avoid a hydration mismatch.
 	const [showDevTools, setShowDevTools] = useState(false);
 
 	useEffect(() => {

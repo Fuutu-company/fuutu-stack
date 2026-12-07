@@ -20,11 +20,6 @@ import { AppShellPreview, DEMO_ORG_SLUG } from "../app-shell-preview";
 import { richCode } from "../design-section";
 import { DesignSubsection } from "../design-subsection";
 
-/**
- * The real app sidebar (org switcher, nav groups, user menu) on an org
- * route. The page area lists the sidebar parts the app shell does not use
- * yet, so every part is on this page.
- */
 export function SidebarSection() {
 	const t = useTranslations("designSystem.components.sidebar");
 

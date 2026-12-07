@@ -42,13 +42,11 @@ export function AuthSignUp({
 	...props
 }: React.ComponentProps<"div"> & {
 	methods: AuthMethods;
-	/** Heading level of the card title — lower inside a page that has its h1. */
 	titleAs?: AuthCardProps["titleAs"];
 }) {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const t = useTranslations("auth");
-	// `/design` preview: the frame blocks submits; social buttons stay inert.
 	const inert = useIsPreview();
 	const translatePolicy = usePasswordPolicyTranslator();
 	const requirements = [
@@ -64,14 +62,9 @@ export function AuthSignUp({
 	const redirectTo = getSafeRedirect(
 		redirectParam ?? authConfig.redirects.afterSignUp,
 	);
-	// Invitation-bound sign-up: when the redirect target is the
-	// accept-invitation page, forward its `id` as `invitationId` so the
-	// server-side invitation-only gate can bind the new account to that
-	// exact invite token. Parsed from the SANITIZED redirect — a crafted
-	// raw `?redirect=` pointing at an external accept-invitation lookalike
-	// must not inject an invitation id.
+	// Binds the new account to that invite for the invitation-only gate. Parsed
+	// from the SANITIZED redirect, so a crafted lookalike can't inject an id.
 	const invitationId = extractInvitationId(redirectTo);
-	// Forward the (sanitized) target to sign-in, mirroring its sign-up link.
 	const signInHref = redirectParam
 		? `/auth/sign-in?redirect=${encodeURIComponent(redirectTo)}`
 		: "/auth/sign-in";
@@ -79,10 +72,7 @@ export function AuthSignUp({
 	const [error, setError] = useState<string | null>(null);
 	const hasSocial = methods.google || methods.github;
 
-	// Read the last used login method from the cookie set by the
-	// lastLoginMethod plugin — helps users pick the same provider again.
-	// Must be read client-side only (after mount) to avoid hydration
-	// mismatches — the cookie doesn't exist during SSR.
+	// After mount only: the cookie doesn't exist during SSR (hydration mismatch).
 	const [lastMethod, setLastMethod] = useState<string | null>(null);
 	useEffect(() => {
 		setLastMethod(authClient.getLastUsedLoginMethod());
@@ -113,16 +103,11 @@ export function AuthSignUp({
 		}
 
 		try {
-			// `invitationId` is consumed by the invitation-only sign-up gate
-			// (the /sign-up/email schema forwards unknown body keys); it is
-			// not a user field, so it lives outside the typed payload shape.
+			// Not a user field: the sign-up schema forwards unknown keys to the invitation gate.
 			const payload = {
 				email,
 				password,
 				name,
-				// Landing page of the verification link (sent when
-				// requireEmailVerification is on): the explicit target, e.g.
-				// an invitation, else redirects.afterEmailVerification.
 				callbackURL: getEmailVerificationRedirect(redirectParam),
 				...(invitationId ? { invitationId } : {}),
 			};

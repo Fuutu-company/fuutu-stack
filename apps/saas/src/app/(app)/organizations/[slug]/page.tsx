@@ -7,7 +7,7 @@ interface OrgPageProps {
 
 export default async function OrganizationPage({ params }: OrgPageProps) {
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 	redirect(`/organizations/${slug}/dashboard`);
 }

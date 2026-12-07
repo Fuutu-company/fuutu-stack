@@ -10,7 +10,7 @@ interface Props {
 export default async function OrgCrmPage({ params }: Props) {
 	if (!config.features.crm) notFound();
 	const { slug } = await params;
-	// The [slug] layout stays cached on a soft navigation (QA N10).
+	// The [slug] layout doesn't re-run on soft navigation.
 	await requireOrgMembership(slug);
 
 	return <CrmLayout slug={slug} />;

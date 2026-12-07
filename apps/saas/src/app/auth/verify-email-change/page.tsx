@@ -10,11 +10,7 @@ function param(value: string | string[] | undefined): string | null {
 	return (Array.isArray(value) ? value[0] : value) ?? null;
 }
 
-/**
- * Landing page of the email-change links. Better Auth verifies the token
- * and redirects here (`?error=…` on failure); success is shown only when
- * the session really carries the new address (`emailChangeOutcome`).
- */
+/** Success only when the session really carries the new address. */
 export default async function VerifyEmailChangePage({
 	searchParams,
 }: {

@@ -17,12 +17,7 @@ type KnownScope = (typeof KNOWN_SCOPES)[number];
 const isKnownScope = (scope: string): scope is KnownScope =>
 	(KNOWN_SCOPES as readonly string[]).includes(scope);
 
-/**
- * OAuth consent for MCP clients (Claude, ChatGPT, Cursor, …). The request
- * details are resolved server-side (`getMcpConsentRequest`); the
- * oauth-provider client plugin forwards the signed query on
- * `oauth2.consent`, and the response redirects back to the client.
- */
+/** Request details are resolved server-side; the client plugin forwards the signed query. */
 export function OAuthConsent({
 	request,
 }: {
@@ -35,8 +30,6 @@ export function OAuthConsent({
 	async function respond(accept: boolean) {
 		setSubmitting(true);
 		try {
-			// On success the response is `{ redirect: true, url }` and the
-			// auth client's redirect plugin navigates back to the client.
 			const res = await authClient.oauth2.consent({ accept });
 			if (res.error) {
 				setError(true);

@@ -261,7 +261,7 @@ export function ImpersonateDialog({ ctx, onClose }: DialogProps) {
 				reason: reason.trim(),
 			}),
 		successKey: "userDetail.toast.impersonating",
-		// New session cookies: a full navigation, not a client transition.
+		// New session cookies: a full navigation.
 		navigatesAway: true,
 		onSuccess: () => window.location.assign("/dashboard"),
 	});

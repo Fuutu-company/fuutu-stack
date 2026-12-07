@@ -28,7 +28,6 @@ import {
 	ReasonField,
 } from "./user-detail/action-dialog";
 
-/** The user or organization the section manages. */
 export type ManualBillingOwner =
 	| { userId: string; organizationId?: undefined }
 	| { organizationId: string; userId?: undefined };
@@ -46,12 +45,10 @@ const MAX_NOTE_LENGTH = 500;
 const th =
 	"whitespace-nowrap px-4 py-3 text-left font-semibold text-muted-foreground text-xs";
 
-/** `yyyy-mm-dd` of an input → the end of that day, local time. */
 function endOfDay(day: string): Date {
 	return new Date(`${day}T23:59:59`);
 }
 
-/** An ISO date → the `yyyy-mm-dd` a date field (`Input type="date"`) shows. */
 function toDayInput(iso: string | null): string {
 	if (!iso) return "";
 	const date = new Date(iso);
@@ -59,7 +56,7 @@ function toDayInput(iso: string | null): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** NOT_FOUND = the `manualBilling` module is off: the section stays hidden. */
+/** NOT_FOUND = the `manualBilling` module is off. */
 function isModuleOff(error: unknown): boolean {
 	return error instanceof ORPCError && error.code === "NOT_FOUND";
 }
@@ -78,13 +75,8 @@ function useMeterName() {
 			: meterKey;
 }
 
-/**
- * Manual billing in the admin detail pages: the plan support assigned by
- * hand and the credits it granted. Renders nothing (and asks nothing)
- * while `paymentsConfig.manualBilling` is off.
- */
 export function ManualBillingSection({ owner }: { owner: ManualBillingOwner }) {
-	// Off by default: no request at all, the section is simply not there.
+	// Off by default: no request at all.
 	const enabled = paymentsConfig.manualBilling.enabled;
 	const plans = useQuery({
 		...orpc.admin.billing.manualPlans.list.queryOptions({ input: owner }),
@@ -253,7 +245,6 @@ function NoteField({
 	);
 }
 
-/** Assign a plan (no `plan`) or change the active one. */
 function PlanDialog({
 	owner,
 	plan,
@@ -282,8 +273,7 @@ function PlanDialog({
 	const untilErrorId = useId();
 
 	const endsAt = term === "unlimited" ? null : until ? endOfDay(until) : null;
-	// A typed earlier day gets a message — `min` alone blocks the submit
-	// without a word.
+	// `min` alone blocks the submit without a message.
 	const today = dayInputFromToday(0);
 	const untilPast = term === "until" && isDayBefore(until, today);
 	const termValid = term === "unlimited" || (until !== "" && !untilPast);

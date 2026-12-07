@@ -5,12 +5,8 @@ import type { PropsWithChildren } from "react";
 import { requireUnfinishedOnboarding } from "@/lib/auth-server";
 
 /**
- * `/onboarding` has its own route group, outside `(app)`: the `(app)`
- * layout redirects unfinished users here, and layouts are not re-rendered
- * on soft navigation — a target inside `(app)` would reuse the cached
- * `(app)` segment that holds the redirect and loop (QA B01). Same shell
- * as `(app)`; it renders focused (no sidebar, `focus-routes.ts`).
- * Finished users go to the dashboard (QA B13).
+ * Own route group outside `(app)`: a target inside it would reuse the cached
+ * segment holding the redirect and loop.
  */
 export default async function OnboardingLayout({
 	children,

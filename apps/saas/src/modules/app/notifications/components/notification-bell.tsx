@@ -19,10 +19,10 @@ import { useShellPreview } from "@/modules/app/components/shell-preview";
 import { useNotifications } from "../lib/use-notifications";
 import { NotificationPanel } from "./notification-panel";
 
-/** `?notifications=open` opens the bell once (old `/notifications` links). */
+/** Opens the bell once (old `/notifications` links). */
 export const OPEN_PARAM = "notifications";
 
-/** Same breakpoint as the headers: the mobile header is `md:hidden`. */
+/** The mobile header is `md:hidden`. */
 const MOBILE_QUERY = "(max-width: 767px)";
 
 function useOpenFromUrl(
@@ -32,7 +32,7 @@ function useOpenFromUrl(
 ) {
 	useEffect(() => {
 		if (!enabled) return;
-		// Both headers mount a bell; only the one visible at this width opens.
+		// Both headers mount a bell; only the visible one opens.
 		const mobile = window.matchMedia(MOBILE_QUERY).matches;
 		if ((surface === "sheet") !== mobile) return;
 		const url = new URL(window.location.href);
@@ -43,11 +43,7 @@ function useOpenFromUrl(
 	}, [surface, setOpen, enabled]);
 }
 
-/**
- * The notification inbox. `menu` (desktop header) is a dropdown anchored to
- * the bell; `sheet` (mobile header) is a bottom sheet. Both render the same
- * panel — there is no separate notifications page.
- */
+/** `menu` = desktop dropdown, `sheet` = mobile bottom sheet; same panel. */
 export function NotificationBell({
 	surface = "menu",
 }: {
@@ -56,8 +52,7 @@ export function NotificationBell({
 	const t = useTranslations("notifications");
 	const tCommon = useTranslations("common");
 	const [open, setOpen] = useState(false);
-	// A shell preview (the `/design` page) shows its demo count, loads
-	// nothing and changes nothing.
+	// A `/design` shell preview shows its demo count and changes nothing.
 	const preview = useShellPreview();
 	const live = useNotifications({ open, enabled: !preview });
 	const notifications = preview

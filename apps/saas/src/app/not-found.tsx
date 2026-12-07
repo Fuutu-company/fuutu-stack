@@ -8,11 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	return { title: t("title"), description: t("description") };
 }
 
-/**
- * Any unknown page, or an org the user cannot see (`notFound()` from a
- * layout): its own title and text instead of Next's default, and no app
- * shell — it must not show data of a page that does not exist for the user.
- */
+/** No app shell: it must not show data of a page that does not exist for the user. */
 export default async function NotFound() {
 	const t = await getTranslations("common.notFound");
 	return (

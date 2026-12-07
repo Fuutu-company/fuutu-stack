@@ -1,13 +1,8 @@
 "use client";
 
 /*
- * Adapted from AI Elements `prompt-input` (vercel/ai-elements, Apache-2.0).
- * Kit changes: imports from @fuutu/ui; trimmed to the composer the chat
- * uses (local attachments, textarea, footer, buttons, submit/stop, select);
- * no provider, referenced sources, screenshot, hover-card or command
- * parts (and their cmdk / hover-card dependencies); `crypto.randomUUID`
- * instead of nanoid; errors are reported as codes and every label is
- * passed in translated by the caller.
+ * Adapted from AI Elements `prompt-input` (vercel/ai-elements, Apache-2.0),
+ * trimmed to the composer the chat uses.
  */
 
 import {
@@ -50,11 +45,7 @@ import {
 	useState,
 } from "react";
 
-/**
- * Reads a picked file as a data URL. Straight from the File — fetching
- * the preview's `blob:` URL would be blocked by the app's CSP
- * (`connect-src` has no `blob:`), and the API only accepts data URLs.
- */
+/** Straight from the File: the CSP blocks fetching `blob:` URLs, and the API only accepts data URLs. */
 const readAsDataUrl = (file: Blob): Promise<string | null> =>
 	new Promise((resolve) => {
 		const reader = new FileReader();
@@ -99,20 +90,17 @@ export type PromptInputProps = Omit<
 	HTMLAttributes<HTMLFormElement>,
 	"onSubmit" | "onError"
 > & {
-	/** e.g. "image/*,application/pdf"; undefined accepts any type. */
 	accept?: string;
 	multiple?: boolean;
 	maxFiles?: number;
 	/** Bytes per file. */
 	maxFileSize?: number;
-	/** Translated accessible name of the hidden file input. */
 	fileInputLabel: string;
 	onError?: (code: PromptInputErrorCode) => void;
 	onSubmit: (
 		message: PromptInputMessage,
 		event: FormEvent<HTMLFormElement>,
 	) => void | Promise<void>;
-	/** Extra class names for the input group (the visible box). */
 	groupClassName?: string;
 	/** Accept files dropped anywhere on the page, not only on the input. */
 	globalDrop?: boolean;
@@ -137,7 +125,6 @@ export const PromptInput = ({
 	const formRef = useRef<HTMLFormElement | null>(null);
 	const [files, setFiles] = useState<PromptInputFile[]>([]);
 	const filesRef = useRef(files);
-	/** The picked File per attachment id — read when the message is sent. */
 	const blobs = useRef(new Map<string, File>());
 
 	useEffect(() => {
@@ -281,7 +268,6 @@ export const PromptInput = ({
 	const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
 		(event) => {
 			if (event.currentTarget.files) add(event.currentTarget.files);
-			// Allows selecting a file again after removing it.
 			event.currentTarget.value = "";
 		},
 		[add],
@@ -309,7 +295,7 @@ export const PromptInput = ({
 			for (const { id, ...item } of files) {
 				const blob = blobs.current.get(id);
 				const url = blob ? await readAsDataUrl(blob) : null;
-				// A file that cannot be read is left out, never sent as blob:.
+				// An unreadable file is left out, never sent as blob:.
 				if (url) converted.push({ ...item, url });
 			}
 			try {
@@ -380,7 +366,6 @@ export const PromptInputTextarea = ({
 				if (submit?.disabled) return;
 				form?.requestSubmit();
 			}
-			// Backspace in an empty textarea removes the last attachment.
 			if (
 				e.key === "Backspace" &&
 				e.currentTarget.value === "" &&
@@ -468,7 +453,7 @@ export const PromptInputTools = ({
 );
 
 export type PromptInputButtonProps = ComponentProps<typeof InputGroupButton> & {
-	/** Translated tooltip; also the accessible name of an icon button. */
+	/** Also the accessible name of an icon button. */
 	tooltip?: ReactNode;
 };
 
@@ -497,7 +482,6 @@ export type PromptInputSubmitProps = Omit<
 > & {
 	status?: ChatStatus;
 	onStop?: () => void;
-	/** Translated accessible names. */
 	labels: { submit: string; stop: string };
 };
 

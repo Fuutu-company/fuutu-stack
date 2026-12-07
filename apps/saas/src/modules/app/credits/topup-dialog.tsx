@@ -27,22 +27,13 @@ const log = createLogger({ scope: "topup-dialog" });
 interface TopUpDialogProps {
 	meterKey: string;
 	meterLabel: string;
-	/** All purchasable packages — `null` while loading. */
+	/** `null` while loading. */
 	packages: TopupPackage[] | null;
-	/** Set for an org balance; the checkout then credits the org. */
 	organizationId?: string;
-	/**
-	 * False for org members without `payment:create`: the button stays, the
-	 * dialog explains who can buy. The server rejects their checkout anyway.
-	 */
+	/** False without `payment:create`: the dialog explains who can buy; the server rejects anyway. */
 	canPurchase?: boolean;
 }
 
-/**
- * "Buy more credits" for one meter card: a dialog with only the top-up
- * packages of that meter; picking one opens the provider checkout, which
- * returns to this page with `?topup=success` (`useTopupReturn`).
- */
 export function TopUpDialog({
 	meterKey,
 	meterLabel,
@@ -62,8 +53,7 @@ export function TopUpDialog({
 	if (packages === null) return null;
 	const meterPackages = packages.filter((p) => p.meterKey === meterKey);
 
-	// Nothing to sell for this meter: no button. The operator learns about
-	// it from the server log and the admin system page, never end users.
+	// Nothing to sell: no button. Operators learn it from the server log, not users.
 	if (meterPackages.length === 0) return null;
 
 	const buy = async (topupId: string) => {

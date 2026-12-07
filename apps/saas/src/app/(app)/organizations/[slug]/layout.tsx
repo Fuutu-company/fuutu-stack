@@ -10,9 +10,7 @@ export default async function OrganizationLayout({
 	params,
 }: PropsWithChildren<Props>) {
 	const { slug } = await params;
-	// Defense in depth: org-scoped oRPC procedures enforce membership
-	// server-side — this keeps the org shell (dashboard, chat, crm,
-	// invoices) from rendering at all for non-members.
+	// Procedures enforce membership too; this keeps the org shell from rendering.
 	await requireOrgMembership(slug);
 	return <>{children}</>;
 }

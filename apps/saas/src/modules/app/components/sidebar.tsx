@@ -37,11 +37,7 @@ const ac = new SystemAccessControl(SYSTEM_POLICY);
 export function AppSidebar({
 	initialSeesAdmin = false,
 }: {
-	/**
-	 * Server-side admin flag for the first paint, until the client session
-	 * has loaded — the Administration group must not pop in and move the
-	 * bottom-anchored Account group.
-	 */
+	/** First-paint hint, so the Administration group doesn't pop in and move the Account group. */
 	initialSeesAdmin?: boolean;
 } = {}) {
 	const t = useTranslations();
@@ -56,7 +52,6 @@ export function AppSidebar({
 	const { isMobile, setOpenMobile } = useSidebar();
 	const pathname = useShellPathname();
 
-	// Auto-close the mobile sidebar after every navigation.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger
 	useEffect(() => {
 		if (isMobile) {
@@ -64,13 +59,12 @@ export function AppSidebar({
 		}
 	}, [pathname, isMobile, setOpenMobile]);
 
-	// Onboarding and other guided flows get no navigation.
 	if (isFocusedRoute(pathname)) return null;
 
 	return (
 		<Sidebar collapsible="icon" variant="floating">
 			<SidebarHeader>
-				{/* Static app logo + name — name hidden when sidebar collapsed to icon */}
+				{/* Name hidden when collapsed to icons */}
 				<Link href="/dashboard" className="flex items-center gap-2.5 px-2 py-2">
 					<BrandLogo
 						size="md"
@@ -82,7 +76,7 @@ export function AppSidebar({
 					</span>
 				</Link>
 
-				{/* Org switcher — below app logo, only in org mode */}
+				{/* Org mode only */}
 				{config.features.organizationsMode !== "off" && <OrgSwitcher />}
 			</SidebarHeader>
 			<SidebarContent>
@@ -118,7 +112,7 @@ export function AppSidebar({
 				)}
 			</SidebarContent>
 			<SidebarFooter>
-				{/* Locale + theme — mobile only, above user profile */}
+				{/* Mobile only */}
 				<div className="flex items-center justify-between gap-1 px-2 py-1 md:hidden">
 					<LocaleSwitcher />
 					<ThemeToggle />

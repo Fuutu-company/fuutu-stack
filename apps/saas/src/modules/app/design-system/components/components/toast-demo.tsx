@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 import { toast } from "sonner";
 
-/** The app's root layout already mounts the `Toaster`; this page only fires toasts. */
+/** The root layout already mounts the `Toaster`. */
 const POSITION: ComponentProps<typeof Toaster>["position"] = "bottom-right";
 
 export function ToastDemo() {

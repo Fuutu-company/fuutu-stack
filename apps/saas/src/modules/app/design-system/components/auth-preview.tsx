@@ -8,11 +8,7 @@ import { AuthForgotPassword } from "@/modules/auth/components/auth-forgot-passwo
 import { AuthSignIn } from "@/modules/auth/components/auth-sign-in";
 import { AuthSignUp } from "@/modules/auth/components/auth-sign-up";
 
-/**
- * The real sign-in, sign-up and forgot-password forms with the methods the
- * server serves. One form at a time (tabs unmount the others, so field ids
- * stay unique); the frame keeps every form and button inert.
- */
+/** One form at a time, so field ids stay unique; the frame keeps everything inert. */
 export function AuthPreview({ methods }: { methods: AuthMethods }) {
 	const t = useTranslations("designSystem.patterns.auth");
 

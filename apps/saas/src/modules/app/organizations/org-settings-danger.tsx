@@ -58,7 +58,6 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 	const { data: session } = authClient.useSession();
 	const orgQuery = useFullOrganization(slug);
 	const invalidateOrganization = useInvalidateOrganization();
-	// Better Auth's getFullOrganization() returns a superset of FullOrg — narrowing is safe.
 	const org = (orgQuery.data ?? null) as FullOrg | null;
 	const loading = orgQuery.isPending;
 	const [busy, setBusy] = useState<string | null>(null);
