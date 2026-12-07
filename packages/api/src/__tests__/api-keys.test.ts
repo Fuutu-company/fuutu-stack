@@ -85,6 +85,18 @@ const formerMemberContext = makeSession<Context>(
 	makeUser({ id: "user-3", role: "user" }),
 );
 
+// A plain member holds no API_KEY permission, but keys they created earlier stay theirs to end.
+const plainMemberContext = makeSession<Context>(
+	makeUser({ id: "user-4", role: "user" }),
+);
+const orgWithPlainMember = {
+	...orgFixture,
+	members: [
+		...orgFixture.members,
+		{ userId: "user-4", role: "member", id: "member-4" },
+	],
+};
+
 const KEY_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_ID_404 = "00000000-0000-4000-8000-000000000404";
 
@@ -706,6 +718,49 @@ describe("apiKeys.revoke", () => {
 		expect(result).toEqual({ success: true });
 	});
 
+	it("a plain member may revoke an org key they created", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-4",
+			organizationId: "org-1",
+		} as never);
+		vi.mocked(revokeApiKey).mockResolvedValue({ id: KEY_ID } as never);
+
+		const result = await call(
+			apiKeysRouter.revoke,
+			{ id: KEY_ID },
+			{ context: plainMemberContext },
+		);
+
+		expect(revokeApiKey).toHaveBeenCalledWith(KEY_ID, {
+			organizationId: "org-1",
+		});
+		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member cannot revoke another member's org key", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-2",
+			organizationId: "org-1",
+		} as never);
+
+		await expect(
+			call(
+				apiKeysRouter.revoke,
+				{ id: KEY_ID },
+				{ context: plainMemberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(revokeApiKey).not.toHaveBeenCalled();
+	});
+
 	it("the creator cannot revoke an org key once they left the org", async () => {
 		vi.mocked(getApiKey).mockResolvedValue({
 			id: KEY_ID,
@@ -871,6 +926,49 @@ describe("apiKeys.delete", () => {
 			organizationId: "org-1",
 		});
 		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member may delete an org key they created", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-4",
+			organizationId: "org-1",
+		} as never);
+		vi.mocked(deleteApiKey).mockResolvedValue({ id: KEY_ID } as never);
+
+		const result = await call(
+			apiKeysRouter.delete,
+			{ id: KEY_ID },
+			{ context: plainMemberContext },
+		);
+
+		expect(deleteApiKey).toHaveBeenCalledWith(KEY_ID, {
+			organizationId: "org-1",
+		});
+		expect(result).toEqual({ success: true });
+	});
+
+	it("a plain member cannot delete another member's org key", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+			orgWithPlainMember as never,
+		);
+		vi.mocked(getApiKey).mockResolvedValue({
+			id: KEY_ID,
+			userId: "user-2",
+			organizationId: "org-1",
+		} as never);
+
+		await expect(
+			call(
+				apiKeysRouter.delete,
+				{ id: KEY_ID },
+				{ context: plainMemberContext },
+			),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(deleteApiKey).not.toHaveBeenCalled();
 	});
 
 	it("the creator cannot delete an org key once they left the org", async () => {

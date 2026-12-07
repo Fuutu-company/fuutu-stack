@@ -89,6 +89,12 @@ vi.mock("../hooks/impersonation-session", () => ({
 	assertImpersonationActive: guard("impersonation-session"),
 	isEndedImpersonationResult: vi.fn(async () => false),
 }));
+vi.mock("../hooks/org-role-assignment", () => ({
+	assertRoleAssignmentAllowed: guard("org-role-assignment"),
+}));
+vi.mock("../hooks/organization-member-reads", () => ({
+	assertMemberReadAllowed: guard("organization-member-reads"),
+}));
 vi.mock("../hooks/account-deletion", () => ({
 	assertUserDeletionRequest: guard("account-deletion"),
 	beforeUserDelete: vi.fn(),
@@ -150,6 +156,8 @@ describe("hooks.before", () => {
 			"email-verification-session",
 			"delete-user-reauth",
 			"impersonation-session",
+			"organization-member-reads",
+			"org-role-assignment",
 			"account-deletion",
 		]);
 	});

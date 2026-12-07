@@ -34,12 +34,12 @@ export function requireOrgPermission(
 	}
 }
 
-export async function requireOrgPermissionAccess(
+/** The org and the caller's membership; FORBIDDEN for non-members, no permission check. */
+export async function requireOrgMemberAccess(
 	organizationId: string,
 	userId: string,
-	permission: KnownPermission,
 	access?: OrgAccessContext,
-): Promise<FullOrganization> {
+): Promise<{ org: FullOrganization; member: OrgMember }> {
 	assertApiKeyOrgScope(access?.apiKey ?? null, organizationId);
 	const org = await resolveOrgForAccess(
 		organizationId,
@@ -53,6 +53,20 @@ export async function requireOrgPermissionAccess(
 	if (!member) {
 		throw new ORPCError("FORBIDDEN", { message: "Not a member" });
 	}
+	return { org, member };
+}
+
+export async function requireOrgPermissionAccess(
+	organizationId: string,
+	userId: string,
+	permission: KnownPermission,
+	access?: OrgAccessContext,
+): Promise<FullOrganization> {
+	const { org, member } = await requireOrgMemberAccess(
+		organizationId,
+		userId,
+		access,
+	);
 	requireOrgPermission(member, permission);
 	return org;
 }

@@ -3,7 +3,12 @@
  * Order matters: guards in `hooks.before` refuse before Better Auth deletes or changes anything.
  * Docs: security
  */
-import { revokeApiKeysForUser, revokeOAuthTokensForUser } from "@fuutu/db";
+import {
+	getOrganizationBySlug,
+	getOrganizationMemberRole,
+	revokeApiKeysForUser,
+	revokeOAuthTokensForUser,
+} from "@fuutu/db";
 import type { BetterAuthOptions } from "better-auth";
 import {
 	createAuthMiddleware,
@@ -54,10 +59,12 @@ import {
 	revokeApiKeysAfterLeave,
 	revokeApiKeysOfRemovedMember,
 } from "../hooks/member-api-keys";
+import { assertRoleAssignmentAllowed } from "../hooks/org-role-assignment";
 import {
 	hideInvitationsFromNonInviters,
 	hideOtherMembersFromNonManagers,
 } from "../hooks/organization-invitations";
+import { assertMemberReadAllowed } from "../hooks/organization-member-reads";
 import { assertPasswordPolicy } from "../hooks/password-policy";
 import { syncSeatsAfterLeave } from "../hooks/payments-sync";
 import { assertProfileInput } from "../hooks/profile-input";
@@ -146,6 +153,28 @@ export const securityHooks = {
 		await assertImpersonationActive({
 			path: ctx.path,
 			getSession: () => getSessionFromCtx(ctx),
+		});
+		await assertMemberReadAllowed({
+			path: ctx.path,
+			query: ctx.query,
+			getSession: () => getSessionFromCtx(ctx),
+			orgIdBySlug: async (slug) =>
+				(await getOrganizationBySlug(slug))?.id ?? null,
+			roleOf: (organizationId, userId) =>
+				getOrganizationMemberRole(organizationId, userId),
+		});
+		await assertRoleAssignmentAllowed({
+			path: ctx.path,
+			body: ctx.body,
+			getSession: () => getSessionFromCtx(ctx),
+			roleOf: (organizationId, userId) =>
+				getOrganizationMemberRole(organizationId, userId),
+			findMember: (memberId) =>
+				ctx.context.adapter.findOne<{
+					userId: string;
+					role: string;
+					organizationId: string;
+				}>({ model: "member", where: [{ field: "id", value: memberId }] }),
 		});
 		// Before Better Auth deletes sessions or credentials.
 		await assertUserDeletionRequest({
