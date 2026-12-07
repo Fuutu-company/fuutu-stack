@@ -3,15 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * App-owned marketing extensions: home-section composition
- * (`app-marketing.tsx` → `composeHomeSections`), extra nav items, dropdown
- * items, footer columns and the header brand (`app-site-links.ts` →
- * `lib/site-links.ts`) and the pricing-cards
- * override (`app-marketing.tsx` → `modules/marketing/pricing`). The app
- * files are mocked so each test controls the extras; empty extras must
- * reproduce the kit output exactly.
- */
+// The app files are mocked so each test controls the extras; empty extras must reproduce the kit output.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 
@@ -147,7 +139,7 @@ describe("composeHomeSections", () => {
 	});
 });
 
-/** The `site-links` exports these tests read — typed here so tsc never follows the module. */
+/** Typed here so tsc never follows the module. */
 type SiteLinksModule = {
 	NAV_ITEMS: { key: string }[];
 	NAV_DROPDOWNS: { key: string; items: { key: string }[] }[];
@@ -160,8 +152,7 @@ type SiteLinksModule = {
 };
 
 describe("site links", () => {
-	// Non-literal path: app-site-links may import `.tsx` (footer actions),
-	// which this package's tsc must not follow.
+	// Non-literal path: app-site-links may import `.tsx`, which this package's tsc must not follow.
 	const load = () =>
 		import(
 			/* @vite-ignore */ join(ROOT, "apps/marketing/src/lib/site-links.ts")
@@ -291,7 +282,6 @@ describe("site links", () => {
 			"dropdown:resources",
 			"dropdown:company",
 		]);
-		// Same order for the mobile menu, which lists every group after the links.
 		expect(dropdownKeys(links)).toEqual([
 			["product", ["agents", "compare"]],
 			["resources", ["blog", "changelog", "docs"]],
@@ -653,7 +643,6 @@ describe("footer action rendering", () => {
 		expect(footer).toMatch(
 			/<FooterActionItem[\s\S]*?label=\{t\(action\.labelKey\)\}/,
 		);
-		// Links stay before actions inside the column list.
 		expect(footer.indexOf("column.links.map")).toBeLessThan(
 			footer.indexOf("FOOTER_ACTIONS.filter"),
 		);
@@ -679,8 +668,7 @@ describe("navbar brand", () => {
 });
 
 describe("pricing cards override", () => {
-	// Non-literal path: the module imports `.tsx` files this package's tsc
-	// (no JSX) must not follow; vitest resolves it like any import.
+	// Non-literal path: `.tsx` imports this package's tsc (no JSX) must not follow.
 	const PRICING = join(
 		ROOT,
 		"apps/marketing/src/modules/marketing/pricing/index.ts",

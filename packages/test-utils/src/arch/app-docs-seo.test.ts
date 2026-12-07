@@ -3,13 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config as kitConfig } from "../../../config/index";
 
-/**
- * Docs-app SEO extensions: page metadata (`appDocs.metadata` — title
- * template, canonical base), OG images (`appDocs.ogImage`), sitemap values
- * (`appDocs.sitemap`) and code-block themes (`appDocsSource.codeThemes`).
- * Unset fields must reproduce the kit output exactly — and hreflang /
- * sitemap URLs never name a locale the docs do not serve.
- */
+// Unset fields must reproduce the kit output; hreflang / sitemap URLs never name a locale the docs do not serve.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -69,8 +63,7 @@ type SitemapEntry = {
 	priority?: number;
 	alternates?: unknown;
 };
-// Non-literal path: the sitemap imports `@/` aliases this package's tsc
-// cannot follow; vitest resolves it like any import.
+// Non-literal path: `@/` aliases this package's tsc cannot follow.
 const SITEMAP = join(ROOT, "apps/docs/src/app/sitemap.ts");
 const sitemap = (
 	(await import(/* @vite-ignore */ SITEMAP)) as {
@@ -281,7 +274,7 @@ describe("docs code themes", () => {
 	});
 });
 
-describe("docs search index (QA B23)", () => {
+describe("docs search index", () => {
 	const jsx = (
 		name: string,
 		attributes: { name: string; value: unknown }[],

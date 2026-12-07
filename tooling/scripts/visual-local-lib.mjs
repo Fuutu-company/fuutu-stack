@@ -1,10 +1,8 @@
-// Pure helpers for visual-local.mjs — no I/O, unit-tested in
-// packages/test-utils/src/arch/kit-source/visual-local.test.ts.
+// Pure helpers for visual-local.mjs (tested in packages/test-utils/src/arch/kit-source/visual-local.test.ts).
 import path from "node:path";
 
 export const APPS = ["saas", "marketing"];
-// Distro suffix of the Playwright image; the CI e2e job uses the same one
-// (guarded by the arch test).
+// Same distro as the CI e2e job (guarded by the arch test).
 const IMAGE_DISTRO = "noble";
 
 /** @returns {{ apps: string[]; update: boolean; native: boolean; open: boolean; platform: string | null }} */
@@ -52,7 +50,6 @@ export function parseArgs(argv) {
 	return opts;
 }
 
-/** Exact `@playwright/test` pin from pnpm-workspace.yaml (the catalog). */
 export function playwrightVersion(workspaceYaml) {
 	const m = /["']?@playwright\/test["']?:\s*(\d+\.\d+\.\d+)\s*$/m.exec(
 		workspaceYaml,
@@ -97,9 +94,7 @@ const PROJECTS = [
 const VIEWPORTS = ["desktop", "tablet", "mobile"];
 
 /**
- * `category--slug[-<locale>-<viewport>]-<project>-linux.png` → its parts;
- * null for a host-platform file or a project this list does not know.
- *
+ * `category--slug[-<locale>-<viewport>]-<project>-linux.png` → its parts; null for an unknown project.
  * @returns {{ base: string; project: string; locale: string | null; viewport: string | null } | null}
  */
 export function parseBaseline(file) {
@@ -111,8 +106,7 @@ export function parseBaseline(file) {
 	const viewport = VIEWPORTS.includes(tokens.at(-1) ?? "")
 		? (tokens.pop() ?? null)
 		: null;
-	// A locale token only counts in front of a viewport (`…-en-desktop`);
-	// no locale-less name carries one.
+	// A locale token only counts in front of a viewport (`…-en-desktop`).
 	const locale =
 		viewport !== null && tokens.at(-1)?.length === 2
 			? (tokens.pop() ?? null)
@@ -121,11 +115,8 @@ export function parseBaseline(file) {
 }
 
 /**
- * Why a committed CI baseline is orphaned, decided from its name and the
- * app's visual specs alone — never from what an update run rewrote:
- * Playwright leaves a render within tolerance untouched, and CI runs cover a
- * subset of apps and projects. Null when the baseline is still current.
- *
+ * Decided from the name and the specs alone, never from what an update rewrote:
+ * Playwright leaves a render within tolerance untouched, and CI covers only a subset.
  * @param {string} file
  * @param {{ locales: string[]; specSource: string }} ctx
  */
@@ -145,10 +136,7 @@ export function orphanReason(file, { locales, specSource }) {
 }
 
 /**
- * The CI baselines safe to delete. A name that cannot be classified stays —
- * it may belong to a browser this list does not know; the guard test
- * (packages/test-utils/src/arch/kit-source/visual-baselines.test.ts) reports it.
- *
+ * A name that cannot be classified stays; the visual-baselines guard test reports it.
  * @param {string[]} files
  * @param {{ locales: string[]; specSource: string }} ctx
  */
@@ -158,11 +146,7 @@ export const prunableOrphans = (files, ctx) =>
 		return reason !== null && reason !== "unknown project";
 	});
 
-/**
- * Whether this checkout is the kit repository, where specs tagged
- * `@kit-demo` run. Like CI (`github.repository`): the git origin is
- * Fuutu-company/fuutu-stack. FUUTU_KIT_SOURCE ("1" / "0") overrides it.
- */
+/** Specs tagged `@kit-demo` run only in the kit repository. FUUTU_KIT_SOURCE ("1" / "0") overrides. */
 export function isKitSource(env, originUrl) {
 	if (env.FUUTU_KIT_SOURCE === "1") return true;
 	if (env.FUUTU_KIT_SOURCE === "0") return false;

@@ -2,12 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * `appMarketing.notFoundLinks` — section links under the home button on
- * the marketing 404 pages. Unset (or empty): nothing extra renders, the
- * page keeps only the kit's home button.
- */
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
@@ -15,8 +9,7 @@ const IntlLink = () => null;
 vi.mock("@/navigation", () => ({ Link: IntlLink }));
 
 type El = { type: unknown; props: Record<string, unknown> };
-// Non-literal path: a `.tsx` module this package's tsc (no JSX) must not
-// follow; vitest resolves it like any import.
+// Non-literal path: a `.tsx` module this package's tsc (no JSX) must not follow.
 const LINKS = join(
 	ROOT,
 	"apps/marketing/src/modules/shared/components/not-found-links.tsx",

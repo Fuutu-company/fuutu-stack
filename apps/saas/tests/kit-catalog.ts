@@ -7,15 +7,10 @@ import {
 	type Plan,
 } from "../../../packages/payments/src/config";
 
-/**
- * Values E2E specs derive from the app's own catalog and copy instead of
- * hard-coding the kit demo ("Pro", "Upgrade to Pro", …) — an app that
- * replaces PLANS, API-key defaults or wording keeps the specs meaningful.
- */
+// Specs derive plans and copy from the app's catalog, so an app that replaces them keeps the specs meaningful.
 
 type Messages = Record<string, unknown>;
 
-/** English messages of one translation file, e.g. `common/payments.json`. */
 function enMessages(file: string): Messages {
 	return JSON.parse(
 		readFileSync(
@@ -37,10 +32,7 @@ function messageAt(messages: Messages, path: string): string {
 	return value;
 }
 
-/**
- * Resolves `{name}` and `{n, plural, one {…} other {…}}` (`#` = n) — the
- * ICU subset kit copy uses — so specs can assert the rendered text.
- */
+/** Resolves the ICU subset kit copy uses (`{name}`, `{n, plural, …}`). */
 export function formatMessage(
 	message: string,
 	values: Record<string, string | number>,
@@ -84,7 +76,6 @@ export const upgradePlanId = (() => {
 	return id;
 })();
 
-/** English CTA label of a plan's pricing card. */
 export function planCtaLabel(planId: string): string {
 	return messageAt(
 		enMessages("common/payments.json"),
@@ -92,29 +83,21 @@ export function planCtaLabel(planId: string): string {
 	);
 }
 
-/** CTA labels of every plan card the SaaS billing page shows. */
 export const saasPlanCtaLabels: readonly string[] = PLAN_IDS.filter(
 	(planId) => (PLANS[planId] as Plan).showInSaas,
 ).map(planCtaLabel);
 
-/** Scopes the create-key dialog pre-checks (`API_KEY_DEFAULT_SCOPES`). */
 export const defaultApiKeyScopes: readonly string[] = API_KEY_DEFAULT_SCOPES;
 
-/** English checkbox label of an API-key scope. */
 export function apiKeyScopeLabel(scope: string): string {
 	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.scopes.${scope}`);
 }
 
-/** One English message, e.g. `enCopy("saas/audit.json", "audit.view.from")`. */
 export function enCopy(file: string, path: string): string {
 	return messageAt(enMessages(file), path);
 }
 
-/**
- * An English message as a pattern for its rendered text: rich-text tags
- * dropped, every `{param}` matching any text — e.g. an audit sentence
- * whose actor name a spec cannot know.
- */
+/** Rich-text tags dropped, every `{param}` matching any text. */
 export function messagePattern(file: string, path: string): RegExp {
 	const text = messageAt(enMessages(file), path).replace(/<\/?\w+>/g, "");
 	const parts = text
@@ -123,12 +106,10 @@ export function messagePattern(file: string, path: string): RegExp {
 	return new RegExp(parts.join(".+"));
 }
 
-/** English copy under `apiKeys.*`. */
 export function apiKeysCopy(key: string): string {
 	return messageAt(enMessages("saas/api-keys.json"), `apiKeys.${key}`);
 }
 
-/** English copy under `organizations.settings.*`, formatted with `values`. */
 export function orgSettingsCopy(
 	key: string,
 	values: Record<string, string | number> = {},

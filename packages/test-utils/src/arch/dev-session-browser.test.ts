@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * Browser choice for `pnpm dev:session` and its review handover: Orca's
- * built-in browser when the session runs inside Orca, Playwright's Chromium
- * everywhere else, app adapters (tooling/scripts/app-browsers.mjs) before
- * both — `FUUTU_BROWSER` overrides, so no tool is required.
- */
 const lib = await import(
 	"../../../../tooling/scripts/dev-session-review-lib.mjs"
 );

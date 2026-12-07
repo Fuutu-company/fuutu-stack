@@ -4,9 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Secrets stay out of git and out of the Docker build context: every
- * `.env.*` file except the committed `.env.example` is ignored, and the
- * build context skips local agent tooling (worktrees, private overlays).
+ * Secrets stay out of git and the Docker build context: every `.env.*` except `.env.example` is ignored,
+ * and the build context skips local agent tooling.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -51,11 +50,7 @@ describe(".dockerignore", () => {
 	);
 });
 
-/**
- * `.dockerignore` semantics for the patterns the kit uses: `#` comments,
- * `!` re-includes, `*` within a segment, `**` across segments, a pattern
- * also covers everything below it; the last matching line wins.
- */
+/** The last matching line wins. */
 function dockerIgnored(path: string, lines: readonly string[]): boolean {
 	let ignored = false;
 	for (const raw of lines) {
@@ -106,8 +101,6 @@ describe(".dockerignore keeps every file the app build imports", () => {
 
 	for (const app of ["saas", "marketing", "docs"]) {
 		it(`apps/${app}: no built source imports a file outside the build context`, () => {
-			// What `next build` type-checks: the app's tracked .ts/.tsx files
-			// that reach the build context.
 			const sources = tracked.filter(
 				(file) =>
 					file.startsWith(`apps/${app}/`) &&

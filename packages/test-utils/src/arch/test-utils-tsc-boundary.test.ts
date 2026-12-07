@@ -3,10 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * This package type-checks without `jsx`. App files may import `.tsx`
- * (e.g. `appFooter.actions[].Component`), so tests must load app modules
- * through a non-literal path — a literal `import("…/apps/…")` makes tsc
- * follow every `.tsx` the app imports and fail with TS6142.
+ * This package type-checks without `jsx`: a literal `import("…/apps/…")` makes tsc follow every `.tsx`
+ * the app imports (TS6142), so tests load app modules through a non-literal path.
  */
 describe("test-utils tsc boundary", () => {
 	it("no test imports an app module by literal path", () => {

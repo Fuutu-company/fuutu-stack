@@ -3,51 +3,33 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: ensures no code outside packages/db/ imports the raw Prisma client directly.
- * All DB access must go through the query layer (@fuutu/db exports only query functions).
- *
- * This is a static analysis test — no DB connection needed.
- * Residual limits: heuristic regex scan — misses member-access dynamic imports
- * (`(await import("@fuutu/db")).db`, `const m = await import(...); m.db`) and
- * false-positives on the literal pattern inside a comment or string.
+ * No code outside packages/db imports the raw Prisma client; all access goes through query functions.
+ * Heuristic regex scan: misses member-access dynamic imports (`(await import("@fuutu/db")).db`).
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const PACKAGES_DIR = join(REPO_ROOT, "packages");
 const APPS_DIR = join(REPO_ROOT, "apps");
 
-// Allowlist: packages that are permitted to import the raw client
 const ALLOWLIST_RAW_CLIENT = new Set(["auth"]);
 
-// Intentionally NOT anchored on `import` — matches both
-// `import { db } from "@fuutu/db"` and `export { db } from "@fuutu/db"`
-// so a pure re-export barrel cannot evade detection. `[^}]*` (not `.*`)
-// still tolerates newlines inside the braces.
+// Not anchored on `import`: a pure `export { db }` barrel must not evade it.
 const RAW_DB_IMPORT_RE = /\{[^}]*\bdb\b[^}]*\}\s*from\s*["']@fuutu\/db["']/;
 
-// `export * from "@fuutu/db"` re-exports everything the barrel exports —
-// including `db` if it is ever added. `export * as ns` exposes it as `ns.db`.
-// `\w+\s+` keeps `\s+` where identifier chars would otherwise merge (`asns`,
-// `nsfrom`); punctuation-adjacent positions use `\s*` (`export*x`, `from"x"`).
+// `export *` would expose `db` if it is ever added.
 const RAW_DB_EXPORT_RE =
 	/export\s*\*(?:\s*as\s+\w+)?\s*from\s*["']@fuutu\/db["']/;
 
-// `import * as ns from "@fuutu/db"` exposes `ns.db` — same violation.
 const RAW_DB_NAMESPACE_RE =
 	/import\s*\*\s*as\s+\w+\s+from\s*["']@fuutu\/db["']/;
 
-// Deep-path / raw-client specifiers — `["']` tolerates single quotes, `\s*`
-// any whitespace between `from` and the specifier, and `(?:\/[^"']*)?` an
-// optional subpath (`@prisma/client/runtime/library`).
 const DEEP_PRISMA_CLIENT_RE =
 	/from\s*["']@fuutu\/db\/prisma\/client(?:\/[^"']*)?["']/;
 const DEEP_INTERNAL_CLIENT_RE =
 	/from\s*["']@fuutu\/db\/internal\/client(?:\/[^"']*)?["']/;
 const RAW_PRISMA_IMPORT_RE = /from\s*["']@prisma\/client(?:\/[^"']*)?["']/;
 
-// Dynamic-import equivalents. A bare `await import("@fuutu/db")` is benign
-// (tests destructure query fns from it) — only flag it when `db` itself is
-// destructured. The deep paths and @prisma/client are always violations.
+// A bare `await import("@fuutu/db")` is benign; only destructuring `db` itself is flagged.
 const DYNAMIC_DB_DESTRUCTURE_RE =
 	/\{[^}]*\bdb\b[^}]*\}\s*=\s*(?:await\s+)?import\s*\(\s*["']@fuutu\/db["']\s*\)/;
 const DYNAMIC_PRISMA_CLIENT_RE =
@@ -57,8 +39,6 @@ const DYNAMIC_INTERNAL_CLIENT_RE =
 const DYNAMIC_PRISMA_PKG_RE =
 	/import\s*\(\s*["']@prisma\/client(?:\/[^"']*)?["']\s*\)/;
 
-// Directories never scanned: dependencies, build outputs, generated code,
-// and tool reports.
 const SKIP_DIRS = new Set([
 	"node_modules",
 	".next",
@@ -80,24 +60,19 @@ describe("DB access guard", () => {
 		const violations: string[] = [];
 
 		scanTsFiles(APPS_DIR, (filePath, content) => {
-			// Skip this test file itself
 			if (filePath.includes("-guard.test.ts")) return;
 
-			// Fail if importing/re-exporting { db } from "@fuutu/db"
 			if (RAW_DB_IMPORT_RE.test(content)) {
 				violations.push(`${filePath}: imports { db } from "@fuutu/db"`);
 			}
-			// Fail on `export * from "@fuutu/db"` (barrel re-export exposes db)
 			if (RAW_DB_EXPORT_RE.test(content)) {
 				violations.push(`${filePath}: re-exports * from "@fuutu/db"`);
 			}
-			// Fail on `import * as ns from "@fuutu/db"` (exposes ns.db)
 			if (RAW_DB_NAMESPACE_RE.test(content)) {
 				violations.push(
 					`${filePath}: namespace import of "@fuutu/db" exposes db`,
 				);
 			}
-			// Fail on `const { db } = await import("@fuutu/db")`
 			if (DYNAMIC_DB_DESTRUCTURE_RE.test(content)) {
 				violations.push(
 					`${filePath}: destructures { db } from import("@fuutu/db")`,
@@ -106,26 +81,21 @@ describe("DB access guard", () => {
 		});
 
 		scanTsFiles(PACKAGES_DIR, (filePath, content) => {
-			// Skip packages/db itself, packages/auth (allowlist), and this test file
 			if (filePath.includes("packages/db/")) return;
 			if (filePath.includes("packages/auth/")) return;
 			if (filePath.includes("-guard.test.ts")) return;
 
-			// Fail if importing/re-exporting { db } from "@fuutu/db"
 			if (RAW_DB_IMPORT_RE.test(content)) {
 				violations.push(`${filePath}: imports { db } from "@fuutu/db"`);
 			}
-			// Fail on `export * from "@fuutu/db"` (barrel re-export exposes db)
 			if (RAW_DB_EXPORT_RE.test(content)) {
 				violations.push(`${filePath}: re-exports * from "@fuutu/db"`);
 			}
-			// Fail on `import * as ns from "@fuutu/db"` (exposes ns.db)
 			if (RAW_DB_NAMESPACE_RE.test(content)) {
 				violations.push(
 					`${filePath}: namespace import of "@fuutu/db" exposes db`,
 				);
 			}
-			// Fail on `const { db } = await import("@fuutu/db")`
 			if (DYNAMIC_DB_DESTRUCTURE_RE.test(content)) {
 				violations.push(
 					`${filePath}: destructures { db } from import("@fuutu/db")`,
@@ -144,7 +114,6 @@ describe("DB access guard", () => {
 		const violations: string[] = [];
 
 		scanTsFiles(APPS_DIR, (filePath, content) => {
-			// Skip this test file itself
 			if (filePath.includes("-guard.test.ts")) return;
 
 			if (
@@ -158,7 +127,6 @@ describe("DB access guard", () => {
 		});
 
 		scanTsFiles(PACKAGES_DIR, (filePath, content) => {
-			// Skip packages/db itself and this test file
 			if (filePath.includes("packages/db/")) return;
 			if (filePath.includes("-guard.test.ts")) return;
 
@@ -183,7 +151,6 @@ describe("DB access guard", () => {
 		const violations: string[] = [];
 
 		scanTsFiles(APPS_DIR, (filePath, content) => {
-			// Skip this test file itself
 			if (filePath.includes("-guard.test.ts")) return;
 
 			if (
@@ -197,11 +164,9 @@ describe("DB access guard", () => {
 		});
 
 		scanTsFiles(PACKAGES_DIR, (filePath, content) => {
-			// Skip packages/db itself and this test file
 			if (filePath.includes("packages/db/")) return;
 			if (filePath.includes("-guard.test.ts")) return;
 
-			// Check if file is in allowlist
 			const isInAllowlist = ALLOWLIST_RAW_CLIENT.has(
 				filePath.split("packages/")[1]?.split("/")[0] ?? "",
 			);
@@ -228,7 +193,6 @@ describe("DB access guard", () => {
 		const violations: string[] = [];
 
 		scanTsFiles(APPS_DIR, (filePath, content) => {
-			// Skip this test file itself
 			if (filePath.includes("-guard.test.ts")) return;
 
 			if (
@@ -240,7 +204,6 @@ describe("DB access guard", () => {
 		});
 
 		scanTsFiles(PACKAGES_DIR, (filePath, content) => {
-			// Skip packages/db itself and this test file
 			if (filePath.includes("packages/db/")) return;
 			if (filePath.includes("-guard.test.ts")) return;
 
@@ -263,7 +226,6 @@ describe("DB access guard", () => {
 		const violations: string[] = [];
 
 		scanTsFiles(APPS_DIR, (filePath, content) => {
-			// Skip this test file itself
 			if (filePath.includes("-guard.test.ts")) return;
 
 			if (/new\s+PrismaClient\s*\(/.test(content)) {
@@ -272,7 +234,6 @@ describe("DB access guard", () => {
 		});
 
 		scanTsFiles(PACKAGES_DIR, (filePath, content) => {
-			// Skip packages/db itself and this test file
 			if (filePath.includes("packages/db/")) return;
 			if (filePath.includes("-guard.test.ts")) return;
 
@@ -411,7 +372,6 @@ function scanTsFiles(
 			!entry.name.endsWith(".d.ts")
 		) {
 			const content = readFileSync(fullPath, "utf-8");
-			// Normalize to "/" so the checks below work on Windows paths too
 			const relativePath = relative(REPO_ROOT, fullPath).split(sep).join("/");
 			callback(relativePath, content);
 		}

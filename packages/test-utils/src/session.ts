@@ -1,9 +1,4 @@
-/**
- * Structural mirror of `UserWithRole` from `@fuutu/auth/types`.
- * Defined locally to avoid a dependency cycle (`@fuutu/auth` → `@fuutu/logs`
- * → `@fuutu/test-utils` → `@fuutu/auth`). Structural typing keeps this
- * assignment-compatible with the real type.
- */
+/** Structural mirror of `UserWithRole` from `@fuutu/auth/types`; importing it would create a dependency cycle. */
 interface SessionUser {
 	id: string;
 	email: string;
@@ -32,15 +27,8 @@ export function makeUser(overrides: Partial<SessionUser> = {}): SessionUser {
 }
 
 export function makeSession<T>(user: SessionUser | null): T {
-	// Double-cast (`as unknown as T`) is safe here: this is a test utility that
-	// builds a minimal session shape compatible with any consumer's session type.
-	// Importing the real session type from @fuutu/api would create a circular
-	// dependency (@fuutu/api → @fuutu/test-utils for testing helpers). Test code
-	// is not production code — the structural shape is guaranteed by SessionUser.
-	// Mirrors Better Auth's getSession() result: { user, session } — the
-	// inner `session` carries token/expiry that procedures may read
-	// (`context.session.session.token`). Omitting it would mask real
-	// session-field accesses behind the cast.
+	// Importing the real session type would create a cycle (@fuutu/api → @fuutu/test-utils).
+	// The inner `session` mirrors Better Auth's getSession(); omitting it would hide real field accesses behind the cast.
 	return user
 		? ({
 				session: {
@@ -50,9 +38,7 @@ export function makeSession<T>(user: SessionUser | null): T {
 						token: "test-token",
 						userId: user.id,
 						expiresAt: new Date(Date.now() + 3_600_000),
-						// Signed in just now — steps that need a recent sign-in
-						// (API key creation) accept it; tests of a stale session
-						// set an older `createdAt` themselves.
+						// Signed in just now: steps that need a recent sign-in (API key creation) accept it.
 						createdAt: new Date(),
 						updatedAt: new Date("2024-01-01"),
 					},

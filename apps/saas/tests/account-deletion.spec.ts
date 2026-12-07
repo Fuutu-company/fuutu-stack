@@ -4,11 +4,7 @@ import { createFreshUser, finishOnboardingAsOrgMember } from "./fresh-user";
 
 const PASSWORD = "FreshPassword!2345";
 
-/**
- * Onboards the fresh user as the owner of a new organization and returns
- * its id. Created first, so onboarding works in every organizations mode:
- * forced mode has no org-less onboarding.
- */
+/** The org is created first, so this works in every organizations mode. */
 async function onboardAsOwner(
 	page: Page,
 	baseURL: string | undefined,
@@ -39,7 +35,7 @@ test.describe("deleting the account", () => {
 		});
 		try {
 			const { page } = user;
-			// A sole owner cannot delete the account (QA K1): delete the org.
+			// A sole owner cannot delete the account: delete the org first.
 			const org = await onboardAsOwner(page, baseURL);
 			const deleted = await page.request.delete(
 				`/api/organizations/${org.id}`,
@@ -56,14 +52,11 @@ test.describe("deleting the account", () => {
 					.click();
 			};
 
-			// Regression (QA B20): a wrong password showed the generic
-			// "Could not delete account."
 			await password.fill("NotMyPassword!2345");
 			await confirm();
 			await expect(page.getByText(/password is not correct/i)).toBeVisible();
 			await expect(page.getByText(/could not delete account/i)).toHaveCount(0);
 
-			// Regression (QA B20): sign-in appeared without any confirmation.
 			await password.fill(PASSWORD);
 			await confirm();
 			await expect(page).toHaveURL(/\/auth\/sign-in/, { timeout: 15_000 });
@@ -73,9 +66,7 @@ test.describe("deleting the account", () => {
 		}
 	});
 
-	// Regression (QA K1): the sole-owner guard answered "transfer first",
-	// but Better Auth had already deleted the password and every session —
-	// the user was locked out.
+	// Better Auth must not delete the password and sessions before the sole-owner guard refuses.
 	test("a sole owner is told to transfer first and can still sign in with the same password", async ({
 		browser,
 		baseURL,

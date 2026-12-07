@@ -2,12 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard: the live dev session (tooling/scripts/dev-session.mjs) and the
- * tools that rely on it stay wired together — the Playwright MCP drives the
- * visible session browser, Claude Code starts the session, `pnpm dev:session`
- * exists.
- */
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const read = (...p: string[]) => readFileSync(join(REPO_ROOT, ...p), "utf8");
 
@@ -19,7 +13,6 @@ describe("dev session guard", () => {
 			args: ["tooling/scripts/playwright-mcp.mjs"],
 		});
 		const wrapper = read("tooling", "scripts", "playwright-mcp.mjs");
-		// Literal source text of the wrapper's template string.
 		const endpoint = [
 			"--cdp-endpoint=http://127.0.0.1:$",
 			"{project.ports.browser}",

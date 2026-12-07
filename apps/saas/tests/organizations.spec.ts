@@ -13,7 +13,6 @@ import { enCopy, messagePattern, orgSettingsCopy } from "./kit-catalog";
 import { expectImageLoaded, fakeLogoStorage, makeImage } from "./logo-storage";
 import { createThrowawayOrg } from "./throwaway-org";
 
-/** Cancels the pending invitation for `email` on the members page, confirmed in its dialog. */
 async function cancelInvitation(page: Page, email: string): Promise<void> {
 	const row = page
 		.getByRole("main")
@@ -61,10 +60,8 @@ test.describe("organization flows", () => {
 		isMobile,
 	}) => {
 		test.skip(isMobile, "Sidebar navigation works differently on mobile");
-		// Organization group only appears in org context
 		await page.goto("/organizations/acme/dashboard");
 
-		// "Settings" is a collapsible — expand it, then click "General" sub-link
 		await page
 			.getByRole("button", { name: /^settings$/i })
 			.first()
@@ -87,14 +84,12 @@ test.describe("organization settings — invite & members", () => {
 			timeout: 10_000,
 		});
 
-		// Invite form: email input + invite submit button
 		await expect(page.getByPlaceholder(/teammate@company\.com/i)).toBeVisible({
 			timeout: 10_000,
 		});
 		await expect(page.getByRole("button", { name: /^invite$/i })).toBeVisible();
 	});
 
-	// Regression (QA B27): the invite field had only a placeholder.
 	test("the invite email field has an accessible label", async ({ page }) => {
 		await page.goto("/organizations/acme/settings/members");
 		await expect(
@@ -112,8 +107,7 @@ test.describe("organization settings — invite & members", () => {
 			timeout: 10_000,
 		});
 
-		// Invite role select is labeled exactly "Role" — per-member role
-		// selects are labeled "Change role for …".
+		// Per-member role selects are labeled "Change role for …".
 		await expect(page.getByRole("combobox", { name: /^role$/i })).toBeVisible({
 			timeout: 10_000,
 		});
@@ -126,7 +120,6 @@ test.describe("organization settings — invite & members", () => {
 			timeout: 10_000,
 		});
 
-		// Seeded members (admin@fuutu.local, member@fuutu.local) should appear
 		await expect(
 			page.getByText(/admin@fuutu\.local|member@fuutu\.local/).first(),
 		).toBeVisible({ timeout: 10_000 });
@@ -143,7 +136,6 @@ test.describe("organization settings — invite & members", () => {
 			timeout: 10_000,
 		});
 
-		// Fill invite form and submit
 		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
 		await expect(emailInput).toBeVisible({ timeout: 10_000 });
 		await emailInput.fill(inviteEmail);
@@ -151,14 +143,12 @@ test.describe("organization settings — invite & members", () => {
 		const inviteButton = page.getByRole("button", { name: /^invite$/i });
 		await inviteButton.click();
 
-		// The invited email appears in the pending invitations section —
-		// scoped to <main>: the "invitation sent" toast names it too.
+		// Scoped to <main>: the "invitation sent" toast names it too.
 		await expect(page.getByRole("main").getByText(inviteEmail)).toBeVisible({
 			timeout: 10_000,
 		});
 
-		// "Cancel invite" on THIS invitation's row — other pending invites
-		// (from earlier runs) may be listed above it.
+		// Other pending invites from earlier runs may be listed above this one.
 		await cancelInvitation(page, inviteEmail);
 		await expect(page.getByRole("main").getByText(inviteEmail)).not.toBeVisible(
 			{
@@ -167,7 +157,6 @@ test.describe("organization settings — invite & members", () => {
 		);
 	});
 
-	// Regression (QA B04): one click cancelled an invitation, no question asked.
 	test("cancelling an invitation asks first; keeping it leaves it pending", async ({
 		page,
 	}) => {
@@ -195,7 +184,6 @@ test.describe("organization settings — invite & members", () => {
 		await expect(row).toBeVisible();
 
 		await cancelInvitation(page, inviteEmail);
-		// Regression (QA N5): the row vanished without a confirmation.
 		await expect(
 			page.locator("[data-sonner-toast]", {
 				hasText: orgSettingsCopy("inviteCancelled", { email: inviteEmail }),
@@ -203,7 +191,6 @@ test.describe("organization settings — invite & members", () => {
 		).toBeVisible();
 	});
 
-	// Regression (QA N5): the member's row vanished without a confirmation.
 	test("removing a member after confirming says so in a toast", async ({
 		browser,
 		baseURL,
@@ -281,7 +268,6 @@ test.describe("organization settings — invite & members", () => {
 		}
 	});
 
-	// Regression (QA B04): one click removed a member, no question asked.
 	test("removing a member asks first; cancelling the dialog keeps them", async ({
 		page,
 	}) => {
@@ -310,7 +296,7 @@ test.describe("organization settings — invite & members", () => {
 		expect(removeRequests).toBe(0);
 	});
 
-	// Regression: re-inviting a pending email made the API answer 500.
+	// Re-inviting a pending email must not answer 500.
 	test("inviting a new email creates the invitation and confirms it", async ({
 		page,
 	}) => {
@@ -341,8 +327,7 @@ test.describe("organization settings — invite & members", () => {
 		await cancelInvitation(page, inviteEmail);
 	});
 
-	// Regression: the browser accepts `name@host` without a dotted TLD, the
-	// API's email check does not — the page showed "Action failed."
+	// The browser accepts `name@host` without a dotted TLD; the API does not.
 	test("an email the API rejects shows 'enter a valid email', not a generic error", async ({
 		page,
 	}) => {
@@ -438,9 +423,7 @@ test.describe("organization settings — invite & members", () => {
 	test("a seat-limit rejection shows the seat cap and the upgrade link", async ({
 		page,
 	}) => {
-		// Replay the server's typed PAYMENT_REQUIRED error (wire shape pinned
-		// by packages/api seat-limit-wire.test.ts) — the UI must not
-		// pre-count seats, it reacts to the server's answer.
+		// Replays the server's PAYMENT_REQUIRED (wire shape pinned in packages/api): the UI must not pre-count seats.
 		await page.route("**/api/rpc/organizations/members/invite", (route) =>
 			route.fulfill({
 				status: 402,
@@ -466,7 +449,6 @@ test.describe("organization settings — invite & members", () => {
 		await emailInput.fill(`qa-seat-${Date.now()}@fuutu.local`);
 		await page.getByRole("button", { name: /^invite$/i }).click();
 
-		// The banner (the toast says the same — below).
 		await expect(
 			page
 				.getByRole("main")
@@ -476,8 +458,6 @@ test.describe("organization settings — invite & members", () => {
 			page.getByRole("link", { name: orgSettingsCopy("seatLimitCta") }),
 		).toHaveAttribute("href", "/organizations/acme/settings/billing");
 
-		// Regression (QA N12): Invite stayed enabled at the limit and a
-		// further click was refused without any feedback.
 		await expect(
 			page.locator("[data-sonner-toast]").filter({
 				hasText: orgSettingsCopy("seatLimitReached", { seats: 3 }),
@@ -492,8 +472,6 @@ test.describe("organization settings — invite & members", () => {
 	});
 });
 
-// Regression (QA N13): at 768px a deep org route's breadcrumb wrapped onto
-// two lines and rose above the header.
 test("at 768px a long org breadcrumb stays on one line inside the header", async ({
 	browser,
 	baseURL,
@@ -576,12 +554,9 @@ test.describe("org membership guard", () => {
 	test("unknown org slug answers 404 without the app shell", async ({
 		page,
 	}) => {
-		// Regression: organizations/[slug] had no layout guard, so org pages
-		// rendered their shell for non-members / nonexistent orgs.
 		const response = await page.goto("/organizations/no-such-org/dashboard");
 		expect(response?.status()).toBe(404);
 		await expect(page.locator("[data-sidebar='sidebar']")).toHaveCount(0);
-		// Its own title, not Next's "404: This page could not be found." (QA B25).
 		await expect(page).not.toHaveTitle(/404: This page could not be found/);
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	});
@@ -589,11 +564,7 @@ test.describe("org membership guard", () => {
 	test("a soft navigation to an unknown org slug asks the API about no organization the user is not in", async ({
 		page,
 	}) => {
-		// Owner review K13: the kept shell (header, sidebar, switcher) asked
-		// Better Auth for the full organization behind the new URL's slug —
-		// a 400 "Organization not found" (403 for another org) on every soft
-		// navigation to an org the user is not in. The shell only loads
-		// organizations from the user's own list.
+		// The kept shell must load only organizations from the user's own list, never ask Better Auth by slug.
 		await page.goto("/organizations/acme/dashboard");
 		await expect(page.locator("[data-sidebar='sidebar']")).toBeVisible();
 		await page.waitForLoadState("networkidle");
@@ -610,7 +581,6 @@ test.describe("org membership guard", () => {
 			next.router.push("/organizations/no-such-org/dashboard");
 		});
 		await page.waitForURL("**/organizations/no-such-org/dashboard");
-		// The not-found view, inside the kept shell.
 		await expect(
 			page.getByRole("heading", { level: 1 }),
 		).not.toHaveAccessibleName("Acme");
@@ -729,10 +699,8 @@ test.describe("removed from an organization", () => {
 			);
 			expect(removed.ok(), await removed.text()).toBe(true);
 
-			// Regression (QA B21): the reload answered a bare 404.
-			// The open org shell refetches the org (focus, polling): Better Auth
-			// answers 403 and clears the session's active org — the guard must
-			// still recognise the former member.
+			// The open org shell refetches the org; Better Auth answers 403 and clears the active org,
+			// so the guard must still recognise the former member.
 			const refetch = await memberContext.request.get(
 				`/api/auth/organization/get-full-organization?organizationSlug=${slug}`,
 			);
@@ -762,10 +730,7 @@ test.describe("org membership guard (unauthenticated)", () => {
 	});
 });
 
-// Anyone can sign up with an invited address. Until that address is
-// verified, the invitation is neither listed nor accepted — the pages ask
-// to verify the email instead.
-/** Seeded, verified, in no organization (packages/db/prisma/seed.ts). */
+// Until an invited address is verified, the invitation is neither listed nor accepted.
 const VERIFIED_INVITEE = "invitee@fuutu.local";
 
 test.describe("invitations need a verified email", () => {
@@ -830,7 +795,6 @@ test.describe("invitations need a verified email", () => {
 				page.getByRole("button", { name: "Accept invitation" }),
 			).toHaveCount(0);
 
-			// A new user lands in onboarding; its org step lists invitations.
 			await page.goto("/onboarding");
 			await expect(page.getByLabel(/full name/i)).toBeVisible({
 				timeout: 10_000,
@@ -843,10 +807,8 @@ test.describe("invitations need a verified email", () => {
 				page.getByRole("link", { name: /accept invitation/i }),
 			).toHaveCount(0);
 
-			// A verified address sees and accepts its invitation. An admin
-			// cannot mark an address verified (that needs mailbox proof), so
-			// this half uses the seeded, verified invitee@fuutu.local. The
-			// first invitation goes first, so the seat cap stays out of it.
+			// An admin cannot mark an address verified (needs mailbox proof), so this half uses the seeded verified invitee.
+			// The first invitation goes first, so the seat cap stays out of it.
 			await request.delete(`/api/organizations/invitations/${invitation.id}`, {
 				headers,
 			});
@@ -871,7 +833,6 @@ test.describe("invitations need a verified email", () => {
 			});
 			expect(signIn.ok()).toBe(true);
 
-			// Its onboarding org step lists the invitation.
 			await page.goto("/onboarding");
 			await expect(page.getByLabel(/full name/i)).toBeVisible({
 				timeout: 10_000,
@@ -887,8 +848,7 @@ test.describe("invitations need a verified email", () => {
 			await expect(page).not.toHaveURL(/\/auth\/accept-invitation/, {
 				timeout: 15_000,
 			});
-			// Not onboarded yet: back on the wizard (no RSC loop, QA B01),
-			// past the org step the accepted invitation completed (QA B12).
+			// Not onboarded yet: back on the wizard, past the org step the accepted invitation completed.
 			await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
 			if (config.features.organizationsMode === "on") {
 				await expect(
@@ -930,7 +890,6 @@ test.describe("invitations need a verified email", () => {
 });
 
 test.describe("organization audit log", () => {
-	// Regression (QA B17b): From after To silently showed 0 rows.
 	test("a From date after the To date says so", async ({ page }) => {
 		await page.goto("/organizations/acme/settings/audit-log");
 		// Rows come from the client query: the filters are live (hydrated).
@@ -979,7 +938,6 @@ test.describe("organization audit log", () => {
 		});
 		await page.getByRole("combobox", { name: "Category" }).click();
 		await page.getByRole("option", { name: "Invitations" }).click();
-		// Seeded invitations, written before the catalog (legacy ids) included.
 		await expect(
 			table.getByRole("cell", { name: /invit/ }).first(),
 		).toBeVisible({ timeout: 10_000 });
@@ -1066,12 +1024,10 @@ test.describe("organization audit log", () => {
 		}
 	});
 
-	// Regression (QA B27): details showed a user target's raw account id.
 	test("details name a target user, or a former member — never by id", async ({
 		page,
 	}) => {
 		const rawId = "qa-b27-raw-account-id";
-		// The first two rows become a member target and a removed one.
 		await page.route(
 			"**/api/rpc/organizations/auditLogs/list",
 			async (route) => {
@@ -1170,7 +1126,6 @@ test.describe("creating an organization", () => {
 				new RegExp(`/organizations/${slug}/dashboard$`),
 				{ timeout: 15_000 },
 			);
-			// Regression: the switcher kept the zero-org link until a reload.
 			await expectActiveOrg(page, { name: slug, slug });
 		} finally {
 			await user.cleanup();
@@ -1187,7 +1142,7 @@ test.describe("creating an organization", () => {
 		await page.getByRole("menuitem", { name: /create organization/i }).click();
 		const dialog = page.getByTestId("create-organization-dialog");
 		await expect(dialog).toBeVisible();
-		// Regression: "+" was a link to /organizations with the form closed.
+		// "+" opens the form in place, never a link to /organizations.
 		await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
 		await expect(dialog.getByLabel(/organization name/i)).toBeFocused();
 		await dialog.getByRole("button", { name: /cancel/i }).click();
@@ -1233,7 +1188,6 @@ test.describe("creating an organization", () => {
 				new RegExp(`/organizations/${slug}/dashboard$`),
 				{ timeout: 15_000 },
 			);
-			// Owner review 1.06: the switcher kept the old org until a reload.
 			await expectActiveOrg(page, { name: slug, slug });
 		} finally {
 			if (createdId) {
@@ -1247,9 +1201,7 @@ test.describe("creating an organization", () => {
 		}
 	});
 
-	// QA B4-1: a taken slug — found by the slug check, or by the API when a
-	// create race took it meanwhile (409 `slug_taken`) — is said on the
-	// slug field, not in a form-wide alert. Nothing is created.
+	// A slug taken by a create race (409 `slug_taken`) shows on the field too. Nothing is created.
 	test("a taken slug is shown on the slug field", async ({ page }) => {
 		const slugTaken = enCopy(
 			"saas/organizations.json",
@@ -1290,11 +1242,9 @@ test.describe("creating an organization", () => {
 			await expect(slugField).toHaveAccessibleDescription(
 				new RegExp(slugTaken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
 			);
-			// No form-wide alert besides the field's own error.
 			await expect(
 				dialog.locator('[role="alert"]:not([data-slot="field-error"])'),
 			).toHaveCount(0);
-			// Editing the slug clears it.
 			await slugField.fill(`${slug}-2`);
 			await expect(error).toHaveCount(0);
 		}
@@ -1338,9 +1288,6 @@ test.describe("creating an organization", () => {
 		}
 	});
 
-	// Regression (owner review 2026-12-05): a picked logo showed no preview
-	// and was lost after create. The logo must show in the dialog preview,
-	// the switcher and settings.
 	for (const [label, type] of [
 		["PNG", "image/png"],
 		["JPEG", "image/jpeg"],
@@ -1483,9 +1430,7 @@ test.describe("creating an organization", () => {
 		page.on("request", (req) => {
 			if (req.url().includes("/api/rpc/organizations/create")) createCalls++;
 		});
-		// The page rendered below the cap (another tab created the last
-		// allowed org since): the dialog re-reads the quota and shows the
-		// cap instead of a form.
+		// Another tab created the last allowed org since render: the dialog re-reads the quota.
 		await page.goto("/organizations");
 		await page
 			.getByRole("button", { name: /create organization/i })
@@ -1537,9 +1482,6 @@ test.describe("switcher context", () => {
 		await expect(trigger).toContainText(/personal account/i);
 	});
 
-	// QA N7: on an account settings page the menu offered no "Personal"
-	// entry. Reported in forced mode, which has no personal workspace (QA
-	// N4); with organizations "on" the switch must work from there too.
 	test("account settings offer the switch to Personal", async ({
 		page,
 		isMobile,
@@ -1570,8 +1512,7 @@ test.describe("switcher context", () => {
 		await expect(context).toContainText(/acme/i);
 		await page.goto("/dashboard");
 		if (config.features.organizationsMode === "forced") {
-			// Forced mode has no personal scope: /dashboard goes on into an
-			// org (QA N4) and the top bar keeps naming it.
+			// Forced mode has no personal scope: /dashboard goes on into an org.
 			await expect(page).toHaveURL(/\/organizations\/[^/]+\/dashboard$/);
 			await expect(context).toHaveAttribute("data-context", "organization");
 			await expect(context).not.toContainText(/personal account/i);
@@ -1599,7 +1540,6 @@ test.describe("switcher context", () => {
 		try {
 			const { page } = user;
 			await finishOnboardingWithoutOrg(page);
-			// Regression: a bare "Organizations" link with no explanation.
 			const cta = page.getByTestId("org-switcher-create-first");
 			await expect(cta).toContainText(/create your first organization/i);
 			await cta.click();

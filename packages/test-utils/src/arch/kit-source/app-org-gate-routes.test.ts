@@ -2,14 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * The kit's own app routes: in forced organizations mode every page needs
- * an organization except the organizations picker, the account settings
- * and the system admin area (QA N6: an operator belongs to no customer
- * org), so every other kit page sits in `(app)/(org-required)`, whose
- * layout runs `requireOrg()` (QA B4-3; the structure itself is checked in
- * ../app-org-gate.test.ts).
- */
+// Forced mode: every kit page except the picker, account settings and admin area sits in `(app)/(org-required)`.
 const GROUP = join(
 	import.meta.dirname,
 	"../../../../../apps/saas/src/app/(app)",

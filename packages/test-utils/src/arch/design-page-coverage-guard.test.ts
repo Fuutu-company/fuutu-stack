@@ -3,14 +3,8 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: every component exported from `@fuutu/ui` is on the `/design`
- * page — imported by the page itself, or by a real app component the page
- * renders (the app shell, the auth forms) — so the live style guide cannot
- * silently fall behind the component library.
- *
- * TypeScript 7 ships no JavaScript compiler API, so exports are collected by
- * following the `export * from` chain of the barrel and parsing the export
- * declarations in each module.
+ * Every `@fuutu/ui` export is on the `/design` page, so the style guide cannot fall behind.
+ * TypeScript 7 has no JS compiler API, so exports are collected by parsing the barrel's `export *` chain.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -18,7 +12,6 @@ const UI_INDEX = join(REPO_ROOT, "packages/ui/src/index.ts");
 const SAAS_SRC = join(REPO_ROOT, "apps/saas/src");
 const DESIGN_DIR = join(SAAS_SRC, "modules/app/design-system");
 
-/** `apps/saas/tsconfig.json` paths. */
 const APP_ALIASES: [prefix: string, dir: string][] = [
 	["@/", SAAS_SRC],
 	["@app/", join(SAAS_SRC, "modules/app")],
@@ -49,7 +42,6 @@ function specifierName(raw: string): string | null {
 	return (parts[1] ?? parts[0] ?? "").trim() || null;
 }
 
-/** Value exports of a module, following `export * from` and re-exports. */
 function collectValueExports(file: string, seen = new Set<string>()): string[] {
 	if (seen.has(file)) return [];
 	seen.add(file);
@@ -76,11 +68,7 @@ function collectValueExports(file: string, seen = new Set<string>()): string[] {
 	return names;
 }
 
-/**
- * Parts that `DialogContent`, `SheetContent` and `SelectContent` already
- * compose internally. They need their Radix parent's context, so they cannot
- * render on their own; the page shows them through those parents.
- */
+// They need their Radix parent's context, so the page shows them through those parents.
 const COMPOSED_INTERNALLY: Record<string, string> = {
 	DialogOverlay: "DialogContent",
 	DialogPortal: "DialogContent",
@@ -90,18 +78,11 @@ const COMPOSED_INTERNALLY: Record<string, string> = {
 	SelectScrollDownButton: "SelectContent",
 };
 
-/**
- * Parts the page deliberately does not demo on their own because they only
- * work in the real app shell, mapped to the app file that renders them.
- * `SidebarRail` toggles the sidebar it borders: a standalone demo showed a
- * "Toggle sidebar" hover line that could do nothing. The real app sidebar
- * (far left, and the shell preview on `/design`) shows the working rail.
- */
+// Only work in the real app shell (a standalone `SidebarRail` toggles nothing).
 const SHOWN_IN_APP_SHELL: Record<string, string> = {
 	SidebarRail: "apps/saas/src/modules/app/components/sidebar.tsx",
 };
 
-/** Components and hooks start uppercase and contain a lowercase letter; UPPER_SNAKE constants are data. */
 function isComponentName(name: string): boolean {
 	return /^[A-Z]/.test(name) && /[a-z]/.test(name);
 }
@@ -115,7 +96,7 @@ function walk(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/** Names imported from "@fuutu/ui" (type-only imports included: `typeof X` is a use). */
+/** Type-only imports included: `typeof X` is a use. */
 function collectUiImports(files: string[]): Set<string> {
 	const imported = new Set<string>();
 	for (const file of files) {
@@ -136,7 +117,6 @@ function collectUiImports(files: string[]): Set<string> {
 	return imported;
 }
 
-/** An app-source import of `file` (relative or tsconfig alias), resolved. */
 function resolveAppImport(file: string, specifier: string): string | null {
 	if (specifier.startsWith(".")) return resolveModule(file, specifier);
 	for (const [prefix, dir] of APP_ALIASES) {
@@ -147,10 +127,6 @@ function resolveAppImport(file: string, specifier: string): string | null {
 	return null;
 }
 
-/**
- * The real app modules the `/design` page renders (app shell, auth forms),
- * with everything they import from the app in turn.
- */
 function collectRenderedAppFiles(designFiles: string[]): string[] {
 	const seen = new Set<string>();
 	const queue = [...designFiles];

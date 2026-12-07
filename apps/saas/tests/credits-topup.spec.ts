@@ -2,13 +2,7 @@ import type { Page } from "@playwright/test";
 import { featureOff } from "./features";
 import { expect, test } from "./fixtures";
 
-/**
- * "Buy more credits" on a meter card opens a dialog with that meter's
- * top-up packages only; buying opens the checkout, which returns with
- * `?topup=success`. The package list and the checkout are stubbed: which
- * packages have a price ID depends on the environment, and a real
- * checkout would leave the app.
- */
+// Package list and checkout are stubbed: price IDs depend on the environment and a real checkout leaves the app.
 
 // Wire shape of payments.topupPackages.list (oRPC RPC link).
 const PACKAGES = [
@@ -43,7 +37,6 @@ async function stubPackages(page: Page) {
 	);
 }
 
-/** Records the checkout input; the "provider" sends the buyer straight back. */
 async function stubCheckout(page: Page): Promise<{ input: unknown }> {
 	const seen: { input: unknown } = { input: undefined };
 	await page.route("**/api/rpc/payments/topupCheckout/create", (route) => {
@@ -160,9 +153,7 @@ test.describe("credits top-up dialog", () => {
 	test("a meter without a purchasable package shows no button and no setup hint", async ({
 		page,
 	}) => {
-		// The stub has no package for "documents". End users get no button
-		// and no developer hint — that is operator information (server log
-		// and /admin/system), in every environment.
+		// No package for "documents": end users get no button and no developer hint (operator information).
 		await stubPackages(page);
 		await page.goto("/settings?tab=credits");
 		await expect(
@@ -215,7 +206,6 @@ test.describe("credits top-up dialog", () => {
 				name: "Buy more credits",
 			});
 			await expect(button).toBeVisible({ timeout: 15_000 });
-			// No permanent permission text on the cards.
 			await expect(page.getByTestId("topup-no-permission")).toHaveCount(0);
 
 			await button.click();

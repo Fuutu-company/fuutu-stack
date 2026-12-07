@@ -3,12 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * One create path for organizations in the SaaS UI: every entry point
- * (dialog, `/organizations`, onboarding, personal home) goes through
- * `useCreateOrganization()`, which checks the slug, uploads the logo,
- * refreshes Better Auth's client state and lands in the new org. A direct
- * `orpc.organizations.create` call elsewhere skips that and brings back
- * the stale switcher.
+ * Every create entry point goes through `useCreateOrganization()` (slug check, logo, Better Auth client
+ * refresh); a direct `orpc.organizations.create` call brings back the stale switcher.
  */
 
 const SAAS_SRC = join(import.meta.dirname, "../../../../apps/saas/src");

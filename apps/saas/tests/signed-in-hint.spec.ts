@@ -1,12 +1,7 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-/**
- * Signed-in hint (`authConfig.signedInHint`): sign-in sets a readable
- * `<prefix>.signed_in=1` cookie next to the session cookie — no token, no
- * user data — and sign-out removes it. The marketing navbar reads it
- * (apps/marketing tests/signed-in-hint.spec.ts).
- */
+// `<prefix>.signed_in=1` carries no token and no user data; the marketing navbar reads it.
 
 const hint = async (context: BrowserContext) =>
 	(await context.cookies()).find((cookie) =>
@@ -33,7 +28,6 @@ test.describe("signed-in hint cookie", () => {
 		expect(cookie?.sameSite).toBe("Lax");
 		// Lives as long as the session cookie, not just the browser session.
 		expect(cookie?.expires).toBeGreaterThan(Date.now() / 1000);
-		// Readable by client JS (the marketing site reads it this way).
 		expect(await page.evaluate(() => document.cookie)).toContain(
 			`${cookie?.name}=1`,
 		);

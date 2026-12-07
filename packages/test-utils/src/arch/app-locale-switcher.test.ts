@@ -2,12 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * One language menu: SaaS, marketing and docs render the presentational
- * `@fuutu/ui` `LocaleSwitcher` and keep their own switching mechanism.
- * Marketing and docs must stay URL-based (locale-prefixed routes for SEO);
- * the SaaS app has no locale in its URLs and reloads after setting the cookie.
- */
+// Marketing and docs stay URL-based (locale-prefixed routes for SEO); the SaaS app reloads after setting the cookie.
 
 const REPO = join(import.meta.dirname, "../../../..");
 

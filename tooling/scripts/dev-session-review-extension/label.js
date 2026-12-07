@@ -1,7 +1,4 @@
-// Loaded only into the review browsers of `pnpm dev:session review`.
-// The review command marks each tab with window.name = "fuutu-review:[id label]";
-// window.name survives same-site navigation, so the prefix stays on every page
-// the reviewer clicks to. Tabs without the marker are left alone.
+// Review browsers only: keeps the `window.name` "fuutu-review:[id label]" prefix in the title on every page.
 (() => {
 	const PREFIX = "fuutu-review:";
 	const name = window.name || "";

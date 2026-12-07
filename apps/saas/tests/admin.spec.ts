@@ -116,7 +116,6 @@ test.describe("admin user management", () => {
 		};
 
 		await rename("Member Renamed");
-		// Restore the seeded name for test isolation.
 		await rename("Member User");
 	});
 
@@ -147,7 +146,6 @@ test.describe("admin user management", () => {
 			page.getByText("Banned", { exact: true }).first(),
 		).toBeVisible();
 
-		// Restore the original state for test isolation.
 		await page.getByRole("button", { name: /^actions$/i }).click();
 		await page.getByRole("menuitem", { name: /^unban/i }).click();
 		await page
@@ -162,8 +160,6 @@ test.describe("admin user management", () => {
 		).toBeVisible();
 	});
 
-	// Regression (QA N8): deleting a sole owner showed the generic conflict
-	// toast ("…for example an email already in use or…").
 	test("deleting a sole owner names their organization and asks to transfer ownership first", async ({
 		page,
 		browser,
@@ -212,7 +208,6 @@ test.describe("admin user management", () => {
 	test("user billing lists the organizations the user pays through", async ({
 		page,
 	}) => {
-		// Regression: the tab said "No purchases" for the owner of a paid org.
 		await page.goto("/admin/users?q=admin@");
 		await page.getByRole("link", { name: /admin@fuutu\.local/ }).click();
 		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
@@ -224,7 +219,6 @@ test.describe("admin user management", () => {
 			"href",
 			/\/admin\/organizations\/[^/]+$/,
 		);
-		// The seeded Acme subscription, with its plan.
 		await expect(acme.getByRole("table")).toBeVisible();
 		await expect(acme.getByText(/^subscription$/i).first()).toBeVisible();
 		await expect(
@@ -237,8 +231,7 @@ test.describe("admin user management", () => {
 	test("impersonation shows the banner and stop returns to the user detail", async ({
 		page,
 	}) => {
-		// A refetch of admin queries with the impersonated cookie would answer
-		// 403 before the navigation — nothing may fail on the way.
+		// A refetch of admin queries with the impersonated cookie would answer 403 before the navigation.
 		const forbidden: string[] = [];
 		page.on("response", (response) => {
 			if (response.status() === 403) forbidden.push(response.url());
@@ -265,7 +258,6 @@ test.describe("admin user management", () => {
 		await expect(banner).toContainText(MEMBER_EMAIL);
 		expect(forbidden).toEqual([]);
 
-		// The admin area stays closed while impersonating.
 		await page.goto("/admin/users");
 		await expect(page).toHaveURL(/\/dashboard/);
 
@@ -285,7 +277,6 @@ test.describe("admin user management", () => {
 		baseURL,
 		request,
 	}) => {
-		// Only a user who has not finished onboarding sees the wizard.
 		const user = await createFreshUser({
 			browser,
 			baseURL: baseURL ?? "",
@@ -304,7 +295,6 @@ test.describe("admin user management", () => {
 				timeout: 15_000,
 			});
 
-			// The name update would answer 403 (IMPERSONATION_FORBIDDEN).
 			const updateUser: string[] = [];
 			page.on("request", (request) => {
 				if (request.url().includes("/api/auth/update-user")) {
@@ -312,8 +302,7 @@ test.describe("admin user management", () => {
 				}
 			});
 			await page.goto("/onboarding");
-			// Streaming SSR briefly keeps a hidden copy of the step in React's
-			// `<div hidden id="S:…">` — role locators and the visible filter skip it.
+			// Streaming SSR briefly keeps a hidden copy of the step (`<div hidden id="S:…">`); role locators skip it.
 			const reason = /can't change this user's name while impersonating/i;
 			await expect(
 				page.getByText(reason).filter({ visible: true }),
@@ -353,16 +342,13 @@ test.describe("admin user management", () => {
 		await dialog.getByRole("button", { name: /^impersonate$/i }).click();
 		await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 
-		// The API refuses these (denyImpersonation) — the UI says so before
-		// anyone clicks, instead of a generic "Checkout failed".
+		// The API refuses these (denyImpersonation); the UI must say so before anyone clicks.
 		const reason = /not available while you're signed in as this user/i;
 		await page.goto("/organizations/acme/settings/billing");
 		await expect(page.getByText(reason).first()).toBeVisible({
 			timeout: 10_000,
 		});
-		// Acme's plan depends on the seed env (Pro only with
-		// PAYMENTS_PRO_PRICE_ID, else Free) — whichever it is, every plan CTA
-		// (upgrade or downgrade) and the portal are closed.
+		// Acme's plan depends on the seed env, so every plan CTA is checked, whichever it is.
 		const planCtas = page.getByRole("button", {
 			name: new RegExp(
 				`^(${saasPlanCtaLabels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
@@ -372,8 +358,7 @@ test.describe("admin user management", () => {
 		for (const cta of await planCtas.all()) {
 			await expect(cta).toBeDisabled();
 		}
-		// The seeded subscription is active in every env; its portal shows only
-		// when the provider has credentials (none in CI) — then it is closed too.
+		// The portal shows only when the provider has credentials (none in CI).
 		const portal = page.getByRole("button", {
 			name: orgSettingsCopy("billingManagePortal"),
 		});
@@ -401,8 +386,7 @@ test.describe("admin user management", () => {
 	});
 
 	test.describe("without the admin session cookie", () => {
-		// Its sign-out ends every session of the browser (multi-session) —
-		// an own admin sign-in keeps the shared storage-state session alive.
+		// Its sign-out ends every session of the browser (multi-session): an own sign-in keeps the shared session alive.
 		test.use({ storageState: { cookies: [], origins: [] } });
 
 		test("stop signs the impersonation out", async ({ page }) => {
@@ -429,7 +413,6 @@ test.describe("admin user management", () => {
 			});
 			await expect(banner).toBeVisible({ timeout: 10_000 });
 
-			// Better Auth can no longer restore the admin: its cookie is gone.
 			const adminCookie = (await page.context().cookies()).find((cookie) =>
 				cookie.name.endsWith(".admin_session"),
 			);
@@ -506,7 +489,6 @@ test.describe("admin organizations", () => {
 	test("admin resends and cancels a pending invitation", async ({ page }) => {
 		const inviteEmail = `admin-e2e-${Date.now()}@fuutu.local`;
 
-		// A pending invitation through the regular organization flow.
 		await page.goto("/organizations/acme/settings/members");
 		const emailInput = page.getByPlaceholder(/teammate@company\.com/i);
 		await expect(emailInput).toBeVisible({ timeout: 10_000 });
@@ -551,7 +533,6 @@ test.describe("admin audit logs", () => {
 
 		await page.getByLabel("Action starts with").fill("org.created");
 		await expect(page).toHaveURL(/action=org\.created/);
-		// The event cell shows the sentence and the id below it.
 		await expect(
 			page
 				.getByRole("cell", { name: /created the organization.* org\.created/ })
@@ -578,7 +559,6 @@ test.describe("admin audit logs", () => {
 		playwright,
 		baseURL,
 	}) => {
-		// A failed sign-in from another client (no session).
 		const anonymous = await playwright.request.newContext({ baseURL });
 		await anonymous.post("/api/auth/sign-in/email", {
 			data: { email: "admin@fuutu.local", password: "not-the-password-1" },
@@ -609,7 +589,6 @@ test.describe("admin audit logs", () => {
 });
 
 test.describe("admin audit log dates", () => {
-	// Regression (QA B17b): From after To silently showed no rows.
 	test("a From date after the To date says so", async ({ page }) => {
 		await page.goto("/admin/audit-logs");
 		// Rows come from the client query: the filters are live (hydrated).
@@ -642,8 +621,6 @@ test.describe("admin manual billing", () => {
 		"paymentsConfig.manualBilling is off",
 	);
 
-	// Regression (QA B17a): a typed past end date made "Assign plan" do
-	// nothing, without a word.
 	test("a typed past end date says so instead of doing nothing", async ({
 		page,
 	}) => {
@@ -675,7 +652,6 @@ test.describe("admin audit-log erasure", () => {
 		const preview = dialog.getByTestId("audit-erase-preview");
 		await expect(preview).toBeDisabled();
 
-		// Not an address: an error, and no preview yet.
 		await dialog.getByLabel("Email address").fill("not-an-email");
 		await dialog.getByLabel("Reason").fill("Erasure request #e2e");
 		await expect(
@@ -683,7 +659,6 @@ test.describe("admin audit-log erasure", () => {
 		).toBeVisible();
 		await expect(preview).toBeDisabled();
 
-		// Nobody stored under this address: nothing to confirm.
 		await dialog
 			.getByLabel("Email address")
 			.fill(`nobody-${Date.now()}@fuutu.local`);
@@ -697,7 +672,6 @@ test.describe("admin audit-log erasure", () => {
 		).toBeVisible();
 		await expect(dialog.getByTestId("audit-erase-confirm")).toBeDisabled();
 
-		// Back keeps what was typed; cancel closes.
 		await dialog.getByRole("button", { name: "Back" }).click();
 		await expect(dialog.getByLabel("Reason")).toHaveValue(
 			"Erasure request #e2e",
@@ -721,7 +695,7 @@ test.describe("admin audit-log erasure", () => {
 		});
 
 		await page.goto("/admin/audit-logs?action=org.invitation.created");
-		// Audit writes are batched: wait until the invitation row is stored.
+		// Audit writes are batched: wait until the row is stored.
 		await expect(async () => {
 			await page.reload();
 			await expect(
@@ -748,7 +722,6 @@ test.describe("admin audit-log erasure", () => {
 		).toBeVisible({ timeout: 10_000 });
 		await expect(dialog).toBeHidden();
 
-		// The invitation row stays, without the email.
 		await page.reload();
 		await expect(page.getByRole("row").nth(1)).toBeVisible({
 			timeout: 10_000,
@@ -766,7 +739,6 @@ test.describe("admin audit-log erasure", () => {
 		}).toPass({ timeout: 15_000 });
 		await expect(erased.first()).not.toContainText(inviteEmail);
 
-		// Cleanup: cancel the pending invitation.
 		await page.goto("/admin/organizations?q=acme");
 		await page.getByRole("link", { name: /acme/i }).first().click();
 		await page.getByRole("tab", { name: /^invitations/i }).click();

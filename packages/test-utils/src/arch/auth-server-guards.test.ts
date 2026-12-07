@@ -11,18 +11,9 @@ import {
 } from "vitest";
 import { authConfig } from "../../../auth/src/config";
 
-/**
- * Server guards of the SaaS app (`apps/saas/src/lib/auth-server.ts`):
- * a temporary ban ends at `banExpires`, an impersonation session ends
- * after `authConfig.admin.impersonationMinutes` (signed out server-side),
- * the admin area is closed to impersonation sessions, and an org route
- * answers 404 to anyone who is not a member of that org.
- */
-
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const AUTH_SERVER = join(SAAS, "src/lib/auth-server.ts");
-// Modules are mocked by the path the app resolves them to — this package
-// does not depend on them itself.
+// Modules are mocked by the path the app resolves them to; this package does not depend on them.
 const resolveFromApp = createRequire(join(SAAS, "package.json")).resolve;
 
 class RedirectSignal extends Error {
@@ -296,7 +287,7 @@ describe("getSession", () => {
 		mocks.getSession.mockResolvedValue(current);
 		mocks.endImpersonationIfAccessLost.mockResolvedValue(true);
 		expect(await authServer.getSession()).toBeNull();
-		// Ends it (row deleted, audited once) — a restored role cannot revive it.
+		// A restored role cannot revive an ended impersonation.
 		expect(mocks.endImpersonationIfAccessLost).toHaveBeenCalledWith(
 			current.session,
 		);
@@ -392,11 +383,8 @@ async function outcome(run: () => Promise<unknown>): Promise<string> {
 }
 
 describe("requireOnboarded (the (app) layout gate)", () => {
-	// Layouts are not re-rendered on soft navigation: a redirect the (app)
-	// layout streamed once stays in the client's cached (app) segment. A
-	// gate that depends on the pathname re-throws that cached redirect on
-	// /onboarding itself — an endless `/onboarding?_rsc=` loop (QA B01).
-	// The gate answers by user state alone; /onboarding lives outside (app).
+	// Layouts are not re-rendered on soft navigation: a pathname-based gate re-throws its cached
+	// redirect on /onboarding itself (endless `?_rsc=` loop). The gate answers by user state alone.
 	it("sends an unfinished user to /onboarding whatever the pathname", async () => {
 		mocks.getSession.mockResolvedValue(session({ onboardingComplete: false }));
 		for (const pathname of ["/dashboard", "/onboarding", ""]) {
@@ -418,10 +406,8 @@ describe("requireOnboarded (the (app) layout gate)", () => {
 	});
 });
 
-// QA N10 (forced): a soft navigation renders the redirect target in the
-// same request, so `/dashboard?error=…` lost its query in the forced
-// `/dashboard` layout (it reads the query from the original request).
-// The guard sends the removed member straight into an org they still have.
+// A soft navigation renders the redirect target in the same request, so the query of `/dashboard?error=…`
+// would be lost: the guard sends the removed member straight into an org they still have.
 describe("requireOrgMembership (forced organizations, lost access)", () => {
 	let features: { organizationsMode: string };
 	let mode: string;
@@ -488,13 +474,8 @@ describe("requireOrg (forced organizations)", () => {
 		features.organizationsMode = mode;
 	});
 
-	// Layouts are not re-rendered on soft navigation (QA B01): a gate that
-	// reads the pathname answers for the first page only — signing in
-	// looped on `/organizations?_rsc=`, and /settings → /dashboard skipped
-	// the gate (QA B4-3). It answers by user state alone; /organizations
-	// and the account settings sit outside its layout, (app)/(org-required)
-	// — checked in app-org-gate.test.ts, which also keeps the account
-	// settings regression (c2c451e3: no account deletion without an org).
+	// Answers by user state alone (layouts are not re-rendered on soft navigation);
+	// /organizations and the account settings sit outside its layout (app-org-gate.test.ts).
 	it("sends a user without an organization to /organizations whatever the pathname", async () => {
 		for (const pathname of ["/dashboard", "/organizations", "/settings", ""]) {
 			mocks.pathname = pathname;
@@ -510,7 +491,7 @@ describe("requireOrg (forced organizations)", () => {
 });
 
 describe("requireUnfinishedOnboarding (the /onboarding layout)", () => {
-	it("sends a finished user to the post-sign-in page (QA B13)", async () => {
+	it("sends a finished user to the post-sign-in page", async () => {
 		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
 		expect(await redirectOf(authServer.requireUnfinishedOnboarding)).toBe(
 			authConfig.redirects.afterSignIn,
@@ -533,9 +514,7 @@ describe("requireUnfinishedOnboarding (the /onboarding layout)", () => {
 const ACME = { id: "org-acme", name: "Acme", slug: "acme" };
 
 describe("requireOrgMembership", () => {
-	// "on" mode: a removed member lands on the personal /dashboard (forced
-	// mode goes into an org — the describe above). The kit suite also runs
-	// in apps that force organizations.
+	// "on" mode: a removed member lands on the personal /dashboard. The kit suite also runs in forced apps.
 	let features: { organizationsMode: string };
 	let mode: string;
 	beforeAll(async () => {
@@ -559,8 +538,7 @@ describe("requireOrgMembership", () => {
 	it("answers 404 to a signed-in user who is not a member", async () => {
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 		mocks.isOrganizationMember.mockResolvedValue(false);
-		// Better Auth's getFullOrganization throws 403 for non-members — the
-		// org error boundary then showed "Something went wrong" in the shell.
+		// Better Auth's getFullOrganization throws 403 for non-members.
 		mocks.getFullOrganization.mockRejectedValue(new Error("FORBIDDEN"));
 		expect(await outcome(() => authServer.requireOrgMembership("acme"))).toBe(
 			"404",
@@ -582,8 +560,7 @@ describe("requireOrgMembership", () => {
 		expect(result.org).toEqual(ACME);
 	});
 
-	// A member removed while the org was their workspace still has it as
-	// the session's (or last) active org — a stranger never does (QA B21).
+	// A removed member still has the org as the session's (or last) active org; a stranger never does.
 	it("sends a removed member home with a notice instead of a bare 404", async () => {
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 		mocks.isOrganizationMember.mockResolvedValue(false);
@@ -618,9 +595,7 @@ describe("requireOrgMembership", () => {
 		);
 	});
 
-	// Better Auth clears the active org when a non-member asks for the org
-	// (the shell's get-full-organization after the removal) — the accepted
-	// invitation still tells a former member from a stranger.
+	// Better Auth clears the active org when a non-member asks for it; the accepted invitation still tells them apart.
 	it("recognises a removed member by the accepted invitation once the active org was cleared", async () => {
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
 		mocks.isOrganizationMember.mockResolvedValue(false);
@@ -662,9 +637,7 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 		expect(await outcome(authServer.notFoundUnlessOrgMember)).toBe("404");
 	});
 
-	// The redirect home belongs to the org layout: thrown here, in the
-	// shared (app) segment, the client would cache it and re-throw it on
-	// /dashboard itself — the QA B01 loop.
+	// Thrown in the shared (app) segment, the client would cache the redirect and loop on /dashboard.
 	it("lets a removed member through to the org layout, which sends them home", async () => {
 		mocks.pathname = "/organizations/acme/dashboard";
 		mocks.getOrganizationBySlug.mockResolvedValue(ACME);
@@ -693,8 +666,7 @@ describe("notFoundUnlessOrgMember (app layout, before the shell renders)", () =>
 	});
 });
 
-// The (app) layout's metadata gives that 404 its title: a notFound() thrown
-// by the layout keeps the route's metadata (QA B25). Same answer, no throw.
+// A notFound() thrown by the layout keeps the route's metadata, so the title comes from here.
 describe("isForeignOrgRoute (the app layout's 404 title)", () => {
 	beforeEach(() => {
 		mocks.getSession.mockResolvedValue(session({ onboardingComplete: true }));
@@ -736,7 +708,6 @@ describe("isForeignOrgRoute (the app layout's 404 title)", () => {
 });
 
 describe("isPasswordResetTokenValid", () => {
-	/** Better Auth's GET /reset-password/:token answer (a redirect). */
 	const redirectTo = (location: string) =>
 		new Response(null, { status: 302, headers: { location } });
 

@@ -1,42 +1,9 @@
 #!/usr/bin/env node
 /**
- * Live dev session — the apps and ONE visible browser stay up for the whole
- * coding session, so the developer can watch every step the agents take.
- *
- *   pnpm dev:session            start (or reuse) DB, apps and the session browser
- *   pnpm dev:session ensure     same, detached — returns immediately (SessionStart hook)
- *   pnpm dev:session status     what is running
- *   pnpm dev:session stop       stop the apps and close the session browser
- *   pnpm dev:session reset      restart the apps with an empty Turbopack dev
- *                               cache (endless reloads or stale builds that
- *                               survive a restart); the browser stays open
- *
- * `start` / `ensure` restart running apps when the machine slept since they
- * started; `review` resets them when they are stale for any reason (slept,
- * checkout moved on, start not recorded) — see dev-session-clock.mjs.
- *   pnpm dev:session review <manifest.json>
- *                               review handover at the end of a task: one
- *                               named browser per persona, one `[id label]`
- *                               tab per item, a check table (re-run replaces
- *                               it; see dev-session-review.mjs)
- *   pnpm dev:session review --close   close the review browsers
- *   pnpm dev:session review --read    what the reviewer ticked and noted
- *
- * Inside Orca (or with FUUTU_BROWSER=orca) the session and review open as
- * tabs of Orca's built-in browser instead — one isolated browser profile per
- * persona, the checklist as a file tab (dev-session-orca.mjs).
- * FUUTU_BROWSER=chromium keeps the Chromium session browser below.
- *
- * Ports, database and storage buckets come from this project's port slot
- * (tooling/ports, `pnpm ports`) — every project and every git worktree gets
- * its own set, so sessions of several projects run side by side.
- * The browser is Playwright's Chromium with a persistent profile
- * (.fuutu/browser/session) and remote debugging on the slot's browser port;
- * the Playwright MCP connects to it (tooling/scripts/playwright-mcp.mjs)
- * instead of launching its own. Tabs:
- * Marketing, Docs and SaaS (signed in as the seeded dev admin). Agents open
- * their own tabs and prefix the title with their role, e.g. "[qa] …".
- * Nothing is stopped automatically — `stop` is for the human.
+ * Live dev session: apps and one visible browser stay up for the whole coding session.
+ * Commands: start · ensure · status · stop · reset · review <manifest.json> | --close | --read.
+ * Nothing is stopped automatically; `stop` is for the human.
+ * Docs: coding-agents/dev-session
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -86,7 +53,6 @@ const STATE_DIR = join(ROOT, ".fuutu/session");
 const PROFILE_DIR = join(ROOT, ".fuutu/browser/session");
 const DEV_LOG = join(STATE_DIR, "dev.log");
 const PID_FILE = join(STATE_DIR, "dev.pid");
-/** When and on which commit dev:session started the apps (dev-session-clock.mjs). */
 const STAMP_FILE = join(STATE_DIR, "dev-servers.json");
 
 const command = process.argv[2] ?? "start";
@@ -121,7 +87,6 @@ const APPS = PROJECT
 			},
 		]
 	: [];
-/** Env with this slot's database, URLs and buckets for every child command. */
 const ENV = PROJECT
 	? (() => {
 			const base = { ...readDotEnv(ROOT), ...process.env };
@@ -189,7 +154,7 @@ async function ensureDatabase() {
 	}
 }
 
-/** Slot > 0 uses prefixed buckets (s1-avatars …) — create them in local MinIO. */
+/** Slot > 0 uses prefixed buckets (s1-avatars …). */
 async function ensureBuckets() {
 	const endpoint = ENV.S3_ENDPOINT;
 	const buckets = Object.keys(ENV)
@@ -238,14 +203,12 @@ function gitHead() {
 	return result.status === 0 ? result.stdout.trim() : null;
 }
 
-/** macOS: last sleep / wake (`sysctl kern.sleeptime`), else null. */
 function sysctlTime(key) {
 	if (process.platform !== "darwin") return null;
 	const result = spawnSync("sysctl", ["-n", key], { encoding: "utf8" });
 	return result.status === 0 ? parseSysctlTime(result.stdout) : null;
 }
 
-/** Why the running apps need a restart — `[]` when they do not. */
 function staleness() {
 	let stamp = null;
 	try {
@@ -272,8 +235,7 @@ async function waitAppsDown() {
 
 async function ensureApps() {
 	if (await appsUp()) {
-		// A server that ran across a sleep breaks React's dev timings
-		// (vercel/next.js#86060): restart it instead of reusing it.
+		// A server that ran across a sleep breaks React's dev timings (vercel/next.js#86060).
 		if (!staleness().includes("slept")) {
 			log("apps already running — reusing them");
 			return;
@@ -290,10 +252,7 @@ async function ensureApps() {
 	mkdirSync(STATE_DIR, { recursive: true });
 	log(`starting apps (pnpm dev) — log: ${DEV_LOG}`);
 	const out = openSync(DEV_LOG, "a");
-	// The apps must outlive the agent and terminal that started them (the
-	// developer reviews until they accept): own session (detached), stdin
-	// closed, SIGHUP ignored (nohup execs pnpm — same pid), and no agent-host
-	// process-tree tag in the environment (detachedEnv).
+	// The apps must outlive the agent that started them: detached, stdin closed, SIGHUP ignored, no agent-host tree tag.
 	const child = spawn("nohup", ["pnpm", "dev"], {
 		cwd: ROOT,
 		detached: true,
@@ -311,10 +270,6 @@ async function ensureApps() {
 	}
 }
 
-/**
- * Browser binary for the session: FUUTU_SESSION_BROWSER (path to any
- * Chromium-based browser), else Playwright's Chrome for Testing.
- */
 function sessionBrowserPath(chromium) {
 	const custom = process.env.FUUTU_SESSION_BROWSER;
 	return custom && existsSync(custom) ? custom : chromium.executablePath();
@@ -330,8 +285,6 @@ async function ensureBrowser() {
 	if (!(await portOpen(CDP_PORT))) {
 		mkdirSync(PROFILE_DIR, { recursive: true });
 		log(`opening the session browser (CDP :${CDP_PORT})`);
-		// macOS: a named copy of the browser app, so the Dock and ⌘-Tab show
-		// which project/worktree this session belongs to.
 		const executable = namedBrowser({
 			root: ROOT,
 			executable: sessionBrowserPath(chromium),
@@ -339,16 +292,14 @@ async function ensureBrowser() {
 			id: `s${PROJECT.slot}.session`,
 			log,
 		});
-		// Never takes focus: on macOS it starts in the background without a
-		// window (FUUTU_BROWSER_FOREGROUND=1 restores the old launch).
+		// Never takes focus (FUUTU_BROWSER_FOREGROUND=1 restores the old launch).
 		spawnBrowser(executable, [
 			`--window-name=${PROJECT.name} · slot ${PROJECT.slot}`,
 			`--remote-debugging-port=${CDP_PORT}`,
 			`--user-data-dir=${PROFILE_DIR}`,
 			// Own app copy → own bundle id: no macOS keychain prompt.
 			"--use-mock-keychain",
-			// Hides the "Chrome for Testing … only for automated testing" bar
-			// (CfT honors this for infobars without buttons).
+			// Hides the "Chrome for Testing" infobar.
 			"--disable-infobars",
 			"--no-first-run",
 			"--no-default-browser-check",
@@ -368,7 +319,6 @@ async function ensureBrowser() {
 		if (!page) {
 			const blank = pages.find((p) => p.url() === "about:blank");
 			if (blank) pages.splice(pages.indexOf(blank), 1);
-			// Background tab (or the first window) over CDP — never selected.
 			page =
 				blank ??
 				(await openPage(context, cdp, {
@@ -415,11 +365,7 @@ async function status() {
 	log(`Browser   ${await BROWSER.describe(browserContext())}`);
 }
 
-/**
- * Stops the `pnpm dev` process group this checkout started — only after
- * proving dev.pid still is that group (macOS reuses PIDs within hours; a
- * blind kill(-pid) hits whatever owns the PID now). Stale → just drop it.
- */
+/** Kills the process group only after proving dev.pid still is it: macOS reuses PIDs. */
 function stopApps() {
 	if (!existsSync(PID_FILE)) return false;
 	const pid = Number(readFileSync(PID_FILE, "utf8"));
@@ -456,11 +402,7 @@ async function closeSessionBrowser() {
 	log("closed the session browser");
 }
 
-/**
- * Turbopack keeps a persistent dev cache on disk (`apps/<app>/.next/dev`).
- * When it gets corrupted (e.g. generated code rewritten while the server
- * ran), the browser reloads endlessly and a plain restart does not help.
- */
+/** Turbopack's on-disk dev cache can corrupt (endless reloads that survive a restart). */
 async function reset() {
 	stopApps();
 	await waitAppsDown();
@@ -484,11 +426,9 @@ async function start() {
 
 if (command === "ensure") {
 	if (process.env.CI) process.exit(0);
-	// SessionStart output reaches the agent: list open work to close.
 	process.stdout.write(collectOpenWork(ROOT));
-	// Opt out per machine/shell with FUUTU_DEV_SESSION=0.
 	if (process.env.FUUTU_DEV_SESSION === "0") process.exit(0);
-	// SessionStart hook: never block the agent — run `start` detached.
+	// SessionStart hook: never block the agent.
 	mkdirSync(STATE_DIR, { recursive: true });
 	const out = openSync(join(STATE_DIR, "ensure.log"), "a");
 	spawn(process.execPath, [fileURLToPath(import.meta.url), "start"], {
@@ -500,9 +440,6 @@ if (command === "ensure") {
 	log("starting in the background — log: .fuutu/session/ensure.log");
 	process.exit(0);
 }
-/* ------------------------------------------------------------------ */
-/* Browsers: Orca, Chromium, app adapters (tooling/scripts/app-browsers.mjs) */
-/* ------------------------------------------------------------------ */
 
 const browserContext = () => ({
 	root: ROOT,
@@ -514,7 +451,6 @@ const browserContext = () => ({
 	log,
 });
 
-/** @type {import("./dev-session-review-lib.d.mts").BrowserAdapter} */
 const chromiumBrowser = {
 	name: "chromium",
 	describe: async () =>
@@ -535,8 +471,7 @@ const chromiumBrowser = {
 };
 
 const ADAPTERS = checkAdapters([...appBrowsers, orcaBrowser, chromiumBrowser]);
-// FUUTU_BROWSER=<name> | auto (default): app adapters that detect their IDE,
-// then Orca inside Orca, then Chromium.
+// FUUTU_BROWSER=<name> | auto: app adapters that detect their IDE, then Orca, then Chromium.
 const BROWSER = (() => {
 	try {
 		return pickBrowser(ADAPTERS);
@@ -548,7 +483,6 @@ const BROWSER = (() => {
 const CHECKLIST_FILE = join(STATE_DIR, "review.md");
 const REVIEW_FILE = join(STATE_DIR, "review-open.json");
 
-/** Closes the open review with the adapter that opened it. */
 async function closeReview() {
 	let name = "chromium"; // reviews opened before adapters existed
 	if (existsSync(REVIEW_FILE)) {
@@ -560,7 +494,6 @@ async function closeReview() {
 	return closed;
 }
 
-/** Never hand over stale servers (slept, old checkout): reset first. */
 async function ensureFreshSession() {
 	const reasons = (await appsUp()) ? staleness() : [];
 	if (reasons.length === 0) return start();
@@ -610,8 +543,7 @@ async function review() {
 			password: LOGIN.password,
 		},
 	});
-	// Close the old review first: session tabs (re)opened by ensureFreshSession
-	// then land next to the chat, never in the review pane.
+	// Close the old review first, so reopened session tabs land next to the chat, never in the review pane.
 	await closeReview();
 	await ensureFreshSession();
 	mkdirSync(STATE_DIR, { recursive: true });

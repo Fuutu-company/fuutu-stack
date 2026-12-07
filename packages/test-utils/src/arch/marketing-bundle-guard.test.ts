@@ -3,25 +3,8 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: apps/marketing and apps/docs must stay bundle-clean
- * (AGENTS.md §7). Server-only packages must never be imported into these
- * public apps — not even type-only — because they leak server code/types
- * and pull in DB/auth/env dependencies.
- *
- * Banned import sources in apps/marketing and apps/docs source files:
- *   - "better-auth"          (auth server + client internals)
- *   - "@prisma/client"       (DB client — all access via @fuutu/db in saas)
- *   - "@fuutu/api"           (oRPC server bundle)
- *   - "@fuutu/env/saas"      (server env schema — marketing uses
- *                             @fuutu/env/marketing only)
- *   - "@fuutu/db", "@fuutu/auth", "@fuutu/mail", "@fuutu/storage"
- *   - "@fuutu/payments" except the public catalog subpaths
- *     "/config", "/plans" and "/features"
- *
- * This is a static analysis test — no build needed.
- * Residual limits: heuristic regex scan — false-positives on the literal
- * pattern inside a comment or string are possible; misses obfuscated
- * dynamic specifiers.
+ * apps/marketing and apps/docs never import server-only packages, not even type-only:
+ * they leak server code and pull in DB/auth/env. Heuristic regex scan.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -29,10 +12,7 @@ const MARKETING_DIR = join(REPO_ROOT, "apps", "marketing");
 const DOCS_DIR = join(REPO_ROOT, "apps", "docs");
 const PUBLIC_APP_DIRS = [MARKETING_DIR, DOCS_DIR];
 
-// One regex per banned source. `(?:from|import|require)\s*\(?\s*["']`
-// covers `… from "x"`, `import "x"` (side-effect), `import("x")`, and
-// `require("x")`. `(?:\/[^"']*)?` matches subpaths so
-// "@prisma/client/runtime/library" is caught too.
+// Covers `from "x"`, side-effect `import "x"`, `import("x")`, `require("x")` and subpaths.
 const BETTER_AUTH_RE =
 	/(?:from|import|require)\s*\(?\s*["']better-auth(?:\/[^"']*)?["']/;
 const PRISMA_CLIENT_RE =
@@ -63,8 +43,6 @@ const BANNED_SOURCES: ReadonlyArray<{ label: string; re: RegExp }> = [
 const isBanned = (content: string) =>
 	BANNED_SOURCES.some(({ re }) => re.test(content));
 
-// Directories never scanned: dependencies, build outputs, generated code,
-// and tool reports.
 const SKIP_DIRS = new Set([
 	"node_modules",
 	".next",
@@ -227,7 +205,6 @@ function scanTsFiles(
 			!entry.name.endsWith(".d.ts")
 		) {
 			const content = readFileSync(fullPath, "utf-8");
-			// Normalize to "/" so the checks below work on Windows paths too
 			const relativePath = relative(REPO_ROOT, fullPath).split(sep).join("/");
 			callback(relativePath, content);
 		}

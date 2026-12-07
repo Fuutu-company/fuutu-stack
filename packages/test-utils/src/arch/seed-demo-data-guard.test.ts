@@ -3,17 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: the dev seed's dashboard demo data (packages/db/prisma/seed.ts).
- *
- * - The seed puts Acme on `DEMO_PLAN_ID` (declared in seed.ts). The Acme
- *   `ai_tokens` grant mirrors `CREDITS.<DEMO_PLAN_ID>.ai_tokens`
- *   (@fuutu/payments/config). The seed cannot import it (@fuutu/payments
- *   depends on @fuutu/db), so this keeps the copies aligned. The grant and
- *   its usage events are seeded only when Acme resolves to that plan's
- *   price. An app whose PLANS drop the demo plan skips these checks.
- * - Demo activity rows carry a seed marker and are only inserted while no
- *   marked row exists, so `pnpm db:seed` stays idempotent.
- * - The app seed hook (`prisma/app-seed.ts`) runs once, after the kit data.
+ * The dev seed's demo data (packages/db/prisma/seed.ts). The seed cannot import @fuutu/payments
+ * (it depends on @fuutu/db), so this keeps its copy of the demo plan's credits aligned.
+ * Demo rows carry a seed marker, so `pnpm db:seed` stays idempotent.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -38,7 +30,6 @@ const demoPlanInCatalog = new RegExp(`^\\t${DEMO_PLAN_ID}:\\s*\\{`, "m").test(
 	plansBlock,
 );
 
-/** `CREDITS.<DEMO_PLAN_ID>.<meter>` when it is a number, else undefined. */
 function demoPlanCredits(meter: string): number | undefined {
 	return toNumber(
 		payments.match(
@@ -50,7 +41,6 @@ function demoPlanCredits(meter: string): number | undefined {
 }
 const demoApiCalls = demoPlanCredits("api_calls");
 
-/** `PLANS.<DEMO_PLAN_ID>.priceIdEnvVars.month` from the payments config. */
 function demoPlanEnvVar(): string | undefined {
 	const at = plansBlock.search(new RegExp(`^\\t${DEMO_PLAN_ID}:\\s*\\{`, "m"));
 	const plan = plansBlock.slice(at, plansBlock.indexOf("\n\t},", at));
@@ -91,9 +81,7 @@ describe("seed demo data guard", () => {
 			expect(seed).toMatch(/recurringGranted:\s*DEMO_AI_TOKENS_GRANTED/);
 		});
 
-		// QA B31: Acme (Pro) showed "API Calls 0 of 0" — its subscription's
-		// credits come from webhooks, which never run for seed data, and the
-		// seed granted ai_tokens only.
+		// Subscription credits come from webhooks, which never run for seed data.
 		it.skipIf(demoApiCalls === undefined)(
 			"seeded api_calls grant equals CREDITS.<demo plan>.api_calls, gated like ai_tokens",
 			() => {
@@ -128,8 +116,7 @@ describe("seed demo data guard", () => {
 			expect(seed).toContain(`env.${envVar}`);
 			const purchase = seed.slice(seed.indexOf("db.purchase.upsert"));
 			const purchaseBlock = purchase.slice(0, purchase.indexOf("});\n"));
-			// No literal product/price ids inside the purchase: a hard-coded id
-			// never matches the configured price and leaves Acme on Free.
+			// A hard-coded id never matches the configured price and leaves Acme on Free.
 			expect(purchaseBlock).not.toMatch(/(?:priceId|productId):\s*"/);
 			expect(purchaseBlock).toMatch(/update:\s*\{[^}]*productId/);
 		});
@@ -141,8 +128,7 @@ describe("seed demo data guard", () => {
 				`PLANS.${DEMO_PLAN_ID}.priceIdEnvVars.month not found`,
 			).toBeDefined();
 
-			// Without it CI seeds Acme on Free and every plan-gated spec
-			// (webhooks: FEATURE_CATALOG tier pro) answers 403.
+			// Without it CI seeds Acme on Free and every plan-gated spec answers 403.
 			const ci = read(".github/workflows/ci.yml");
 			const e2e = ci.slice(ci.indexOf("\n  e2e:\n"));
 			const jobEnv = e2e.slice(
@@ -159,8 +145,7 @@ describe("seed demo data guard", () => {
 				`PLANS.${DEMO_PLAN_ID}.priceIdEnvVars.month not found`,
 			).toBeDefined();
 
-			// Without the env var the purchase falls back to a placeholder id the
-			// app maps to Free — a 500k Pro grant would contradict the plan.
+			// Without the env var Acme is on Free; a Pro grant would contradict the plan.
 			const flag = seed.match(
 				new RegExp(`const (\\w+)\\s*=\\s*Boolean\\(env\\.${envVar}\\)`),
 			)?.[1];
@@ -174,8 +159,6 @@ describe("seed demo data guard", () => {
 			const before = seed.slice(0, grantAt);
 			const guard = before.slice(before.lastIndexOf("if ("));
 			const condition = /^if \(([^)]*)\)\s*\{/.exec(guard)?.[1] ?? "";
-			// Plan flag gates the grant; the existing-balance check keeps re-runs
-			// idempotent; usage events sit in the same block.
 			expect(condition).toMatch(new RegExp(`\\b${flag}\\b`));
 			expect(condition).toMatch(/!\s*aiBalance\b/);
 			expect(guard, "the guarded block closes before the grant").not.toContain(
@@ -186,7 +169,6 @@ describe("seed demo data guard", () => {
 				seed.indexOf("\n\t}\n", grantAt),
 			);
 			expect(block).toMatch(/db\.creditEvent\.createMany/);
-			// ai_tokens (here) and api_calls (guard checked in its own test).
 			expect(seed.match(/db\.creditBalance\.create\(/g)).toHaveLength(2);
 			expect(seed.match(/db\.creditEvent\.createMany/g)).toHaveLength(1);
 		});
@@ -195,8 +177,6 @@ describe("seed demo data guard", () => {
 	it("demo activity rows are guarded by the seed marker", () => {
 		expect(seed).toMatch(/const DEMO_ACTIVITY_MARKER\s*=\s*"demo-activity"/);
 
-		// Audit rows: count marked rows first, insert only when none exist,
-		// and every inserted row carries the marker.
 		const auditGuard = seed.match(
 			/const (\w+)\s*=\s*await db\.auditLog\.count\(\{\s*where:\s*\{\s*metadata:\s*\{\s*path:\s*\["seed"\],\s*equals:\s*DEMO_ACTIVITY_MARKER/,
 		);
@@ -210,7 +190,6 @@ describe("seed demo data guard", () => {
 			/metadata:\s*\{\s*seed:\s*DEMO_ACTIVITY_MARKER\s*\}/,
 		);
 
-		// Credit events: marked too, so a reseed can tell demo usage apart.
 		expect(seed).toMatch(
 			/db\.creditEvent\.createMany[\s\S]*?metadata:\s*\{\s*seed:\s*DEMO_ACTIVITY_MARKER\s*\}/,
 		);

@@ -13,14 +13,8 @@ import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 /**
- * `tooling/scripts/ci-changes-filter.sh` decides whether CI runs at all
- * (`code=true`) or skips every job (`code=false`, docs/images only).
- *
- * Regression (2026-12-06, PR #96): it piped the changed-file list into
- * `grep -q` under `set -o pipefail`. `grep -q` exits at the first code file,
- * `echo` then dies of SIGPIPE, pipefail turns the pipeline false and the
- * filter answered `code=false` — CI skipped every job and reported success.
- * Large diffs (hundreds of commits against develop) hit it.
+ * `ci-changes-filter.sh` decides whether CI runs at all. Under pipefail, `grep -q` exiting early
+ * killed `echo` with SIGPIPE, the filter answered `code=false` and CI skipped every job on large diffs.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
@@ -33,7 +27,6 @@ function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
-/** A repo whose last commit adds `files`; returns the filter's `code=` value. */
 function runFilter(name: string, files: string[]): string {
 	const repo = join(sandbox, name);
 	mkdirSync(repo);
@@ -69,7 +62,7 @@ function runFilter(name: string, files: string[]): string {
 	return readFileSync(output, "utf8").trim();
 }
 
-// Long doc paths so the list is far bigger than a pipe buffer (~1 MB).
+// Far bigger than a pipe buffer (~1 MB).
 const manyDocs = Array.from(
 	{ length: 6000 },
 	(_, i) =>
@@ -78,14 +71,12 @@ const manyDocs = Array.from(
 
 describe("ci-changes-filter.sh", () => {
 	it("answers code=true when a code file comes first in a large list", () => {
-		// "apps/" sorts before "docs/": grep finds the code file at once.
 		expect(runFilter("code-first", ["apps/saas/src/a.ts", ...manyDocs])).toBe(
 			"code=true",
 		);
 	});
 
 	it("answers code=true when the only code file comes last in a large list", () => {
-		// "zz/" sorts after "docs/".
 		expect(runFilter("code-last", [...manyDocs, "zz/tooling/b.mjs"])).toBe(
 			"code=true",
 		);
@@ -102,10 +93,7 @@ describe("ci-changes-filter.sh", () => {
 	});
 });
 
-/**
- * Guard: no CI shell code may pipe into an early-exiting `grep -q` while
- * pipefail is on — use a here-string (`grep -q … <<<"$var"`) instead.
- */
+/** Use a here-string (`grep -q … <<<"$var"`) instead. */
 describe("CI shell code avoids `| grep -q` under pipefail", () => {
 	const files = [
 		...readdirSync(join(REPO_ROOT, ".github/workflows"))

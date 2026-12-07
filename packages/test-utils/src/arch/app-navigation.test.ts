@@ -4,11 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 
-/**
- * App-owned sidebar + breadcrumb extensions (`apps/saas/src/app-navigation.ts`)
- * merged by the kit's nav-config / breadcrumbs. The app file is mocked so
- * each test controls the extras; empty extras must reproduce the kit lists.
- */
+// The app file is mocked so each test controls the extras; empty extras must reproduce the kit lists.
 
 const extras = vi.hoisted(() => ({
 	appOrgSettingsNavItems: [] as unknown[],
@@ -19,14 +15,12 @@ const extras = vi.hoisted(() => ({
 
 vi.mock("../../../../apps/saas/src/app-navigation", () => extras);
 
-// Platform-group extras live in their own app-owned file.
 const mainExtras = vi.hoisted(() => ({
 	appMainNavItems: [] as unknown[],
 }));
 vi.mock("../../../../apps/saas/src/app-main-nav", () => mainExtras);
 
-// Kit demo flags, fixed: an app that switches the demo modules off keeps
-// these tests meaningful.
+// Kit demo flags, fixed: an app that switches the demo modules off keeps these tests meaningful.
 const flags = vi.hoisted(() => ({
 	aiChat: true,
 	crm: true,
@@ -75,13 +69,12 @@ beforeEach(() => {
 	extras.appBreadcrumbLabels = {};
 });
 
-/** Stand-in for a lucide icon component. */
 const Icon = () => null;
 const urls = (items: { url: string }[]) => items.map((i) => i.url);
 
 describe("main nav (Platform group)", () => {
 	it("keeps the kit list when there are no extras", () => {
-		// CRM is org-only — no personal item ("Personal = me, Org = we").
+		// CRM is org-only.
 		expect(keys(nav.getMainItems(null))).toEqual(["dashboard", "aiChat"]);
 		expect(urls(nav.getMainItems(null))).toEqual(["/dashboard", "/chat"]);
 		expect(urls(nav.getMainItems("acme"))).toEqual([
@@ -105,7 +98,6 @@ describe("main nav (Platform group)", () => {
 				after: "notifications",
 			},
 		];
-		// Personal: CRM is org-only, so only dashboard + aiChat precede it.
 		expect(keys(nav.getMainItems(null))).toEqual([
 			"dashboard",
 			"aiChat",
@@ -119,13 +111,11 @@ describe("main nav (Platform group)", () => {
 		]);
 	});
 
-	// Switching personal ↔ org must not move shared items: kit items shown in
-	// both contexts come first, context-only kit items (CRM) after them.
+	// Switching personal ↔ org must not move shared items.
 	it("keeps every shared kit item at the same index in both contexts", () => {
 		const personal = keys(nav.getMainItems(null));
 		const inOrg = keys(nav.getMainItems("acme"));
-		// Shown kit items only: `notifications` stays a reserved key (the
-		// inbox lives in the bell) without a sidebar item.
+		// `notifications` stays a reserved key without a sidebar item (the inbox lives in the bell).
 		const shared = Object.entries(nav.KIT_MAIN_NAV_SCOPES)
 			.filter(([key, scope]) => scope === "both" && personal.includes(key))
 			.map(([key]) => key);
@@ -166,7 +156,6 @@ describe("main nav (Platform group)", () => {
 			{ titleKey: "reports", icon: Icon, segment: "reports" },
 			{ titleKey: "releases", icon: Icon, href: "/releases", after: "crm" },
 		];
-		// Personal: the `crm` anchor is hidden by its scope → appended.
 		expect(urls(nav.getMainItems(null))).toEqual([
 			"/dashboard",
 			"/chat",
@@ -270,7 +259,6 @@ describe("main nav — personal vs organization scope", () => {
 		expect(keys(nav.getMainItems("acme"))).toEqual(
 			expect.arrayContaining(orgOnly),
 		);
-		// No personal item links into an org route either.
 		for (const url of urls(personal)) {
 			expect(url).not.toMatch(/^\/organizations\//);
 		}
@@ -548,7 +536,6 @@ describe("account settings — personal credits", () => {
 		expect(keys(nav.getAccountItems())).toContain("credits");
 	});
 
-	// Forced organizations mode bills orgs only — no personal credits (QA N4).
 	it("hides it in forced organizations mode", () => {
 		flags.organizationsMode = "forced";
 		expect(keys(nav.getAccountItems())).not.toContain("credits");
@@ -634,7 +621,6 @@ describe("account + admin extras", () => {
 });
 
 describe("no overview items", () => {
-	// A group's trigger is not a page: no item links to the group root itself.
 	it("no group lists a self-link to its own root path", () => {
 		const groups = [
 			{
@@ -659,7 +645,6 @@ describe("no overview items", () => {
 });
 
 describe("plain sub-items", () => {
-	// Sub-items render identically: no item carries an area (no marker dot).
 	it("no kit item in any group carries an area", () => {
 		const all = [
 			...nav.getOrgSettingsItems("acme", true, () => true),
@@ -765,8 +750,7 @@ describe("breadcrumb extras", () => {
 });
 
 describe("the shipped app lists (apps/saas/src/app-navigation.ts, app-main-nav.ts)", () => {
-	// A colliding key throws while the sidebar renders — every app page
-	// would fail. This catches it in CI instead, incl. gated-off items.
+	// A colliding key throws while the sidebar renders, so every app page would fail.
 	const KIT_KEYS = {
 		appMainNavItems: ["dashboard", "aiChat", "crm"],
 		appOrgSettingsNavItems: [

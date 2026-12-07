@@ -2,13 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Regression: marketing's root layout sets `<html lang dir>` on the server
- * only; a client-side locale switch keeps the root layout, so the document
- * announced the previous language until a reload. The locale layout mounts
- * `HtmlLocaleSync`, which follows next-intl's locale. E2E:
- * `apps/marketing/tests/smoke.spec.ts` ("<html lang> follows …").
- */
+// A client-side locale switch keeps the root layout, so `HtmlLocaleSync` keeps `<html lang>` current.
 
 const MARKETING = join(import.meta.dirname, "../../../../apps/marketing/src");
 const read = (path: string) => readFileSync(join(MARKETING, path), "utf8");

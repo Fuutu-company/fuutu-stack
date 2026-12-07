@@ -2,10 +2,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-/**
- * Response headers the three apps' `next.config.ts` set, resolved per path
- * the way Next matches `headers()` sources (production build).
- */
+/** Resolved per path the way Next matches `headers()` sources in a production build. */
 
 const APPS = join(import.meta.dirname, "../../../../apps");
 type Header = { key: string; value: string };
@@ -22,7 +19,6 @@ const { getPathMatch } = createRequire(join(APPS, "saas/package.json"))(
 };
 
 const rules = new Map<string, HeaderRule[]>();
-/** The same production build served over plain http (local `next start`). */
 const httpRules = new Map<string, HeaderRule[]>();
 
 async function loadRules(
@@ -50,7 +46,7 @@ beforeAll(async () => {
 	await loadRules(httpRules, (port) => `http://localhost:${port}`);
 }, 60_000);
 
-/** Headers for `path` — a later rule overrides an earlier one per key. */
+/** A later rule overrides an earlier one per key. */
 function headersFor(
 	app: string,
 	path: string,
@@ -94,8 +90,7 @@ describe.each([
 	});
 
 	it("does not upgrade requests when the app is served over plain http", () => {
-		// WebKit then skips every CSS/JS request of a production build on
-		// http://localhost (E2E and visual containers).
+		// WebKit would skip every CSS/JS request of a production build on http://localhost.
 		const h = headersFor(app, path, httpRules);
 		expect(h.get("content-security-policy")).toBeTruthy();
 		expect(h.get("content-security-policy")).not.toContain(

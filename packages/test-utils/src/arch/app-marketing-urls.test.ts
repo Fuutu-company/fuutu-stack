@@ -1,11 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * App-owned marketing URLs (`apps/marketing/src/app-urls.ts`), merged over
- * the kit `urls` (`lib/urls.ts`): app keys are added (discord, support
- * mail, …) or replace a kit key; without app URLs `urls` is the kit set.
- */
-
 const app = vi.hoisted(() => ({ appUrls: {} as Record<string, unknown> }));
 vi.mock("../../../../apps/marketing/src/app-urls", () => ({
 	get appUrls() {

@@ -3,14 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPageMetadataFields } from "../../../../apps/marketing/src/lib/extensions";
 
-/**
- * App-owned marketing SEO and page-chrome extensions (`app-marketing.tsx`):
- * page metadata (`metadata.home` / `.pricing`), the `/pricing` header
- * (`pricingHeader`), the layout slot (`LayoutSlot`), per-route sitemap
- * values (`sitemap`) and app sitemap routes (`sitemapRoutes`). Unset
- * fields must reproduce the kit output exactly — and the sitemap never
- * lists URLs a disabled locale does not serve.
- */
+// Unset app fields must reproduce the kit output exactly; the sitemap never lists URLs of a disabled locale.
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -85,8 +78,7 @@ type SitemapEntry = {
 	priority?: number;
 	alternates?: unknown;
 };
-// Non-literal path: the sitemap imports `@/` aliases and `.tsx` content
-// this package's tsc cannot follow; vitest resolves it like any import.
+// Non-literal path: `@/` aliases and `.tsx` this package's tsc cannot follow.
 const SITEMAP = join(ROOT, "apps/marketing/src/app/sitemap.ts");
 const sitemap = (
 	(await import(/* @vite-ignore */ SITEMAP)) as {
@@ -199,7 +191,7 @@ describe("kit page SEO metadata (pageMetadata)", () => {
 		expect(meta.openGraph).toMatchObject({ url: "/pricing" });
 	});
 
-	it("takes the page's own share image for Open Graph and Twitter (QA B22)", () => {
+	it("takes the page's own share image for Open Graph and Twitter", () => {
 		const meta = pageMetadata({
 			...page,
 			path: "/blog/welcome",
@@ -448,8 +440,7 @@ describe("page metadata", () => {
 });
 
 describe("pricing page header", () => {
-	// Non-literal path: the module imports `.tsx` files this package's tsc
-	// (no JSX) must not follow; vitest resolves it like any import.
+	// Non-literal path: `.tsx` imports this package's tsc (no JSX) must not follow.
 	const PRICING = join(
 		ROOT,
 		"apps/marketing/src/modules/marketing/pricing/index.ts",

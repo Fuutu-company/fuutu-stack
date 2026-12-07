@@ -37,7 +37,7 @@ test.describe("API keys — org key from user settings", () => {
 			dialog.getByRole("combobox", { name: "Organization" }),
 		).toContainText("Acme");
 
-		// API_KEY_DEFAULT_SCOPES are pre-checked; submit needs at least one.
+		// Defaults are pre-checked; submit needs at least one.
 		const scopeBox = (scope: string) =>
 			dialog.getByRole("checkbox", { name: apiKeyScopeLabel(scope) });
 		const submit = dialog.getByRole("button", { name: "Create key" });
@@ -115,10 +115,7 @@ test.describe("API keys — org key from user settings", () => {
 
 const ORG_KEYS_PATH = "/organizations/acme/settings/api-keys";
 
-/**
- * The revealed key starts with `futu_sk_`. Polls a boolean so a failure
- * never prints the live key.
- */
+/** Polls a boolean so a failure never prints the live key. */
 async function expectKeyShown(dialog: Locator) {
 	await expect
 		.poll(
@@ -130,7 +127,6 @@ async function expectKeyShown(dialog: Locator) {
 		.toBe(true);
 }
 
-/** Creates an org key from the org settings page; leaves the reveal open. */
 async function createOrgKey(page: Page, name: string) {
 	await page.goto(ORG_KEYS_PATH);
 	await page
@@ -146,7 +142,6 @@ async function createOrgKey(page: Page, name: string) {
 	return dialog;
 }
 
-/** The plan caps API keys per org — leave none behind. */
 async function deleteKeysNamed(request: APIRequestContext, name: string) {
 	const org = await request.get("/api/organizations/acme");
 	const { id } = (await org.json()) as { id: string };
@@ -173,7 +168,6 @@ test.describe("API keys — created-key dialog", () => {
 			]);
 			const name = `e2e-geometry-${locale}-${Date.now()}`;
 			try {
-				// Desktop first, then shrink the open dialog to a phone.
 				const viewports = [...DIALOG_VIEWPORTS].reverse();
 				await page.setViewportSize(viewports[0] ?? DIALOG_VIEWPORTS[1]);
 				const dialog = await createOrgKey(page, name);
@@ -327,7 +321,6 @@ test.describe("API keys — org settings list", () => {
 		});
 		expect(created.ok(), await created.text()).toBe(true);
 		try {
-			// One key per page, so a second page exists with the seeded keys.
 			await page.route("**/api/rpc/apiKeys/list", async (route) => {
 				const body = route.request().postDataJSON() as {
 					json: Record<string, unknown>;
@@ -351,7 +344,6 @@ test.describe("API keys — org settings list", () => {
 		}
 	});
 
-	// Regression (QA B10): a past date created a key that was expired at once.
 	test("an expiry date in the past is refused with a message", async ({
 		page,
 	}) => {
@@ -377,7 +369,6 @@ test.describe("API keys — org settings list", () => {
 		expect(creates).toBe(0);
 	});
 
-	// Regression (QA B10): expired keys had no action and could not be removed.
 	test("an expired key can be revoked", async ({ page, request }) => {
 		const org = await request.get("/api/organizations/acme");
 		const { id: organizationId } = (await org.json()) as { id: string };

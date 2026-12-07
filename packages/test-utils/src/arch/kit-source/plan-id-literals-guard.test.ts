@@ -3,12 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test: the kit's pricing / billing components derive plan roles
- * from the catalog (`seatBased`, `billingType`, `marketingCtaHref`, tier
- * order) instead of naming the kit demo plans. An app that replaces
- * `PLANS` with its own ids must type-check and render them unforked.
- * `pricing.enterprise.*` stays allowed: it is a marketing copy namespace,
- * not a plan id.
+ * Pricing / billing components derive plan roles from the catalog, never the kit demo plan ids, so an app
+ * with its own `PLANS` renders unforked. `pricing.enterprise.*` is a copy namespace, not a plan id.
  */
 
 const ROOT = join(import.meta.dirname, "../../../../..");
@@ -30,7 +26,6 @@ const LIMITS_ONLY_FILES = ["packages/payments/src/features.ts"];
 const KIT_IDS = "free|pro|enterprise";
 const FORBIDDEN: [string, RegExp][] = [
 	["PLANS.<kit id>", new RegExp(`\\bPLANS\\.(${KIT_IDS})\\b`)],
-	// `billingType === "free"` is a billing type, not a plan id.
 	[
 		"a kit plan id string",
 		new RegExp(`(?<!billingType === )["'\`](${KIT_IDS})["'\`]`),

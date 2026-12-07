@@ -1,17 +1,8 @@
 #!/usr/bin/env node
-// Local visual-regression report — for teams without CI / GitHub Pages.
-//
+// Local visual-regression report for teams without CI:
 //   pnpm test:visual:local [--app saas|marketing] [--update] [--native] [--open] [--platform <docker platform>]
-//
-// Default (Docker): runs the visual specs inside the same Playwright image the
-// CI e2e job uses, against a throwaway Postgres on a private Docker network —
-// Linux renders that compare against the committed Linux baselines. Never
-// touches your dev DB, ports, node_modules or the committed baselines
-// (unless --update, which writes Linux baselines exactly like CI would).
-// --native: runs on the host against host-platform baselines kept in
-// .fuutu/visual-local/native-baselines/<app> (first run establishes them).
-//
-// Output: .fuutu/visual-report/index.html → <app>/index.html (gitignored).
+// Default: the CI Playwright image and a throwaway Postgres, so renders compare against the Linux baselines.
+// Docs: testing/visual-regression
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -37,8 +28,6 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const SCRIPTS = path.join(ROOT, "tooling", "scripts");
 const PG_IMAGE = "postgres:16-alpine"; // same as the CI service
 const STORE_VOLUME = "fuutu-visual-pnpm-store";
-// Specs tagged `@kit-demo` (the kit's own demo) run only in the kit
-// repository: detected from the git origin like CI, FUUTU_KIT_SOURCE wins.
 const KIT_SOURCE = isKitSource(
 	process.env,
 	spawnSync("git", ["remote", "get-url", "origin"], {
@@ -98,8 +87,6 @@ function buildReport(app, p, label) {
 	if (r.status !== 0) throw new Error(`visual-report failed for ${app}`);
 }
 
-// ── Docker mode ───────────────────────────────────────────────────────────────
-
 const dockerCleanup = new Set(); // shell-free [cmd, args] pairs, run on exit
 const cleanup = () => {
 	for (const args of [...dockerCleanup].reverse())
@@ -141,9 +128,7 @@ async function dockerApp(app, image) {
 	const p = appPaths(ROOT, app, "docker");
 	resetDir(p.workDir);
 	copyPngs(p.committedDir, p.expectedDir, isCiBaseline);
-	// `actual` starts as the baselines themselves: --update-snapshots=changed
-	// then rewrites only the shots beyond the tolerance, like CI. An empty dir
-	// would make every shot "missing" and rewrite it with its pixel noise.
+	// `actual` starts as the baselines: an empty dir would rewrite every shot with its pixel noise.
 	copyPngs(p.committedDir, p.actualDir, isCiBaseline);
 
 	const id = `fuutu-visual-${app}-${process.pid}`;
@@ -214,9 +199,7 @@ async function dockerApp(app, image) {
 	if (opts.update) {
 		copyPngs(p.actualDir, p.committedDir, isCiBaseline);
 		label = `Linux baselines UPDATED in .fuutu/visual-baselines/${app} (${image}) — review the diffs below, then commit them`;
-		// Same prune as CI: only baselines orphaned by name (disabled locale,
-		// page no spec names, viewport on the wrong project class) — never
-		// one this run did not shoot (it covers chromium + mobile-safari).
+		// Same prune as CI: only baselines orphaned by name, never one this run did not shoot.
 		if (code === 0) {
 			const prune = run(
 				"node",
@@ -224,7 +207,6 @@ async function dockerApp(app, image) {
 				{ stdio: "inherit", cwd: ROOT },
 			);
 			if (prune.status !== 0) throw new Error(`visual-prune failed for ${app}`);
-			// Pruned baselines show as removed in the report.
 			const kept = new Set(pngs(p.committedDir));
 			for (const f of pngs(p.actualDir))
 				if (!kept.has(f)) rmSync(path.join(p.actualDir, f));
@@ -246,8 +228,6 @@ async function nativeApp(app) {
 	resetDir(p.workDir);
 	copyPngs(p.nativeBaselineDir, p.expectedDir);
 	mkdirSync(p.expectedDir, { recursive: true });
-	// Compared against the host baselines (see dockerApp); the first run
-	// starts empty and writes them all.
 	copyPngs(p.nativeBaselineDir, p.actualDir);
 
 	console.log(
@@ -297,8 +277,6 @@ async function nativeApp(app) {
 	}
 	return code;
 }
-
-// ── Main ──────────────────────────────────────────────────────────────────────
 
 let image = "";
 if (!opts.native) {

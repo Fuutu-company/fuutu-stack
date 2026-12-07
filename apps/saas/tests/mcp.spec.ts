@@ -97,8 +97,7 @@ test.describe("MCP endpoint — org API key with mcp scope", () => {
 				scopes: ["mcp"],
 			});
 		} finally {
-			// The plan caps API keys per org — leave none behind so the suite
-			// stays re-runnable against the same database.
+			// The plan caps API keys per org — leave none behind.
 			const deleted = await request.delete(`/api/api-keys/${id}`);
 			expect(deleted.ok()).toBe(true);
 		}
@@ -216,8 +215,7 @@ test.describe("MCP OAuth — authorization code flow", () => {
 		playwright,
 		baseURL,
 	}) => {
-		// The MCP client side (registration, token exchange, tool calls)
-		// carries no browser cookies — only the consent happens in the page.
+		// The MCP client side carries no browser cookies; only the consent happens in the page.
 		const request = await playwright.request.newContext({
 			baseURL,
 			storageState: { cookies: [], origins: [] },
@@ -262,8 +260,7 @@ test.describe("MCP OAuth — authorization code flow", () => {
 		await expect(
 			page.getByRole("heading", { name: "Authorize E2E MCP Client" }),
 		).toBeVisible();
-		// Dynamically registered → unverified; the redirect target and the
-		// organization are shown next to the self-chosen name.
+		// Dynamically registered → unverified: redirect target and organization are shown next to the self-chosen name.
 		await expect(page.getByTestId("consent-unverified")).toContainText(
 			"Unverified app",
 		);
@@ -462,7 +459,6 @@ test.describe("MCP OAuth — connected apps", () => {
 		};
 		expect(refresh_token).toBeTruthy();
 
-		// The refresh token works before the revoke (and rotates).
 		const refreshed = await request.post(meta.token_endpoint, {
 			form: {
 				grant_type: "refresh_token",

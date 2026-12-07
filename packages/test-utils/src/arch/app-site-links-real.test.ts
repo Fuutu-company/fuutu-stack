@@ -3,18 +3,11 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../../..");
 
-/**
- * The real `apps/marketing/src/app-site-links.ts` merged by the real
- * `lib/site-links.ts` — no mocks. `site-links` throws at import on an
- * unknown group, anchor or removal key; the navbar imports it, so a typo
- * in the app file crashes every marketing page. This test makes that typo
- * fail `pnpm test` instead.
- */
+// `site-links` throws at import on an unknown key and the navbar imports it: a typo fails here, not on every page.
 
 describe("app site links (real app file)", () => {
 	it("merges the app's links into the kit navigation without throwing", async () => {
-		// Non-literal path: app-site-links may import `.tsx` (footer actions),
-		// which this package's tsc must not follow.
+		// Non-literal path: app-site-links may import `.tsx`, which this package's tsc must not follow.
 		const links = (await import(
 			/* @vite-ignore */ join(ROOT, "apps/marketing/src/lib/site-links.ts")
 		)) as {

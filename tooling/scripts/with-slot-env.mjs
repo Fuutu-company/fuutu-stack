@@ -1,14 +1,8 @@
 #!/usr/bin/env node
 /**
- * Runs a command with this project's port-slot environment (database, URLs,
- * buckets, cookie prefix — tooling/ports), so `pnpm db:migrate`, `db:push`,
- * `db:seed` and `db:studio` hit the slot's own database (`<db>-s<N>` in a git
- * worktree) instead of the main checkout's. Remote URLs are never rewritten.
- *
- *   node ../../tooling/scripts/with-slot-env.mjs dotenv -c -e ../../.env -- prisma migrate dev
- *   node ../../tooling/scripts/with-slot-env.mjs --print   # resolved DATABASE_URL, no command
- *
- * In CI there is no registry: the command runs unchanged.
+ * Runs a command with this project's port-slot env, so `db:*` scripts hit the slot's own database.
+ *   node ../../tooling/scripts/with-slot-env.mjs [--print] <command…>
+ * Docs: getting-started/port-slots
  */
 import { spawnSync } from "node:child_process";
 import {

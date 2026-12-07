@@ -5,11 +5,7 @@ import {
 	type TemplatePayloads,
 } from "@fuutu/mail/templates";
 
-/**
- * Sample payloads for every template — keep realistic but obviously fake
- * (generic placeholder names, no live URLs) so that previews cannot be
- * mistaken for real mail.
- */
+// Realistic but obviously fake (no live URLs), so previews cannot be mistaken for real mail.
 export const fixtures: { [K in TemplateName]: TemplatePayloads[K] } = {
 	"password-reset": {
 		name: "Ada",
@@ -63,11 +59,6 @@ export const TEMPLATES: TemplateName[] = [
 
 export const LOCALES = ["en", "de"] as const;
 
-/**
- * Type-safe helper: render a fixture for a given template + locale.
- * Avoids `as never` casts at every call site by constraining the lookup
- * inside a generic that ties the template key to its payload type.
- */
 export function renderFixture<T extends TemplateName>(name: T, locale: Locale) {
 	return renderTemplate(name, { ...fixtures[name], locale });
 }

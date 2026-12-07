@@ -14,13 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * Deploy images (Railpack) ship only `node` — no curl or wget — and no
- * Prisma CLI in `.next/standalone`. `tooling/deploy/` fills both gaps:
- * `start-with-migrate.mjs` migrates before the server starts (fail-fast,
- * `MIGRATE_ON_START=0` opt-out), `healthcheck.mjs` and `cron.mjs` replace
- * curl. These tests run the scripts as the container would.
- */
+/** Deploy images ship only `node` (no curl, no Prisma CLI); these tests run `tooling/deploy/` as the container would. */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const DEPLOY = join(REPO_ROOT, "tooling/deploy");
@@ -33,8 +27,7 @@ function run(
 	env: Record<string, string | undefined>,
 ): Promise<Run> {
 	return new Promise((resolve) => {
-		// Only PATH from the parent: the scripts must not pick up the test
-		// runner's PORT, CRON_SECRET or MIGRATE_ON_START.
+		// Only PATH from the parent: the scripts must not pick up the runner's PORT, CRON_SECRET or MIGRATE_ON_START.
 		const childEnv: NodeJS.ProcessEnv = { NODE_ENV: "test" };
 		for (const [key, value] of Object.entries({
 			PATH: process.env.PATH,
@@ -150,8 +143,6 @@ describe("cron.mjs", () => {
 });
 
 describe("start-with-migrate.mjs", () => {
-	// A stand-in bundle: the "CLI" records its argv and exits with
-	// $FAKE_MIGRATE_EXIT; the "server" records that it started.
 	const migrateDir = join(sandbox, "migrate");
 	const cliDir = join(migrateDir, "node_modules/prisma/build");
 	const serverJs = join(sandbox, "server.cjs");
@@ -275,11 +266,7 @@ describe("Railpack deploy images", () => {
 	});
 });
 
-/**
- * The docs app reads its OpenAPI spec by path and loads evlog through a
- * non-literal import(): neither is visible to the standalone tracer, and
- * without them `/` and `/docs` answer 500 in a deploy image.
- */
+/** Neither the OpenAPI spec read by path nor evlog's non-literal import is visible to the standalone tracer. */
 describe("docs standalone output", () => {
 	it("traces the OpenAPI spec and evlog", () => {
 		const source = readFileSync(

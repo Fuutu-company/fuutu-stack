@@ -1,12 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-/**
- * The notification inbox lives in the bell: a dropdown on desktop, a
- * bottom sheet on phones. There is no notifications page — old links land
- * on the dashboard with the bell open. Every test leaves the seeded
- * read/unread state as it found it.
- */
+// The inbox lives in the bell (dropdown on desktop, sheet on phones). Every test restores the seeded read state.
 
 async function openBell(page: Page, isMobile: boolean): Promise<Locator> {
 	await page
@@ -66,7 +61,6 @@ test.describe("notification bell", () => {
 
 		await row.getByRole(action, { name: first }).click();
 		await expectUnread(!wasUnread);
-		// The panel stays open after a row action.
 		await expect(panel).toBeVisible();
 
 		await row.getByRole(action, { name: second }).click();
@@ -117,8 +111,7 @@ test.describe("notification bell", () => {
 		await page.keyboard.press("Enter");
 		const menu = page.getByRole("menu");
 		await expect(menu).toBeVisible({ timeout: 10_000 });
-		// Radix moves focus into the menu right after it opens; an arrow key
-		// pressed before that lands on the trigger.
+		// Radix moves focus into the menu right after it opens; an arrow key pressed before that lands on the trigger.
 		await expect
 			.poll(() =>
 				page.evaluate(() =>
@@ -126,8 +119,7 @@ test.describe("notification bell", () => {
 				),
 			)
 			.toBe(true);
-		// The list loads after the menu opens; under load an arrow key pressed
-		// before its items exist has nothing to move to.
+		// The list loads after the menu opens.
 		await expect(menu.getByRole("menuitem").first()).toBeVisible({
 			timeout: 10_000,
 		});

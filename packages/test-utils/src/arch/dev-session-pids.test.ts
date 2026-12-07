@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Stale PIDs: `.fuutu/session/dev.pid` and the review state outlive their
- * processes, and macOS reuses PIDs within hours. Tooling may signal a PID or
- * process group only after proving it is still ours — otherwise it would hit
- * whatever process got that PID (e.g. Docker Desktop's backend).
- */
+// PID files outlive their processes and macOS reuses PIDs: signal only after proving it is still ours.
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const lib = await import("../../../../tooling/scripts/process-identity.mjs");
 
@@ -124,7 +119,6 @@ describe("named browser app: plist edits", () => {
 				"-string",
 				"dev.fuutu.browser.s1.review.admin",
 			],
-			// macOS prefers CFBundleIconName (Assets.car) over CFBundleIconFile.
 			["-remove", "CFBundleIconName"],
 		]);
 		expect(

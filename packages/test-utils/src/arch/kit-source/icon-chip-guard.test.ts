@@ -3,11 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guard test (DESIGN.md, Iconography): icons stand on their own — plain
- * Lucide strokes in a text role or an area ink, never on a round or filled
- * chip. Flags a fixed-size, centered box with a radius and a fill — the
- * shape of an icon chip. Avatars (initials, org logos), counters and
- * buttons share that shape; they are listed below with the reason.
+ * DESIGN.md, Iconography: icons never sit on a round or filled chip. Flags a fixed-size, centered box
+ * with a radius and a fill; avatars, counters and buttons share that shape and are allowed below.
  */
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
@@ -18,16 +15,11 @@ const SCAN_DIRS = [
 	"packages/ui/src",
 ];
 
-/** A square box (size-N or aspect-square) … */
 const SQUARE = /\b(size-(\d+(\.\d+)?|\[[^\]]+\])|aspect-square)\b/;
-/** … centering its content … */
 const CENTERED = /\b(justify-center|place-items-center|place-content-center)\b/;
-/** … with a radius … */
 const ROUNDED = /\brounded(-(sm|md|lg|xl|2xl|3xl|full|\[[^\]]+\]))?\b/;
-/** … and a fill. */
 const FILLED = /(?<![\w:-])bg-(?!clip|transparent|none\b)[\w/[\].-]+/;
 
-/** `file:line` hits that are not icon chips, with the reason. */
 const ALLOWED: Record<string, string> = {
 	"apps/saas/src/modules/app/components/org-switcher.tsx":
 		"organization avatar: logo or initial in the brand tile",
@@ -76,7 +68,6 @@ function walk(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-/** Every class string literal of a file ("…" inside className or cn()). */
 function classStrings(source: string): { text: string; line: number }[] {
 	const out: { text: string; line: number }[] = [];
 	const pattern = /"([^"\n]*)"/g;

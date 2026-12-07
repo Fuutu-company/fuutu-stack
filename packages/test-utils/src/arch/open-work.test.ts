@@ -10,13 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-/**
- * Open work at session start (`tooling/scripts/open-work.mjs`, printed by
- * `dev-session.mjs ensure`): plan progress files and linked worktrees, a
- * worktree whose branch is merged flagged for closing — so finished work
- * gets closed (`close-work` skill) instead of piling up.
- */
-
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const MODULE = join(REPO_ROOT, "tooling", "scripts", "open-work.mjs");
 
@@ -65,14 +58,12 @@ describe("open work", () => {
 		mkdirSync(join(repo, "docs/plans"), { recursive: true });
 		git(repo, "init", "-q", "-b", "main");
 		commit(repo, "init");
-		// finished: own commit, merged into main
 		git(repo, "worktree", "add", "-q", "-b", "feat/done", wt("wt-done"));
 		commit(wt("wt-done"), "done");
 		git(repo, ...AUTHOR, "merge", "-q", "--no-ff", "-m", "merge", "feat/done");
-		// in progress: own commit, not merged
 		git(repo, "worktree", "add", "-q", "-b", "feat/open", wt("wt-open"));
 		commit(wt("wt-open"), "wip");
-		// fresh: still at main's HEAD — new work, never "merged"
+		// Fresh: still at main's HEAD — new work, never "merged".
 		git(repo, "worktree", "add", "-q", "-b", "feat/fresh", wt("wt-fresh"));
 		writeFileSync(
 			join(repo, "docs/plans/2026-11-25-x.progress.md"),

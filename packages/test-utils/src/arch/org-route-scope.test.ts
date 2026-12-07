@@ -4,14 +4,8 @@ import { join, relative } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * "Personal = me, Org = we": org-scoped data comes from the org slug in
- * the URL, never from the session's active org. Org-only features (CRM)
- * have no personal route — `/crm` redirects into an org
- * (`apps/saas/src/lib/org-route.ts`).
- *
- * Regression: `/crm` used to render the CRM of the session's active org.
- * Picking an org in the switcher set it, so after Back the personal `/crm`
- * showed that org's contacts and "New contact" button.
+ * "Personal = me, Org = we": org-scoped data comes from the URL's org slug, never the session's active org.
+ * Docs: organizations/scope
  */
 
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
@@ -161,8 +155,7 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 		);
 	});
 
-	// Forced mode: `/dashboard?error=…` (role guards, a removed member)
-	// redirects on into the org — the notice must survive the hop.
+	// Forced mode: the notice of `/dashboard?error=…` must survive the hop into the org.
 	it("forwards the auth notice of the personal URL into the org route", async () => {
 		signedIn("org-globex");
 		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
@@ -173,8 +166,7 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 		).toBe("/organizations/globex/dashboard?error=forbidden");
 	});
 
-	// The forced /dashboard redirects from its layout, which gets no
-	// searchParams: the query comes from the proxy's `x-search` header.
+	// A layout gets no searchParams: the query comes from the proxy's `x-search` header.
 	it("forwardedQuery reads only the forwarded params of the request query", async () => {
 		mocks.requestHeaders = new Headers({
 			"x-search":
@@ -200,9 +192,7 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 		).toBe("/organizations?error=org-access-lost%26x%3D1");
 	});
 
-	// Forced mode: old `/notifications` links land on
-	// `/dashboard?notifications=open`, which goes on into the org — the bell
-	// must still open there.
+	// Forced mode: `/dashboard?notifications=open` goes on into the org; the bell must still open there.
 	it("forwards the bell's open request into the org route", async () => {
 		signedIn("org-globex");
 		mocks.listMembershipsForUser.mockResolvedValue([ACME, GLOBEX]);
@@ -236,7 +226,6 @@ describe("redirectToOrgRoute (personal URL of an org-only feature)", () => {
 	});
 });
 
-/** Every .ts/.tsx file under `dir`. */
 function sourceFiles(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true, recursive: true })
 		.filter((e) => e.isFile() && /\.tsx?$/.test(e.name))
@@ -244,8 +233,6 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("org scope comes from the URL", () => {
-	// The redirect sits in the route's layout, above its loading.tsx
-	// (org-redirect-status-guard.test.ts).
 	it("the personal /crm route only redirects — it renders no CRM", () => {
 		const route = join(SRC, "app/(app)/(org-required)/crm");
 		const layout = readFileSync(join(route, "layout.tsx"), "utf8");
@@ -272,7 +259,6 @@ describe("org scope comes from the URL", () => {
 			join(SRC, "modules/app/chat/components/chat-layout.tsx"),
 			"utf8",
 		);
-		// Personal chat = personal scope; org chat waits for the URL's org.
 		expect(layout).toMatch(/enabled: scopeReady/);
 		expect(layout).not.toMatch(/useSession\(|activeOrganizationId/);
 	});
@@ -291,8 +277,7 @@ describe("org scope comes from the URL", () => {
 	});
 
 	it("no app page or module scopes data by the session's active org", () => {
-		// Allowed: server helpers that only use it as "last used org" for a
-		// convenience redirect or set it, and the MCP consent screen.
+		// Allowed: "last used org" convenience redirects and the MCP consent screen.
 		const allowed = new Set([
 			"lib/auth-server.ts",
 			"lib/org-route.ts",
@@ -302,7 +287,6 @@ describe("org scope comes from the URL", () => {
 			.filter((file) => !allowed.has(relative(SRC, file)))
 			.filter((file) =>
 				/activeOrganizationId|useActiveOrganization\(/.test(
-					// Comments may mention it.
 					readFileSync(file, "utf8").replace(/^\s*(\/\/|\*).*$/gm, ""),
 				),
 			)

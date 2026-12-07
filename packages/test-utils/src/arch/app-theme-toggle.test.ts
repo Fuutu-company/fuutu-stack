@@ -2,16 +2,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * One light/dark switch: SaaS, marketing and docs each wire the shared
- * `@fuutu/ui` `ThemeToggle` to next-themes and `config.theme`, and no other
- * file switches the theme. A fourth toggle with its own look or behaviour
- * fails here.
- */
+// One light/dark switch: each app wires the shared `ThemeToggle`, and no other file switches the theme.
 
 const REPO = join(import.meta.dirname, "../../../..");
 
-/** The only files that may call next-themes' `setTheme`: the app wirings. */
 const WIRINGS = [
 	"apps/saas/src/modules/app/components/theme-toggle.tsx",
 	"apps/saas/src/modules/app/design-system/components/components/theme-toggle-demo.tsx",
@@ -58,8 +52,6 @@ describe("theme toggle wiring", () => {
 		);
 	});
 
-	// Regression: the docs home (Fumadocs HomeLayout) still rendered
-	// Fumadocs' own segmented light/dark switch.
 	it("the docs home replaces Fumadocs' theme switch with the shared toggle", () => {
 		const home = read("apps/docs/src/app/[locale]/page.tsx");
 		expect(home).toMatch(/themeSwitch:\s*ThemeToggle\b/);

@@ -91,8 +91,7 @@ test.describe("CRM contacts", () => {
 		await page.getByLabel(/email/i).fill("not-an-email");
 		await page.getByRole("button", { name: /^save$/i }).click();
 
-		// Client-side Zod validation keeps the dialog open and renders
-		// a translated FieldError (role="alert") instead of submitting.
+		// Client-side Zod validation keeps the dialog open instead of submitting.
 		await expect(dialog).toBeVisible();
 		await expect(dialog.locator('[role="alert"]')).toBeVisible();
 	});
@@ -120,9 +119,6 @@ test.describe("CRM is organization-only", () => {
 		);
 	});
 
-	// Regression: /crm showed the CRM of the session's active org — after
-	// picking an org in the switcher and pressing Back, the personal page
-	// listed that org's contacts with a "New contact" button.
 	test("Back from an org's CRM never shows org contacts in the personal context", async ({
 		page,
 		isMobile,
@@ -135,7 +131,7 @@ test.describe("CRM is organization-only", () => {
 			sidebar.getByRole("link", { name: /^dashboard$/i }),
 		).toBeVisible({ timeout: 10_000 });
 
-		// Pick the org in the switcher — this sets the session's active org.
+		// This sets the session's active org.
 		await sidebar.getByRole("button", { name: /personal/i }).click();
 		await page.getByRole("menuitem", { name: /acme/i }).click();
 		await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
@@ -154,8 +150,7 @@ test.describe("CRM is organization-only", () => {
 			page.getByRole("button", { name: /new contact/i }),
 		).toHaveCount(0);
 
-		// The old personal URL opens the last-used org's CRM — the org is in
-		// the URL, so the data shown always matches it.
+		// The old personal URL opens the last-used org's CRM, with the org in the URL.
 		await page.goto("/crm");
 		await expect(page).toHaveURL(/\/organizations\/acme\/crm$/);
 	});

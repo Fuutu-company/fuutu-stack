@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Webhook create / update / delete need the org admin tier (`ORG_POLICY`);
- * plain members only view. The list UI must gate each control with the same
- * `hasOrgPermission` check the other org settings use, instead of showing
- * controls the server answers with 403.
- */
+// Webhook mutations need the org admin tier: the list UI gates each control with `hasOrgPermission`.
 
 const LIST = readFileSync(
 	join(

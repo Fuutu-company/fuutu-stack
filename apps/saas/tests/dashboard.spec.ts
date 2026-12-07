@@ -3,11 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { messagePattern } from "./kit-catalog";
 
-/**
- * With organizations on, `/dashboard` is the personal home (my orgs,
- * invitations, security) and the overview widgets live on the org home;
- * with organizations off, `/dashboard` is the overview.
- */
+// With organizations on, `/dashboard` is the personal home and the overview lives on the org home.
 const ORGS_ON = config.features.organizationsMode !== "off";
 
 const AREAS = ["users", "billing", "ai", "api"] as const;
@@ -22,8 +18,6 @@ for (const mode of [
 		}) => {
 			await page.goto(mode.path);
 			expect(page.url()).not.toMatch(/\/auth\/sign-in/);
-			// The org home opens with the org's identity; the greeting is
-			// the personal home's (or, with orgs off, the overview's).
 			await expect(
 				page.getByRole("heading", {
 					level: 1,
@@ -78,7 +72,6 @@ for (const mode of [
 								);
 								return {
 									top: Math.round(box.top),
-									// Value baseline as an offset from the tile's bottom edge.
 									valueOffset: Math.round(
 										box.bottom - (value?.getBoundingClientRect().bottom ?? 0),
 									),
@@ -89,9 +82,7 @@ for (const mode of [
 								};
 							}),
 						);
-					// Same offset in every tile, so tiles in one row line up.
 					expect(new Set(tiles.map((t) => t.valueOffset)).size).toBe(1);
-					// Captions never wrap; long copy is clamped to one line.
 					for (const tile of tiles) {
 						expect(tile.captionHeight).toBeLessThanOrEqual(
 							tile.captionLineHeight + 1,
@@ -101,7 +92,6 @@ for (const mode of [
 						expect(new Set(tiles.map((t) => t.top)).size).toBe(1);
 					}
 
-					// Structure, not copy: an overlong caption must not lift its value.
 					const offsets = await page
 						.locator('[data-slot="area-tile"]')
 						.evaluateAll((els) => {
@@ -214,8 +204,6 @@ for (const mode of [
 			}
 		});
 
-		// Owner review 2026-12-05: branding is the kit builder's concern, never
-		// an org member's — no brand/design-system card on the homes.
 		test("shows no builder-facing branding card", async ({ page }) => {
 			await page.goto(mode.path);
 			await expect(page.getByTestId("plan-usage")).toBeVisible({
@@ -233,10 +221,7 @@ for (const mode of [
 }
 
 test.describe("dashboard page — overview load failure", () => {
-	/**
-	 * Fails `dashboard.overview` until `recover()` is called, then lets the
-	 * real requests through. Counts every overview request.
-	 */
+	/** Counts every overview request. */
 	async function failOverview(page: Page) {
 		const state = { failing: true, requests: 0 };
 		await page.route("**/api/rpc/dashboard/overview", async (route) => {
@@ -356,7 +341,6 @@ test.describe("personal home", () => {
 		await expect(
 			acme.getByRole("link", { name: /open acme/i }),
 		).toHaveAttribute("href", "/organizations/acme/dashboard");
-		// Team numbers live on the org home, not here.
 		await expect(page.locator('[data-slot="area-tile"]')).toHaveCount(0);
 	});
 
@@ -425,8 +409,6 @@ test.describe("organization home", () => {
 		).toHaveAttribute("href", "/organizations/acme/settings/api-keys");
 	});
 
-	// Regression (lead pass): the org mark's fallback letter sat inside the
-	// h1, so its accessible name read "AAcme".
 	test("the org dashboard heading is named after the organization only", async ({
 		page,
 	}) => {
@@ -437,7 +419,6 @@ test.describe("organization home", () => {
 		);
 	});
 
-	// Regression (QA B11): catalogued events read "… performed an action".
 	test("Happening now tells org events in the audit log's words", async ({
 		page,
 	}) => {
@@ -472,7 +453,6 @@ test.describe("organization home", () => {
 		await expect(feed).not.toContainText(
 			messagePattern("saas/dashboard.json", "dashboard.feed.kinds.auditOther"),
 		);
-		// The invitee's email is personal: the feed never shows it.
 		await expect(feed).not.toContainText(email);
 	});
 });

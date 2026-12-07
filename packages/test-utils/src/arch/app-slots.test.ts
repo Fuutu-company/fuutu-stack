@@ -3,12 +3,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Render slots (`apps/saas/src/app-slots.tsx`): the kit pages render a
- * slot through `renderSlot` — a configured slot renders its component
- * with the page's props, an unset slot renders nothing.
- */
-
 const SAAS = join(import.meta.dirname, "../../../../apps/saas");
 const { renderSlot } = await import(
 	"../../../../apps/saas/src/modules/app/slots"
@@ -88,10 +82,7 @@ describe("host pages", () => {
 		"src/app/(app)/organizations/[slug]/dashboard/page.tsx": ["dashboard"],
 	};
 
-	// Replacing slots: the kit content is the fallback, rendered only when
-	// the app leaves the slot unset. `/dashboard` builds its fallback
-	// (personal home, or the overview with organizations off) in `kitHome`,
-	// skipped — data loading included — when the slot is set.
+	// The kit content is the fallback; `kitHome` (data loading included) is skipped when the slot is set.
 	const REPLACING: Record<
 		string,
 		{ slot: string; fallback: string; widgets: string[] }
@@ -111,7 +102,6 @@ describe("host pages", () => {
 	for (const [page, { slot, fallback, widgets }] of Object.entries(REPLACING)) {
 		it(`${page} renders ${slot} in place of the kit home`, () => {
 			const source = readFileSync(join(SAAS, page), "utf8");
-			// The kit home is the fallback argument of the slot's renderSlot.
 			expect(source).toMatch(
 				new RegExp(
 					`renderSlot\\(\\s*appSlots\\.${slot},[^)]*\\},\\s*${fallback}`,

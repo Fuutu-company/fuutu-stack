@@ -2,13 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Guard test (build-ui skill): date and time fields render through `Input`
- * from `@fuutu/ui`. It stretches the picker indicator, draws the token icon,
- * follows light / dark and opens the picker on a click anywhere in the field
- * (`packages/ui/src/components/input.tsx`). A raw
- * `<input type="date|datetime-local|time|month|week">` skips all of that.
- */
+// Date and time fields render through `@fuutu/ui` `Input`; a raw picker input skips its styling and behaviour.
 
 const REPO_ROOT = join(import.meta.dirname, "../../../../../");
 const SCAN_ROOTS = ["apps", "packages"];
@@ -21,10 +15,8 @@ const SKIP_DIRS = new Set([
 	"coverage",
 	"__tests__",
 ]);
-/** The one place that renders the raw element. */
 const OWNER = "packages/ui/src/components/input.tsx";
 
-/** `<input` … `type="date"` (or `{"time"}`, `'week'` …) within one tag. */
 const RAW_PICKER_INPUT =
 	/<input\b[^>]*?\btype=\{?\s*["'`](date|datetime-local|time|month|week)["'`]/g;
 

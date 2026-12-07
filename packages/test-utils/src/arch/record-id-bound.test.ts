@@ -4,15 +4,12 @@ import { describe, expect, it } from "vitest";
 import { RECORD_ID_MAX } from "../../../api/src/record-id";
 
 /**
- * Guard test (owner review): API input never caps a stored record's id or
- * slug below `RECORD_ID_MAX`. Better Auth and Prisma set no length — the
- * admin detail of an organization with an 80-character id answered 400 and
- * loaded forever. Use `recordIdSchema` (`packages/api/src/record-id.ts`).
+ * API input never caps a stored id or slug below `RECORD_ID_MAX` (Better Auth and Prisma set no length).
+ * Use `recordIdSchema`.
  */
 
 const API = join(import.meta.dirname, "../../../api/src");
 
-// A record id/slug field, or a shared `…IdSchema` / `…SlugSchema` constant.
 const RECORD_FIELD =
 	/\b(id|userId|organizationId|orgId|memberId|actorUserId|targetId|slug|confirmSlug|organizationSlug|\w*(?:Id|Slug)Schema\s*=)\s*:?\s*z\s*\.string\(\)([^,;\n]*?)\.max\((\d+)\)/g;
 

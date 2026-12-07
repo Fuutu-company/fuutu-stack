@@ -4,11 +4,7 @@ import {
 	offeredApiKeyScopes,
 } from "../../../../apps/saas/src/modules/app/api-keys/scope-selection";
 
-/**
- * The create dialog's scope selection (`ApiKeyCreateDialog`): which scopes
- * a viewer is offered and which a preset (`presetScopes`, e.g. the MCP
- * section on an Agents page) pre-checks. The API stays authoritative.
- */
+// UI preselection only; the API stays authoritative.
 
 const ALL = ["mcp", "versioning", "api", "maintainer"] as const;
 const ADMIN_ONLY = ["maintainer"] as const;

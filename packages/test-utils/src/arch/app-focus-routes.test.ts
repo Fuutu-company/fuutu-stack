@@ -2,11 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Focused routes (onboarding) render the app shell without navigation:
- * no sidebar, no sidebar trigger, a sign-out in both top bars. Both the
- * sidebar and the headers must ask the same helper, or one of them drifts.
- */
+// Sidebar and headers must ask the same helper, or one of them drifts.
 
 const { isFocusedRoute } = await import(
 	"../../../../apps/saas/src/modules/app/components/focus-routes"

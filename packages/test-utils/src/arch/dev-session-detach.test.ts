@@ -3,12 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The dev apps and browsers must outlive the agent that started them: the
- * developer reviews until they accept. Agent hosts tag the process tree they
- * supervise with an environment variable and, when the agent ends, signal
- * every process carrying the tag — whatever its session or parent. So the
- * long-lived processes start without those tags, in their own session, with
- * stdin closed and SIGHUP ignored (`nohup`).
+ * Agent hosts signal every process carrying their tree tag when the agent ends, so the long-lived apps
+ * and browsers start without it, in their own session, stdin closed, SIGHUP ignored.
  */
 const REPO_ROOT = join(import.meta.dirname, "../../../../");
 const lib = await import("../../../../tooling/scripts/process-identity.mjs");

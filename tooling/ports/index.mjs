@@ -1,20 +1,7 @@
 /**
- * Port slots — run many Fuutu Stack projects (and git worktrees) on one
- * machine without port clashes.
- *
- * Every project gets a SLOT, recorded in a machine-wide registry
- * (~/.fuutu/projects.json) and in the project's .fuutu/project.json. A slot
- * owns two port ranges: apps (SaaS, Marketing, room for mobile/desktop/…)
- * and docs/tools (Docs, Mail preview, E2E servers, session browser).
- * Slot 0 = the classic ports (3000/3001/4000). Slots never move once
- * assigned, so two registered projects can never meet — running or not.
- *
- * Every local command that touches the database (`pnpm dev`, E2E, `pnpm
- * db:migrate | db:push | db:seed | db:studio`) runs with the slot's env
- * (tooling/scripts/with-slot-env.mjs), so a git worktree never writes into the
- * main checkout's database. Remote URLs are never rewritten.
- *
- * Local development only: deployments use fixed container ports.
+ * Port slots: each project and worktree gets its own ports, database and buckets
+ * (registry ~/.fuutu/projects.json). Local development only.
+ * Docs: getting-started/port-slots
  */
 
 import { spawnSync } from "node:child_process";
@@ -35,7 +22,6 @@ export const PROJECT_FILE = ".fuutu/project.json";
 
 /** Offsets inside a slot's apps range (+0 … +49 reserved for apps). */
 export const APP_OFFSETS = { saas: 0, marketing: 1 };
-/** Offsets inside a slot's docs/tools range. */
 export const TOOL_OFFSETS = {
 	docs: 0,
 	mailPreview: 3,
@@ -52,7 +38,6 @@ const HIGH_LIMIT = 48_999; // below the OS ephemeral range (49152+)
 export const MAX_SLOT =
 	CLASSIC_SLOTS - 1 + Math.floor((HIGH_LIMIT + 1 - HIGH_BASE) / 200);
 
-/** Well-known dev ports a slot's ranges must not cover. */
 export const RESERVED_PORTS = [
 	3306, 5432, 5672, 6379, 8000, 8080, 8443, 8888, 9000, 9001, 9200, 9222, 9229,
 	11211, 15672, 27017, 33060,
@@ -85,15 +70,12 @@ export function slotPorts(slot) {
 	};
 }
 
-/** A slot is usable when neither of its ranges touches a reserved port. */
 export function isSlotAllowed(slot) {
 	const { apps, tools } = slotRanges(slot);
 	return !RESERVED_PORTS.some(
 		(p) => (p >= apps && p < apps + 50) || (p >= tools && p < tools + 100),
 	);
 }
-
-// ── registry ────────────────────────────────────────────────────────────
 
 const fuutuHome = () => process.env.FUUTU_HOME ?? join(homedir(), ".fuutu");
 const registryPath = () => join(fuutuHome(), "projects.json");
@@ -107,10 +89,7 @@ export function readRegistry() {
 	}
 }
 
-/**
- * Removes a project from the registry. Its slot's local data stays behind
- * until dropped (clearKeptData), so allocation prefers other slots.
- */
+/** Its slot's data stays until dropped (clearKeptData), so allocation prefers other slots. */
 function forget(registry, path) {
 	const entry = registry.projects[path];
 	delete registry.projects[path];
@@ -125,7 +104,6 @@ function forget(registry, path) {
 	};
 }
 
-/** The slot's local data was dropped — it counts as clean again. */
 export async function clearKeptData(slot) {
 	await withRegistryLock(async () => {
 		const registry = readRegistry();
@@ -142,7 +120,7 @@ function writeRegistry(registry) {
 	renameSync(tmp, registryPath());
 }
 
-/** Cross-process lock (mkdir is atomic) — turbo starts all apps at once. */
+/** Cross-process lock (mkdir is atomic): turbo starts all apps at once. */
 async function withRegistryLock(fn) {
 	mkdirSync(fuutuHome(), { recursive: true });
 	const lock = join(fuutuHome(), "projects.lock");
@@ -168,9 +146,6 @@ async function withRegistryLock(fn) {
 	throw new Error(`could not lock ${lock}`);
 }
 
-// ── project ─────────────────────────────────────────────────────────────
-
-/** Repository root: nearest parent with pnpm-workspace.yaml. */
 export function findRoot(from = process.cwd()) {
 	let dir = resolve(from);
 	while (!existsSync(join(dir, "pnpm-workspace.yaml"))) {
@@ -181,7 +156,6 @@ export function findRoot(from = process.cwd()) {
 	return dir;
 }
 
-/** Minimal .env reader (KEY=value, optional quotes) — no dependency. */
 export function readDotEnv(root) {
 	const file = join(root, ".env");
 	if (!existsSync(file)) return {};
@@ -202,7 +176,6 @@ const dbNameOf = (url) => {
 	}
 };
 
-/** Everything a slot means for one project — written to .fuutu/project.json. */
 export function describeProject(root, slot, dotEnv = readDotEnv(root)) {
 	const ports = slotPorts(slot);
 	const suffix = slot === 0 ? "" : `-s${slot}`;
@@ -230,10 +203,7 @@ export function describeProject(root, slot, dotEnv = readDotEnv(root)) {
 	};
 }
 
-/**
- * The recorded project. A file written for another port layout (a kit
- * update added a port) is rewritten for the same slot first.
- */
+/** A file written for another port layout (kit update added a port) is rewritten for the same slot. */
 export function readProject(root) {
 	let project;
 	try {
@@ -251,8 +221,7 @@ export function readProject(root) {
 	const recorded = project.ports ?? {};
 	const keys = Object.keys(current);
 	const refreshed = describeProject(root, project.slot);
-	// The database name follows .env — a slot first taken before .env existed
-	// must not keep the `fuutu-s<N>` fallback once the real name is known.
+	// A slot taken before .env existed must not keep the `fuutu-s<N>` fallback database name.
 	const same =
 		keys.length === Object.keys(recorded).length &&
 		keys.every((key) => recorded[key] === current[key]) &&
@@ -290,20 +259,14 @@ const slotPortList = (slot) => {
 	return [p.saas, p.marketing, p.docs, p.mailPreview, p.browser];
 };
 
-/** Every port a slot owns — apps, docs/tools, E2E servers, session browser. */
 const allSlotPorts = (slot) => Object.values(slotPorts(slot));
 
-/** True when any of the slot's ports answers — a session is running on it. */
 export async function isSlotRunning(slot, busy = isPortBusy) {
 	const used = await Promise.all(allSlotPorts(slot).map((p) => busy(p)));
 	return used.some(Boolean);
 }
 
-/**
- * Why a registered path no longer holds a project: "missing" (folder gone),
- * "not-a-project" (no pnpm-workspace.yaml) or "orphaned-worktree" (its .git
- * file points at a worktree git no longer knows). null = still a project.
- */
+/** "missing", "not-a-project" or "orphaned-worktree"; null = still a project. */
 export function projectGone(path) {
 	if (!existsSync(path)) return "missing";
 	if (!existsSync(join(path, "pnpm-workspace.yaml"))) return "not-a-project";
@@ -319,10 +282,6 @@ export function projectGone(path) {
 	return null;
 }
 
-/**
- * "worktree" when the project is a git worktree (`.git` is a file), else
- * "main" — a repository's main checkout or a project without git.
- */
 export function checkoutKind(path) {
 	try {
 		return statSync(join(path, ".git")).isFile() ? "worktree" : "main";
@@ -331,11 +290,7 @@ export function checkoutKind(path) {
 	}
 }
 
-/**
- * Why an entry must keep its slot: a running session, or — while its folder
- * exists — a main checkout, slot 0 or a pinned slot. Only worktrees are
- * temporary.
- */
+/** A running session, or (while its folder exists) a main checkout, slot 0 or a pinned slot. Only worktrees are temporary. */
 async function protectedReason(path, entry, busy) {
 	if (existsSync(path)) {
 		if (checkoutKind(path) === "main") return "main checkout";
@@ -348,11 +303,7 @@ async function protectedReason(path, entry, busy) {
 	return null;
 }
 
-/**
- * Registry entries that no longer hold a project. `apply` drops the ones
- * that are not protected; without it nothing changes (dry run). `missingOnly`
- * limits it to deleted folders (the automatic prune on start).
- */
+/** Without `apply` this is a dry run; `missingOnly` limits it to deleted folders. */
 export async function pruneRegistry({
 	apply = false,
 	busy = isPortBusy,
@@ -398,11 +349,7 @@ export function staleProjects(registry, now = Date.now()) {
 		.map(([path, p]) => ({ path, ...p }));
 }
 
-/**
- * The project's slot: kept if registered, otherwise the lowest slot no other
- * registered project owns, that avoids reserved ports and whose ports are not
- * in use by other software right now.
- */
+/** Kept if registered, else the lowest free slot that avoids reserved and in-use ports. */
 export async function ensureSlot(
 	root,
 	{ busy = isPortBusy, touch = true } = {},
@@ -419,8 +366,7 @@ export async function ensureSlot(
 		const recorded = readProject(root)?.slot;
 		let notice;
 
-		// Team-wide choice committed in package.json — taken whenever it is
-		// free on this machine, even if the project had another slot so far.
+		// The committed preferred slot wins whenever it is free on this machine.
 		const preferred = readPreferredSlot(root);
 		if (preferred !== undefined && slot !== preferred) {
 			const owner = taken.get(preferred);
@@ -449,8 +395,7 @@ export async function ensureSlot(
 		) {
 			slot = recorded;
 		}
-		// Clean slots first; a slot whose released data was kept only when
-		// no clean one is left.
+		// Clean slots first; a slot with kept data only when no clean one is left.
 		const kept = registry.keptData ?? {};
 		for (const allowKept of [false, true]) {
 			if (slot !== undefined) break;
@@ -496,7 +441,6 @@ export async function ensureSlot(
 	});
 }
 
-/** Moves the project to `slot` (or the next free one when undefined). */
 export async function setSlot(root, slot, opts = {}) {
 	await withRegistryLock(async () => {
 		const registry = readRegistry();
@@ -525,7 +469,6 @@ export async function setSlot(root, slot, opts = {}) {
 	return ensureSlot(root, opts);
 }
 
-/** `fuutu.preferredSlot` in the root package.json (committed, team-wide). */
 export function readPreferredSlot(root) {
 	try {
 		const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -538,10 +481,6 @@ export function readPreferredSlot(root) {
 	}
 }
 
-/**
- * Sets (or with `undefined` removes) the team's preferred slot in the root
- * package.json — commit it so every clone aims for the same ports.
- */
 export async function pinSlot(root, slot) {
 	if (slot !== undefined) {
 		slotRanges(slot);
@@ -560,11 +499,7 @@ export async function pinSlot(root, slot) {
 	writeFileSync(file, `${JSON.stringify(pkg, null, indent)}\n`);
 }
 
-/**
- * Frees a project's slot in the registry. Never a running slot; slot 0 and
- * a pinned slot only when the folder is gone. Data is left alone — the
- * result names what belonged to the slot (see slotData).
- */
+/** Never a running slot; slot 0 and a pinned slot only when the folder is gone. Data is left alone. */
 export async function releaseSlot(path, { busy = isPortBusy } = {}) {
 	const abs = resolve(path);
 	return withRegistryLock(async () => {
@@ -593,13 +528,8 @@ export async function releaseSlot(path, { busy = isPortBusy } = {}) {
 	});
 }
 
-/**
- * The integration suites (`test:integration` scripts) that get their own
- * database `<db>-it-<suite>` — see `integrationDatabase`.
- */
 export const INTEGRATION_SUITES = ["db", "auth"];
 
-/** A slot database with every twin the tooling creates next to it. */
 export function databaseTwins(name) {
 	return [
 		name,
@@ -608,12 +538,7 @@ export function databaseTwins(name) {
 	];
 }
 
-/**
- * What local data a released slot leaves behind, limited to names that can
- * only be that slot's: `<db>-s<N>` (+ `-e2e`, `-it-<suite>`) and buckets
- * `s<N>-…`. Nothing
- * for slot 0, an unknown database name, or a slot another project now holds.
- */
+/** Only names that can be that slot's alone; nothing for slot 0 or a slot another project now holds. */
 export function slotData(released, registry = readRegistry()) {
 	const { slot } = released;
 	if (!Number.isInteger(slot) || slot === 0) return null;
@@ -631,11 +556,6 @@ export function slotData(released, registry = readRegistry()) {
 	};
 }
 
-/**
- * Every database name a registered project may use: recorded in the
- * registry, in its .fuutu/project.json, or derived from its .env now —
- * each with its `-e2e` and `-it-<suite>` twins.
- */
 export function databasesInUse(registry = readRegistry()) {
 	const names = new Set();
 	for (const [path, entry] of Object.entries(registry.projects)) {
@@ -660,18 +580,12 @@ export function databasesInUse(registry = readRegistry()) {
 	return names;
 }
 
-/**
- * For a released slot whose database name was never recorded: the local
- * databases that can only be that slot's (`<name>-s<N>`, `<name>-s<N>-e2e`
- * or `<name>-s<N>-it-<suite>`), minus every name a registered project uses.
- */
 export function legacySlotDatabases(slot, names, inUse = databasesInUse()) {
 	if (!Number.isInteger(slot) || slot === 0) return [];
 	const pattern = new RegExp(`^.+-s${slot}(-e2e|-it-[a-z0-9]+)?$`);
 	return names.filter((name) => pattern.test(name) && !inUse.has(name));
 }
 
-/** Free slots whose data was kept when their registry entry went away. */
 export function keptSlots(registry = readRegistry()) {
 	return Object.entries(registry.keptData ?? {})
 		.map(([slot, k]) => ({
@@ -682,12 +596,7 @@ export function keptSlots(registry = readRegistry()) {
 		.sort((a, b) => a.slot - b.slot);
 }
 
-/**
- * What of a kept slot's data still exists, by the same rules as `release`
- * (slotData, legacySlotDatabases). `existing` carries the local database and
- * bucket names, undefined when that service was unreachable. `empty` = both
- * are known and nothing of the slot is left — the record has nothing to protect.
- */
+/** `existing` is undefined when that service was unreachable; `empty` = nothing of the slot is left. */
 export function planKeptDrop(
 	{ slot, database },
 	existing,
@@ -722,11 +631,7 @@ export function planKeptDrop(
 
 const KNOWN_FLAGS = new Set(["--yes", "--keep-data", "--drop-data"]);
 
-/**
- * `ports` command line → command, path argument, flags. A flag is never a
- * path, and an unknown one (a typo like `--drop-dta`) is an error rather than
- * silently ignored.
- */
+/** An unknown flag (a typo like `--drop-dta`) is an error, never silently ignored. */
 export function parseArgs(argv) {
 	const flags = new Set();
 	const positional = [];
@@ -745,10 +650,6 @@ export function parseArgs(argv) {
 	return { command, arg, flags };
 }
 
-/**
- * The main checkout of a git worktree (parent of `git rev-parse
- * --git-common-dir`), or null for the main checkout itself / no git.
- */
 export function mainCheckoutRoot(root) {
 	const res = spawnSync("git", ["rev-parse", "--git-common-dir"], {
 		cwd: root,
@@ -761,11 +662,7 @@ export function mainCheckoutRoot(root) {
 		: null;
 }
 
-/**
- * Env for a local service the CLI talks to (Postgres, MinIO), taken whole
- * from the first source that sets `key`: the process env, this checkout's
- * .env, or — in a fresh worktree without one — the main checkout's .env.
- */
+/** Taken whole from the first source that sets `key`: process env, this .env, else the main checkout's .env. */
 export function serviceEnv(root, key, { env = process.env, mainRoot } = {}) {
 	if (env[key])
 		return { env: { ...readDotEnv(root), ...env }, source: "process env" };
@@ -781,10 +678,6 @@ export function serviceEnv(root, key, { env = process.env, mainRoot } = {}) {
 	};
 }
 
-/**
- * MinIO credentials: S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY, else the
- * MINIO_ROOT_* pair, else the compose default (minioadmin).
- */
 export function minioCredentials(env) {
 	if (env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY) {
 		return {
@@ -807,8 +700,6 @@ export function minioCredentials(env) {
 	};
 }
 
-// ── environment ─────────────────────────────────────────────────────────
-
 const LOCAL_PROTOCOLS = new Set([
 	"http:",
 	"https:",
@@ -817,7 +708,6 @@ const LOCAL_PROTOCOLS = new Set([
 ]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
-/** Parsed URL, or null when the value is not one. */
 function parseUrl(value) {
 	try {
 		return new URL(value);
@@ -826,11 +716,7 @@ function parseUrl(value) {
 	}
 }
 
-/**
- * Unset → local (the slot defaults apply). Otherwise only a parsable
- * http(s)/postgres URL whose parsed host is exactly localhost, 127.0.0.1
- * or ::1 — a username like `localhost:5432@remote` never counts.
- */
+/** Only a parsed host of exactly localhost, 127.0.0.1 or ::1 counts — `localhost:5432@remote` never does. */
 export function isLocal(value) {
 	if (!value) return true;
 	const url = parseUrl(value);
@@ -841,10 +727,7 @@ export function isLocal(value) {
 	);
 }
 
-/**
- * The E2E reset drops this database — only ever the slot's own local
- * `<database>-e2e`, never a remote, the dev one or another project's.
- */
+/** Only ever the slot's own local `<database>-e2e`, never a remote, the dev one or another project's. */
 export function isE2eResetTarget(value, project) {
 	if (!value || !isLocal(value)) return false;
 	const url = parseUrl(value);
@@ -859,11 +742,7 @@ export function isE2eResetTarget(value, project) {
 
 const INTEGRATION_SUITE = /^[a-z0-9]+$/;
 
-/**
- * The slot's database for one integration suite: `<database>-it-<suite>`.
- * Integration tests write real rows — they never run on the dev session's
- * database (the admin lists would fill with their leftovers).
- */
+/** Integration tests write real rows, so they never run on the dev database. */
 export function integrationDatabase(project, suite) {
 	if (typeof suite !== "string" || !INTEGRATION_SUITE.test(suite)) {
 		throw new Error(`invalid integration suite "${suite}"`);
@@ -871,10 +750,7 @@ export function integrationDatabase(project, suite) {
 	return `${project.database}-it-${suite}`;
 }
 
-/**
- * The integration reset drops this database — only ever the slot's own local
- * `<database>-it-<suite>`, never a remote, the dev one or another project's.
- */
+/** Only ever the slot's own local `<database>-it-<suite>`. */
 export function isIntegrationResetTarget(value, project, suite) {
 	if (!value || !isLocal(value)) return false;
 	const url = parseUrl(value);
@@ -888,20 +764,11 @@ export function isIntegrationResetTarget(value, project, suite) {
 	}
 }
 
-/**
- * Set in every slot env to `<slot>:<root>` so this project's child commands
- * don't re-apply it. A marker of another checkout (a shell spawned by its
- * dev session or E2E run) does not match and is resolved again.
- */
+/** `<slot>:<root>`; a marker of another checkout does not match and is resolved again. */
 export const SLOT_ENV_MARKER = "FUUTU_SLOT_ENV";
 const slotEnvMark = (project) => `${project.slot}:${project.root}`;
 
-/**
- * Env for an app process of this project. Local URLs (unset or pointing at
- * localhost) follow the slot; explicit remote values (a tunnel, a cloud DB)
- * are never touched. `e2e` points SaaS/Marketing/Docs at the slot's E2E ports;
- * `integration: "<suite>"` points the database at `<database>-it-<suite>`.
- */
+/** Local URLs follow the slot; explicit remote values (tunnel, cloud DB) are never touched. */
 export function slotEnv(
 	project,
 	env = process.env,
@@ -925,9 +792,7 @@ export function slotEnv(
 	}
 	if (env.DATABASE_URL && isLocal(env.DATABASE_URL)) {
 		const url = new URL(env.DATABASE_URL);
-		// E2E servers get their own database (reset per run by next.mjs) —
-		// tests never write into the dev session's data.
-		// Integration suites likewise (reset per run by with-integration-db.mjs).
+		// E2E and integration runs get their own database, never the dev session's.
 		url.pathname = `/${
 			integration
 				? integrationDatabase(project, integration)
@@ -947,20 +812,13 @@ export function slotEnv(
 		}
 	}
 	out.FUUTU_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
-	// Same prefix for the public apps' signed-in hint (navbar).
 	out.NEXT_PUBLIC_AUTH_COOKIE_PREFIX = project.authCookiePrefix;
 	out[SLOT_ENV_MARKER] = slotEnvMark(project);
 	return out;
 }
 
-/**
- * Env overrides for a one-off command (db:migrate, db:seed, …): the slot env
- * computed from the root .env under the process env, so the command targets
- * this project's slot database — never another checkout's.
- */
 export function commandSlotEnv(root, project, env = process.env) {
-	// Already resolved by a parent of THIS project (dev launcher, E2E reset →
-	// `<db>-e2e`): re-applying would point the command back at the dev database.
+	// Already resolved by a parent of this project: re-applying would point back at the dev database.
 	if (env[SLOT_ENV_MARKER] === slotEnvMark(project)) return {};
 	return slotEnv(project, { ...readDotEnv(root), ...env });
 }
