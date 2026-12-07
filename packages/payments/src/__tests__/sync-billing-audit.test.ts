@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderEvent } from "../types";
 
-// Provider-confirmed billing changes are audited with the provider as
-// actor, once per change (a redelivery takes the dedup path).
+// Audited with the provider as actor, once per change.
 const mockCreatePurchase = vi.fn();
 const mockGetPurchaseByProviderSubscriptionId = vi.fn();
 const mockGetPurchaseByCheckoutEventId = vi.fn();
 const mockSetOrganizationPaymentsCustomerId = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
-	// Live subscriptions and plans for the credit merge (leading plan per meter).
 	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	getActiveSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
 	getActiveOneTimePlanPurchase: vi.fn().mockResolvedValue(null),

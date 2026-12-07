@@ -1,10 +1,4 @@
-/**
- * Typed catalog of all webhook event types the platform can emit.
- *
- * Client-safe: this module has no server-only imports, so UI components can
- * import it via `@fuutu/webhooks/events` without pulling the delivery worker
- * (which depends on `@fuutu/db`) into the browser bundle.
- */
+// Client-safe: no server imports, so UI can import `@fuutu/webhooks/events`.
 export const WEBHOOK_EVENTS = [
 	"subscription.created",
 	"subscription.updated",

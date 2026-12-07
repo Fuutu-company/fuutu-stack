@@ -1,14 +1,7 @@
 import { type PaymentProvider, PaymentsDisabledError } from "../types";
 
-/**
- * Skeleton providers — inactive, fail loud on first use.
- *
- * Keep the surface identical to real providers so swapping a provider
- * is a single `paymentsConfig.provider = "stripe"` edit plus implementing
- * the methods. Every unimplemented method rejects with a typed
- * `PaymentsDisabledError` so callers can map "payments off" distinctly
- * from "provider misconfigured".
- */
+// Inactive skeletons: every method rejects with `PaymentsDisabledError`
+// ("payments off", distinct from "misconfigured"). Docs: payments/providers
 function makeSkeleton(id: string): PaymentProvider {
 	const reject = (fn: string): Promise<never> =>
 		Promise.reject(

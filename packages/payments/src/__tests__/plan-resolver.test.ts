@@ -28,8 +28,7 @@ vi.mock("@fuutu/logs", () => ({
 
 vi.mock("@fuutu/webhooks", () => ({ dispatchEvent: vi.fn() }));
 
-// Catalog-agnostic: every price/product env var a plan declares resolves to
-// `id_<VAR>`, so the test works with any PLANS catalog (kit or your own).
+// Catalog-agnostic: every declared env var resolves to `id_<VAR>`.
 vi.mock("@fuutu/env/saas", () => {
 	const base: Record<string, string> = { NODE_ENV: "test" };
 	const isPriceVar = (key: PropertyKey) =>
@@ -47,8 +46,7 @@ vi.mock("@fuutu/env/saas", () => {
 	};
 });
 
-// The first paid plan of the catalog, flipped to one-time per test to model
-// a lifetime plan.
+// Flipped to one-time per test to model a lifetime plan.
 const billingType = vi.hoisted(() => ({ current: "subscription" }));
 const paid = vi.hoisted(() => ({ id: "" }));
 

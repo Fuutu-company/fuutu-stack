@@ -38,11 +38,8 @@ vi.mock("@polar-sh/sdk", () => ({
 	},
 }));
 
-// Fixtures model the POST-TRANSFORM shape validateEvent returns — the
-// SDK's inbound zod schemas remap wire snake_case to camelCase
-// (billing_reason→billingReason, subscription_id→subscriptionId, dates
-// → Date objects). Mocking the wire shape would test a contract the
-// real SDK never produces.
+// Fixtures use the post-transform shape validateEvent returns (camelCase,
+// Date objects); the wire shape is never what the real SDK produces.
 vi.mock("@polar-sh/sdk/webhooks", () => ({
 	validateEvent: vi.fn().mockReturnValue({
 		type: "subscription.active",
@@ -76,7 +73,6 @@ vi.mock("@fuutu/logs", () => ({ createLogger: () => mockLog }));
 
 const { polarPaymentProvider } = await import("../providers/polar");
 
-/** Feed a synthetic Polar payload through the mocked validateEvent. */
 async function parsePayload(payload: unknown, timestamp = "123") {
 	const { validateEvent } = await import("@polar-sh/sdk/webhooks");
 	vi.mocked(validateEvent).mockReturnValueOnce(payload as never);
@@ -294,13 +290,10 @@ describe("polar provider — SDK integration", () => {
 		expect(events[0]?.type).toBe("subscription.activated");
 		expect(events[0]?.subscriptionId).toBe("sub_123");
 		expect(events[0]?.status).toBe("ACTIVE");
-		// user_id / organization_id live in data.metadata — not on the
-		// event object itself.
 		expect(events[0]?.metadata).toEqual({
 			user_id: "user_123",
 			organization_id: "org_123",
 		});
-		// Standard-webhooks delivery id is used as the dedup marker.
 		expect(events[0]?.eventId).toBe("test");
 	});
 
@@ -699,9 +692,7 @@ describe("polar provider — event mapping", () => {
 	});
 
 	it("acks unmapped event types without parsing data — a missing id must not 400 into infinite provider retries", async () => {
-		// Valid signed events of types we don't map carry payload shapes our
-		// strict data schema doesn't guarantee (e.g. no `id`). Rejecting them
-		// made the webhook handler answer 400 and Polar retried forever.
+		// Unmapped signed events may lack `id`; rejecting them made Polar retry forever.
 		const events = await parsePayload({
 			type: "benefit_grant.created",
 			data: { grantMetadata: { foo: "bar" } },
@@ -717,8 +708,7 @@ describe("polar provider — SDK validation errors", () => {
 			"@polar-sh/sdk/models/errors/sdkvalidationerror.js"
 		);
 		vi.mocked(validateEvent).mockImplementationOnce(() => {
-			// Mirrors the SDK's parseEvent: the "Unknown event type" throw is
-			// wrapped inside the generic "Failed to parse event" error.
+			// Mirrors the SDK: the unknown-type error is wrapped in "Failed to parse event".
 			throw new SDKValidationError(
 				"Failed to parse event",
 				new SDKValidationError(
@@ -1168,9 +1158,7 @@ describe("polar provider — refunds", () => {
 	});
 
 	it("dates a reversal by the signed refund time, not the delivery time", async () => {
-		// `webhook-timestamp` is the time of each delivery attempt (and must be
-		// within 5 minutes of now to verify): it would never age past the
-		// early-reversal retry window.
+		// `webhook-timestamp` is always recent, so it would never age past the retry window.
 		const refundedAt = new Date("2026-11-15T08:00:00Z");
 		const payload = {
 			type: "order.refunded",

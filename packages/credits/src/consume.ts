@@ -13,11 +13,7 @@ import { ownerXorCheck } from "./owner";
 
 const log = createLogger({ scope: "credits" });
 
-/**
- * The member allocation an org-owned consume by `actorUserId` runs under;
- * undefined for personal owners, for consumes without an acting member
- * and for meters without member rules (pool without caps).
- */
+/** Undefined for personal owners, no acting member, or meters without member rules. */
 function memberAllocationFor(
 	meter: CreditMeter,
 	params: {
@@ -73,36 +69,20 @@ export interface ConsumeCreditsParams {
 	reason: string;
 	metadata?: Record<string, unknown>;
 	idempotencyKey?: string;
-	/**
-	 * The caller's overage decision (e.g. the owner holds an active paid
-	 * plan). Overage happens only when this AND `meter.allowOverage` are
-	 * true. Default false.
-	 */
+	/** Caller's overage decision; also needs `meter.allowOverage`. Default false. */
 	allowOverage?: boolean;
-	/**
-	 * The owner's plan grants this meter "unlimited" (decided by the
-	 * caller, e.g. `ensurePlanCredits` in @fuutu/payments): the usage is
-	 * recorded with `source: "unlimited"` and never blocked. Default false.
-	 */
+	/** The plan grants this meter "unlimited": usage is recorded, never blocked. Default false. */
 	unlimited?: boolean;
-	/**
-	 * The user who spent the credits — stored as `CreditEvent.actorUserId`
-	 * so org admins can see usage per member. Pass the acting user on
-	 * every consume, also on org-owned ones.
-	 */
+	/** Stored as `CreditEvent.actorUserId` for per-member usage; pass it on every consume. */
 	actorUserId?: string;
-	/**
-	 * The acting member's share of the recurring credits on a
-	 * `perMember` meter (`ensureCreditsBeforeConsume` in @fuutu/payments
-	 * returns it). Ignored for pool meters and personal owners.
-	 */
+	/** The member's share on a `perMember` meter (from `ensureCreditsBeforeConsume`). */
 	memberIncluded?: number;
 }
 
 export interface ConsumeCreditsResult {
 	ok: boolean;
 	consumed: number;
-	/** Not meaningful for `source: "unlimited"` (always 0). */
+	/** Always 0 for `source: "unlimited"`. */
 	remaining: number;
 	source: "recurring" | "topup" | "overage" | "unlimited";
 	/** `member_limit_exceeded`: the acting member's cap or share is used up. */
@@ -111,17 +91,8 @@ export interface ConsumeCreditsResult {
 }
 
 /**
- * Consume credits from the balance.
- *
- * Consumption order:
- * 1. Recurring (monthly) balance — until exhausted
- * 2. Packages (top-ups, manual grants) — lowest `priority` first, then
- *    the one expiring soonest (never-expiring last), then the oldest
- * 3. Overage — only if meter.allowOverage and params.allowOverage are true
- * 4. If none of the above: return { ok: false, error: "credits_exceeded" }
- *
- * A recurring balance whose period has ended counts as 0. With
- * `params.unlimited` the usage is only recorded (`source: "unlimited"`).
+ * Consume credits: recurring balance first (an ended period counts as 0), then
+ * packages (lowest `priority`, soonest expiring, oldest), then overage if allowed.
  */
 export async function consumeCredits(
 	params: ConsumeCreditsParams,
@@ -165,8 +136,7 @@ export async function consumeCredits(
 
 	if (result.ok) {
 		if (result.deduplicated) {
-			// Replay of an already-consumed request — nothing was consumed,
-			// so log at debug to keep the info-level ledger clean.
+			// A replay consumed nothing: debug, to keep the info-level ledger clean.
 			log.debug("deduplicated credit consume replay", {
 				meterKey,
 				amount,
@@ -205,20 +175,14 @@ export const CheckCreditsSchema = ownerXorCheck(
 	}),
 );
 
-/**
- * Check if credits can be consumed without actually consuming them.
- *
- * This is a best-effort check for UI/display purposes. The actual consumeCredits
- * function performs its own transactional validation, so a stale read here is not
- * a security issue — it may only show outdated information to the user.
- */
+/** Best-effort check for display; `consumeCredits` re-validates in its transaction. */
 export async function checkCredits(
 	params: z.infer<typeof CheckCreditsSchema>,
 ): Promise<{
 	allowed: boolean;
 	remaining: number;
 	wouldUseTopup: boolean;
-	/** Set when the member's cap or share — not the owner's credits — blocks. */
+	/** Set when the member's cap or share blocks, not the owner's credits. */
 	error?: "member_limit_exceeded";
 }> {
 	const {

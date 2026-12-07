@@ -1,13 +1,7 @@
-/**
- * Property tests for the entitlement merge (`../merge`): random plan
- * catalogs and random sets of held plans, checked against the rules —
- * most generous per key, union of features, credits = max per meter
- * (never a sum), order-independent. Seeded PRNG: failures reproduce.
- */
+// Property tests for `../merge` on random catalogs; seeded PRNG so failures reproduce.
 import { planCatalogFixture } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-// Mutable catalog the merge reads — refilled with random values per run.
 const catalog = vi.hoisted(() => ({
 	LIMITS: {} as Record<string, Record<string, unknown>>,
 	CREDITS: {} as Record<string, Record<string, unknown>>,
@@ -226,7 +220,7 @@ describe("mergeCredits", () => {
 				expect(entry).toBeDefined();
 				if (!entry) continue;
 				expect(entry.amount).toEqual(mostGenerous(granting));
-				// The amount is one source's grant, not a total.
+				// One source's grant, not a total.
 				expect(values[entry.leader]).toEqual(entry.amount);
 			}
 		}

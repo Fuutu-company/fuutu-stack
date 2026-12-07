@@ -31,11 +31,9 @@ vi.mock("@fuutu/credits", () => ({
 }));
 vi.mock("../billing-policy", () => ({
 	getPlanSubscription: mocks.getPlanSubscription,
-	// Test purchases carry their plan id directly.
 	planIdOfPurchase: (p: { planId?: string }) => p.planId ?? null,
 	isAddonPlan: (planId: string | null) => planId === "seats_addon",
 }));
-// Env-backed product mapping is not needed: purchases carry planId above.
 vi.mock("../config.server", () => ({
 	getOneTimePlanPriceIds: () => [],
 	getPlanIdForProductId: () => undefined,
@@ -73,12 +71,11 @@ const NOW = new Date("2026-12-04T10:00:00Z");
 const kitCredits = structuredClone(CREDITS);
 const kitCreditsEnabled = paymentsConfig.creditsEnabled;
 
-/** A test grant table on the `free` plan, independent of the app's CREDITS. */
+/** Independent of the app's CREDITS. */
 function setFreeCredits(grants: Record<string, CreditGrant>) {
 	CREDITS.free = grants;
 }
 
-/** A provider subscription row (only the fields the code reads). */
 const sub = (status: string, extra: Record<string, unknown> = {}) => ({
 	id: "sub-1",
 	status,
@@ -91,12 +88,10 @@ const sub = (status: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	// No running plan grant to take over unless a test says so.
 	mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(false);
 	paymentsConfig.creditsEnabled = true;
 	setFreeCredits({ ai_tokens: 10_000, api_calls: 1_000, documents: 0 });
-	// The paid plan's grant, too — tests never read the app's CREDITS
-	// (an app may meter nothing on it).
+	// Tests never read the app's CREDITS (an app may meter nothing on pro).
 	CREDITS.pro = { ai_tokens: 500_000 };
 	mocks.getUserEntitlement.mockResolvedValue({ planId: "free" });
 	mocks.getOrgEntitlement.mockResolvedValue({ planId: "free" });
@@ -150,7 +145,7 @@ describe("ensurePlanCredits — free owners", () => {
 			orgGrantCap: { since: new Date("2026-11-04T10:00:00Z") },
 		});
 		expect(call).not.toHaveProperty("userId");
-		// The creator is resolved on demand (only when a grant is due).
+		// Resolved on demand, only when a grant is due.
 		expect(await call.orgGrantCap.resolve()).toEqual({
 			creatorUserId: "owner-1",
 			cap: LIMITS.free.organizations,
@@ -159,8 +154,6 @@ describe("ensurePlanCredits — free owners", () => {
 		expect(mocks.getUserEntitlement).toHaveBeenCalledWith("owner-1");
 	});
 
-	// Regression: every consume of a free organization loaded the org owner
-	// and the owner's full entitlement, even when no grant was due.
 	it("never looks the creator up when no grant is due", async () => {
 		mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
 		await ensurePlanCredits({ organizationId: "org-1" });
@@ -203,7 +196,6 @@ describe("ensurePlanCredits — free owners", () => {
 		mocks.getOrgEntitlement.mockResolvedValue({ planId: "free" });
 		mocks.getCreditManagingSubscriptionsForOwner.mockResolvedValue([]);
 		mocks.getOrganizationOwnerUserId.mockResolvedValue(null);
-		// The db function answers "capped" when the resolver finds no owner.
 		mocks.ensurePlanRecurringCreditsTx.mockImplementation(
 			async (params: { orgGrantCap?: { resolve: () => Promise<unknown> } }) =>
 				(await params.orgGrantCap?.resolve()) === null ? "capped" : "granted",
@@ -351,8 +343,6 @@ describe("ensurePlanCredits — subscription leads again", () => {
 		mocks.takeOverPlanGrantTx.mockReset().mockResolvedValue(true);
 	});
 
-	// Regression: a running lazy plan grant stayed until its own period
-	// ended once a provider subscription led the meter again.
 	it("hands a running plan grant over to the leading subscription", async () => {
 		const periodEnd = new Date(NOW.getTime() + 25 * DAY);
 		const live = sub("ACTIVE", { currentPeriodEnd: periodEnd });

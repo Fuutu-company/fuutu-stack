@@ -16,19 +16,9 @@ import {
 const log = createLogger({ scope: "payments:seats" });
 
 /**
- * Sync the seat count of an organization's active subscription with the
- * payment provider. Called from Better-Auth organization hooks.
- *
- * Strategy:
- *   - Look up the org's current active subscription (`Purchase` row).
- *   - Call `provider.setSubscriptionSeats({ subscriptionId, seats })`.
- *
- * No-op when:
- *   - The provider owns seat sync (e.g. a provider plugin that auto-syncs)
- *   - The provider doesn't support seat management (not SeatAware)
- *   - The org has no active subscription
- *   - The subscription belongs to another provider (after a provider switch)
- *   - The subscribed plan is not `seatBased` (flat price — quantity stays)
+ * Set the org's plan subscription quantity to its member count. Called from the
+ * organization hooks; a no-op when the provider owns seat sync or isn't seat-aware,
+ * the subscription belongs to another provider, or the plan isn't `seatBased`.
  */
 export async function updateSeatsInOrganizationSubscription(
 	organizationId: string,
@@ -53,7 +43,7 @@ export async function updateSeatsInOrganizationSubscription(
 		return;
 	}
 
-	// The plan subscription — an add-on (`Plan.addonOf`) keeps its own quantity.
+	// An add-on (`Plan.addonOf`) keeps its own quantity.
 	const subscription = await getPlanSubscription({ organizationId });
 	if (!subscription?.subscriptionId) {
 		log.info("no active subscription — skipping seat sync", {
@@ -72,8 +62,7 @@ export async function updateSeatsInOrganizationSubscription(
 		return;
 	}
 
-	// Only seat-based plans bill per member — a flat-priced plan must keep
-	// its quantity. An unmapped product cannot be proven seat-based.
+	// A flat-priced or unmapped plan keeps its quantity.
 	const planId = getPlanIdForProductId(
 		subscription.productId ?? subscription.priceId,
 	);
@@ -86,8 +75,7 @@ export async function updateSeatsInOrganizationSubscription(
 		return;
 	}
 
-	// Never send quantity 0 or negative to the provider — a member count
-	// of 0 can arrive transiently (e.g. last member mid-removal).
+	// A member count of 0 can arrive transiently (last member mid-removal).
 	if (seats < 1) {
 		log.warn("resolved seat count < 1 — skipping provider seat sync", {
 			organizationId,
@@ -105,21 +93,15 @@ export async function updateSeatsInOrganizationSubscription(
 }
 
 export type SeatReconcileResult = {
-	/** Seat-based org subscriptions compared with their member count. */
 	checked: number;
-	/** Seat counts sent to the provider. */
 	synced: number;
-	/** Syncs that failed — logged per organization, retried next run. */
+	/** Logged per organization, retried next run. */
 	failed: number;
 };
 
 /**
- * Re-sync every seat-based organization subscription whose billed seats
- * differ from the member count — the safety net for a membership-hook sync
- * that failed (provider down) or a checkout with fewer seats than members.
- * Run daily by the `seat-reconcile` cron job. Each failure is logged and
- * counted; the rest carry on. No-op when `paymentsConfig.seatSync` is
- * "none". Same skips as `updateSeatsInOrganizationSubscription`.
+ * Daily safety net (`seat-reconcile` cron): re-sync seat-based subscriptions
+ * whose billed seats differ from the member count. Failures are logged and counted.
  */
 export async function reconcileOrganizationSeats(): Promise<SeatReconcileResult> {
 	const result: SeatReconcileResult = { checked: 0, synced: 0, failed: 0 };
@@ -151,15 +133,8 @@ export async function reconcileOrganizationSeats(): Promise<SeatReconcileResult>
 }
 
 /**
- * Cancel every active subscription for an organization. Called from the
- * `organization.delete.before` hook to avoid dangling paid seats after a
- * workspace is removed.
- *
- * Local `Purchase` rows are not marked CANCELED here — the Prisma
- * `Purchase.organization` relation is `onDelete: Cascade`, so the rows
- * are removed with the organization. The provider-side cancel is the
- * authoritative stop-billing action; any `subscription.canceled` webhook
- * that arrives before deletion resolves on a gone row harmlessly.
+ * Cancel the org's subscriptions before it is deleted, so no paid seats dangle.
+ * The Purchase rows cascade with the organization.
  */
 export async function cancelAllSubscriptionsForOrganization(
 	organizationId: string,
@@ -168,8 +143,7 @@ export async function cancelAllSubscriptionsForOrganization(
 	for (const p of purchases) {
 		if (p.type !== "SUBSCRIPTION" || !p.subscriptionId) continue;
 		if (p.status !== "ACTIVE" && p.status !== "TRIALING") continue;
-		// The purchase's own provider — never the active one by default,
-		// which would receive a foreign subscription id after a switch.
+		// The purchase's own provider: after a switch the active one gets a foreign id.
 		const provider = resolvePaymentProviderById(p.provider);
 		if (!provider) {
 			log.warn(
@@ -197,20 +171,13 @@ export async function cancelAllSubscriptionsForOrganization(
 }
 
 /**
- * Statuses a strict cancel must end — the subscription can still charge:
- * PAST_DUE retries its open invoice, PAUSED bills again on resume and
- * INCOMPLETE can still collect its first invoice (Stripe/Polar until it
- * expires). SCHEDULED_CANCEL never renews; CANCELED/EXPIRED are terminal.
+ * Statuses a strict cancel must end because they can still charge (PAST_DUE
+ * retries, PAUSED resumes, INCOMPLETE can still collect).
  */
 export const CHARGEABLE_SUBSCRIPTION_STATUSES: readonly PurchaseStatusLiteral[] =
 	["ACTIVE", "TRIALING", "PAST_DUE", "PAUSED", "INCOMPLETE"];
 
-/**
- * Cancels a subscription now through `provider` for strict callers. A
- * refused cancel counts as done only when the provider reports the
- * subscription CANCELED/EXPIRED (e.g. an INCOMPLETE row that already
- * expired there and cannot be cancelled again); otherwise it rethrows.
- */
+/** Cancel now; a refusal counts as done only if the provider reports CANCELED/EXPIRED. */
 export async function cancelSubscriptionNowOrThrow(
 	provider: PaymentProvider,
 	subscriptionId: string,
@@ -233,11 +200,8 @@ export async function cancelSubscriptionNowOrThrow(
 }
 
 /**
- * Strict `cancelAllSubscriptionsForOrganization` for callers that must not
- * delete while billing continues (support deletes): still tries every
- * subscription that can still charge (`CHARGEABLE_SUBSCRIPTION_STATUSES`),
- * then rejects if any could not be cancelled — also one whose provider is
- * not available.
+ * Strict variant for callers that must not delete while billing continues:
+ * tries every chargeable subscription, then rejects if any could not be cancelled.
  */
 export async function cancelAllSubscriptionsForOrganizationOrThrow(
 	organizationId: string,

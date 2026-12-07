@@ -205,8 +205,7 @@ describe("getCreditBalanceSummary — ended period", () => {
 	});
 });
 
-// QA B18: credits support granted by hand showed as "Top-up packages · from
-// 2 packages". Packages with a manual-grant category are support credits.
+// Packages with a manual-grant category are support credits, not top-ups.
 describe("getCreditBalanceSummary — support credits", () => {
 	it("breaks the packages that support granted out of the top-ups", async () => {
 		vi.mocked(getCreditBalancesForUser).mockResolvedValue([]);
@@ -227,7 +226,7 @@ describe("getCreditBalanceSummary — support credits", () => {
 			remaining: 6_000,
 			packageCount: 2,
 		});
-		// `topups` stays every package (the total spendable), as before.
+		// `topups` stays every package (the total spendable).
 		expect(ai?.topups).toEqual({
 			total: 107_000,
 			consumed: 41_000,

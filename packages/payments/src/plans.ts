@@ -1,13 +1,6 @@
 /**
- * Pricing tier builder — pure render-time logic only.
- *
- * All commercial decisions (plan IDs, prices, limits, audience visibility)
- * live in `./config`. This file only contains the i18n resolver types and
- * `buildPricingTiers()` which assembles `BuiltPricingTier[]` for the UI.
- *
- * Adding a plan:
- *   1. Add entry to `PLANS` + `LIMITS` in `./config`.
- *   2. Add `payments.plans.<id>.*` keys to every translation file.
+ * Pricing tier builder (pure render-time logic). Plans live in `./config`;
+ * a new plan also needs `payments.plans.<id>.*` keys in every locale.
  */
 
 import {
@@ -23,16 +16,13 @@ import {
 } from "./config";
 import { getPricingFeaturesForPlan } from "./features";
 
-/**
- * Minimal message shape consumed by `buildPricingTiers`. Apps pass the
- * already-loaded i18n namespace (next-intl `useMessages()` / `getMessages()`).
- */
+/** The loaded i18n namespace (next-intl `useMessages()` / `getMessages()`). */
 export interface PlanTranslations {
 	name: string;
 	description: string;
 	priceSuffix?: string;
 	yearlyPriceSuffix?: string;
-	/** Localized labels keyed by CatalogFeature.id — used by detailed/full variants. */
+	/** Keyed by CatalogFeature.id. */
 	featureLabels: Record<string, string>;
 	ctaLabel: string;
 }
@@ -41,68 +31,44 @@ export type PlanTranslationResolver = (id: PlanId) => PlanTranslations;
 
 export interface BuildPricingTiersOptions {
 	audience: AudienceId;
-	/**
-	 * Owner kind the tiers are shown to — plans it may not buy
-	 * (`Plan.audience.purchase`) are left out. Default
-	 * `paymentsConfig.billingAttachedTo`.
-	 */
+	/** Owner kind the tiers are shown to; plans it may not buy are left out. */
 	owner?: BillingAttachedTo;
 	t: PlanTranslationResolver;
-	/**
-	 * Per-plan CTA click handler (SaaS checkout). Takes precedence over catalog href.
-	 * Receives the billing interval the UI toggle was set to — "year" only
-	 * when the clicked tier has a yearly price.
-	 */
+	/** SaaS checkout handler; wins over the catalog href. `interval` is "year" only when the tier has a yearly price. */
 	onCtaClick?: (id: PlanId, interval?: BillingInterval) => void;
-	/** Per-plan href override (e.g. marketing → sign-up with plan param). */
 	hrefFor?: (id: PlanId) => string | undefined;
-	/** Per-plan loading state (disables CTA while a checkout is in flight). */
+	/** Disables the CTA while a checkout is in flight. */
 	loadingId?: PlanId | null;
-	/** Read to screen readers on the loading plan's CTA ("Redirecting…"). */
+	/** Read to screen readers on the loading plan's CTA. */
 	pendingLabel?: string;
-	/** Per-plan disabled state (while another CTA is pending). */
 	allDisabled?: boolean;
-	/** Per-plan seat count for seat-based plans. */
 	seatCountFor?: (id: PlanId) => number | undefined;
 }
 
-/**
- * Provider-agnostic pricing tier shape — kept in sync with `@fuutu/ui`'s
- * `PricingTier`. Duplicated here (shape only) to avoid a circular dep
- * between payments and ui.
- */
+/** Same shape as `@fuutu/ui`'s `PricingTier`, duplicated to avoid a circular dep. */
 export interface BuiltPricingTier {
 	id: string;
 	name: string;
 	description: string;
 	price: string;
 	priceSuffix?: string;
-	/** Optional yearly price shown when billing toggle is switched to yearly. */
 	yearlyPrice?: string;
 	yearlyPriceSuffix?: string;
-	/** Localized feature label strings for compact/detailed display. */
 	features: string[];
-	/** Parallel array of CatalogFeature ids — for matrix rendering in full variant. */
+	/** Parallel to `features`, for the full-variant matrix. */
 	featureIds: string[];
 	highlighted?: boolean;
 	ctaLabel: string;
 	ctaHref?: string;
 	onCtaClick?: (interval?: BillingInterval) => void;
 	disabled?: boolean;
-	/**
-	 * Set when the caller passes `loadingId`: true on the plan whose checkout
-	 * is in flight (its CTA shows a spinner at the same width).
-	 */
+	/** True on the plan whose checkout is in flight (set with `loadingId`). */
 	ctaPending?: boolean;
 	ctaPendingLabel?: string;
-	/** Seat count for seat-based plans (e.g. "5 seats"). */
 	seatCount?: number;
 }
 
-/**
- * Build fully-localized pricing tiers for a given audience. Pure function —
- * no side effects, safe to call from Server or Client Components.
- */
+/** Build localized pricing tiers. Pure — safe in Server and Client Components. */
 export function buildPricingTiers(
 	options: BuildPricingTiersOptions,
 ): BuiltPricingTier[] {
@@ -160,12 +126,7 @@ export function buildPricingTiers(
 	});
 }
 
-/**
- * The plan priced per seat — the first `seatBased` plan in `PLANS` order.
- * The seat selector shows its price; undefined when no plan has seats.
- * With `owner`, only a seat plan that owner kind may buy
- * (`Plan.audience.purchase`) — an assign-only plan has no seat selector.
- */
+/** The first `seatBased` plan (that `owner` may buy); undefined when none. */
 export function getSeatPlan(
 	owner?: BillingAttachedTo,
 ): { id: PlanId; plan: Plan } | undefined {
@@ -177,10 +138,7 @@ export function getSeatPlan(
 	return id === undefined ? undefined : { id, plan: PLANS[id] as Plan };
 }
 
-/**
- * The plan marketing visuals showcase — the seat plan, else the first paid
- * (`subscription` / `one_time`) plan; undefined when the catalog has none.
- */
+/** The seat plan, else the first paid plan; for marketing visuals. */
 export function getShowcasePlan(): { id: PlanId; plan: Plan } | undefined {
 	const seat = getSeatPlan();
 	if (seat) return seat;
@@ -191,17 +149,13 @@ export function getShowcasePlan(): { id: PlanId; plan: Plan } | undefined {
 	return id === undefined ? undefined : { id, plan: PLANS[id] as Plan };
 }
 
-/**
- * The plan an org without a matching subscription is on — the first plan
- * with `billingType: "free"`; undefined when the catalog has none.
- */
+/** The first `billingType: "free"` plan; undefined when none. */
 export function getFreePlanId(): PlanId | undefined {
 	return PLAN_IDS.find(
 		(planId) => (PLANS[planId] as Plan).billingType === "free",
 	);
 }
 
-/** `Plan.audience` with its defaults applied. */
 export function getPlanAudience(planId: PlanId): Required<PlanAudience> {
 	const plan = PLANS[planId] as Plan;
 	const checkoutable =
@@ -214,7 +168,6 @@ export function getPlanAudience(planId: PlanId): Required<PlanAudience> {
 	};
 }
 
-/** Whether an owner of this kind may buy the plan at checkout. */
 export function isPlanPurchasableBy(
 	planId: PlanId,
 	owner: BillingAttachedTo,
@@ -222,7 +175,6 @@ export function isPlanPurchasableBy(
 	return getPlanAudience(planId).purchase.includes(owner);
 }
 
-/** Whether a system admin may assign the plan to an owner of this kind. */
 export function isPlanAssignableTo(
 	planId: PlanId,
 	owner: BillingAttachedTo,
@@ -230,11 +182,7 @@ export function isPlanAssignableTo(
 	return getPlanAudience(planId).assign.includes(owner);
 }
 
-/**
- * Whether the plan appears in pricing for this owner kind: `free` and
- * `custom` plans always (they have their own CTA), a paid plan only when
- * that owner kind may buy it — an assign-only plan never shows.
- */
+/** `free` / `custom` plans always; a paid plan only when the owner kind may buy it. */
 export function isPlanListedFor(
 	planId: PlanId,
 	owner: BillingAttachedTo,
@@ -245,5 +193,4 @@ export function isPlanListedFor(
 }
 
 export type { PlanId } from "./config";
-/** Re-export so consumers can use a single `@fuutu/payments/plans` import. */
 export { getPricingFeaturesForPlan, planIdToTier } from "./features";

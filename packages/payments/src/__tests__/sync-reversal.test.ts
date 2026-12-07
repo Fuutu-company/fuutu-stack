@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaymentProvider, ProviderEvent } from "../types";
 
-// Refunds and disputes (`payment.reversed`) take back what the payment
-// bought; a subscription that ends takes its unused recurring credits.
-
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -250,8 +247,7 @@ describe("payment.reversed on a one-time purchase", () => {
 		expect(mockRevokeTopUpCredits).not.toHaveBeenCalled();
 	});
 
-	// Providers do not order events: a fast refund can arrive before the
-	// checkout that creates the purchase. A recent one is retried (non-2xx).
+	// A refund can precede its checkout: a recent one is retried (non-2xx).
 	it.each([
 		[
 			"payment reference",

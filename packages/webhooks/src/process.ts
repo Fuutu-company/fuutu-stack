@@ -12,28 +12,16 @@ import { calculateNextRetry } from "./retry";
 const log = createLogger({ scope: "webhooks:process" });
 
 /**
- * Process pending webhook deliveries.
- *
- * First recovers deliveries stuck in `"processing"` (worker crash recovery),
- * then atomically claims pending/retrying deliveries (so multi-instance
- * workers never duplicate work), attempts delivery, and updates the existing
- * delivery record with the result. Failed deliveries are scheduled for
- * retry with backoff up to `maxRetries`.
- *
- * Deliveries are attempted strictly serially (one `await` per row). That is
- * deliberate for a starter kit: predictable load on receivers, no outbound
- * connection storms, and no extra concurrency machinery for kit buyers to
- * reason about. If you outgrow it, batch `deliverWebhook` calls here — the
- * claim/lock semantics in `claimPendingDeliveries` already support it.
+ * Recover stuck deliveries, atomically claim pending ones (safe across
+ * instances), deliver serially and schedule retries with backoff. Serial on
+ * purpose (predictable receiver load); the claim already supports batching.
  */
 export async function processPendingDeliveries(): Promise<{
 	processed: number;
 	succeeded: number;
 	failed: number;
 }> {
-	// Recovery consumes retry budget (a crashed attempt is an attempt), so
-	// the backoff knobs are passed in — @fuutu/db cannot import this config
-	// (dependency direction is webhooks → db).
+	// A crashed attempt consumes retry budget; @fuutu/db can't import this config.
 	await recoverStaleDeliveries({
 		timeoutMs: webhooksConfig.staleProcessingTimeoutMs,
 		maxRetries: webhooksConfig.maxRetries,
@@ -53,8 +41,7 @@ export async function processPendingDeliveries(): Promise<{
 					webhookId: delivery.webhookId,
 				});
 				failed++;
-				// Terminal state: leaving it in "processing" would let
-				// recoverStaleDeliveries recycle it into an endless retry loop.
+				// Terminal: left in "processing", recovery would retry it forever.
 				await updateDeliveryStatus(delivery.id, {
 					status: "failed",
 					responseBody: "webhook inactive or deleted",
@@ -82,8 +69,6 @@ export async function processPendingDeliveries(): Promise<{
 			const event = {
 				id: delivery.eventId,
 				type: delivery.eventType,
-				// Prisma stores JSON as Prisma.JsonValue; narrow to the event shape
-				// expected by deliverWebhook.
 				payload: payload as Record<string, unknown>,
 			};
 
@@ -105,8 +90,7 @@ export async function processPendingDeliveries(): Promise<{
 				await updateDeliveryStatus(delivery.id, {
 					status: shouldRetry ? "retrying" : "failed",
 					responseCode: result.responseCode,
-					// Fall back to the transport error so DNS/timeout/network
-					// failures still leave a visible failure reason on the row.
+					// The transport error keeps DNS/timeout failures visible on the row.
 					responseBody: result.responseBody ?? result.error,
 					attempt,
 					nextRetryAt: shouldRetry ? calculateNextRetry(attempt) : null,

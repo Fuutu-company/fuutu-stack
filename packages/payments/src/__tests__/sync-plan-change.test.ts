@@ -1,11 +1,7 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Plan switch inside one subscription, end to end from the provider
- * payload: the adapter reports the new product/price, sync must store it
- * as productId (what plan resolution reads) — not only as priceId.
- */
+// A plan switch inside one subscription must be stored as productId, which plan resolution reads.
 
 const webhooksConstructEventAsync = vi.hoisted(() => vi.fn());
 vi.mock("stripe", () => ({

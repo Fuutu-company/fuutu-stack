@@ -8,12 +8,8 @@ vi.mock("@fuutu/db", () => ({
 
 import { creditEventKind, isCreditDebit } from "../events";
 
-/**
- * What a credit history row is. Every `CreditEvent.amount` is stored
- * positive; the source says which way it went. Regression (QA B08): usage
- * showed as "+2921 · Monthly", exactly like a grant — the consume `source`
- * (`recurring`: taken from the monthly allowance) was read as the label.
- */
+// Amounts are stored positive: a consume's `source` (e.g. `recurring`) must
+// not be read as a grant label.
 describe("creditEventKind", () => {
 	it("a consume is usage, whichever pool it drew from", () => {
 		for (const source of ["recurring", "topup", "overage", "unlimited"]) {

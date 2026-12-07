@@ -15,9 +15,6 @@ const channelMap: Record<NotificationChannel, NotificationChannelHandler> = {
 	noop: noopChannel,
 };
 
-/**
- * Resolve a notification provider that dispatches to all configured channels.
- */
 export function resolveNotificationProvider(): NotificationProvider {
 	const handlers = notificationsConfig.channels.map((ch) => {
 		const handler = channelMap[ch];

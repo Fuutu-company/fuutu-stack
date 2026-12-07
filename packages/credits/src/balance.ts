@@ -17,12 +17,9 @@ export interface CreditBalanceSummary {
 		remaining: number;
 		periodEnd: Date | null;
 	};
-	/** Every active package — purchased top-ups and support credits. */
+	/** Purchased top-ups and support credits. */
 	topups: PackageSummary;
-	/**
-	 * The part of `topups` support granted by hand (packages with a
-	 * manual-grant category) — "Credits from support", not a purchase.
-	 */
+	/** The part of `topups` support granted by hand. */
 	manual: PackageSummary;
 	total: number;
 }
@@ -47,11 +44,7 @@ function summarizePackages(
 	};
 }
 
-/**
- * What is left of a recurring balance right now — 0 once its period has
- * ended (the next renewal or plan grant starts a new one; nothing carries
- * over, no grace). Same rule as the consume transaction.
- */
+/** 0 once the period has ended — nothing carries over, no grace. Same rule as consume. */
 export function recurringRemainingOf(
 	balance: {
 		recurringGranted: number;

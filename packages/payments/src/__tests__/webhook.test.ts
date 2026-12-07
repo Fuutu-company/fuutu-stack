@@ -64,7 +64,6 @@ describe("handlePaymentsWebhook", () => {
 		const res = await handlePaymentsWebhook(req());
 
 		expect(res.status).toBe(400);
-		// Raw provider error must not leak to the caller.
 		expect(await res.text()).toBe("malformed payload");
 	});
 
@@ -80,9 +79,7 @@ describe("handlePaymentsWebhook", () => {
 	});
 
 	it("returns 500 when provider resolution throws a misconfig error", async () => {
-		// e.g. provider "custom" without paymentsConfig.customProvider —
-		// resolvePaymentProvider() throws WebhookConfigError, which must land
-		// in the error-type mapping (not escape as an unhandled throw).
+		// e.g. "custom" without customProvider: the throw must land in the status mapping.
 		mockResolvePaymentProvider.mockImplementation(() => {
 			throw new WebhookConfigError("customProvider is not set");
 		});

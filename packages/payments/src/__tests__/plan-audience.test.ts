@@ -1,8 +1,7 @@
 import { planCatalogFixture } from "@fuutu/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS.
+// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the app's PLANS.
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,

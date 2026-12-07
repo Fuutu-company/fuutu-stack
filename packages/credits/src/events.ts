@@ -6,13 +6,8 @@ import {
 import { MANUAL_GRANT_REASON } from "./grant";
 
 /**
- * What a credit history row is:
- * - `usage` — a consume (whichever pool it drew from);
- * - `allowance` — a plan's recurring grant (lazy plan grant, subscription);
- * - `topup` — a purchased credit package;
- * - `support` — credits support granted by hand (`manualBilling`);
- * - `grant` — any other grant;
- * - `removal` — credits that expired, were taken back or reset.
+ * `allowance`: a plan's recurring grant; `support`: granted by hand;
+ * `removal`: expired, taken back or reset.
  */
 export type CreditEventKind =
 	| "usage"
@@ -22,14 +17,10 @@ export type CreditEventKind =
 	| "grant"
 	| "removal";
 
-/** `CreditEvent.source` of a consume (`consumeCredits`): the pool it drew from. */
+/** Consume sources: the pool it drew from. */
 const CONSUME_SOURCES = new Set(["recurring", "topup", "overage", "unlimited"]);
 
-/**
- * Classify a stored credit event. `CreditEvent.amount` is always positive —
- * the source and reason say which way it went (a consume's `source` names
- * the pool it drew from, e.g. `recurring`, never a grant).
- */
+/** `amount` is always positive; source and reason say which way it went. */
 export function creditEventKind(event: {
 	source: string;
 	reason: string;
@@ -46,7 +37,7 @@ export function creditEventKind(event: {
 	return "grant";
 }
 
-/** Whether an event of this kind took credits away (shown negative). */
+/** Shown negative. */
 export function isCreditDebit(kind: CreditEventKind): boolean {
 	return kind === "usage" || kind === "removal";
 }

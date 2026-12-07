@@ -1,13 +1,7 @@
 /**
- * Credit sources — which held plan grants each meter's recurring credits.
- *
- * An owner may hold several plans (`./plan-sources`). Per meter the most
- * generous grant applies, granted ONCE from the "leading" plan
- * (`mergeCredits` in `./merge`): a provider subscription leads through its
- * webhooks (activation grant, renewal reset); any other leader (free
- * baseline, lifetime, manual plan) is granted lazily on a rolling period
- * by `ensurePlanCredits`. A plan that does not lead a meter never grants
- * or resets it. Server-only.
+ * Which held plan grants each meter's recurring credits: per meter the most
+ * generous plan leads and grants once — a provider subscription via webhooks,
+ * any other plan lazily (`ensurePlanCredits`). Server-only. Docs: payments/credits
  */
 
 import { getMeter, meterOrganizationConfig } from "@fuutu/credits/meters";
@@ -28,7 +22,6 @@ import {
 	toSubscriptionSource,
 } from "./plan-sources";
 
-/** A stored subscription row, as far as credits are concerned. */
 export type CreditPurchase = {
 	id: string;
 	subscriptionId?: string | null;
@@ -43,25 +36,19 @@ export type CreditPurchase = {
 export type CreditSources = {
 	/** The display plan (highest tier of the access-granting plans). */
 	planId: PlanId;
-	/** Every plan that counts for credits — access-granting plus dunning subscriptions. */
+	/** Access-granting plus dunning subscriptions. */
 	sources: EntitlementSource[];
-	/** Access-granting sources only (gates, overage). */
+	/** Access-granting only (gates, overage). */
 	access: EntitlementSource[];
-	/** Live provider-managed subscriptions (incl. PAST_DUE / PAUSED), add-ons excluded. */
+	/** Live provider subscriptions (incl. PAST_DUE / PAUSED), add-ons excluded. */
 	managing: CreditPurchase[];
-	/** Per meter: most generous recurring grant + the index of its leading source. */
 	merged: Record<string, MergedCredit>;
-	/** Seats each source counts for `{ perSeat }` grants (aligned with `sources`). */
+	/** Aligned with `sources`. */
 	seats: number[];
-	/**
-	 * Live provider subscriptions whose product maps to no catalog plan
-	 * (a retired or misconfigured product). They keep the pre-merge rule:
-	 * the provider owns the owner's credits — no lazy plan grant.
-	 */
+	/** Live subscriptions of a product no plan maps to: the provider owns the credits. */
 	unmapped: CreditPurchase[];
 };
 
-/** Whether a stored subscription grants access right now. */
 export function isAccessGating(
 	purchase: { status: string; currentPeriodEnd: Date | null },
 	now: Date,
@@ -76,24 +63,20 @@ export function isAccessGating(
 	);
 }
 
-/** A source whose credits a provider's webhooks grant and renew. */
 export function isManagedSource(source: EntitlementSource): boolean {
 	return source.kind === "provider";
 }
 
 /**
- * Combine the entitlement's sources with the live provider subscriptions.
- * Dunning subscriptions (PAST_DUE, PAUSED) grant no access but still own
- * their credits — they count as managed credit sources. An entitlement a
- * registered resolver built without sources counts as one plan, managed
- * when the owner has a live provider subscription (the pre-merge rule).
+ * Combine entitlement sources with live provider subscriptions. Dunning
+ * subscriptions grant no access but still own their credits.
  */
 export function buildCreditSources(
 	entitlement: { planId: PlanId; sources?: EntitlementSource[] },
 	managingRows: readonly CreditPurchase[],
 	now: Date,
 	meterKeys?: readonly string[],
-	/** The org's member count (null: a personal owner, or not needed). */
+	/** Null for a personal owner, or when not needed. */
 	memberCount: number | null = null,
 ): CreditSources {
 	const managing = managingRows.filter(
@@ -105,8 +88,7 @@ export function buildCreditSources(
 	if (entitlement.sources && entitlement.sources.length > 0) {
 		access = entitlement.sources;
 	} else {
-		// A resolver-built entitlement: one plan, the live subscription's
-		// when there is one (its webhooks own the credits), else the
+		// A resolver-built entitlement: the live subscription's plan if any, else the
 		// entitlement's plan granted lazily.
 		const live =
 			managing.find((sub) => isAccessGating(sub, now)) ?? managing[0];
@@ -164,10 +146,7 @@ export function buildCreditSources(
 	};
 }
 
-/**
- * Seats a source counts: the billed quantity of a seat-based plan, else
- * the organization's member count; 1 for a personal owner.
- */
+/** The billed quantity of a seat-based plan, else the org's member count; 1 personally. */
 export function seatsOfSource(
 	source: Pick<EntitlementSource, "planId" | "quantity">,
 	memberCount: number | null,
@@ -181,11 +160,6 @@ export function seatsOfSource(
 const isPerSeat = (grant: CreditGrant | undefined) =>
 	typeof grant === "object" && grant !== null;
 
-/**
- * Whether the org's member count matters for these sources and meters: a
- * `{ perSeat }` grant not billed by quantity, or a "perMember" meter
- * (its share is the grant split across the seats).
- */
 function needsMemberCount(
 	sources: readonly EntitlementSource[],
 	meterKeys?: readonly string[],
@@ -213,11 +187,7 @@ function needsMemberCount(
 	return false;
 }
 
-/**
- * The acting member's share of a "perMember" meter: the leading plan's
- * `{ perSeat }` amount, or its grant split across its seats. Undefined
- * for unlimited and ungranted meters.
- */
+/** The member's share of a "perMember" meter; undefined for unlimited or ungranted meters. */
 export function memberShareOf(
 	state: CreditSources,
 	meterKey: string,
@@ -235,7 +205,6 @@ export function memberShareOf(
 	return Math.floor(entry.amount / Math.max(1, seats));
 }
 
-/** Whether a meter's leading grant is `{ perSeat }` (grows with seats). */
 export function isPerSeatLed(state: CreditSources, meterKey: string): boolean {
 	const leader = leaderOf(state, meterKey);
 	if (!leader) return false;
@@ -244,7 +213,6 @@ export function isPerSeatLed(state: CreditSources, meterKey: string): boolean {
 	);
 }
 
-/** Load the credit sources of an owner (entitlement + live subscriptions). */
 export async function loadCreditSources(
 	owner: PurchaseOwner,
 	options: { now?: Date; meterKeys?: readonly string[] } = {},
@@ -262,8 +230,7 @@ export async function loadCreditSources(
 		now,
 		options.meterKeys,
 	);
-	// Per-seat grants and per-member meters of an org need its member
-	// count — one extra query, only then.
+	// Only then: one extra query.
 	if (
 		!("organizationId" in owner) ||
 		!needsMemberCount(draft.sources, options.meterKeys)
@@ -280,7 +247,6 @@ export async function loadCreditSources(
 	);
 }
 
-/** The leading source of a meter, if any plan grants it. */
 export function leaderOf(
 	state: CreditSources,
 	meterKey: string,
@@ -289,11 +255,7 @@ export function leaderOf(
 	return entry ? state.sources[entry.leader] : undefined;
 }
 
-/**
- * Meters whose recurring credits the given subscription leads — the only
- * meters its webhook grant or renewal reset may touch. A subscription the
- * sources do not know (the merge has no entry for it yet) leads nothing.
- */
+/** The only meters this subscription's webhook grant or renewal reset may touch. */
 export function metersLedBy(
 	state: CreditSources,
 	subscriptionPurchaseId: string,
@@ -303,11 +265,7 @@ export function metersLedBy(
 	);
 }
 
-/**
- * Meters a provider subscription (by its provider subscription id) leads.
- * `null` when the owner's plans do not include it (yet) — the caller then
- * applies the subscription's own plan, the single-plan rule.
- */
+/** `null` when the owner's plans don't include it (yet): its own plan applies. */
 export function metersLedBySubscription(
 	state: CreditSources,
 	subscriptionId: string,

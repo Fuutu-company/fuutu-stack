@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaymentProvider, ProviderEvent } from "../types";
 
-// An unpaid subscription (Stripe `incomplete` while SEPA/ACH processes)
-// must neither cancel the plan it replaces nor grant credits — both
-// happen once it turns ACTIVE/TRIALING.
+// An unpaid subscription (Stripe `incomplete`) must neither supersede nor grant
+// until it turns ACTIVE/TRIALING.
 
 vi.mock("../config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../config")>()),
@@ -24,7 +23,6 @@ const mockGetPurchaseByProviderSubscriptionId = vi.fn();
 const mockGetPurchasesByOrganizationId = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
-	// Live subscriptions for the credit merge (leading plan per meter).
 	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,

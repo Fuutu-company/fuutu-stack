@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaymentProvider, ProviderEvent } from "../types";
 
-// Kit catalog fixture plus one add-on plan (`proSeats`, a seat pack that
-// stacks on `pro`) — the kit catalog ships none to exercise.
+// Kit fixture plus add-on plans; the kit catalog ships none.
 vi.mock("../config", async (importOriginal) => {
 	const actual = {
 		...(await importOriginal<typeof import("../config")>()),
@@ -21,7 +20,6 @@ vi.mock("../config", async (importOriginal) => {
 			showInMarketing: false,
 			priceIdEnvVars: { month: "PAYMENTS_PRO_SEATS_PRICE_ID" },
 		},
-		// One-time add-on (e.g. a lifetime boost on top of pro).
 		proBoost: {
 			amount: 900,
 			currency: "usd",
@@ -32,7 +30,6 @@ vi.mock("../config", async (importOriginal) => {
 			showInMarketing: false,
 			priceIdEnvVars: { month: "PAYMENTS_PRO_BOOST_PRICE_ID" },
 		},
-		// One-time base plan (lifetime access).
 		lifetime: {
 			tier: "pro",
 			amount: 29900,
@@ -75,7 +72,6 @@ const mockGetActiveSubscriptionsForOwner = vi.fn();
 const mockGetActiveOneTimePlanPurchase = vi.fn();
 
 vi.mock("@fuutu/db", () => ({
-	// Live subscriptions for the credit merge (leading plan per meter).
 	getCreditManagingSubscriptionsForOwner: vi.fn(async () => []),
 	createPurchase: mockCreatePurchase,
 	updatePurchase: mockUpdatePurchase,
@@ -422,7 +418,6 @@ describe("plan resolution with a stacked add-on", () => {
 	});
 
 	it("a one-time add-on is no lifetime plan once its base is gone", async () => {
-		// Base canceled: no access-gating subscription left.
 		mockGetActiveSubscriptionForOrganization.mockResolvedValue(null);
 		mockGetActiveOneTimePlanPurchase.mockImplementation(
 			async (_owner: unknown, productIds: string[]) =>
