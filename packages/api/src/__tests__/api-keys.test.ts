@@ -417,18 +417,28 @@ describe("apiKeys.create", () => {
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
 		});
 
-		it("still creates keys with ungated scopes and personal keys", async () => {
+		it("still creates org keys with ungated scopes", async () => {
 			await call(
 				apiKeysRouter.create,
 				{ name: "MCP Key", organizationId: "org-1", scopes: ["mcp"] },
 				{ context: ownerContext },
 			);
-			await call(
-				apiKeysRouter.create,
-				{ name: "Personal" },
-				{ context: ownerContext },
-			);
-			expect(createApiKeyWithinLimit).toHaveBeenCalledTimes(2);
+			expect(createApiKeyWithinLimit).toHaveBeenCalledTimes(1);
+		});
+
+		// A personal key is unscoped and has no plan, so it would bypass every gate.
+		it("refuses a personal key, which carries every scope without a plan", async () => {
+			await expect(
+				call(
+					apiKeysRouter.create,
+					{ name: "Personal" },
+					{ context: ownerContext },
+				),
+			).rejects.toMatchObject({
+				code: "FORBIDDEN",
+				data: { feature: "feature-on-no-plan" },
+			});
+			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
 		});
 	});
 

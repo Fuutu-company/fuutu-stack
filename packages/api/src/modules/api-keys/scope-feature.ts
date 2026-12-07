@@ -23,18 +23,15 @@ export async function findMissingScopeFeature(
 	return { feature, upgradeUrl };
 }
 
-/** Refuses a new org key whose scopes need a plan feature the org lacks (`apiKeyCreateScopeFeatures`). */
+/** Refuses a new key whose scopes need a plan feature its org lacks (`apiKeyCreateScopeFeatures`); a personal key has no plan. */
 export async function assertScopesCreatable(
 	organizationId: string | undefined,
 	scopes: readonly string[] | undefined,
 ): Promise<void> {
-	if (
-		!organizationId ||
-		Object.keys(apiConfig.apiKeyCreateScopeFeatures).length === 0
-	) {
-		return;
-	}
-	const { features } = await getOrgEntitlement(organizationId);
+	if (Object.keys(apiConfig.apiKeyCreateScopeFeatures).length === 0) return;
+	const { features } = organizationId
+		? await getOrgEntitlement(organizationId)
+		: { features: [] };
 	const feature = missingCreateScopeFeature(features, scopes);
 	if (feature) {
 		throw new ORPCError("FORBIDDEN", {
