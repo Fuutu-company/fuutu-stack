@@ -8,6 +8,16 @@ const CUSTOM_PERMISSIONS = {
 	INVITE_MEMBER: "invite:member",
 	REMOVE_MEMBER: "remove:member",
 	IMPERSONATE_USER: "impersonate:user",
+	// Org settings sections: who sees a section (nav + route guard); its data still needs the domain permissions.
+	// `API_KEYS` and `CREDITS` also widen reads to the whole org (every member's keys, credit events and pool).
+	ORG_SETTINGS: {
+		GENERAL: "view:org-settings-general",
+		MEMBERS: "view:org-settings-members",
+		BILLING: "view:org-settings-billing",
+		CREDITS: "view:org-settings-credits",
+		API_KEYS: "view:org-settings-api-keys",
+		WEBHOOKS: "view:org-settings-webhooks",
+	},
 } as const;
 
 // Add a resource here to get its 4 CRUD permissions in PERMISSIONS.

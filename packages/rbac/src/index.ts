@@ -3,6 +3,8 @@
  * and org roles (`member.role`: "member" | "admin" | "owner"). "owner" exists only in orgs.
  * Docs: organizations/rbac
  */
+
+import { orgRoles } from "./org-can";
 import type { CrudAction } from "./permissions";
 
 export const SYSTEM_ROLE_HIERARCHY = Object.freeze(["user", "admin"] as const);
@@ -25,15 +27,10 @@ export function toSystemRole(raw: string | null | undefined): SystemRole {
 	return "user";
 }
 
-/** Better Auth org role → RBAC role; unknown/empty → "member". */
+/** Better Auth org role → RBAC role (app roles rank as their `base`); unknown/empty → "member". Use `orgCan` for checks. */
 export function toOrgRole(raw: string | null | undefined): OrgRole {
-	const parts = (raw ?? "")
-		.split(",")
-		.map((part) => part.trim())
-		.filter(Boolean);
-	if (parts.includes("owner")) return "owner";
-	if (parts.includes("admin")) return "admin";
-	return "member";
+	// App roles (`app-org-roles.ts`) rank as their `base` kit role.
+	return orgRoles().rank(raw);
 }
 
 /** Union of both role systems. */
@@ -207,6 +204,12 @@ export function createPermissionChecker<TPermission extends Permission>(
 	};
 }
 
+export {
+	type AppOrgRole,
+	type AppOrgRoles,
+	appOrgRoles,
+} from "./app-org-roles";
+export { createOrgRoleResolver, orgCan, orgRoles } from "./org-can";
 export { CRUD_ACTIONS, type CrudAction } from "./permissions";
 export {
 	type KnownPermission,

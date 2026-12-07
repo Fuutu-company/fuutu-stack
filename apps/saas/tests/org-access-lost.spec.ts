@@ -25,6 +25,8 @@ async function memberOfFreshOrg(input: {
 	browser: Parameters<typeof createFreshUser>[0]["browser"];
 	baseURL: string;
 	admin: Parameters<typeof createFreshUser>[0]["admin"];
+	/** Their org role; settings links exist for admins only. */
+	role?: "member" | "admin";
 }): Promise<RemovedMember> {
 	const origin = new URL(input.baseURL).origin;
 	const headers = { origin };
@@ -50,7 +52,7 @@ async function memberOfFreshOrg(input: {
 		const orgId = ((await created.json()) as { id: string }).id;
 		const invited = await owner.context.request.post(
 			`/api/organizations/${orgId}/members/invite`,
-			{ data: { email: MEMBER, role: "member" }, headers },
+			{ data: { email: MEMBER, role: input.role ?? "member" }, headers },
 		);
 		expect(invited.ok(), await invited.text()).toBe(true);
 		const invitationId = ((await invited.json()) as { id: string }).id;
@@ -110,10 +112,15 @@ function orgRscBodies(page: Page, slug: string): Promise<string>[] {
 	return bodies;
 }
 
-const SOFT_TARGETS: { path: string; skip: () => [boolean, string] }[] = [
+const SOFT_TARGETS: {
+	path: string;
+	skip: () => [boolean, string];
+	/** A plain member has no settings link. */
+	role?: "admin";
+}[] = [
 	{ path: "chat", skip: () => featureOff("aiChat") },
 	{ path: "crm", skip: () => featureOff("crm") },
-	{ path: "settings/general", skip: () => [false, ""] },
+	{ path: "settings/general", skip: () => [false, ""], role: "admin" },
 ];
 
 test.describe("removed from an organization while inside it", () => {
@@ -135,6 +142,7 @@ test.describe("removed from an organization while inside it", () => {
 				browser,
 				baseURL: baseURL ?? "",
 				admin: request,
+				role: target.role,
 			});
 			try {
 				const { member, slug } = org;

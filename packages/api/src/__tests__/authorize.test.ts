@@ -181,7 +181,7 @@ describe("runAuthorize", () => {
 		const { auth } = await import("@fuutu/auth");
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
 			id: "org-1",
-			members: [{ userId: "user-1", role: "member", id: "m-1" }],
+			members: [{ userId: "user-1", role: "admin", id: "m-1" }],
 		} as never);
 
 		const ctx = await runAuthorize(
@@ -193,7 +193,7 @@ describe("runAuthorize", () => {
 			{ organizationId: "org-1" },
 		);
 		expect(ctx.org?.id).toBe("org-1");
-		expect(ctx.orgRole).toBe("member");
+		expect(ctx.orgRole).toBe("admin");
 	});
 
 	it("user-scoped: fails when system permission missing and no orgId", async () => {

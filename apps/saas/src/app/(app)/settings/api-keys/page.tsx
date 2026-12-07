@@ -1,18 +1,9 @@
 import type { UserWithRole } from "@fuutu/auth/types";
 import { config } from "@fuutu/config";
 import { listMembershipsForUser } from "@fuutu/db";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-	toSystemRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS, toSystemRole } from "@fuutu/rbac";
 import { requireAuth } from "@/lib/auth-server";
 import { ApiKeyList } from "@/modules/app/api-keys/components/api-key-list";
-
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 export default async function UserApiKeysPage() {
 	const session = await requireAuth();
@@ -22,9 +13,7 @@ export default async function UserApiKeysPage() {
 			? []
 			: await listMembershipsForUser(session.user.id);
 	const orgs = memberships
-		.filter((m) =>
-			hasOrgPermission(orgAC, toOrgRole(m.role), PERMISSIONS.API_KEY.CREATE),
-		)
+		.filter((m) => orgCan(m.role, PERMISSIONS.API_KEY.CREATE))
 		.map(({ id, name }) => ({ id, name }));
 	const isSystemAdmin =
 		toSystemRole((session.user as UserWithRole).role) === "admin";

@@ -3,13 +3,7 @@
 import { OrgMark } from "@app/components/org-mark";
 import { useFullOrganization } from "@app/organizations/use-full-organization";
 import { config } from "@fuutu/config";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	Badge,
 	Button,
@@ -30,6 +24,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { orgRoleLabel } from "@/modules/app/organizations/org-role-label";
+import {
+	canSeeOrgSettingsSection,
+	firstVisibleOrgSettingsSection,
+	type OrgSettingsSectionKey,
+	orgSettingsSectionHref,
+} from "@/modules/app/organizations/settings-sections";
 import { orpc } from "@/utils/orpc";
 import { ActivityChart } from "./activity-chart";
 import { AreaKpis } from "./area-kpis";
@@ -38,8 +39,6 @@ import { DashboardSkeleton } from "./dashboard-skeleton";
 import { HappeningNow } from "./happening-now";
 import { PlanUsage } from "./plan-usage";
 
-const ac = new OrgAccessControl(ORG_POLICY);
-
 type Member = {
 	id: string;
 	userId: string;
@@ -47,15 +46,9 @@ type Member = {
 	user?: { name?: string | null; email?: string | null };
 };
 
-const ROLE_KEYS: Record<string, string> = {
-	owner: "organizations.settings.roleOwner",
-	admin: "organizations.settings.roleAdmin",
-	member: "organizations.settings.roleMember",
-};
-
 const TEAM_PREVIEW = 5;
 
-/** Replace it through `appSlots.dashboardMain`. */
+/** Settings cards follow the viewer's permissions (a plain member gets none). Replace it through `appSlots.dashboardMain`. */
 export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 	const t = useTranslations();
 	const orgQuery = useFullOrganization(slug);
@@ -72,11 +65,15 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 
 	const members = (org?.members ?? []) as Member[];
 	const myRole = members.find((m) => m.userId === userId)?.role;
-	const can = (permission: Parameters<typeof hasOrgPermission>[2]) =>
-		myRole ? hasOrgPermission(ac, toOrgRole(myRole), permission) : false;
-	const roleLabel = (role: string) =>
-		ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role;
+	const can = (permission: KnownPermission) => orgCan(myRole, permission);
+	const sees = (key: OrgSettingsSectionKey) =>
+		canSeeOrgSettingsSection(key, can);
+	const roleLabel = (role: string) => orgRoleLabel(t, role);
 	const base = `/organizations/${encodeURIComponent(slug)}`;
+	// Team management is a settings concern: only for those who may open the members section.
+	const seesTeam = sees("members");
+	const teamPreview = members.slice(0, TEAM_PREVIEW);
+	const firstSettings = firstVisibleOrgSettingsSection(can);
 
 	if (overview.isError || (orgQuery.isSuccess && !org)) {
 		return (
@@ -94,13 +91,14 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 
 	const planName = t(`payments.plans.${data.planId}.name`);
 	const actions = [
-		config.features.payments && {
-			key: "billing",
-			href: `${base}/settings/billing`,
-			icon: <CreditCard />,
-			label: t("dashboard.orgHome.actions.billing"),
-		},
-		{
+		config.features.payments &&
+			sees("billing") && {
+				key: "billing",
+				href: `${base}/settings/billing`,
+				icon: <CreditCard />,
+				label: t("dashboard.orgHome.actions.billing"),
+			},
+		sees("apiKeys") && {
 			key: "apiKeys",
 			href: `${base}/settings/api-keys`,
 			icon: <KeyRound />,
@@ -112,9 +110,10 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 			icon: <MessageSquare />,
 			label: t("dashboard.orgHome.actions.chat"),
 		},
-		{
+		// Only for a role that sees a settings section.
+		firstSettings && {
 			key: "settings",
-			href: `${base}/settings/general`,
+			href: orgSettingsSectionHref(slug, firstSettings.key),
 			icon: <Settings />,
 			label: t("dashboard.orgHome.actions.settings"),
 		},
@@ -143,7 +142,7 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 						: t("dashboard.orgHome.subtitle", { plan: planName })
 				}
 				actions={
-					can(PERMISSIONS.INVITE_MEMBER) ? (
+					can(PERMISSIONS.INVITE_MEMBER) && sees("members") ? (
 						<Button asChild>
 							<Link href={`${base}/settings/members`}>
 								<UserPlus className="size-4" />
@@ -154,76 +153,86 @@ export function OrgHome({ slug, userId }: { slug: string; userId: string }) {
 				}
 			/>
 			<div className="grid gap-4 lg:grid-cols-12">
-				<div className="lg:col-span-12">
-					<AreaKpis data={data} orgSlug={slug} />
-				</div>
+				<AreaKpis
+					data={data}
+					orgSlug={slug}
+					can={can}
+					className="lg:col-span-12"
+				/>
 
-				<Card className="lg:col-span-6" data-testid="org-home-team">
-					<CardHeader>
-						<CardTitle className="text-base">
-							<h2>{t("dashboard.orgHome.team")}</h2>
-						</CardTitle>
-						<CardAction>
-							<Button variant="ghost" size="xs" asChild>
-								<Link href={`${base}/settings/members`}>
-									{t("dashboard.orgHome.manageMembers")}
-								</Link>
-							</Button>
-						</CardAction>
-					</CardHeader>
-					<CardContent>
-						<ul className="grid gap-2">
-							{members.slice(0, TEAM_PREVIEW).map((member) => {
-								const name =
-									member.user?.name || member.user?.email || member.userId;
-								return (
-									<li
-										key={member.id}
-										className="flex items-center gap-2 text-sm"
-									>
-										<OrgMark name={name} size="xs" />
-										<span className="min-w-0 flex-1 truncate">{name}</span>
-										<Badge variant="outline">{roleLabel(member.role)}</Badge>
-									</li>
-								);
-							})}
-						</ul>
-						{members.length > TEAM_PREVIEW && (
-							<p className="mt-3 text-muted-foreground text-xs">
-								{t("dashboard.orgHome.moreMembers", {
-									count: members.length - TEAM_PREVIEW,
+				{seesTeam && (
+					<Card className="lg:col-span-6" data-testid="org-home-team">
+						<CardHeader>
+							<CardTitle className="text-base">
+								<h2>{t("dashboard.orgHome.team")}</h2>
+							</CardTitle>
+							{seesTeam && (
+								<CardAction>
+									<Button variant="ghost" size="xs" asChild>
+										<Link href={`${base}/settings/members`}>
+											{t("dashboard.orgHome.manageMembers")}
+										</Link>
+									</Button>
+								</CardAction>
+							)}
+						</CardHeader>
+						<CardContent>
+							<ul className="grid gap-2">
+								{teamPreview.map((member) => {
+									const name =
+										member.user?.name || member.user?.email || member.userId;
+									return (
+										<li
+											key={member.id}
+											className="flex items-center gap-2 text-sm"
+										>
+											<OrgMark name={name} size="xs" />
+											<span className="min-w-0 flex-1 truncate">{name}</span>
+											<Badge variant="outline">{roleLabel(member.role)}</Badge>
+										</li>
+									);
 								})}
-							</p>
-						)}
-					</CardContent>
-				</Card>
+							</ul>
+							{members.length > TEAM_PREVIEW && (
+								<p className="mt-3 text-muted-foreground text-xs">
+									{t("dashboard.orgHome.moreMembers", {
+										count: members.length - TEAM_PREVIEW,
+									})}
+								</p>
+							)}
+						</CardContent>
+					</Card>
+				)}
 
-				<Card className="lg:col-span-6" data-testid="org-home-actions">
-					<CardHeader>
-						<CardTitle className="text-base">
-							<h2>{t("dashboard.orgHome.quickActions")}</h2>
-						</CardTitle>
-					</CardHeader>
-					<CardContent className="grid gap-2 sm:grid-cols-2">
-						{actions.map((action) => (
-							<Button
-								key={action.key}
-								variant="outline"
-								className="justify-start [&>svg]:size-4"
-								asChild
-							>
-								<Link href={action.href}>
-									{action.icon}
-									{action.label}
-								</Link>
-							</Button>
-						))}
-					</CardContent>
-				</Card>
+				{actions.length > 0 && (
+					<Card className="lg:col-span-6" data-testid="org-home-actions">
+						<CardHeader>
+							<CardTitle className="text-base">
+								<h2>{t("dashboard.orgHome.quickActions")}</h2>
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="grid gap-2 sm:grid-cols-2">
+							{actions.map((action) => (
+								<Button
+									key={action.key}
+									variant="outline"
+									className="justify-start [&>svg]:size-4"
+									asChild
+								>
+									<Link href={action.href}>
+										{action.icon}
+										{action.label}
+									</Link>
+								</Button>
+							))}
+						</CardContent>
+					</Card>
+				)}
 
 				<ActivityChart days={data.activity.days} />
 				<HappeningNow feed={data.feed} />
-				<PlanUsage data={data} />
+				{/* Plan limits are billing: only for a role that sees it. */}
+				{sees("billing") && <PlanUsage data={data} />}
 			</div>
 		</div>
 	);

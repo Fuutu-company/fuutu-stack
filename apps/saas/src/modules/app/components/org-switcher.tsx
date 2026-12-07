@@ -26,6 +26,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { canCreateOrganization } from "@/modules/app/organizations/can-create-organization";
 import { CreateOrganizationDialog } from "@/modules/app/organizations/create-organization-dialog";
+import { orgRoleLabel } from "@/modules/app/organizations/org-role-label";
 import { useIsPreview } from "@/modules/shared/components/preview-frame";
 import { orpc } from "@/utils/orpc";
 import { OrgMark } from "./org-mark";
@@ -34,12 +35,6 @@ import { useShellPreview } from "./shell-preview";
 import { useShellContext } from "./use-shell-context";
 
 type Org = ShellOrganization;
-
-const ROLE_KEYS: Record<string, string> = {
-	owner: "organizations.settings.roleOwner",
-	admin: "organizations.settings.roleAdmin",
-	member: "organizations.settings.roleMember",
-};
 
 /** Shows the context the URL is in; without orgs it is a call to create or join one. */
 export function OrgSwitcher() {
@@ -107,8 +102,7 @@ export function OrgSwitcher() {
 
 	function roleLabel(value: string | undefined): string | null {
 		if (!value) return null;
-		const key = ROLE_KEYS[value];
-		return key ? t(key) : value;
+		return orgRoleLabel(t, value);
 	}
 
 	function openCreate() {

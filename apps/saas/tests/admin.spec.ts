@@ -2,7 +2,7 @@ import { paymentsConfig } from "@fuutu/payments/config";
 import { expect, test } from "./fixtures";
 import { createFreshUser } from "./fresh-user";
 import { enCopy, orgSettingsCopy, saasPlanCtaLabels } from "./kit-catalog";
-import { paymentProviderConfigured } from "./payments-env";
+import { createThrowawayOrg } from "./throwaway-org";
 
 const MEMBER_EMAIL = "member@fuutu.local";
 
@@ -331,58 +331,85 @@ test.describe("admin user management", () => {
 
 	test("billing and API-key creation are closed up front while impersonating", async ({
 		page,
+		browser,
+		baseURL,
 	}) => {
-		await page.goto("/admin/users?q=member@");
-		await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
-		await page.getByRole("button", { name: /^actions$/i }).click();
-		await page.getByRole("menuitem", { name: /^impersonate/i }).click();
-		const dialog = page.getByRole("dialog");
-		await dialog.getByLabel("Reason").fill("E2E billing check");
-		await dialog.getByRole("button", { name: /^impersonate$/i }).click();
-		await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+		// A plain Acme member sees no org billing, so the impersonated member owns a throwaway org.
+		const origin = new URL(baseURL ?? "").origin;
+		const memberContext = await browser.newContext({
+			baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		const signedIn = await memberContext.request.post(
+			"/api/auth/sign-in/email",
+			{
+				data: { email: "member@fuutu.local", password: "DevPassword!2345" },
+				headers: { origin },
+			},
+		);
+		expect(signedIn.ok(), await signedIn.text()).toBe(true);
+		const slug = `e2e-impersonation-${Date.now()}`;
+		const org = await createThrowawayOrg({
+			browser,
+			baseURL: baseURL ?? "",
+			admin: page.request,
+			name: "E2E Impersonation",
+			slug,
+			coOwner: { request: memberContext.request, email: "member@fuutu.local" },
+		});
+		try {
+			await page.goto("/admin/users?q=member@");
+			await page.getByRole("link", { name: /member@fuutu\.local/ }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/);
+			await page.getByRole("button", { name: /^actions$/i }).click();
+			await page.getByRole("menuitem", { name: /^impersonate/i }).click();
+			const dialog = page.getByRole("dialog");
+			await dialog.getByLabel("Reason").fill("E2E billing check");
+			await dialog.getByRole("button", { name: /^impersonate$/i }).click();
+			await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 
-		// The API refuses these (denyImpersonation); the UI must say so before anyone clicks.
-		const reason = /not available while you're signed in as this user/i;
-		await page.goto("/organizations/acme/settings/billing");
-		await expect(page.getByText(reason).first()).toBeVisible({
-			timeout: 10_000,
-		});
-		// Acme's plan depends on the seed env, so every plan CTA is checked, whichever it is.
-		const planCtas = page.getByRole("button", {
-			name: new RegExp(
-				`^(${saasPlanCtaLabels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
-			),
-		});
-		await expect(planCtas.first()).toBeVisible();
-		for (const cta of await planCtas.all()) {
-			await expect(cta).toBeDisabled();
+			// The API refuses these (denyImpersonation); the UI must say so before anyone clicks.
+			const reason = /not available while you're signed in as this user/i;
+			await page.goto(`/organizations/${slug}/settings/billing`);
+			await expect(page.getByText(reason).first()).toBeVisible({
+				timeout: 10_000,
+			});
+			// Every plan CTA (upgrade or downgrade) and the portal are closed.
+			const planCtas = page.getByRole("button", {
+				name: new RegExp(
+					`^(${saasPlanCtaLabels.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
+				),
+			});
+			await expect(planCtas.first()).toBeVisible();
+			for (const cta of await planCtas.all()) {
+				await expect(cta).toBeDisabled();
+			}
+			// A fresh org has no subscription, so usually no portal button.
+			for (const portal of await page
+				.getByRole("button", { name: orgSettingsCopy("billingManagePortal") })
+				.all()) {
+				await expect(portal).toBeDisabled();
+			}
+
+			await page.goto("/settings/api-keys");
+			await expect(page.getByText(reason).first()).toBeVisible({
+				timeout: 10_000,
+			});
+			await expect(
+				page.getByRole("button", { name: /create api key/i }).first(),
+			).toBeDisabled();
+
+			const banner = page.getByRole("status").filter({
+				hasText: /you are impersonating/i,
+			});
+			await banner.getByRole("button", { name: /stop impersonating/i }).click();
+			await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
+				timeout: 15_000,
+			});
+		} finally {
+			await org.cleanup();
+			await memberContext.close();
 		}
-		// The portal shows only when the provider has credentials (none in CI).
-		const portal = page.getByRole("button", {
-			name: orgSettingsCopy("billingManagePortal"),
-		});
-		if (paymentProviderConfigured()) {
-			await expect(portal).toBeDisabled();
-		} else {
-			await expect(portal).toHaveCount(0);
-		}
-
-		await page.goto("/settings/api-keys");
-		await expect(page.getByText(reason).first()).toBeVisible({
-			timeout: 10_000,
-		});
-		await expect(
-			page.getByRole("button", { name: /create api key/i }).first(),
-		).toBeDisabled();
-
-		const banner = page.getByRole("status").filter({
-			hasText: /you are impersonating/i,
-		});
-		await banner.getByRole("button", { name: /stop impersonating/i }).click();
-		await expect(page).toHaveURL(/\/admin\/users\/[^/]+$/, {
-			timeout: 15_000,
-		});
 	});
 
 	test.describe("without the admin session cookie", () => {

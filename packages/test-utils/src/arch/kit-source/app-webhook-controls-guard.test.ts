@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Webhook mutations need the org admin tier: the list UI gates each control with `hasOrgPermission`.
+// Webhook mutations need the org admin tier: the list UI gates each control with `orgCan`.
 
 const LIST = readFileSync(
 	join(
@@ -14,9 +14,9 @@ const LIST = readFileSync(
 
 describe("webhook list permission gating", () => {
 	it.each(["WEBHOOK.CREATE", "WEBHOOK.UPDATE", "WEBHOOK.DELETE"])(
-		"checks PERMISSIONS.%s with hasOrgPermission",
+		"checks PERMISSIONS.%s with orgCan",
 		(permission) => {
-			expect(LIST).toContain("hasOrgPermission(");
+			expect(LIST).toContain("orgCan(");
 			expect(LIST).toContain(`PERMISSIONS.${permission}`);
 		},
 	);

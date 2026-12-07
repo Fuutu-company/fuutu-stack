@@ -1,10 +1,4 @@
-import {
-	hasOrgPermission,
-	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { type KnownPermission, orgCan } from "@fuutu/rbac";
 import { ORPCError } from "@orpc/server";
 import {
 	assertApiKeyOrgScope,
@@ -15,8 +9,6 @@ import {
 } from "./middleware/authorize";
 
 export { type FullOrganization, getOrgOrNull, type OrgMember };
-
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 /** Pass `context` so API-key requests resolve orgs via the DB and keep their org pinning. */
 export type OrgAccessContext = {
@@ -29,7 +21,8 @@ export function memberHasOrgPermission(
 	member: { role: string | null | undefined },
 	permission: KnownPermission,
 ): boolean {
-	return hasOrgPermission(orgAC, toOrgRole(member.role), permission);
+	// Kit roles + app roles (app-org-roles.ts).
+	return orgCan(member.role, permission);
 }
 
 export function requireOrgPermission(

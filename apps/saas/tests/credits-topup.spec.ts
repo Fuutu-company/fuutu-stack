@@ -181,10 +181,12 @@ test.describe("credits top-up dialog", () => {
 		).toBeVisible({ timeout: 15_000 });
 	});
 
-	test("an org member keeps the button; the dialog says who can buy", async ({
+	test("a plain org member buys no org credits: the credits section leads to the org home", async ({
 		browser,
 		baseURL,
 	}) => {
+		// The org's credits section and its top-up are for those who manage credits.
+		// The "who can buy" dialog remains for custom roles that see credits but may not pay.
 		const context = await browser.newContext({
 			baseURL,
 			storageState: { cookies: [], origins: [] },
@@ -202,20 +204,12 @@ test.describe("credits top-up dialog", () => {
 
 			await stubPackages(page);
 			await page.goto("/organizations/acme/settings/credits");
-			const button = meterCard(page, /^AI Tokens$/).getByRole("button", {
-				name: "Buy more credits",
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			await expect(page.getByTestId("org-home")).toBeVisible({
+				timeout: 15_000,
 			});
-			await expect(button).toBeVisible({ timeout: 15_000 });
-			await expect(page.getByTestId("topup-no-permission")).toHaveCount(0);
-
-			await button.click();
-			const dialog = page.getByRole("dialog");
-			await expect(dialog.getByTestId("topup-no-permission")).toHaveText(
-				/don't have permission to buy credits/,
-			);
-			await expect(dialog.getByTestId("topup-packages")).toHaveCount(0);
 			await expect(
-				dialog.getByRole("button", { name: "Buy", exact: true }),
+				page.getByRole("button", { name: "Buy more credits" }),
 			).toHaveCount(0);
 		} finally {
 			await context.close();

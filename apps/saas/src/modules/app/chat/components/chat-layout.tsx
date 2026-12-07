@@ -1,13 +1,7 @@
 "use client";
 
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	Alert,
 	AlertDescription,
@@ -50,8 +44,6 @@ const MESSAGE_PAGE = 100;
 
 const fullOrgSchema = z.object({ id: z.string() });
 
-const orgAccess = new OrgAccessControl(ORG_POLICY);
-
 type ChatLayoutProps = {
 	slug?: string;
 	settings: ChatSettings;
@@ -72,9 +64,7 @@ export function ChatLayout({ slug, settings }: ChatLayoutProps) {
 	const scopeReady = !slug || organizationId !== null;
 	const role = useOrgRole(slug ?? null);
 	const canTopUp =
-		!slug ||
-		(role !== undefined &&
-			hasOrgPermission(orgAccess, toOrgRole(role), PERMISSIONS.PAYMENT.CREATE));
+		!slug || (role !== undefined && orgCan(role, PERMISSIONS.PAYMENT.CREATE));
 
 	const activeId = searchParams.get("c");
 	const [searchOpen, setSearchOpen] = useState(false);

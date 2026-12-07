@@ -146,7 +146,7 @@ describe("ORG_POLICY", () => {
 		);
 		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
 		expect(hasOrgPermission(ac, "owner", PERMISSIONS.CREDIT.UPDATE)).toBe(true);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(true);
+		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.VIEW)).toBe(true);
 	});
 	it("member can view organization", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.ORGANIZATION.VIEW)).toBe(
@@ -188,14 +188,19 @@ describe("ORG_POLICY", () => {
 		expect(hasOrgPermission(ac, "owner", PERMISSIONS.INVITE_MEMBER)).toBe(true);
 	});
 
-	it("member can view, create and update api-keys", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.VIEW)).toBe(true);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.CREATE)).toBe(
-			true,
-		);
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY.UPDATE)).toBe(
-			true,
-		);
+	// A member uses the org's features and never configures it: org API keys are admin-tier.
+	it("member holds no api-key permission; admins manage org keys", () => {
+		for (const action of ["VIEW", "CREATE", "UPDATE", "DELETE"] as const) {
+			expect(hasOrgPermission(ac, "member", PERMISSIONS.API_KEY[action])).toBe(
+				false,
+			);
+			expect(hasOrgPermission(ac, "admin", PERMISSIONS.API_KEY[action])).toBe(
+				true,
+			);
+			expect(hasOrgPermission(ac, "owner", PERMISSIONS.API_KEY[action])).toBe(
+				true,
+			);
+		}
 	});
 	// Members revoke only their own keys, via the creator check in the procedure.
 	it("member cannot delete org api-keys", () => {
@@ -211,8 +216,11 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	it("member can view webhooks but not create, update or delete them", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.VIEW)).toBe(true);
+	// Endpoint URLs and delivery logs are the org's integration secrets.
+	it("member cannot view, create, update or delete webhooks", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.VIEW)).toBe(
+			false,
+		);
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.WEBHOOK.CREATE)).toBe(
 			false,
 		);
@@ -225,6 +233,7 @@ describe("ORG_POLICY", () => {
 	});
 	it("admin and owner manage webhooks", () => {
 		for (const role of ["admin", "owner"] as const) {
+			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.VIEW)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.CREATE)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.UPDATE)).toBe(true);
 			expect(hasOrgPermission(ac, role, PERMISSIONS.WEBHOOK.DELETE)).toBe(true);
@@ -246,16 +255,24 @@ describe("ORG_POLICY", () => {
 			true,
 		);
 	});
-	it("member can view credits", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(true);
+	it("member cannot read the org's credits (admin tier)", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.CREDIT.VIEW)).toBe(false);
+		expect(hasOrgPermission(ac, "admin", PERMISSIONS.CREDIT.VIEW)).toBe(true);
 	});
 	it("member can view activity", () => {
 		expect(hasOrgPermission(ac, "member", PERMISSIONS.ACTIVITY.VIEW)).toBe(
 			true,
 		);
 	});
-	it("member can view payments", () => {
-		expect(hasOrgPermission(ac, "member", PERMISSIONS.PAYMENT.VIEW)).toBe(true);
+	it("member cannot view the org's payments (plan, invoices)", () => {
+		expect(hasOrgPermission(ac, "member", PERMISSIONS.PAYMENT.VIEW)).toBe(
+			false,
+		);
+	});
+	it("admin and owner view the org's payments", () => {
+		for (const role of ["admin", "owner"] as const) {
+			expect(hasOrgPermission(ac, role, PERMISSIONS.PAYMENT.VIEW)).toBe(true);
+		}
 	});
 	it("member cannot update organization (admin-only)", () => {
 		expect(

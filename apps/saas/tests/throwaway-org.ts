@@ -12,6 +12,8 @@ export async function createThrowawayOrg(input: {
 	name: string;
 	slug: string;
 	joinAsOwner?: boolean;
+	/** Another signed-in user invited as second owner, e.g. a seeded member who must own an org without changing their Acme role. */
+	coOwner?: { request: APIRequestContext; email: string };
 }): Promise<{ id: string; cleanup: () => Promise<void> }> {
 	// Cookie-authenticated mutations need an Origin.
 	const headers = { origin: new URL(input.baseURL).origin };
@@ -26,8 +28,16 @@ export async function createThrowawayOrg(input: {
 	let orgId: string | undefined;
 	let adminOwned = false;
 	let adminActiveOrgId: string | null = null;
+	let coOwnerActiveOrgId: string | null = null;
 	const cleanup = async () => {
 		try {
+			if (input.coOwner && orgId) {
+				// Back to the org it had before (its session is shared).
+				await input.coOwner.request.post(
+					"/api/auth/organization/set-active?disableCookieCache=true",
+					{ data: { organizationId: coOwnerActiveOrgId }, headers },
+				);
+			}
 			if (orgId) {
 				await (adminOwned ? input.admin : owner).delete(
 					`/api/organizations/${orgId}`,
@@ -101,6 +111,28 @@ export async function createThrowawayOrg(input: {
 			expect(invited.ok(), await invited.text()).toBe(true);
 			const { id: invitationId } = (await invited.json()) as { id: string };
 			const accepted = await input.admin.post(
+				"/api/auth/organization/accept-invitation",
+				{ data: { invitationId }, headers },
+			);
+			expect(accepted.ok(), await accepted.text()).toBe(true);
+		}
+		if (input.coOwner) {
+			const session = await input.coOwner.request.get(
+				"/api/auth/get-session?disableCookieCache=true",
+			);
+			coOwnerActiveOrgId =
+				(
+					(await session.json()) as {
+						session?: { activeOrganizationId?: string | null };
+					} | null
+				)?.session?.activeOrganizationId ?? null;
+			const invited = await owner.post(
+				`/api/organizations/${orgId}/members/invite`,
+				{ data: { email: input.coOwner.email, role: "owner" }, headers },
+			);
+			expect(invited.ok(), await invited.text()).toBe(true);
+			const { id: invitationId } = (await invited.json()) as { id: string };
+			const accepted = await input.coOwner.request.post(
 				"/api/auth/organization/accept-invitation",
 				{ data: { invitationId }, headers },
 			);

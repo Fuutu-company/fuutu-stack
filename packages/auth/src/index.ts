@@ -46,6 +46,7 @@ import { sendOrganizationInvitationEmail } from "./lib/invitation-email";
 import { saasBaseUrl } from "./lib/saas-url";
 import { MCP_ORG_CLAIM, mcpOAuth } from "./mcp-oauth";
 import { getSocialCredentials, isSocialProviderActive } from "./methods";
+import { betterAuthOrgAccess } from "./org-access-control";
 import { mcpConnectedApps } from "./plugins/mcp-connected-apps";
 import {
 	resolveSignedInHintDomain,
@@ -419,6 +420,8 @@ const authOptions = {
 		...(config.features.organizationsMode !== "off"
 			? [
 					organization({
+						// App org roles: Better Auth must know them to assign them and check its own endpoints.
+						...betterAuthOrgAccess(),
 						allowUserToCreateOrganization:
 							authConfig.organizations.allowUserToCreateOrganization === "admin"
 								? (user) => (user as { role?: string }).role === "admin"

@@ -2,13 +2,7 @@
 
 import { authClient } from "@fuutu/auth/client";
 import { createLogger } from "@fuutu/logs";
-import {
-	hasOrgPermission,
-	ORG_POLICY,
-	OrgAccessControl,
-	PERMISSIONS,
-	toOrgRole,
-} from "@fuutu/rbac";
+import { orgCan, PERMISSIONS } from "@fuutu/rbac";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -36,8 +30,6 @@ import {
 } from "./use-full-organization";
 
 const log = createLogger({ scope: "org-danger" });
-
-const ac = new OrgAccessControl(ORG_POLICY);
 
 type Member = {
 	id: string;
@@ -68,11 +60,7 @@ export function OrgSettingsDanger({ slug }: { slug: string }) {
 		(m) => m.userId === currentUserId,
 	)?.role;
 	const isOwner = currentUserRole
-		? hasOrgPermission(
-				ac,
-				toOrgRole(currentUserRole),
-				PERMISSIONS.ORGANIZATION.DELETE,
-			)
+		? orgCan(currentUserRole, PERMISSIONS.ORGANIZATION.DELETE)
 		: false;
 
 	async function deleteOrg() {

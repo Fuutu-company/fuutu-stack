@@ -21,13 +21,11 @@ import {
 import type { PlanId } from "@fuutu/payments/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import {
-	hasOrgPermission,
 	hasRoleAtLeast,
 	hasSystemPermission,
 	type KnownPermission,
-	ORG_POLICY,
-	OrgAccessControl,
 	type OrgRole,
+	orgCan,
 	PERMISSIONS,
 	SYSTEM_POLICY,
 	SystemAccessControl,
@@ -38,7 +36,6 @@ import { ORPCError } from "@orpc/server";
 import type { ApiKeyAuth, Context } from "../../context";
 
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
-const orgAC = new OrgAccessControl(ORG_POLICY);
 
 export type OrgMember = {
 	id?: string;
@@ -257,7 +254,8 @@ export async function runAuthorize(
 		const orgRole = toOrgRole(member.role);
 		if (options.org) {
 			if (options.org.permission) {
-				if (!hasOrgPermission(orgAC, orgRole, options.org.permission)) {
+				// Raw role: app roles add grants on top of their base rank.
+				if (!orgCan(member.role, options.org.permission)) {
 					throw new ORPCError("FORBIDDEN", {
 						message: "Insufficient permissions",
 					});

@@ -74,6 +74,7 @@ export function ApiKeyList({
 	scope,
 	manageHref,
 	createdHint,
+	mine = false,
 }: {
 	slug?: string;
 	organizationId?: string;
@@ -88,6 +89,8 @@ export function ApiKeyList({
 	scope?: ApiKeyScope;
 	manageHref?: string;
 	createdHint?: (scopes: readonly ApiKeyScope[]) => ReactNode;
+	/** Org keys: only the viewer's own, also for admins. */
+	mine?: boolean;
 }) {
 	const t = useTranslations("apiKeys");
 	const locale = useLocale();
@@ -102,6 +105,7 @@ export function ApiKeyList({
 			input: (page: number) => ({
 				...(effectiveOrgId ? { organizationId: effectiveOrgId } : {}),
 				...(scope ? { scope } : {}),
+				...(mine ? { mine: "true" } : {}),
 				page,
 				limit: PAGE_SIZE,
 			}),

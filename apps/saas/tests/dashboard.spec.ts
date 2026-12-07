@@ -397,9 +397,15 @@ test.describe("organization home", () => {
 		await expect(home).toContainText(
 			/plan · you · (owner|admin|member) · shared with your team/i,
 		);
-		await expect(page.getByTestId("org-home-team")).toContainText(
-			/admin user|admin@fuutu\.local/i,
-		);
+		// Other specs rename the seeded admin, so read the current name (again on retry).
+		const team = page.getByTestId("org-home-team");
+		await expect(async () => {
+			const session = (await (
+				await page.request.get("/api/auth/get-session?disableCookieCache=true")
+			).json()) as { user: { name: string } };
+			await page.reload();
+			await expect(team).toContainText(session.user.name, { timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
 		const actions = page.getByTestId("org-home-actions");
 		await expect(
 			actions.getByRole("link", { name: /organization settings/i }),

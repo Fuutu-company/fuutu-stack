@@ -38,6 +38,18 @@ vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
 }));
 
+// A plain org member holds no API_KEY permission; the non-manager rules (own keys only)
+// still apply to a custom role that uses org keys without managing them (`keyholder`).
+// Literal permission strings: importing rbac in this factory would load the mocked module.
+vi.mock("../../../rbac/src/app-org-roles", () => ({
+	appOrgRoles: {
+		keyholder: {
+			base: "member",
+			grants: ["view:api-key", "create:api-key", "update:api-key"],
+		},
+	},
+}));
+
 const {
 	createApiKeyWithinLimit,
 	listApiKeys,
@@ -61,7 +73,7 @@ const orgFixture = {
 	createdAt: new Date("2024-01-01"),
 	members: [
 		{ userId: "user-1", role: "owner", id: "member-1" },
-		{ userId: "user-2", role: "member", id: "member-2" },
+		{ userId: "user-2", role: "keyholder", id: "member-2" },
 	],
 	invitations: [],
 };
@@ -291,7 +303,28 @@ describe("apiKeys.create", () => {
 		});
 	});
 
-	it("allows org-level key creation by a member", async () => {
+	it("refuses org-level key creation by a plain member", async () => {
+		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
+			...orgFixture,
+			members: [
+				orgFixture.members[0],
+				{ userId: "user-2", role: "member", id: "member-2" },
+			],
+		} as never);
+		await expect(
+			call(
+				apiKeysRouter.create,
+				{ name: "Org Key by Member", organizationId: "org-1" },
+				{ context: memberContext },
+			),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Insufficient permissions",
+		});
+		expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
+	});
+
+	it("allows org-level key creation by a key-holding role", async () => {
 		const memberContext = makeSession<Context>(
 			makeUser({ id: "user-2", role: "user" }),
 		);
@@ -520,6 +553,52 @@ describe("apiKeys.list", () => {
 			["key-a", false],
 			["key-b", true],
 		]);
+	});
+
+	it("lists a member only their own org keys (least privilege)", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: memberContext },
+		);
+
+		expect(listOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-2",
+		});
+		expect(countOrgApiKeys).toHaveBeenCalledWith("org-1", {
+			userId: "user-2",
+		});
+	});
+
+	it("lists an owner every org key, or only their own with mine", async () => {
+		vi.mocked(listOrgApiKeys).mockResolvedValue([] as never);
+		vi.mocked(countOrgApiKeys).mockResolvedValue(0);
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+		});
+
+		await call(
+			apiKeysRouter.list,
+			{ organizationId: "org-1", mine: "true" },
+			{ context: authenticatedContext },
+		);
+		expect(listOrgApiKeys).toHaveBeenLastCalledWith("org-1", {
+			take: 50,
+			skip: 0,
+			userId: "user-1",
+		});
 	});
 
 	it("returns empty items when no keys exist", async () => {

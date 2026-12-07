@@ -19,6 +19,7 @@ import { OrganizationsContentSkeleton } from "@/modules/app/components/route-ske
 import { VerifyEmailForInvitations } from "@/modules/auth/components/verify-email-for-invitations";
 import { orpc } from "@/utils/orpc";
 import { CreateOrganizationDialog } from "./create-organization-dialog";
+import { LeaveOrganizationButton } from "./leave-organization-button";
 
 const log = createLogger({ scope: "organizations-list" });
 
@@ -165,12 +166,15 @@ export function OrganizationsList({
 			) : (
 				<div className="motion-reveal grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 					{orgs.map((org) => (
-						<Link
+						<Card
 							key={org.id}
-							href={`/organizations/${org.slug}/dashboard`}
-							className="group rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+							className="h-full flex-row items-center gap-3 p-5 transition-shadow has-[a:hover]:shadow-md"
+							data-testid={`org-card-${org.slug}`}
 						>
-							<Card className="h-full flex-row items-center gap-3 p-5 transition-shadow group-hover:shadow-md">
+							<Link
+								href={`/organizations/${org.slug}/dashboard`}
+								className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+							>
 								<AreaIcon area="users">
 									<Building2 />
 								</AreaIcon>
@@ -180,8 +184,9 @@ export function OrganizationsList({
 										/{org.slug}
 									</p>
 								</div>
-							</Card>
-						</Link>
+							</Link>
+							<LeaveOrganizationButton org={org} onLeft={load} />
+						</Card>
 					))}
 				</div>
 			)}

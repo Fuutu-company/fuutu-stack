@@ -13,8 +13,8 @@ const UPLOAD = readFileSync(
 );
 
 describe("org logo permission gating", () => {
-	it("checks PERMISSIONS.ORGANIZATION.UPDATE with hasOrgPermission", () => {
-		expect(UPLOAD).toContain("hasOrgPermission(");
+	it("checks PERMISSIONS.ORGANIZATION.UPDATE with orgCan", () => {
+		expect(UPLOAD).toContain("orgCan(");
 		expect(UPLOAD).toContain("PERMISSIONS.ORGANIZATION.UPDATE");
 	});
 

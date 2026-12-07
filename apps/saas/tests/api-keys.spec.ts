@@ -127,8 +127,8 @@ async function expectKeyShown(dialog: Locator) {
 		.toBe(true);
 }
 
-async function createOrgKey(page: Page, name: string) {
-	await page.goto(ORG_KEYS_PATH);
+async function createOrgKey(page: Page, name: string, path = ORG_KEYS_PATH) {
+	await page.goto(path);
 	await page
 		.getByRole("button", {
 			name: /^(create api key|api-schlüssel erstellen)$/i,
@@ -402,45 +402,38 @@ test.describe("API keys — org settings list", () => {
 		}
 	});
 
-	test("a member sees Revoke only on org keys they created", async ({
+	test("a plain member has no org keys: settings redirect, API refuses", async ({
 		browser,
 		baseURL,
 	}) => {
+		// Org API keys are an admin setting; a member uses the app and never configures the org.
 		const context = await browser.newContext({
 			baseURL,
 			storageState: { cookies: [], origins: [] },
 		});
-		await context.addCookies([
-			{ name: "fuutu.consent.v1", value: "granted", url: baseURL },
-		]);
 		const page = await context.newPage();
-		const name = `e2e-member-own-${Date.now()}`;
 		try {
-			await page.goto("/auth/sign-in");
-			await page.getByLabel("Email").fill("member@fuutu.local");
-			await page.getByLabel("Password").fill("DevPassword!2345");
-			await page.getByRole("button", { name: "Sign in", exact: true }).click();
-			await page.waitForURL(/\/dashboard|\/onboarding/, { timeout: 30_000 });
-
-			const dialog = await createOrgKey(page, name);
-			await dialog.getByRole("button", { name: "I've copied it" }).click();
-
-			// Seeded by the admin: visible, but not revocable by a member.
-			const adminRow = page.getByRole("row", { name: /Acme CI\/CD/ });
-			await expect(adminRow).toBeVisible();
-			await expect(
-				adminRow.getByRole("button", { name: "Revoke" }),
-			).toHaveCount(0);
-
-			const ownRow = page.getByRole("row", { name: new RegExp(name) });
-			await ownRow.getByRole("button", { name: "Revoke" }).click();
-			await page
-				.getByRole("dialog")
-				.getByRole("button", { name: "Revoke key" })
-				.click();
-			await expect(ownRow).toBeHidden();
+			const signedIn = await context.request.post("/api/auth/sign-in/email", {
+				data: { email: "member@fuutu.local", password: "DevPassword!2345" },
+				headers: { origin: baseURL ?? "" },
+			});
+			expect(signedIn.ok(), await signedIn.text()).toBe(true);
+			await page.goto(ORG_KEYS_PATH);
+			await expect(page).toHaveURL(/\/organizations\/acme\/dashboard$/);
+			const orgs = await context.request.get("/api/organizations");
+			const acme = (
+				(await orgs.json()) as { items: { slug: string; id: string }[] }
+			).items.find((org) => org.slug === "acme");
+			const created = await context.request.post("/api/api-keys", {
+				data: {
+					name: `e2e-member-${Date.now()}`,
+					organizationId: acme?.id,
+					scopes: ["api"],
+				},
+				headers: { origin: baseURL ?? "" },
+			});
+			expect(created.status()).toBe(403);
 		} finally {
-			await deleteKeysNamed(context.request, name);
 			await context.close();
 		}
 	});

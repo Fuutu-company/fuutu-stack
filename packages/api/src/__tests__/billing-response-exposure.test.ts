@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
 	getCreditPackagesForUser: vi.fn(),
 }));
 
+// A plain member reads no org credits; a custom role that reads them (`reader`) sees only its own actor.
+// Literal permission string: importing rbac in this factory would load the mocked module.
+vi.mock("../../../rbac/src/app-org-roles", () => ({
+	appOrgRoles: { reader: { base: "member", grants: ["view:credit"] } },
+}));
 vi.mock("@fuutu/payments", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments")>()),
 	getPlanSubscription: mocks.getPlanSubscription,
@@ -150,8 +155,14 @@ describe("credits.history — actors in an organization", () => {
 	};
 	const kitVisibility = paymentsConfig.memberUsageVisibility;
 
-	it("a member sees only their own actor", async () => {
-		expect(await asRole("member")).toEqual(["user-1", null]);
+	it("a reading role sees only their own actor", async () => {
+		expect(await asRole("reader")).toEqual(["user-1", null]);
+	});
+
+	it("a plain member reads no org credit history", async () => {
+		await expect(asRole("member")).rejects.toMatchObject({
+			code: "FORBIDDEN",
+		});
 	});
 
 	it("an org admin sees every actor under orgAdmins visibility", async () => {

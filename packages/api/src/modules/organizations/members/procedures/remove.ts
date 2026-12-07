@@ -1,6 +1,6 @@
 import { auth } from "@fuutu/auth";
 import { createLogger } from "@fuutu/logs";
-import { hasRoleAtLeast, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
+import { hasRoleAtLeast, orgRoles, PERMISSIONS, toOrgRole } from "@fuutu/rbac";
 import { dispatchEvent } from "@fuutu/webhooks";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -45,9 +45,11 @@ export const removeMember = authProcedure({
 		if (targetRole === "owner") {
 			throw new ORPCError("FORBIDDEN", { message: "Cannot remove owner" });
 		}
+		// Below owner, an actor never removes a member whose app role holds a grant it lacks itself.
 		if (
 			!hasRoleAtLeast(actorRole, "owner") &&
-			hasRoleAtLeast(targetRole, actorRole)
+			(hasRoleAtLeast(targetRole, actorRole) ||
+				!orgRoles().covers(context.membership?.role ?? "member", target.role))
 		) {
 			throw new ORPCError("FORBIDDEN", {
 				message: "Cannot remove member with equal or higher role",

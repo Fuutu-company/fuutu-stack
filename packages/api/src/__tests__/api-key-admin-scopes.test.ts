@@ -40,7 +40,8 @@ const orgFixture = {
 	slug: "acme",
 	members: [
 		{ userId: "user-1", role: "owner", id: "member-1" },
-		{ userId: "admin-1", role: "member", id: "member-2" },
+		// API keys are an org admin setting (members hold no API_KEY.*).
+		{ userId: "admin-1", role: "admin", id: "member-2" },
 	],
 };
 

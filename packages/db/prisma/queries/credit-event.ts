@@ -38,9 +38,14 @@ export const getCreditEventsForUser = (userId: string, limit?: number) =>
 export const getCreditEventsForOrganization = (
 	organizationId: string,
 	limit?: number,
+	/** Only the events this member caused (members without credit admin). */
+	opts: { actorUserId?: string } = {},
 ) =>
 	db.creditEvent.findMany({
-		where: { organizationId },
+		where: {
+			organizationId,
+			...(opts.actorUserId ? { actorUserId: opts.actorUserId } : {}),
+		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 		take: limit ?? 50,
 	});
@@ -50,6 +55,8 @@ export const getCreditEventsForMeter = (params: {
 	organizationId?: string;
 	meterKey: string;
 	limit?: number;
+	/** Only the events this member caused (members without credit admin). */
+	actorUserId?: string;
 }) => {
 	// Omit unset owner filters: `{ organizationId: undefined }` in an OR matches every row (cross-owner leak).
 	const ownerFilters: Prisma.CreditEventWhereInput[] = [
@@ -61,7 +68,11 @@ export const getCreditEventsForMeter = (params: {
 	if (ownerFilters.length === 0) return Promise.resolve([]);
 	return db.creditEvent.findMany({
 		where: {
-			AND: [{ OR: ownerFilters }, { meterKey: params.meterKey }],
+			AND: [
+				{ OR: ownerFilters },
+				{ meterKey: params.meterKey },
+				...(params.actorUserId ? [{ actorUserId: params.actorUserId }] : []),
+			],
 		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 		take: params.limit ?? 50,

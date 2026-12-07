@@ -42,8 +42,12 @@ const REDIRECT = /\bredirectToOrgRoute\(/;
 const redirectLayouts = files("layout.tsx").filter((file) =>
 	calls(file, REDIRECT),
 );
+// Gates that answer a real 307: forced mode, a removed member and a settings section the role may not view.
 const gateLayouts = files("layout.tsx").filter((layout) =>
-	calls(layout, /\brequireOrg\(\)|\brequireOrgMembership\(/),
+	calls(
+		layout,
+		/\brequireOrg\(\)|\brequireOrgMembership\(|\brequireOrgSettingsGate\(/,
+	),
 );
 const routes = (list: string[]) =>
 	list.map((file) => [relative(APP, file), file]);
@@ -52,6 +56,10 @@ describe("organization redirects answer 307 and keep the route's skeleton", () =
 	it("finds the redirecting route layouts and the gate layout", () => {
 		expect(redirectLayouts.length).toBeGreaterThan(0);
 		expect(gateLayouts.length).toBeGreaterThan(0);
+		expect(
+			gateLayouts.some((layout) => calls(layout, /\brequireOrgSettingsGate\(/)),
+			"the org settings gate runs in a layout above every loading.tsx",
+		).toBe(true);
 	});
 
 	it("no page redirects into an org — its route's layout does", () => {

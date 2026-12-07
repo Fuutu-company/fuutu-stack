@@ -146,11 +146,16 @@ export const countApiKeys = (
 
 export const listOrgApiKeys = (
 	organizationId: string,
-	opts: { take?: number; skip?: number; scope?: string } = {},
+	opts: { take?: number; skip?: number; scope?: string; userId?: string } = {},
 ) => {
-	const { take = 50, skip = 0, scope } = opts;
+	const { take = 50, skip = 0, scope, userId } = opts;
 	return db.apiKey.findMany({
-		where: { organizationId, revokedAt: null, ...scopeFilter(scope) },
+		where: {
+			organizationId,
+			revokedAt: null,
+			...scopeFilter(scope),
+			...(userId ? { userId } : {}),
+		},
 		orderBy: [{ createdAt: "desc" }, { id: "asc" }],
 		take,
 		skip,
@@ -164,6 +169,8 @@ export const countOrgApiKeys = (
 		scope?: string;
 		/** Leave out expired keys (what a plan limit counts). */
 		live?: boolean;
+		/** Only the keys this member created. */
+		userId?: string;
 	} = {},
 ) =>
 	db.apiKey.count({
@@ -172,6 +179,7 @@ export const countOrgApiKeys = (
 			revokedAt: null,
 			...scopeFilter(opts.scope),
 			...(opts.live ? unexpired() : {}),
+			...(opts.userId ? { userId: opts.userId } : {}),
 		},
 	});
 

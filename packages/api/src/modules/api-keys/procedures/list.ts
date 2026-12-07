@@ -8,6 +8,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 
 import { z } from "zod";
 import { apiConfig } from "../../../config";
+import { memberHasOrgPermission } from "../../../orpc/org-access";
 import { authProcedure } from "../../../orpc/procedures";
 import { canManageOrgApiKey } from "../org-key-access";
 
@@ -17,6 +18,8 @@ const listApiKeysSchema = z.object({
 	limit: z.coerce.number().int().min(1).max(100).default(50),
 	/** Only keys carrying this scope. */
 	scope: z.enum(apiConfig.apiKeyScopes).optional(),
+	/** Org keys: only the caller's own, even for admins. */
+	mine: z.stringbool().optional(),
 });
 
 export const listApiKeysProcedure = authProcedure({
@@ -29,24 +32,32 @@ export const listApiKeysProcedure = authProcedure({
 		tags: ["API Keys"],
 		summary: "List API keys",
 		description:
-			"Returns paginated API keys for the current user or a specific organization. `canRevoke` says whether the caller may revoke the key.",
+			"Returns paginated API keys for the current user or a specific organization. In an organization, members who cannot manage its keys get only the keys they created (as does `mine`). `canRevoke` says whether the caller may revoke the key.",
 	})
 	.input(listApiKeysSchema)
 	.handler(async ({ input, context }) => {
 		const skip = (input.page - 1) * input.limit;
 		if (context.org) {
+			const member = context.membership;
+			// Every org key only for those who manage the org's keys; everyone else lists the keys they created.
+			const seeAll =
+				!input.mine &&
+				!!member &&
+				(memberHasOrgPermission(member, PERMISSIONS.API_KEY.DELETE) ||
+					memberHasOrgPermission(member, PERMISSIONS.ORG_SETTINGS.API_KEYS));
+			const own = seeAll ? {} : { userId: context.user.id };
 			const [items, total] = await Promise.all([
 				listOrgApiKeys(context.org.id, {
 					take: input.limit,
 					skip,
 					...(input.scope ? { scope: input.scope } : {}),
+					...own,
 				}),
-				countOrgApiKeys(
-					context.org.id,
-					input.scope ? { scope: input.scope } : {},
-				),
+				countOrgApiKeys(context.org.id, {
+					...(input.scope ? { scope: input.scope } : {}),
+					...own,
+				}),
 			]);
-			const member = context.membership;
 			return {
 				// Mirrors apiKeys.revoke so the UI can hide the action.
 				items: items.map((item) => ({
