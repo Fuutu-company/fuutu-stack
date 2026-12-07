@@ -29,7 +29,7 @@ Your app, built on **Fuutu Stack** (TypeScript SaaS kit, pnpm + Turborepo). `app
 
 ## 2 · Fuutu MCP
 
-If the `fuutu` MCP server is connected (`.mcp.json`), ask it before guessing: `docs_search` / `docs_get` (free, matched to `KIT_VERSION`); with a Fuutu Pro key in `FUUTU_MCP_API_KEY`, `rules_get` (rules per domain) and `skills_get` (full skills). Without it, read the owning package's source.
+If the `fuutu` MCP server is connected (`.mcp.json`; connect once with your Fuutu account via browser sign-in, `FUUTU_MCP_API_KEY` only as fallback), ask it before guessing: `docs_search` / `docs_get` (matched to `KIT_VERSION`); with Fuutu Pro, `rules_get` (rules per domain) and `skills_get` (full skills). Without it, read the owning package's source.
 
 ## 3 · Stack
 

@@ -12,16 +12,14 @@ The **Fuutu Community Hub** (`https://app.fuutustack.com/community`) is where fe
 
 ## 0 · Check access
 
-Searching and reading the hub work for everyone. Proposing, voting and commenting need the user's own key in `FUUTU_MCP_API_KEY` — check before drafting: `[ -n "$FUUTU_MCP_API_KEY" ]` in your shell, or a writing tool answering that it "needs the user's own Fuutu account".
+The hub tools need the `fuutu` MCP server connected with the user's own Fuutu account (a free account is enough). Check before drafting: call `board_search`. If the server is missing, not connected, or the tools answer that the user must sign in, tell the user plainly and give the setup:
 
-Without it, tell the user plainly: they can search and read, but proposing, voting and commenting need their personal key, which is free. Offer to prepare the draft anyway, and give the setup:
+1. Claude Code: run `/mcp`, choose `fuutu`, sign in in the browser (or create a free account there) and approve. Other tools: connect the server from their MCP settings and sign in when asked — https://docs.fuutustack.com/docs/coding-agents/fuutu-mcp.
+2. Check that the `fuutu` server shows as connected.
 
-1. Create a free account at https://app.fuutustack.com.
-2. Organization → Agents → create an API key with the **MCP** scope (the Free plan works; the key is shown once).
-3. Add `export FUUTU_MCP_API_KEY=futu_sk_…` to the shell profile — agents read the shell, not `.env`. Never commit it.
-4. Restart the agent and check that the `fuutu` MCP server is connected.
+Only for tools without a browser sign-in (or CI): create an API key with the **MCP** scope under Organization → Agents (every plan, Free included), add `export FUUTU_MCP_API_KEY=futu_sk_…` to the shell profile and send it as `Authorization: Bearer` — never commit it.
 
-Then continue with the same draft.
+Offer to prepare the draft meanwhile, then continue with it.
 
 ## 1 · Search first
 
