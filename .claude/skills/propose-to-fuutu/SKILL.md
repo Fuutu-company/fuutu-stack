@@ -10,6 +10,19 @@ metadata:
 
 The **Fuutu Community Hub** (`https://app.fuutustack.com/community`) is where feature requests, bug reports and questions about the kit go. You prepare a draft; the human publishes it. GitHub issues are only the fallback when the Fuutu MCP is not connected.
 
+## 0 · Check access
+
+Searching and reading the hub work for everyone. Proposing, voting and commenting need the user's own key in `FUUTU_MCP_API_KEY` — check before drafting: `[ -n "$FUUTU_MCP_API_KEY" ]` in your shell, or a writing tool answering that it "needs the user's own Fuutu account".
+
+Without it, tell the user plainly: they can search and read, but proposing, voting and commenting need their personal key, which is free. Offer to prepare the draft anyway, and give the setup:
+
+1. Create a free account at https://app.fuutustack.com.
+2. Organization → Agents → create an API key with the **MCP** scope (the Free plan works; the key is shown once).
+3. Add `export FUUTU_MCP_API_KEY=futu_sk_…` to the shell profile — agents read the shell, not `.env`. Never commit it.
+4. Restart the agent and check that the `fuutu` MCP server is connected.
+
+Then continue with the same draft.
+
 ## 1 · Search first
 
 Call `board_search` (Fuutu MCP) with the problem in a few words.
@@ -44,7 +57,7 @@ Rewrite the request in kit terms. Never include the app's code, product name, cu
 
 ## 4 · Human confirms
 
-Give the user the `confirmUrl`. Nothing is public until they open it signed in, check it and publish. Drafts expire after 24 hours. Do not retry or publish on their behalf. Writing tools need an API key with the `mcp` scope in `FUUTU_MCP_API_KEY` (any plan, Free included).
+Give the user the `confirmUrl`. Nothing is public until they open it signed in, check it and publish. Drafts expire after 24 hours. Do not retry or publish on their behalf.
 
 ## 5 · Contributing code
 
