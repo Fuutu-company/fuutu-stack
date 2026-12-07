@@ -12,11 +12,7 @@ import {
 import { orgAuditScope, toOrgAuditLogViews } from "../org-scope";
 import { auditLogFilters, auditLogQueryInput } from "../shared";
 
-/**
- * Who may read: org members with `audit-log:view` in their own session, or
- * an API key that lists `audit:read` explicitly. Never support staff while
- * impersonating (the log shows members' IPs and sign-ins).
- */
+/** Members with `audit-log:view` or keys listing `audit:read`; never while impersonating (IPs, sign-ins). */
 export const listOrgAuditLogsProcedure = protectedProcedure
 	.use(denyImpersonation)
 	.use(requireApiKeyScope(AUDIT_READ_SCOPE))

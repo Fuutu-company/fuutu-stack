@@ -20,18 +20,11 @@ import {
 	throwIfPaymentsDisabled,
 } from "../shared";
 
-/** Refusal reason: only the member who pays may open the org's portal. */
 const PORTAL_PAYER_ONLY = "portal_payer_only";
 
 /**
- * Only the payer opens an organization's portal — the checkout user of the
- * org's subscription, or the same email on the session (a re-created
- * account). The portal is the payer's whole provider customer: their
- * payment method and every subscription they pay, other orgs' included,
- * each with a cancel button. Everyone else gets `portal_payer_only` with
- * the payer masked; they can still cancel the org's plan in the app
- * (`payments.subscription.cancel`). Fails closed when no purchase of the
- * org names who pays through its customer.
+ * Only the payer opens an org's portal: it exposes their payment method and every subscription they
+ * pay, other orgs' included. Fails closed when no purchase names the payer.
  */
 async function assertPortalPayer(
 	organizationId: string,
@@ -93,7 +86,7 @@ export const createBillingPortal = authProcedure({
 			}
 			await assertPortalPayer(input.organizationId, customerId, context.user);
 		} else {
-			// The provider subscription: a newer manual plan has no customer.
+			// A newer manual plan has no customer.
 			const subscription = await getProviderPlanSubscription({
 				userId: context.user.id,
 			});

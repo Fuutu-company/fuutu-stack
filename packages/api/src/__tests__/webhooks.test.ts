@@ -22,8 +22,7 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -39,13 +38,11 @@ vi.mock("@fuutu/db", () => ({
 	listDeliveries: vi.fn(),
 	countDeliveries: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn().mockResolvedValue(null),
-	// The other subscriptions of an owner that has one (entitlement merge).
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
-	// No one-time (lifetime) plans configured.
 	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 
@@ -95,7 +92,6 @@ describe("webhooks.create", () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,
 		);
-		// Mock a pro subscription so the plan: "pro" check passes
 		vi.mocked(getActiveSubscriptionForOrganization).mockResolvedValue({
 			productId: "price_pro",
 			status: "ACTIVE",
@@ -479,9 +475,7 @@ describe("webhooks.deliveries.list", () => {
 	});
 });
 
-// A webhook keeps delivering org events (invitee emails included) after
-// whoever created it is gone — creating or re-pointing one is an admin
-// decision made from a signed-in session, never with a leaked API key.
+// A webhook keeps delivering org events after its creator is gone, so only a signed-in admin may set one.
 describe("webhook mutations: admin tier, session only", () => {
 	const owner = makeUser({ id: "user-1" });
 	const member = makeUser({ id: "user-2" });

@@ -1,14 +1,7 @@
 import type { Context as HonoContext } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A presented API key costs a DB lookup (verifyApiKeyCredential) before the
- * oRPC rate limit can run — so createContext counts FAILED key checks per
- * trusted client IP. Random-key floods get 429 and stop reaching the
- * lookup; valid keys never consume the budget, but once the IP is blocked
- * for failures they get 429 too until the window resets. Without a trusted
- * client IP nothing is throttled here (the regular rate limits still run).
- */
+// createContext counts failed key checks per trusted client IP, before the DB lookup.
 
 vi.mock("@fuutu/auth", () => ({
 	auth: { api: { getSession: vi.fn() } },

@@ -2,10 +2,7 @@ import { makeSession, makeUser } from "@fuutu/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// Regression: re-inviting an email with a pending invitation made Better
-// Auth throw a 400 APIError that the invite procedure did not map — the
-// RPC handler answered 500. Mount the real procedure behind the real RPC
-// handler and check the typed refusal survives serialization.
+// The typed refusal must survive serialization through the real RPC handler.
 vi.mock("../orpc/router", async () => {
 	const { inviteMember } = await import(
 		"../modules/organizations/members/procedures/invite"
@@ -75,8 +72,7 @@ describe("invitation refusal over the RPC wire", () => {
 		});
 	});
 
-	// The members page maps this shape (BAD_REQUEST, data.issues on
-	// `email`) to "Enter a valid email address" — pin it.
+	// The members page maps this shape to its email error.
 	it("an email without a dotted TLD arrives as 400 with an issue on `email`", async () => {
 		const context = makeSession<Context>(makeUser());
 		const { response } = await rpcHandler.handle(

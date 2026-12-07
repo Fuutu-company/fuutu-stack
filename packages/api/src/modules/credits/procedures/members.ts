@@ -19,12 +19,7 @@ const membersSchema = z.object({
 	meterKey: z.string().min(1).max(100),
 });
 
-/**
- * Credit usage per member of an organization meter for the current period.
- * Visibility (`paymentsConfig.memberUsageVisibility`): "orgAdmins" — members
- * with `CREDIT.UPDATE` see everyone, others themselves; "self" — everyone
- * themselves; "off" — NOT_FOUND. Counts only, never prompts or content.
- */
+/** Per-member credit usage this period, per `memberUsageVisibility`; counts only, never content. */
 export const getMemberUsage = authProcedure({
 	org: { permission: PERMISSIONS.CREDIT.VIEW },
 })
@@ -73,7 +68,6 @@ export const getMemberUsage = authProcedure({
 							? allocation.defaultIncluded + (current ? row.extra : 0)
 							: null,
 					cap: row?.cap ?? null,
-					/** Whether the caller may cap or give more to this member. */
 					editable:
 						canManage &&
 						canChangeMemberAllowance(

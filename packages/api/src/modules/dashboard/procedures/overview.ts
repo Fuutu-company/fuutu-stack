@@ -70,7 +70,7 @@ import {
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
-/** Rows read per non-audit source for the 30-day series (newest first). */
+/** Rows read per non-audit source for the 30-day series. */
 const SERIES_SOURCE_TAKE = 200;
 const AI_METER = "ai_tokens";
 /** The feed never shows IP or user agent. */
@@ -99,12 +99,7 @@ export type DashboardOverview = {
 	feed: FeedItem[];
 };
 
-/**
- * The org's newest audit rows as its audit log page shows them — the
- * plan's window and `auditConfig.privacy.org` (member sign-ins), via
- * `orgAuditScopeForPlan` — without the generic `api.<procedure>` rows;
- * `null` when the plan has no audit log.
- */
+// Same scope as the org's audit log page, without generic `api.<procedure>` rows; `null` without an audit log.
 async function orgFeedAuditRows(
 	organizationId: string,
 	auditLogDays: AuditLogDaysLimit,
@@ -119,11 +114,7 @@ async function orgFeedAuditRows(
 	return page.items;
 }
 
-/**
- * The org's audit dates since `since` for the activity chart, read like
- * the feed (`orgAuditScopeForPlan`: the plan's window when shorter,
- * privacy, no `api.<procedure>` rows); `null` when the plan has no audit log.
- */
+// Audit dates for the activity chart, scoped like the feed.
 async function orgActivityAuditDates(
 	organizationId: string,
 	auditLogDays: AuditLogDaysLimit,
@@ -159,15 +150,13 @@ export const dashboardOverviewProcedure = authProcedure({
 	.input(overviewSchema)
 	.handler(async ({ context }): Promise<DashboardOverview> => {
 		const { org, orgRole, systemRole, user } = context;
-		// Sub-permissions follow the same scope rule as the authorize
-		// middleware: org role inside an org, system role otherwise.
+		// Same scope rule as authorize: org role inside an org, system role otherwise.
 		const can = (permission: KnownPermission) =>
 			org
 				? hasOrgPermission(orgAC, orgRole, permission)
 				: hasSystemPermission(systemAC, systemRole, permission);
 		const owner = org ? { organizationId: org.id } : { userId: user.id };
-		// Without AUDIT_LOG.VIEW a member sees only their own rows — inside
-		// an org restricted to that org (never personal or other-org rows).
+		// Without AUDIT_LOG.VIEW a member sees only their own rows of this org.
 		const ownAuditScope = org
 			? { organizationId: org.id, userId: user.id }
 			: { userId: user.id };
@@ -218,8 +207,7 @@ export const dashboardOverviewProcedure = authProcedure({
 						org ? { organizationId: org.id } : { userId: user.id },
 					)
 				: null,
-			// Grants a due free/lifetime plan period first, so `remaining`
-			// matches `included`.
+			// Grants a due plan period first, so `remaining` matches `included`.
 			canCredits ? getPlanCreditBalanceSummary(owner) : null,
 			// Against the plan limit: expired keys keep no slot.
 			canApi
@@ -228,7 +216,6 @@ export const dashboardOverviewProcedure = authProcedure({
 					: countApiKeys(user.id, { personalOnly: true, live: true })
 				: null,
 			canWebhooks && org ? countWebhooks(org.id) : null,
-			// Not the generic `api.<procedure>` rows — no activity to tell.
 			canAuditOrg && org
 				? entitlementPromise.then(
 						async ({ limits }) =>
@@ -271,8 +258,7 @@ export const dashboardOverviewProcedure = authProcedure({
 
 		const { planId, limits } = entitlement;
 		const consumption = creditEvents.filter(isCreditConsumption);
-		// Targets named like the audit log: inside an org a member's name or
-		// "former member"; personally only the user's own account.
+		// Targets named like the audit log.
 		const auditViews = org
 			? await toOrgAuditLogViews(org.id, auditRows, NO_CLIENT_DATA)
 			: auditRows.map((row) =>

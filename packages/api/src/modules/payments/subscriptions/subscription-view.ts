@@ -1,8 +1,4 @@
-/**
- * What a customer endpoint returns of a `Purchase` row — never `metadata`
- * (checkout details, support notes, admin ids), the provider customer id
- * or the webhook event id.
- */
+/** A `Purchase` for customers: never `metadata`, the provider customer id or the webhook event id. */
 export function toSubscriptionView(purchase: {
 	id: string;
 	type: string;

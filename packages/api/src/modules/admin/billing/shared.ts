@@ -9,7 +9,6 @@ import { z } from "zod";
 import { loadTargetOrganization } from "../organizations/shared";
 import { adminIdSchema, assertNotSelf, loadTargetUser } from "../shared";
 
-/** Exactly one target: a user or an organization. */
 export const ownerSchema = z.union([
 	z.object({ userId: adminIdSchema, organizationId: z.undefined().optional() }),
 	z.object({ organizationId: adminIdSchema, userId: z.undefined().optional() }),
@@ -17,10 +16,9 @@ export const ownerSchema = z.union([
 
 export const customerNoteSchema = z.string().trim().max(500);
 
-/** An end date; null = unlimited. */
+/** null = unlimited. */
 export const endsAtSchema = z.coerce.date().nullable();
 
-/** The owner, after checking it exists. */
 export async function loadTarget(input: {
 	userId?: string;
 	organizationId?: string;
@@ -38,10 +36,7 @@ export async function loadTarget(input: {
 	});
 }
 
-/**
- * No self-dealing: a system admin never assigns plans or credits to their
- * own account or to an organization they belong to — another admin does.
- */
+/** No self-dealing: an admin never assigns plans or credits to their own account or org. */
 export async function assertNotOwnBilling(
 	actorId: string,
 	owner: PurchaseOwner,
@@ -60,7 +55,7 @@ export async function assertNotOwnBilling(
 	}
 }
 
-/** Map a refused manual billing change to an API error (message is safe). */
+/** Maps a refused manual billing change to an API error (the message is safe). */
 export async function withManualBillingErrors<T>(
 	run: () => Promise<T>,
 ): Promise<T> {
@@ -81,7 +76,6 @@ export async function withManualBillingErrors<T>(
 	}
 }
 
-/** A manual plan for the admin API (all fields; the reason is internal). */
 export function toAdminPlan(plan: ManualPlan) {
 	return {
 		purchaseId: plan.purchaseId,
@@ -100,14 +94,12 @@ export function toAdminPlan(plan: ManualPlan) {
 	};
 }
 
-/** Audit target fields of an owner. */
 export function auditTarget(owner: PurchaseOwner) {
 	return "userId" in owner
 		? { targetUserId: owner.userId }
 		: { targetOrganizationId: owner.organizationId };
 }
 
-/** Owner params of the credit query functions. */
 export const ownerParams = (owner: PurchaseOwner) =>
 	"userId" in owner
 		? { userId: owner.userId }
@@ -123,7 +115,6 @@ export function toAdminGrant(pkg: Package, now = new Date()) {
 		meterKey: pkg.meterKey,
 		amount: pkg.amount,
 		consumed: pkg.consumed,
-		// What can still be spent: nothing once revoked or expired.
 		remaining: usable ? Math.max(0, pkg.amount - pkg.consumed) : 0,
 		expiresAt: pkg.expiresAt?.toISOString() ?? null,
 		revokedAt: pkg.revokedAt?.toISOString() ?? null,

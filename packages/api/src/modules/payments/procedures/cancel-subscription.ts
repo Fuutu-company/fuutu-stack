@@ -24,11 +24,7 @@ const cancelSubscriptionSchema = z.object({
 	atPeriodEnd: z.boolean().optional(),
 });
 
-/**
- * Is the subscription in a trial? The provider decides; when its lookup
- * fails (or it has none), the stored row counts only while its trial
- * period has not ended.
- */
+// The provider decides; without its answer the stored row counts while its trial has not ended.
 async function isTrialing(
 	provider: PaymentProvider,
 	subscriptionId: string,
@@ -41,7 +37,7 @@ async function isTrialing(
 			);
 		}
 	} catch {
-		// fall through to the stored row
+		// Fall back to the stored row.
 	}
 	return (
 		stored.status === "TRIALING" &&
@@ -50,12 +46,7 @@ async function isTrialing(
 	);
 }
 
-/**
- * The mode the cancel runs in. A provider that ends a trial on cancel
- * (`cancelEndsTrial`, Creem) has no cancel at trial end, so a trial is
- * canceled now even when the period end was asked for — and the response
- * says so.
- */
+// `cancelEndsTrial` providers (Creem) cancel a trial now even when the period end was asked for.
 async function cancelModeFor(
 	provider: PaymentProvider,
 	subscriptionId: string,

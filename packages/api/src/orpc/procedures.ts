@@ -23,35 +23,22 @@ import {
 } from "./middleware/authorize";
 import { markPolicy } from "./policy-markers";
 
-// System AC — checks the user's SYSTEM role (Better-Auth admin plugin: "admin"/"user")
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 
-// evlog() records `operation` (procedure path) on the request wide event,
-// captures thrown errors onto it, and translates EvlogError → ORPCError so
-// catalog errors keep their code/status on the wire. The request logger
-// itself is injected by withEvlog() around the fetch handlers (handler.ts);
-// when a procedure runs without it (e.g. `call()` in tests) the middleware
-// is a no-op — so `log` stays Partial<> here (typed as possibly absent)
-// rather than the hard `EvlogOrpcContext` the evlog docs prescribe.
+// `log` stays Partial<>: without withEvlog() (e.g. `call()` in tests) evlog() is a no-op.
 export const publicProcedure = os
 	.$context<Context & Partial<EvlogOrpcContext>>()
 	.use(evlog<Context & Partial<EvlogOrpcContext>>())
-	// Audit: the caller on the audit context, `api.<path>` for mutations
-	// without their own event, refused mutations (middleware/audit.ts).
 	.use(auditCapture)
 	.use(({ context, next }) => {
-		// A presented key from an IP over its failed-check budget
-		// (createContext). No Retry-After header: ORPCError carries no
-		// headers and the Hono dispatch copies only oRPC's response — the
-		// delay is in the message, like the other oRPC rate limits.
+		// ORPCError carries no headers, so the delay goes in the message instead of Retry-After.
 		if (context.preAuthRateLimited) {
 			throw new ORPCError("TOO_MANY_REQUESTS", {
 				status: 429,
 				message: `Rate limit exceeded. Try again in ${context.preAuthRateLimited.retryAfter} seconds.`,
 			});
 		}
-		// A valid key whose `api` scope is plan-gated (createContext) gets a
-		// typed 402 instead of silently degrading to an anonymous caller.
+		// A plan-gated key gets a typed 402 instead of silently degrading to anonymous.
 		if (context.apiKeyUpgradeRequired) {
 			throw new ORPCError("PAYMENT_REQUIRED", {
 				status: 402,
@@ -68,17 +55,11 @@ export const protectedProcedure = publicProcedure.use(
 			throw new ORPCError("UNAUTHORIZED");
 		}
 		const user = context.session.user as UserWithRole;
-		// Reject banned users even with a still-valid session —
-		// mirrors the check in runAuthorize (middleware/authorize.ts).
-		// An expired temporary ban (`banExpires` passed) no longer counts.
+		// Mirrors runAuthorize: a still-valid session must not outlive a ban.
 		if (isBanActive(user)) {
 			throw new ORPCError("FORBIDDEN", { message: "Account is banned" });
 		}
-		// Org-scoped API keys are pinned to their org. They may only reach
-		// procedures whose input names their own organizationId — the handler
-		// then enforces membership + permission via requireOrgPermissionAccess
-		// (assertApiKeyOrgScope). User-level inputs (no organizationId) and
-		// foreign orgs are always out of scope.
+		// Org-scoped API keys reach only inputs naming their own org; the handler then checks permission.
 		const pinnedOrg = context.apiKey?.organizationId;
 		if (pinnedOrg) {
 			const inputOrg = (input as { organizationId?: string } | undefined)
@@ -97,18 +78,10 @@ export const protectedProcedure = publicProcedure.use(
 	},
 );
 
-/**
- * Admin-only procedure — `systemAdminProcedure(PERMISSIONS.VIEW_ADMIN)`:
- * a system admin with an interactive session (no API key, not an
- * impersonation session), role re-read from the database.
- */
+/** `systemAdminProcedure(PERMISSIONS.VIEW_ADMIN)`. */
 export const adminProcedure = systemAdminProcedure(PERMISSIONS.VIEW_ADMIN);
 
-/**
- * Rejects impersonation sessions — for `protectedProcedure`-based
- * procedures that must not run while support acts as the user (the
- * `authProcedure` equivalent is `denyImpersonation: true`).
- */
+/** Rejects impersonation sessions on `protectedProcedure` (`authProcedure`: `denyImpersonation: true`). */
 export const denyImpersonation = markPolicy(
 	os.$context<Pick<Context, "session">>().middleware(({ context, next }) => {
 		assertNotImpersonating(context);
@@ -117,11 +90,7 @@ export const denyImpersonation = markPolicy(
 	{ denyImpersonation: true },
 );
 
-/**
- * Rejects API-key callers — for `protectedProcedure`-based procedures that
- * only a signed-in session may run (the `authProcedure` equivalent is
- * `sessionOnly: true`).
- */
+/** Rejects API-key callers on `protectedProcedure` (`authProcedure`: `sessionOnly: true`). */
 export const sessionOnly = markPolicy(
 	os.$context<Pick<Context, "apiKey">>().middleware(({ context, next }) => {
 		assertSessionCaller(context);
@@ -130,11 +99,7 @@ export const sessionOnly = markPolicy(
 	{ sessionOnly: true },
 );
 
-/**
- * Admits an API-key caller only when its key lists `scope` explicitly —
- * an unscoped key (a full credential elsewhere) is refused too. Session
- * callers pass.
- */
+/** Admits an API-key caller only if its key lists `scope` explicitly (unscoped keys too are refused). */
 export function requireApiKeyScope(scope: string) {
 	return os
 		.$context<Pick<Context, "apiKey">>()
@@ -148,15 +113,7 @@ export function requireApiKeyScope(scope: string) {
 		});
 }
 
-/**
- * Procedure that requires a specific SYSTEM permission.
- * Checks the user's SYSTEM role (context.user.role) against SYSTEM_POLICY.
- *
- * This checks "is this user a system admin?" — NOT "is this user admin in org X?".
- * For org-scoped checks, use requireOrgPermissionAccess() in the handler,
- * or `authProcedure({ systemPermission, ... })` when you also need org /
- * plan / limit resolution on the context.
- */
+/** Requires a SYSTEM permission (system role, not org role; org checks: `authProcedure`). */
 export function permissionProcedure(permission: KnownPermission) {
 	return protectedProcedure.use(async ({ context, next }) => {
 		const role = toSystemRole(context.user.role);
@@ -170,16 +127,9 @@ export function permissionProcedure(permission: KnownPermission) {
 }
 
 /**
- * System-admin (back office) procedure for `admin.*`. On top of
- * `permissionProcedure(permission)`:
- *  - interactive sessions only — API keys (even an admin's) are rejected
- *  - never an impersonation session
- *  - role, ban and the session row are re-read from the database on every
- *    call, so a demotion, ban or revoked session applies before the
- *    cookie-cached session expires
- *
- * Built on `permissionProcedure`, not `authProcedure`: an `organizationId`
- * in the input must never switch the check to org scope.
+ * Back-office procedure for `admin.*`: session only, no impersonation, and role, ban and session
+ * re-read from the DB so a demotion applies before the cookie cache expires.
+ * Not `authProcedure`: an `organizationId` in the input must never switch to org scope.
  */
 export function systemAdminProcedure(permission: KnownPermission) {
 	return permissionProcedure(permission).use(
@@ -187,8 +137,7 @@ export function systemAdminProcedure(permission: KnownPermission) {
 			denyImpersonation: true,
 			sessionOnly: true,
 			systemAdmin: true,
-			// Every admin mutation writes its `admin.*` row itself
-			// (recordAdminAction / runAuditedAdminAction, modules/admin/audit.ts).
+			// Admin mutations write their own `admin.*` row (modules/admin/audit.ts).
 			audit: "admin.*",
 		}),
 	);
@@ -230,51 +179,9 @@ function systemAdminMiddleware(permission: KnownPermission) {
 }
 
 /**
- * Unified procedure builder — the preferred way to declare protected procedures.
- *
- * Combines auth, system permission, org membership/permission, plan tier,
- * active subscription, and limit enforcement in a single declarative config.
- *
- * The middleware determines the **scope** from the input:
- *   - `organizationId` present → org-scoped → org permission is checked (system skipped)
- *   - `organizationId` absent   → user-scoped → system permission is checked (org skipped if optional)
- *
- * For dual-scoped resources (api-keys, storage, payments), set BOTH `systemPermission`
- * and `org: { ..., optional: true }`. The same procedure then handles personal
- * and org actions — the input determines which permission is authoritative.
- *
- * The middleware attaches resolved data to context:
- * `user`, `systemRole`, `org`, `orgRole`, `membership`, `entitlement`, `planId`, `planTier`.
- *
- * @example
- * // Auth only
- * export const getProfile = authProcedure()
- *   .handler(...)
- *
- * // System permission only (user-scoped resource — notifications, credits)
- * export const listNotifications = authProcedure({ systemPermission: PERMISSIONS.NOTIFICATION.VIEW })
- *   .handler(...)
- *
- * // Org permission only (org-scoped resource — webhooks, org-delete)
- * export const deleteOrg = authProcedure({ org: { permission: PERMISSIONS.ORGANIZATION.DELETE } })
- *   .handler(...)
- *
- * // Dual-scoped (personal + org — api-keys, storage, payments)
- * // orgId present → org check; orgId absent → system check
- * export const createApiKey = authProcedure({
- *   systemPermission: PERMISSIONS.API_KEY.CREATE,
- *   org: { permission: PERMISSIONS.API_KEY.CREATE, optional: true },
- *   limit: { key: "apiKeys", count: async (ctx) => ctx.org ? countOrgApiKeys(ctx.org.id) : countApiKeys(ctx.user.id) },
- * })
- *   .handler(...)
- *
- * // Org + plan + limit (feature-gated org resource)
- * export const createWebhook = authProcedure({
- *   org: { permission: PERMISSIONS.WEBHOOK.CREATE },
- *   plan: FEATURE_CATALOG.api.webhooks.tier,
- *   limit: { key: "webhooks", count: async (ctx) => countWebhooks(ctx.org?.id ?? "") },
- * })
- *   .handler(...)
+ * The preferred protected-procedure builder: auth, permissions, plan, subscription and limits in one config.
+ * Dual-scoped resources set both `systemPermission` and `org: { …, optional: true }`.
+ * Docs: api/protect-procedures
  */
 export function authProcedure(options: AuthorizeOptions = {}) {
 	const authorize = os

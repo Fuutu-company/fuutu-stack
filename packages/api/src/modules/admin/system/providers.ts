@@ -14,15 +14,10 @@ export type ProviderDomain =
 
 export type ProviderStatus = {
 	domain: ProviderDomain;
-	/** The active provider's id — never a URL or a credential. */
+	/** Never a URL or a credential. */
 	provider: string;
-	/** True when the provider can do real work with the credentials present. */
 	configured: boolean;
-	/**
-	 * Set (true) for a development provider that works without credentials
-	 * but does no real work — mail `console`, AI `mock`. Such a domain is
-	 * not "unconfigured": it is meant for local development and tests.
-	 */
+	/** A development provider (mail `console`, AI `mock`) that works without credentials but does no real work. */
 	development?: true;
 };
 
@@ -86,7 +81,6 @@ const DRAIN_CREDENTIALS: Record<string, () => boolean> = {
 	axiom: () => present(env.AXIOM_TOKEN, env.AXIOM_DATASET),
 };
 
-/** Console is always on; extra drains count once their credentials exist. */
 function logsStatus(): ProviderStatus {
 	const drains = logsConfig.drains;
 	return {
@@ -96,24 +90,18 @@ function logsStatus(): ProviderStatus {
 	};
 }
 
-/** Providers that run without credentials and only simulate the work. */
 const DEVELOPMENT_PROVIDERS: Partial<Record<ProviderDomain, string>> = {
 	mail: "console",
 	ai: "mock",
 };
 
-/** The status with `development` set when the provider is a development one. */
 function withDevelopment(status: ProviderStatus): ProviderStatus {
 	return DEVELOPMENT_PROVIDERS[status.domain] === status.provider
 		? { ...status, development: true }
 		: status;
 }
 
-/**
- * Active provider and a "configured" flag per swappable domain. Only
- * ids and booleans leave this function: credentials, endpoints and DSNs
- * stay in the environment.
- */
+/** Active provider and a "configured" flag per domain; only ids and booleans leave this function. */
 export function getProviderStatuses(): ProviderStatus[] {
 	const mail = env.EMAIL_PROVIDER ?? DEFAULT_MAIL_PROVIDER;
 	const payments = paymentsConfig.provider;

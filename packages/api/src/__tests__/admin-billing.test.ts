@@ -3,12 +3,6 @@ import { call } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * admin.billing.* — manual billing routes: off by default (NOT_FOUND
- * before auth), system admins only, never under impersonation, audited
- * with typed before/after values, the owner notified after success.
- */
-
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 vi.mock("@fuutu/auth", () => ({
 	auth: { api: { getSession: vi.fn(), getFullOrganization: vi.fn() } },
@@ -563,7 +557,6 @@ describe("admin.billing.creditGrants", () => {
 			active: true,
 			category: "support",
 		});
-		// The choices the admin UI offers for a new grant.
 		expect(result.meterKeys).toContain("ai_tokens");
 		expect(result.categories).toEqual([
 			"support",
@@ -576,7 +569,6 @@ describe("admin.billing.creditGrants", () => {
 });
 
 describe("admin.billing.creditGrants.list — what is left", () => {
-	// Regression: a revoked grant still showed its full amount as remaining.
 	it.each([
 		["revoked", { revokedAt: new Date(), expiresAt: new Date() }],
 		["expired", { expiresAt: new Date(Date.now() - 1_000) }],
@@ -616,8 +608,6 @@ describe("admin.billing.manualPlans.list", () => {
 	});
 });
 
-// Regression (review S1): a system admin could hand a plan or credits to
-// themselves, or to an organization they belong to.
 describe("admin.billing: no self-dealing", () => {
 	const selfUser = {
 		userId: ADMIN_ID,

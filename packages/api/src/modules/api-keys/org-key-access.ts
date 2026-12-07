@@ -7,11 +7,7 @@ import {
 	requireOrgPermissionAccess,
 } from "../../orpc/org-access";
 
-/**
- * Who may revoke or delete an org API key: an admin/owner
- * (`API_KEY.DELETE`) any key of the org, a member only the keys they
- * created (`ApiKey.userId`) while they may still create keys there.
- */
+/** `API_KEY.DELETE` holders manage every org key; a member only their own, while they may still create keys. */
 export function canManageOrgApiKey(
 	member: Pick<OrgMember, "userId" | "role">,
 	key: { userId: string },
@@ -23,7 +19,6 @@ export function canManageOrgApiKey(
 	);
 }
 
-/** Throws FORBIDDEN unless `userId` may revoke/delete the org `key`. */
 export async function requireOrgApiKeyManageAccess(
 	key: { organizationId: string; userId: string },
 	userId: string,

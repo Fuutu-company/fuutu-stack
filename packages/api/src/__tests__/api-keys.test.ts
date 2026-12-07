@@ -6,8 +6,7 @@ import { apiConfig } from "../config";
 import type { Context } from "../context";
 import { apiKeysRouter } from "../modules/api-keys/router";
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -172,7 +171,7 @@ describe("apiKeys.create", () => {
 		});
 	});
 
-	describe("expiry and plan limit (QA B10)", () => {
+	describe("expiry and plan limit", () => {
 		// Own user: the file's other creates share user-1's rate limit.
 		const ownerContext = makeSession<Context>(makeUser({ id: "user-b10" }));
 
@@ -183,7 +182,6 @@ describe("apiKeys.create", () => {
 			} as never);
 		});
 
-		// A past expiry created a key that was dead on arrival.
 		it("rejects an expiry in the past", async () => {
 			await expect(
 				call(
@@ -195,7 +193,6 @@ describe("apiKeys.create", () => {
 			expect(createApiKeyWithinLimit).not.toHaveBeenCalled();
 		});
 
-		// An expired key still took a slot of the plan limit.
 		it("does not count expired keys toward the plan limit", async () => {
 			// Two keys on a two-key plan, one of them expired: only the live one counts.
 			const count = async (_owner: string, opts?: { live?: boolean }) =>
@@ -221,7 +218,6 @@ describe("apiKeys.create", () => {
 		});
 	});
 
-	// QA B4-4: org keys the user created took slots of the personal limit.
 	it("does not count the user's org keys toward the personal plan limit", async () => {
 		// Two org keys, no personal key, on a two-key plan.
 		const count = async (_owner: string, opts?: { personalOnly?: boolean }) =>
@@ -846,9 +842,7 @@ describe("apiKeys.delete", () => {
 	});
 });
 
-// A key that reached oRPC (scope `api` or unscoped) authenticates as its
-// owner — it must not be able to mint, revoke or delete keys, or a leaked
-// key could escalate (wider scopes) or entrench itself.
+// A leaked key must not escalate (wider scopes) or entrench itself.
 describe("API-key-authenticated callers cannot manage API keys", () => {
 	const orgKeyContext: Context = {
 		...authenticatedContext,

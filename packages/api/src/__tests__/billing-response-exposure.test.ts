@@ -3,11 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Customer billing endpoints return explicit views, never raw rows:
- * purchase metadata (checkout details, support notes, admin ids), the
- * provider customer id and credit-event metadata stay on the server.
- */
+// Customer billing endpoints return explicit views, never raw rows.
 
 const mocks = vi.hoisted(() => ({
 	getPlanSubscription: vi.fn(),

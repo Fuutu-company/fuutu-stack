@@ -38,17 +38,14 @@ import { rateLimitedResponse } from "./pre-auth-throttle";
 
 const log = createLogger({ scope: "api" });
 
-/** A provider event with expanded customer, product and transaction: a few KB. */
 const PAYMENTS_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
-/** A JSON-RPC message (or batch) with tool arguments. */
 const MCP_MAX_BODY_BYTES = 1024 * 1024;
 
 const payloadTooLarge = (c: HonoContext) =>
 	c.json({ error: "payload_too_large" }, 413);
 
 const docsHandler = async (c: HonoContext, path: ApiDocsPath) => {
-	// Public and unauthenticated — limited per client IP (one shared bucket
-	// without trusted proxy headers, see getClientIp).
+	// Public: limited per client IP (one shared bucket without trusted proxy headers).
 	if (apiConfig.rateLimit.enabled) {
 		const caller = getClientIp(c.req.raw.headers) ?? "anonymous";
 		const { allowed, resetAt } = await defaultRateLimitStore.check(
@@ -74,7 +71,6 @@ void checkLicense();
 // telemetry endpoint with kit identity and license fingerprint.
 void pingTelemetry();
 
-/** Which entry point an audit event came through. */
 function auditSourceOf(path: string): AuditRequestContext["source"] {
 	if (path.startsWith("/api/auth/")) return "auth";
 	if (path.startsWith("/api/mcp")) return "mcp";
@@ -90,10 +86,7 @@ const base = new Hono<{
 	.use("*", async (c, next) => {
 		const start = performance.now();
 		await next();
-		// Requests that reach the oRPC dispatch below already emit an evlog
-		// wide event (method/path/status/duration) — don't log them twice.
-		// This stays the request log for terminal routes mounted before the
-		// dispatch (/auth/**, /health, /version, /webhooks, /cron, /docs).
+		// The oRPC dispatch already emits an evlog wide event; only routes mounted before it log here.
 		if (c.get("evlogWideEvent")) {
 			return;
 		}
@@ -103,9 +96,6 @@ const base = new Hono<{
 		const duration = Math.round(performance.now() - start);
 		log.info("request", { method, path, status, duration });
 	})
-	// Audit context for everything this request records: IP, user agent,
-	// source and a request id (`@fuutu/logs/server`); the oRPC capture adds
-	// the authenticated caller (orpc/middleware/audit.ts).
 	.use("*", (c, next) =>
 		runWithAuditContext(
 			{
@@ -137,11 +127,8 @@ const base = new Hono<{
 			credentials: env.CORS_CREDENTIALS,
 		}),
 	)
-	// CSRF guard for mutating requests — defense in depth on top of
-	// SameSite=Lax cookies. Browsers always send `Origin` on cross-site
-	// posts; when present it must match this app (BETTER_AUTH_URL), or
-	// CORS_ORIGIN with CORS_CREDENTIALS. Requests without an Origin (server-to-server webhooks,
-	// cron triggers, API-key clients) carry no ambient cookies and pass.
+	// CSRF defense in depth on top of SameSite=Lax: a present `Origin` must match the app (or
+	// CORS_ORIGIN with credentials). No Origin means no ambient cookies, so it passes.
 	.use("*", async (c, next) => {
 		const method = c.req.method;
 		if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
@@ -179,11 +166,7 @@ const base = new Hono<{
 			app: { name: config.app.name, version: APP_VERSION },
 		}),
 	)
-	// Mounted **before** createContext middleware: payment providers sign
-	// the raw request body and verify via shared secret — there is no
-	// session to gate on. Do not move this below the `.use("*", createContext)`
-	// line or signature verification will break.
-	// BYPASS: provider HMAC signature over raw body — mounted before contextMiddleware, do not move
+	// BYPASS: the provider signs the raw body; keep this before createContext or verification breaks.
 	.all(
 		"/webhooks/payments",
 		bodyLimit({
@@ -192,19 +175,13 @@ const base = new Hono<{
 		}),
 		(c) => handlePaymentsWebhook(c.req.raw),
 	)
-	// MCP server — authenticates per request via org API key (src/mcp/),
-	// so it is mounted before createContext like the other machine routes.
+	// MCP authenticates per request itself, so it is mounted before createContext.
 	.all(
 		"/mcp",
 		bodyLimit({ maxSize: MCP_MAX_BODY_BYTES, onError: payloadTooLarge }),
 		(c) => (apiConfig.mcp.enabled ? handleMcpRequest(c.req.raw) : c.notFound()),
 	)
-	// Cron trigger — mounted before createContext: external schedulers
-	// (Vercel Cron, cron-job.org, GitHub Actions) authenticate via
-	// `Authorization: Bearer ${CRON_SECRET}`, not a session cookie.
-	// When CRON_SECRET is unset the endpoint answers 501 so a missing
-	// secret can never silently open an unauthenticated trigger.
-	// BYPASS: shared-secret bearer auth — do not move below contextMiddleware
+	// BYPASS: `Bearer ${CRON_SECRET}` auth, before createContext. Unset secret → 501, never an open trigger.
 	.on(["GET", "POST"], "/cron", async (c) => {
 		const secret = env.CRON_SECRET;
 		if (!secret) {
@@ -218,8 +195,7 @@ const base = new Hono<{
 		if (!ok) {
 			return c.json({ error: "unauthorized" }, 401);
 		}
-		// `?job=<name>` force-runs a single job regardless of its schedule;
-		// without it all due jobs run.
+		// `?job=<name>` force-runs one job regardless of its schedule.
 		const jobName = c.req.query("job");
 		if (jobName) {
 			const result = await runJob(jobName);
@@ -228,29 +204,22 @@ const base = new Hono<{
 		const results = await runAllJobs();
 		return c.json({ ok: true, results });
 	})
-	// OpenAPI docs + spec: served before createContext so they render without a DB
-	// connection. The Scalar UI and spec are public — procedure-level auth still
-	// applies to actual API endpoints.
+	// Public docs, served before createContext so they render without a DB.
 	.get("/docs", (c) => docsHandler(c, "/docs"))
 	.get("/spec.json", (c) => docsHandler(c, "/spec.json"));
 
-// App-owned routes (src/custom-routes.ts) — like the machine routes above,
-// mounted before createContext; they authenticate themselves.
+// App-owned routes, mounted before createContext; they authenticate themselves.
 mountCustomRoutes(base);
 
 export const app = base
-	// oRPC decodes the body before any procedure middleware (auth, rate
-	// limit) runs — cap it first.
+	// oRPC decodes the body before auth and rate limits run, so cap it first.
 	.use(
 		"*",
 		bodyLimit({ maxSize: apiConfig.maxBodyBytes, onError: payloadTooLarge }),
 	)
 	.use("*", async (c, next) => {
 		const context = await createContext({ context: c });
-		// Every request reaching this point goes through a withEvlog-wrapped
-		// handler, which emits one wide event per handle() call (matched,
-		// unmatched, and thrown). Flag it so the request-log middleware
-		// above skips its duplicate line.
+		// The withEvlog handler logs this request; skip the duplicate request-log line.
 		c.set("evlogWideEvent", true);
 		const isRpc = c.req.path.includes("/rpc/");
 		const handler = isRpc ? rpcHandler : openApiHandler;
@@ -276,8 +245,6 @@ export const app = base
 			method: c.req.method,
 			path: c.req.path,
 		});
-		// Preserve Hono's HTTPException semantics (intended status codes)
-		// instead of flattening everything to a generic 500.
 		const res =
 			err instanceof HTTPException
 				? err.getResponse()

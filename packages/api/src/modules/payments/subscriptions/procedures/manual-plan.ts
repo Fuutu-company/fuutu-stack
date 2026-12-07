@@ -8,11 +8,7 @@ const manualPlanSchema = z.object({
 	organizationId: z.string().min(1).optional(),
 });
 
-/**
- * The plan support assigned by hand (manual billing), as the customer
- * sees it: plan, end and the note for them — never the internal reason
- * or who assigned it. null without one or while manual billing is off.
- */
+/** The manual plan as the customer sees it: never the internal reason or who assigned it. */
 export const getManualPlan = protectedProcedure
 	.route({
 		method: "GET",

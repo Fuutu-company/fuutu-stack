@@ -11,7 +11,7 @@ export {
 } from "./define-chat-tool";
 export { createChatPermissionChecker } from "./permissions";
 
-/** Kit tools merged with the app's (the app wins; `null` removes a tool). */
+/** Kit tools merged with the app's (the app wins). */
 export function chatToolFactories(): Record<string, ChatToolFactory> {
 	const merged: Record<string, ChatToolFactory | null> = {
 		...kitChatTools,
@@ -24,10 +24,7 @@ export function chatToolFactories(): Record<string, ChatToolFactory> {
 	);
 }
 
-/**
- * The tool set and approval policy for one chat request. Every tool asks
- * the user first unless its definition says `approval: "auto"`.
- */
+/** The tool set and approval policy for one chat request. */
 export function buildChatTools(context: ChatToolContext): {
 	tools: ToolSet;
 	toolApproval: ToolApprovalConfiguration<ToolSet, never>;

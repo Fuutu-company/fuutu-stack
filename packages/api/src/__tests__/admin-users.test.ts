@@ -3,8 +3,6 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// ─── Mocks ───────────────────────────────────────────────────────────────────
-
 vi.mock("@fuutu/ai", () => ({
 	resolveAIProvider: vi.fn(),
 }));
@@ -66,8 +64,7 @@ vi.mock("@fuutu/payments", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments")>()),
 	ensurePlanCredits: payments.ensurePlanCredits,
 }));
-// Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
-// the generic `api.*` capture rows are not what these tests are about.
+// Admin rows as `{ action, ...input }`; generic `api.*` capture rows are out of scope here.
 vi.mock("@fuutu/logs", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/logs")>();
 	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
@@ -84,8 +81,7 @@ vi.mock("@fuutu/logs", async (importOriginal) => {
 	};
 });
 
-// Records every rate-limit bucket checked — proves each procedure is wired
-// to its endpoint budget.
+// Records every rate-limit bucket checked, to prove each procedure's endpoint budget.
 const rateLimit = vi.hoisted(() => ({ keys: [] as string[] }));
 vi.mock("@fuutu/utils/rate-limit", async (importOriginal) => {
 	const actual =
@@ -111,8 +107,6 @@ const db = await import("@fuutu/db");
 const { apiConfig } = await import("../config");
 const { adminRouter } = await import("../modules/admin/router");
 const { rpcHandler, openApiHandler } = await import("../orpc/handler");
-
-// ─── Fixtures ────────────────────────────────────────────────────────────────
 
 const ADMIN_ID = "admin-1";
 const admin = makeUser({
@@ -227,10 +221,7 @@ beforeEach(() => {
 
 const users = adminRouter.users;
 
-/**
- * Every system-admin procedure, with an input the admin happy path accepts.
- * `endpoint` is the rate-limit budget it must draw from.
- */
+/** Every system-admin procedure with a valid input and its rate-limit `endpoint`. */
 const ADMIN_PROCEDURES = [
 	{ name: "list", procedure: users.list, input: {}, endpoint: "adminRead" },
 	{
@@ -323,8 +314,6 @@ const ADMIN_PROCEDURES = [
 	},
 ] as const;
 
-// ─── Access matrix ──────────────────────────────────────────────────────────
-
 describe.each(ADMIN_PROCEDURES)("admin.users access: $name", (entry) => {
 	// `call` is typed per procedure; the table erases that on purpose.
 	const run = (context: Context, input: unknown = entry.input) =>
@@ -386,8 +375,6 @@ describe("admin rate-limit budgets", () => {
 		});
 	});
 });
-
-// ─── Reads ──────────────────────────────────────────────────────────────────
 
 describe("admin.users.list", () => {
 	it("passes search, filters, sort and pagination to the query", async () => {
@@ -459,9 +446,7 @@ describe("admin.users.list", () => {
 });
 
 describe("admin.users.get", () => {
-	// Owner review: user ids longer than 64 characters (Better Auth sets no
-	// length; the integration tests create 81) answered 400, so the admin
-	// detail loaded forever.
+	// Better Auth sets no id length; integration tests create 81-character ids.
 	it("accepts any user id the database can hold", async () => {
 		const userId =
 			"it_user_1bce4119-827a-4505-a146-0ed9f1e6b326_9551ce61-c491-4802-83c3-e8e3179b7e17";
@@ -516,7 +501,6 @@ describe("admin.users.get", () => {
 		expect(org?.activeSubscription?.planId).toBe("enterprise");
 	});
 
-	// QA B07: a manual plan past its end date showed "Cancels at period end".
 	it("a timed personal plan past its end shows as expired", async () => {
 		vi.mocked(db.adminGetUserDetail).mockResolvedValue({
 			id: "user-2",
@@ -541,8 +525,7 @@ describe("admin.users.get", () => {
 		expect(detail.purchases.map((p) => p.status)).toEqual(["EXPIRED"]);
 	});
 
-	// QA N2 (user detail): as the organization read — personal plan credits
-	// are granted lazily, so a due period is granted before the read.
+	// Personal plan credits are granted lazily, so a due period is granted before the read.
 	it("grants the held plans' due credits before it reads the balances", async () => {
 		await call(users.get, { userId: "user-2" }, { context: adminContext() });
 		expect(payments.ensurePlanCredits).toHaveBeenCalledWith({
@@ -553,8 +536,6 @@ describe("admin.users.get", () => {
 		expect(granted).toBeLessThan(read ?? 0);
 	});
 
-	// QA N2 (user detail): a manual Pro plan grants documents "unlimited" —
-	// the customer sees Unlimited, the admin table showed "50 of 50".
 	it("marks the meters the held plans grant as unlimited", async () => {
 		payments.ensurePlanCredits.mockResolvedValue({
 			unlimitedMeters: ["documents"],
@@ -662,13 +643,10 @@ describe("admin.auditLogs.list filters", () => {
 	});
 });
 
-// ─── Audit shape ────────────────────────────────────────────────────────────
-
 function auditedActions(): string[] {
 	return audit.record.mock.calls.map(([event]) => event.action);
 }
 
-/** The audit row was written before `action` first ran. */
 function expectAuditedBefore(action: {
 	mock: { invocationCallOrder: number[] };
 }) {
@@ -699,8 +677,6 @@ function expectAudit(
 	expect(JSON.stringify(event?.details)).not.toContain("@");
 }
 
-// ─── update ─────────────────────────────────────────────────────────────────
-
 describe("admin.users.update", () => {
 	it("updates name and unverifies the email and audits the field names", async () => {
 		await call(
@@ -722,8 +698,7 @@ describe("admin.users.update", () => {
 		});
 	});
 
-	// Marking an address verified without proof of the mailbox lets a
-	// pre-registered attacker account absorb the owner's social sign-in.
+	// Without mailbox proof a pre-registered attacker account could absorb the owner's social sign-in.
 	it("never marks an email verified (sendVerificationEmail instead)", async () => {
 		await expect(
 			call(users.update, { userId: "user-2", emailVerified: true } as never, {
@@ -870,8 +845,6 @@ describe("admin.users.update", () => {
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
 });
-
-// ─── ban / unban ────────────────────────────────────────────────────────────
 
 describe("admin.users.ban", () => {
 	it("bans with the reason, revokes OAuth tokens and audits", async () => {
@@ -1020,8 +993,6 @@ describe("admin.users.unban", () => {
 		expectAudit("admin.user.unban", { targetUserId: "banned-3" });
 	});
 });
-
-// ─── setRole ────────────────────────────────────────────────────────────────
 
 describe("admin.users.setRole", () => {
 	it("promotes a user and audits the change", async () => {
@@ -1223,8 +1194,6 @@ describe("admin.users.setRole", () => {
 	});
 });
 
-// ─── sessions ───────────────────────────────────────────────────────────────
-
 describe("admin.users.revokeSession", () => {
 	it("revokes the session by id, scoped to the user, and audits", async () => {
 		await call(
@@ -1272,8 +1241,6 @@ describe("admin.users.revokeAllSessions", () => {
 	});
 });
 
-// ─── password reset / 2FA ───────────────────────────────────────────────────
-
 describe("admin.users.sendPasswordReset", () => {
 	it("sends Better Auth's reset email to the user's address", async () => {
 		await call(
@@ -1298,8 +1265,7 @@ describe("admin.users.sendVerificationEmail", () => {
 			{ userId: "user-2", reason: REASON },
 			{ context: adminContext() },
 		);
-		// No headers: with the admin's session Better Auth would compare the
-		// address against the admin's own email.
+		// With the admin's session Better Auth would compare against the admin's own email.
 		expect(auth.api.sendVerificationEmail).toHaveBeenCalledWith({
 			body: { email: "ada@fuutu.local", callbackURL: "/dashboard" },
 		});
@@ -1391,8 +1357,6 @@ describe("admin.users.resetTwoFactor", () => {
 		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 });
-
-// ─── delete ─────────────────────────────────────────────────────────────────
 
 describe("admin.users.delete", () => {
 	const input = {
@@ -1537,8 +1501,6 @@ describe("admin.users.delete", () => {
 		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 });
-
-// ─── impersonation ──────────────────────────────────────────────────────────
 
 describe("admin.users.impersonate", () => {
 	it("starts the session, forwards every Set-Cookie and audits", async () => {
@@ -1704,7 +1666,6 @@ describe("admin.impersonation.stop", () => {
 		await expect(call(stop, undefined, { context })).resolves.toEqual({
 			success: true,
 			outcome: "signed_out",
-			// authConfig.redirects.afterSignOut
 			redirectTo: "/auth/sign-in",
 		});
 		expect(auth.api.signOut).toHaveBeenCalledWith({
@@ -1776,10 +1737,7 @@ describe("Set-Cookie on the wire (ResponseHeadersPlugin)", () => {
 	});
 });
 
-/**
- * Regression (security review #2): no way for support to honour an
- * erasure request for an email stored in audit rows.
- */
+// Support must be able to honour an erasure request for an email stored in audit rows.
 describe("admin.auditLogs.erase", () => {
 	it("erases the email and audits the request without the erased value", async () => {
 		vi.mocked(db.eraseAuditPersonalData).mockResolvedValue({ rows: 3 });

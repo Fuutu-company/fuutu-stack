@@ -37,9 +37,7 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 	})
 	.input(historySchema)
 	.handler(async ({ input, context }) => {
-		// Who caused each event: the caller's own events always; other
-		// members' only for those who may see member usage
-		// (`memberUsageVisibility`: org admins under "orgAdmins").
+		// Other members' actors only for those who may see member usage.
 		let seeAllActors = false;
 		if (input.organizationId) {
 			const org = await requireOrgPermissionAccess(
@@ -67,8 +65,7 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 						input.limit,
 					)
 				: await getCreditEventsForUser(context.user.id, input.limit);
-		// Manual grants and revokes: the grant's category and the note for
-		// the customer; never who granted it (admin ids stay internal).
+		// Never who granted it: admin ids stay internal.
 		const manual = (reason: string) =>
 			reason === MANUAL_GRANT_REASON || reason === MANUAL_REVOKE_REASON;
 		const labels = new Map(
@@ -86,7 +83,6 @@ export const getHistory = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 					manual(event.reason) && event.packageId
 						? labels.get(event.packageId)
 						: undefined;
-				// Stored amounts are positive; usage and removals count down.
 				const kind = creditEventKind(event);
 				const magnitude = Math.abs(event.amount);
 				return {

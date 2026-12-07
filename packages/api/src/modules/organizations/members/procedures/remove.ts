@@ -35,8 +35,6 @@ export const removeMember = authProcedure({
 		audited.delegated("org.member.removed", "organizationHooks (@fuutu/auth)"),
 	)
 	.handler(async ({ input, context }) => {
-		// context.org and context.orgRole are set by authorize middleware
-		// (org option is not optional, so both are guaranteed defined)
 		const actorRole = context.orgRole ?? "member";
 		const target = await findOrgMember(
 			input.organizationId,

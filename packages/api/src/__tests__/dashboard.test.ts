@@ -27,8 +27,7 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -39,9 +38,7 @@ vi.mock("@fuutu/payments/config.server", () => ({
 	getOneTimePlanPriceIds: vi.fn().mockReturnValue([]),
 }));
 
-// A mutable copy of the org policy, so a test can model a custom role
-// without CREDIT.VIEW / PAYMENT.VIEW / API_KEY.VIEW (the default member
-// has them all).
+// Mutable org policy, so a test can model a custom role without the view permissions.
 vi.mock("@fuutu/rbac", async (importOriginal) => {
 	const real = await importOriginal<typeof import("@fuutu/rbac")>();
 	return {
@@ -58,7 +55,6 @@ vi.mock("@fuutu/db", () => ({
 	countOrganizationMembers: vi.fn(),
 	countOwnedOrganizationsForUser: vi.fn(),
 	getActiveSubscriptionForOrganization: vi.fn(),
-	// The other subscriptions of an owner that has one (entitlement merge).
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 	getActiveSubscriptionForUser: vi.fn(),
 	getActiveOneTimePlanPurchase: vi.fn(),
@@ -78,15 +74,13 @@ vi.mock("@fuutu/db", () => ({
 	getCreditEventsForOrganization: vi.fn(),
 	getCreditEventsForUser: vi.fn(),
 	getOrganizationWithMembers: vi.fn(),
-	// ensurePlanCredits (free-plan grant) — nothing due in these tests.
 	ensurePlanRecurringCreditsTx: vi.fn().mockResolvedValue(false),
 	getCreditManagingSubscriptionsForOwner: vi.fn().mockResolvedValue([]),
 	getOrganizationOwnerUserId: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@fuutu/credits", async (importOriginal) => ({
-	// The real catalog (meters, grant categories) — the app router reads
-	// it at import; only the DB-backed summary is faked.
+	// The app router reads the real catalog at import; only the DB-backed summary is faked.
 	...(await importOriginal<typeof import("@fuutu/credits")>()),
 	getCreditBalanceSummary: vi.fn(),
 }));
@@ -443,8 +437,6 @@ describe("dashboard.overview — access", () => {
 		expect(db.listApiKeys).not.toHaveBeenCalled();
 	});
 
-	// Regression (QA B11): catalogued events read "… performed an action",
-	// and the generic `api.<procedure>` rows were listed at all.
 	it("the org feed carries each event's sentence data, named like the audit log", async () => {
 		useOrgRole("owner");
 		const row = {
@@ -540,9 +532,6 @@ describe("dashboard.overview — access", () => {
 		expect(result.feed.map((item) => item.id)).toContain("audit:log-org-1");
 	});
 
-	// QA B5-7: the 30-day chart counted org events the audit log page and
-	// the feed hide — older than the plan's window, member sign-ins,
-	// support while impersonating, system-only and generic `api.*` rows.
 	describe("the org activity chart counts the org log like the audit log page", () => {
 		const proAuditLogDays = LIMITS.pro.auditLogDays;
 		afterEach(() => {
@@ -612,8 +601,6 @@ describe("dashboard.overview — access", () => {
 		});
 	});
 
-	// QA B4-4: the feed showed org events the audit log page hides — older
-	// than the plan's window, member sign-ins, support while impersonating.
 	describe("the org feed reads the org log like the audit log page", () => {
 		afterEach(() => {
 			setAuditConfigForTesting(null);
@@ -754,7 +741,6 @@ describe("dashboard.overview — access", () => {
 			"amount",
 			"currency",
 			"label",
-			// Audit rows: the sentence data, filtered by the catalog (QA B11).
 			"audit",
 		];
 		expect(result.feed.length).toBeGreaterThan(0);
@@ -915,7 +901,7 @@ describe("dashboard.overview — shape", () => {
 			"user-1",
 			expect.objectContaining({ personalOnly: true }),
 		);
-		// The usage meter counts against the plan limit: live keys only (QA B10).
+		// The plan limit counts live keys only.
 		expect(db.countApiKeys).toHaveBeenCalledWith("user-1", {
 			personalOnly: true,
 			live: true,
@@ -1020,7 +1006,6 @@ describe("activity-series", () => {
 	});
 });
 
-/** An audit row as the log views map it (`toAuditLogView`). */
 const auditView = (
 	over: Partial<Parameters<typeof auditFeedItem>[0]>,
 ): Parameters<typeof auditFeedItem>[0] => ({
@@ -1086,9 +1071,6 @@ describe("feed", () => {
 		expect(row("org.member.removed")).toBe("audit.other");
 	});
 
-	// Regression (QA B11): the feed knew five kinds and called every other
-	// event "performed an action" — it now carries what the audit log's
-	// sentence needs, as far as the catalog calls it non-personal.
 	describe("audit items carry the sentence data", () => {
 		it("the event, its declared details and a member target's name", () => {
 			const item = auditFeedItem(

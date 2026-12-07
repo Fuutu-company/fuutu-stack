@@ -29,8 +29,7 @@ export const getActiveSubscription = protectedProcedure
 				context,
 			);
 		}
-		// The plan subscription the customer manages at the provider — never
-		// an add-on (`Plan.addonOf`) or a plan support assigned by hand.
+		// Never an add-on or a manual plan.
 		const subscription = await getProviderPlanSubscription(
 			input.organizationId
 				? { organizationId: input.organizationId }

@@ -87,8 +87,7 @@ describe("ai.chat", () => {
 		);
 
 		expect(resolveAIProvider).toHaveBeenCalled();
-		// Provider text chunks as an async iterator — oRPC sends it as an
-		// event stream (a returned Response would go out as `{}`).
+		// A returned Response would go out as `{}`.
 		const chunks: string[] = [];
 		for await (const chunk of result) chunks.push(chunk);
 		expect(chunks).toEqual(["Hello"]);

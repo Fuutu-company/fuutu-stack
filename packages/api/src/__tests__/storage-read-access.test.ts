@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Per-object read authorization behind `/image-proxy`: an owner-only
- * bucket's object is readable when its first key segment is the viewer's
- * user id, or an org the viewer belongs to with STORAGE.VIEW, or by a
- * system admin with ADMIN_ORGANIZATION.VIEW. A "signed-in" bucket is
- * readable by everyone signed in.
- */
-
 const mocks = vi.hoisted(() => ({
 	getOrganizationMemberRole: vi.fn(),
 	readAccess: {

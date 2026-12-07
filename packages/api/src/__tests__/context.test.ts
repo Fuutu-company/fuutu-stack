@@ -30,8 +30,7 @@ const { createContext } = await import("../context");
 const { protectedProcedure } = await import("../orpc/procedures");
 const { call, ORPCError } = await import("@orpc/server");
 
-// `createContext` only reads `context.req.raw.headers`, so a minimal
-// structural fake is enough — the cast adapts it to HonoContext.
+// `createContext` only reads `context.req.raw.headers`.
 const fakeHonoContext = (headers: Headers) =>
 	({ req: { raw: { headers } } }) as unknown as HonoContext;
 
@@ -140,8 +139,6 @@ describe("createContext — x-api-key path", () => {
 	});
 });
 
-// A trivial protected procedure — enough to prove whether the context
-// built from a credential authenticates on the oRPC surface.
 const whoami = protectedProcedure.handler(({ context }) => context.user.id);
 
 const verifiedKey = (scopes: string[]) => ({
@@ -255,10 +252,7 @@ describe("createContext — API-key scopes on the oRPC surface", () => {
 // Org keys may only call procedures whose input names their own org.
 const ORG_INPUT = { organizationId: "org-7" };
 
-// `apiConfig.apiKeyScopeFeatures.api` gates the oRPC surface exactly like
-// requireApiKey gates its scope — a plan-gated `api` must not be reachable
-// by keys of orgs without the feature, nor by personal keys (no org
-// entitlement to check). Default `{}` = ungated.
+// A plan-gated `api` scope must not be reachable by personal keys or orgs without the feature.
 
 describe("createContext — api scope feature gate", () => {
 	const orgKey = (scopes: string[]) => ({

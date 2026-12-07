@@ -16,16 +16,13 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Kit tests run on a fixed plan catalog (@fuutu/test-utils), not the
-// app's PLANS — an app that replaces its catalog keeps them meaningful.
+// A fixed plan catalog, so the tests stay meaningful when an app replaces its PLANS.
 vi.mock("@fuutu/payments/config", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 	...(await import("@fuutu/test-utils")).planCatalogFixture,
 }));
 
-// A registered entitlement resolver must drive every oRPC plan/limit gate,
-// not only direct getOrgEntitlement callers. The DB says "pro" for both the
-// org and the user; the resolver says otherwise.
+// A registered resolver must drive every plan/limit gate: the DB says "pro", the resolver otherwise.
 vi.mock("@fuutu/db", () => ({
 	createWebhookWithinLimit: vi.fn(),
 	countWebhooks: vi.fn().mockResolvedValue(0),
@@ -33,14 +30,12 @@ vi.mock("@fuutu/db", () => ({
 	countApiKeys: vi.fn().mockResolvedValue(0),
 	countOrgApiKeys: vi.fn().mockResolvedValue(0),
 	getActiveSubscriptionForOrganization: vi.fn(),
-	// The other subscriptions of an owner that has one (entitlement merge).
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 	getActiveSubscriptionForUser: vi.fn(),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
-	// No one-time (lifetime) plans configured.
 	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 

@@ -3,12 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { pinOrganizationsMode } from "./organizations-mode";
 
-/**
- * The chat procedures through the real RPC handler — what the browser
- * receives. `call()` skips serialisation, so it hid that a returned
- * `Response` went out as `{"json":{}}` (application/json) instead of the
- * streamed text.
- */
+// Through the real RPC handler: `call()` skips serialisation, which hides a `Response` sent as `{"json":{}}`.
 
 const mocks = vi.hoisted(() => ({
 	getConversation: vi.fn(),
@@ -137,11 +132,7 @@ beforeEach(() => {
 	});
 });
 
-/**
- * Sends `first`, then waits: fails with `failure` when given (a provider
- * error mid-stream), else stays open until cancelled. `cancelled` resolves
- * when the consumer cancels it.
- */
+/** Sends `first`, then fails with `failure` or stays open until cancelled. */
 function stalledStream(first: string, failure?: Error) {
 	let onCancel: () => void = () => {};
 	const cancelled = new Promise<void>((resolve) => {

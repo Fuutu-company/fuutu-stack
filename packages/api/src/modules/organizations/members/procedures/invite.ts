@@ -18,9 +18,7 @@ const inviteMemberSchema = z.object({
 	role: z.enum(["owner", "admin", "member"]).default("member"),
 });
 
-// No `limit` pre-flight: the seat cap is enforced by the auth
-// organizationHooks against Entitlement.seatsTotal (members + pending
-// invitations) and surfaced below as a typed PAYMENT_REQUIRED error.
+// No `limit` pre-flight: the auth organizationHooks enforce the seat cap.
 export const inviteMember = authProcedure({
 	org: { permission: PERMISSIONS.INVITE_MEMBER },
 	denyImpersonation: true,

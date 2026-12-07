@@ -15,11 +15,8 @@ vi.mock("@fuutu/config", async (importOriginal) => {
 	};
 });
 
-// Webhook creation is gated by the `api.webhooks` feature in
-// FEATURE_CATALOG, not by a hard-coded tier id. Move the feature to the
-// enterprise tier and a pro org must be turned away.
+// Gated by the `api.webhooks` feature, not a hard-coded tier: moved to enterprise, a pro org is refused.
 vi.mock("@fuutu/payments/config", async (importOriginal) => {
-	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 	const actual = {
 		...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 		...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -40,13 +37,11 @@ vi.mock("@fuutu/db", () => ({
 	createWebhookWithinLimit: vi.fn(),
 	countWebhooks: vi.fn().mockResolvedValue(0),
 	getActiveSubscriptionForOrganization: vi.fn(),
-	// The other subscriptions of an owner that has one (entitlement merge).
 	getActiveSubscriptionsForOwner: vi.fn(async () => []),
 }));
 
 vi.mock("@fuutu/payments/config.server", () => ({
 	getPlanIdForProductId: vi.fn().mockReturnValue("pro"),
-	// No one-time (lifetime) plans configured.
 	getOneTimePlanPriceIds: vi.fn(() => []),
 }));
 

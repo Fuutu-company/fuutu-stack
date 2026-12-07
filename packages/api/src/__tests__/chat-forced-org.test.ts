@@ -3,14 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Forced organizations mode is org-only (QA N4): the app bills orgs, and
- * there is no personal chat. A personal conversation (no organizationId)
- * cannot be created or answered, and the stateless `ai.chat` never falls
- * back to the caller — FORBIDDEN with `data.reason: "organization_required"`
- * before anything is saved, sent to the provider or billed. Org
- * conversations and the "on" mode are unchanged.
- */
+// Forced organizations mode: no personal chat, refused before anything is saved or billed.
 
 const mocks = vi.hoisted(() => ({
 	organizationsMode: "forced" as "off" | "on" | "forced",

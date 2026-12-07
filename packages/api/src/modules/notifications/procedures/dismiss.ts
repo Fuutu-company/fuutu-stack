@@ -9,11 +9,7 @@ const dismissSchema = z.object({
 	id: z.string().min(1),
 });
 
-/**
- * Dismiss = remove the notification from the owner's inbox. It is the
- * owner's own inbox state, so it shares `NOTIFICATION.UPDATE` with
- * mark read/unread.
- */
+// The owner's own inbox state, so it shares `NOTIFICATION.UPDATE` with mark read.
 export const dismissNotificationProcedure = permissionProcedure(
 	PERMISSIONS.NOTIFICATION.UPDATE,
 )

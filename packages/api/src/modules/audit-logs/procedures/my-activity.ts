@@ -3,7 +3,6 @@ import { createRateLimitMiddleware } from "../../../orpc/middleware/rate-limit";
 import { protectedProcedure } from "../../../orpc/procedures";
 import { auditLogQueryInput, toAuditLogView } from "../shared";
 
-/** The categories of a user's own security trail. */
 const SECURITY_CATEGORIES = ["auth", "security", "apiKeys"] as const;
 
 export const listMySecurityActivityProcedure = protectedProcedure
@@ -28,9 +27,7 @@ export const listMySecurityActivityProcedure = protectedProcedure
 			take: input.take,
 		});
 		return {
-			// The user's own requests — their IP and device are theirs to see.
-			// Only the user's own account is named — never another account
-			// a row points at.
+			// Their own IP and device; never another account a row points at.
 			items: page.items.map((row) =>
 				toAuditLogView(
 					{

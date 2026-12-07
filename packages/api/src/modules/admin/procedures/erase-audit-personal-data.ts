@@ -22,10 +22,7 @@ const previewInput = z
 	.object(subjectFields)
 	.refine(namesSubject, subjectMessage);
 
-/**
- * How many audit rows an erasure would change — the confirm step of the
- * admin dialog. Reads only; same permission as the erasure itself.
- */
+/** How many audit rows an erasure would change; read-only. */
 export const previewAuditErasureProcedure = systemAdminProcedure(
 	PERMISSIONS.AUDIT_LOG.DELETE,
 )
@@ -46,12 +43,7 @@ export const previewAuditErasureProcedure = systemAdminProcedure(
 		),
 	);
 
-/**
- * An erasure request: removes one person's email and/or account id from
- * every audit row's label, details and changes. Recorded as
- * `admin.audit.erase` with the reason and the row count — never the
- * erased value.
- */
+/** Removes one person's email and/or id from every audit row; the audit row never holds the erased value. */
 export const eraseAuditPersonalDataProcedure = systemAdminProcedure(
 	PERMISSIONS.AUDIT_LOG.DELETE,
 )

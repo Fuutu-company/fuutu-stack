@@ -41,11 +41,7 @@ const chatInputSchema = z.object({
 				aiConfig.maxPromptChars,
 			{ message: "Prompt too long" },
 		),
-	/**
-	 * Organization that pays (organization billing only). Default: the
-	 * org an org-scoped API key belongs to, else the session's active
-	 * organization, else the caller personally.
-	 */
+	/** Paying org (organization billing); default: the API key's org, else the active org. */
 	organizationId: recordIdSchema.optional(),
 });
 
@@ -81,8 +77,7 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 		// Stateless: one consume per request.
 		const idempotencyKey = `ai-chat:${randomUUID()}`;
 
-		// Text chunks as an event stream (oRPC serialises the generator);
-		// billed once it ends — also partially on an error or disconnect.
+		// Billed once the stream ends, also partially on an error or disconnect.
 		async function* reply(): AsyncGenerator<string, void, undefined> {
 			let fullResponse = "";
 			try {
@@ -108,12 +103,7 @@ export const chat = permissionProcedure(PERMISSIONS.USE_AI)
 		return reply();
 	});
 
-/**
- * Who pays for a stateless chat call. Organization billing: the given
- * org, else the API key's org, else the session's active org — always
- * after a membership + `CHAT.CREATE` check. User billing: the caller;
- * an `organizationId` is rejected there.
- */
+// Org billing: always after a membership + `CHAT.CREATE` check. User billing rejects an `organizationId`.
 async function resolveChatOwner(
 	organizationId: string | undefined,
 	context: {
@@ -135,7 +125,6 @@ async function resolveChatOwner(
 		organizationId ??
 		context.apiKey?.organizationId ??
 		(context.apiKey ? undefined : activeOrganizationOf(context.session));
-	// Forced organizations mode: never the caller personally.
 	requireOrganizationWhenForced(orgId);
 	if (!orgId) return { userId: context.user.id };
 	await requireOrgPermissionAccess(

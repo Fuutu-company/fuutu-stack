@@ -5,14 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
 vi.mock("@fuutu/payments/config", async (importOriginal) => {
-	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 	const actual = {
 		...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 		...(await import("@fuutu/test-utils")).planCatalogFixture,
 	};
-	// Personal checkouts under the kit's organization billing: these tests
-	// exercise guards and trials, so the plan is opened to both owner
-	// kinds (the audience rule: checkout-audience.test.ts).
+	// Open to both owner kinds; the audience rule is covered in checkout-audience.test.ts.
 	return {
 		...actual,
 		PLANS: {

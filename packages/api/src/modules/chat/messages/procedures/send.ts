@@ -51,7 +51,6 @@ import {
 
 const log = createLogger({ scope: "chat-send" });
 
-/** Stored history window loaded per request (newest first from the DB). */
 const HISTORY_TAKE = 100;
 const DEFAULT_TITLE = "New conversation";
 /** A reply holds its conversation at most this long (a crashed server frees it). */
@@ -61,7 +60,6 @@ const REPLY_WAIT_MS = 3_000;
 const REPLY_POLL_MS = 150;
 const TITLE_CHARS = 60;
 
-/** Client message ids (AI SDK `generateId`) and server ids (`msg-…`). */
 const messageIdSchema = z
 	.string()
 	.regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid message id");
@@ -85,10 +83,7 @@ const baseSchema = z.object({
 	conversationId: z.string().min(1),
 	/** A model id from `aiConfig.chatModels`; default: the first one. */
 	model: z.string().max(200).optional(),
-	/**
-	 * What the AI may use for this message (`aiConfig.chatCapabilities`,
-	 * supported by the model); everything off when omitted.
-	 */
+	/** Capabilities for this message (`aiConfig.chatCapabilities`); all off when omitted. */
 	capabilities: z
 		.object({
 			/** Reasoning with this effort; omitted = off. */
@@ -100,7 +95,6 @@ const baseSchema = z.object({
 		.optional(),
 });
 
-/** Image-tool calls that produced an image. */
 function countImages(message: ChatUIMessage | undefined): number {
 	return (message?.parts ?? []).filter(
 		(part) =>
@@ -143,7 +137,6 @@ const sendMessageSchema = z.discriminatedUnion("trigger", [
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 
-/** A UI message chunk (AI SDK UI message stream protocol). */
 const uiMessageChunkSchema = z.looseObject({ type: z.string() });
 
 /** HMAC key binding tool approvals to this deployment. */
@@ -158,10 +151,8 @@ function badRequest(message: string): never {
 }
 
 /**
- * Claims the conversation for this reply — edits, regenerations, approvals
- * and new messages of one conversation never interleave. Waits briefly for
- * a reply that is just ending; NOT_FOUND for a conversation that is not
- * the caller's, CONFLICT while another reply is still being written.
+ * Claims the conversation so replies of one conversation never interleave; CONFLICT while another
+ * reply is still being written.
  */
 async function claimReply(conversationId: string, userId: string) {
 	const deadline = Date.now() + REPLY_WAIT_MS;
@@ -185,7 +176,6 @@ async function claimReply(conversationId: string, userId: string) {
 	}
 }
 
-/** Files are allowed by the model, typed as declared and within the cap. */
 function assertAttachments(
 	message: Extract<SendMessageInput, { trigger: "submit" }>["message"],
 	allowed: boolean,
@@ -245,9 +235,8 @@ type ReplyRequest = {
 };
 
 /**
- * Everything that can fail runs before the first write: access, model,
- * history, credits. Edit and regenerate replace the old tail only once the
- * new reply has content (onEnd), so a failing provider loses nothing.
+ * Everything that can fail runs before the first write. Edit and regenerate replace the old tail
+ * only once the new reply has content, so a failing provider loses nothing.
  */
 async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	const userId = context.user.id;
@@ -368,8 +357,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		throw error;
 	}
 
-	// First writes. A new message is saved now (a failed reply can be
-	// retried); an edited one replaces the old tail together with its reply.
+	// A new message is saved now so a failed reply can be retried; an edit replaces the tail with its reply.
 	const userRow: ChatMessageInput | null =
 		input.trigger === "submit"
 			? {
@@ -394,8 +382,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 		}
 	}
 	if (input.trigger === "approve") {
-		// Claim the approvals: from now on they are answered, so a lost
-		// final save can never make them run again (see settle… above).
+		// Claim the approvals now, so a lost final save can never make them run again.
 		const saved = await saveChatMessage(conversation.id, userId, {
 			id: last.id,
 			role: "assistant",
@@ -407,8 +394,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 	}
 
 	const idempotencyKey = `chat-turn:${randomUUID()}`;
-	// The image tool is offered only with image generation on; it stays in
-	// `tools` so stored calls of it still validate.
+	// The image tool stays in `tools` when off so stored calls of it still validate.
 	const activeTools = resolved.capabilities.image
 		? undefined
 		: Object.keys(tools).filter((name) => name !== IMAGE_TOOL);
@@ -450,8 +436,7 @@ async function startReply({ input, context, signal, lease }: ReplyRequest) {
 					reportedTokens: usage
 						? usage.inputTokens + usage.outputTokens
 						: undefined,
-					// Provider fees that are not tokens: one web search per
-					// model request, one image per generated image.
+					// Non-token provider fees: one search per model request, one per generated image.
 					surcharge:
 						resolved.surcharge.searchPerRequest * steps +
 						resolved.surcharge.imagePerImage *

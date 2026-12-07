@@ -24,8 +24,7 @@ describe("requireScopes", () => {
 		).toBe(true);
 	});
 
-	// "authenticated" ignores scopes: a token granted only `openid` would
-	// still reach the tool.
+	// "authenticated" ignores scopes: an `openid`-only token would pass.
 	it("rejects a credential missing one of them", () => {
 		const access = requireScopes("crm:read", "crm:write");
 		expect(canAccess(access, principal(["openid"]))).toBe(false);

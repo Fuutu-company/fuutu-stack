@@ -1,6 +1,5 @@
 import type { ChatMessageMetadata, ChatUIMessage } from "@fuutu/ai/chat";
 
-/** A stored chat message row (the fields the chat needs). */
 export type ChatMessageRow = {
 	id: string;
 	role: string;
@@ -12,10 +11,8 @@ export type ChatMessageRow = {
 const TOOL_PART = /^tool-(.+)$/;
 
 /**
- * Stored rows (chronological) → AI SDK UI messages. Rows from before the
- * `parts` column become one text part; `system` rows are skipped (the
- * system prompt is server-owned); tool parts of tools that no longer exist
- * are dropped so a removed tool does not break old conversations.
+ * Stored rows → AI SDK UI messages. `system` rows are skipped (server-owned), and parts of removed
+ * tools are dropped so old conversations keep working.
  */
 export function rowsToUIMessages(
 	rows: ChatMessageRow[],
@@ -44,16 +41,12 @@ export function rowsToUIMessages(
 	return messages;
 }
 
-/** Characters a message adds to the prompt (text, tool payloads, files). */
+/** Characters a message adds to the prompt. */
 export function messageChars(message: ChatUIMessage): number {
 	return JSON.stringify(message.parts).length;
 }
 
-/**
- * Keeps the newest messages that fit `budget` characters; the last message
- * is always kept (the caller rejects it when it alone is too long). The
- * window never starts with an assistant message.
- */
+/** Newest messages within `budget` characters; the last one is always kept, and the window never starts with an assistant message. */
 export function fitHistory(
 	messages: ChatUIMessage[],
 	budget: number,

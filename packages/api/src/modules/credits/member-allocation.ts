@@ -3,11 +3,7 @@ import { getCreditBalance } from "@fuutu/db";
 import { ensureCreditsBeforeConsume } from "@fuutu/payments";
 import { ORPCError } from "@orpc/server";
 
-/**
- * An org meter's allocation for the member usage routes: the meter's
- * organization config, the default member share and the current period
- * (the org balance's — a due plan period is granted first).
- */
+/** An org meter's allocation for the member usage routes; a due plan period is granted first. */
 export async function loadOrgMeterAllocation(
 	organizationId: string,
 	meterKey: string,

@@ -7,15 +7,10 @@ import { requireOrganizationWhenForced } from "../../orpc/organization-required"
 
 const log = createLogger({ scope: "ai-metering" });
 
-/** The credit meter AI replies are billed on (`@fuutu/credits/meters`). */
+/** The credit meter AI replies are billed on. */
 export const AI_TOKENS_METER = "ai_tokens";
 
-/**
- * Token estimate: the provider interface streams raw text without usage
- * data, so tokens are estimated as ceil(characters / 4) — the common rule
- * of thumb for English text. A provider that reports usage can replace
- * this with its real counts.
- */
+/** ceil(characters / 4): the provider streams raw text without usage data. */
 export const CHARS_PER_TOKEN = 4;
 
 export function estimateTokens(text: string): number {
@@ -30,10 +25,7 @@ const ownerParams = (owner: AiCreditOwner) =>
 		? { userId: undefined, organizationId: owner.organizationId }
 		: { userId: owner.userId, organizationId: undefined };
 
-/**
- * What `assertAiCredits` granted — pass it on to `recordAiUsage`.
- * `unlimited`: the owner's plan grants the AI meter "unlimited".
- */
+/** What `assertAiCredits` granted; pass it on to `recordAiUsage`. */
 export type AiSpend = {
 	allowOverage: boolean;
 	unlimited?: boolean;
@@ -42,19 +34,13 @@ export type AiSpend = {
 };
 
 /**
- * Throws `PAYMENT_REQUIRED` (402, data `{ meterKey }`) when the owner cannot
- * spend `promptTokens` on the AI meter. A meter with `allowOverage` (the
- * kit's `ai_tokens`) lets an owner with an active paid plan go past the
- * balance — recorded as overage; everyone else is blocked at the balance.
- * Grants a due plan period first (`ensureCreditsBeforeConsume`: free and
- * lifetime plans have no webhook that would); an "unlimited" plan meter
- * never blocks. No-op when credits are disabled. Forced organizations
- * mode refuses a personal owner (FORBIDDEN, `organization_required`).
+ * Throws `PAYMENT_REQUIRED` when the owner cannot spend `promptTokens`; with `allowOverage` an active
+ * paid plan may go past the balance. Docs: payments/credits
  */
 export async function assertAiCredits(
 	owner: AiCreditOwner,
 	promptTokens: number,
-	/** The acting user — an org member's cap and share apply to them. */
+	/** An org member's cap and share apply to them. */
 	actorUserId?: string,
 ): Promise<AiSpend> {
 	// Forced organizations mode: no personal spending, credits on or off.
@@ -65,9 +51,7 @@ export async function assertAiCredits(
 	const { unlimited, overageEligible, memberIncluded } =
 		await ensureCreditsBeforeConsume(owner, AI_TOKENS_METER);
 	if (unlimited) return { allowOverage: false, unlimited: true };
-	// Overage needs an access-granting, non-trial paid provider plan of the
-	// paying owner (any of its plans): free plans and trials stop at their
-	// balance.
+	// Free plans and trials stop at their balance; overage needs a paid, non-trial plan.
 	const allowOverage =
 		overageEligible && getMeter(AI_TOKENS_METER)?.allowOverage === true;
 	const required = Math.max(1, promptTokens);
@@ -87,9 +71,7 @@ export async function assertAiCredits(
 				meterKey: AI_TOKENS_METER,
 				// The member's cap or share — not the org's credits — is used up.
 				...(error === "member_limit_exceeded" && { memberLimit: true }),
-				// What the request reserves (prompt estimate plus surcharges)
-				// and what is left — credits can remain while one request
-				// needs more than that.
+				// Credits can remain while one request needs more than that.
 				required,
 				remaining: Math.max(0, remaining),
 			},
@@ -102,15 +84,8 @@ export async function assertAiCredits(
 }
 
 /**
- * Records a finished — or partial — reply: prompt + reply tokens, once per
- * `idempotencyKey`. `reportedTokens` (the provider's total usage, all
- * steps) replaces the estimate when given; `surcharge` (flat credits for
- * non-token provider fees, e.g. web search) is added on top. The prompt
- * and the surcharge are billed even when
- * the reply is empty. A
- * reply that overshoots the balance without overage drains what is left.
- * Never throws: the reply has already been sent, a failed consume is
- * logged instead.
+ * Records a finished or partial reply once per `idempotencyKey`; `reportedTokens` replaces the estimate.
+ * Never throws: the reply was already sent, so a failed consume is logged.
  */
 export async function recordAiUsage(
 	owner: AiCreditOwner,
@@ -122,7 +97,7 @@ export async function recordAiUsage(
 		spend: AiSpend;
 		reportedTokens?: number;
 		surcharge?: number;
-		/** The user who sent the prompt — `CreditEvent.actorUserId`. */
+		/** `CreditEvent.actorUserId`. */
 		actorUserId: string;
 	},
 ): Promise<void> {

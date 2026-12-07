@@ -15,12 +15,8 @@ import {
 const log = createLogger({ scope: "admin:impersonation" });
 
 /**
- * Ends an impersonation and restores the admin's own session. Called by
- * the impersonation session — the signed-in user is the target, so this
- * is deliberately not a system-admin procedure. When the admin session
- * cannot be restored (its cookie or row is gone), the impersonation is
- * signed out instead: `outcome: "signed_out"` with `redirectTo`
- * (`authConfig.redirects.afterSignOut`).
+ * Ends an impersonation and restores the admin's session. Not a system-admin procedure: the caller
+ * is the impersonated user. Without an admin session to restore it signs out (`outcome: "signed_out"`).
  */
 export const stopImpersonatingProcedure = protectedProcedure
 	.use(createRateLimitMiddleware({ endpoint: "adminMutation" }))
@@ -44,7 +40,7 @@ export const stopImpersonatingProcedure = protectedProcedure
 				message: "API keys cannot stop an impersonation",
 			});
 		}
-		// Admin-plugin field — not on Better Auth's inferred session type.
+		// Admin-plugin field, missing from Better Auth's inferred session type.
 		const impersonatedBy = (
 			context.session?.session as { impersonatedBy?: string | null } | undefined
 		)?.impersonatedBy;
@@ -67,7 +63,6 @@ export const stopImpersonatingProcedure = protectedProcedure
 			return null;
 		});
 		if (!restored) {
-			// Deletes the impersonation session row and clears its cookies.
 			const { headers } = await auth.api.signOut({
 				headers: context.headers,
 				returnHeaders: true,

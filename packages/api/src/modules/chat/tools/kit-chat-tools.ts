@@ -8,14 +8,7 @@ import {
 	requireChatPermission,
 } from "./define-chat-tool";
 
-/**
- * The kit's example tools: three that run on their own (`approval: "auto"`,
- * read-only, nothing private — `createPlan` only displays a plan,
- * `generateImage` is offered only when the user switched image generation
- * on) and one that asks first (the default) and checks the caller's
- * permission like the API would. Replace or extend them in
- * `app-chat-tools.ts`.
- */
+/** The kit's example tools; replace or extend them in `app-chat-tools.ts`. */
 export const kitChatTools: Record<string, ChatToolFactory> = {
 	getCurrentTime: defineChatTool(() => ({
 		approval: "auto",
@@ -44,12 +37,10 @@ export const kitChatTools: Record<string, ChatToolFactory> = {
 					.min(1)
 					.max(12),
 			}),
-			// Display only: the plan comes back as the result the UI renders.
 			execute: async (plan) => plan,
 		}),
 	})),
-	// Offered to the model only with the "Image generation" capability on
-	// (`activeTools` in send.ts); billed per image (`creditSurcharge`).
+	// Offered only with image generation on; billed per image.
 	generateImage: defineChatTool(() => ({
 		approval: "auto",
 		tool: tool({
@@ -63,7 +54,6 @@ export const kitChatTools: Record<string, ChatToolFactory> = {
 					.max(1000)
 					.describe("What the image shows: subject, style, colours, mood"),
 			}),
-			// The configured image model (`aiConfig.image`); stored inline.
 			execute: async ({ prompt }, { abortSignal }) =>
 				generateChatImage(prompt, { abortSignal }),
 			// The model gets a short note, not the image data.

@@ -50,7 +50,7 @@ export const deleteUserProcedure = systemAdminProcedure(PERMISSIONS.USER.DELETE)
 				message:
 					"The user is the only owner of an organization. Transfer ownership or delete the organization first.",
 				data: {
-					// The admin dialog names them (QA N8).
+					// The admin dialog names them.
 					organizations: soleOwned.map(({ id, name, slug }) => ({
 						id,
 						name,

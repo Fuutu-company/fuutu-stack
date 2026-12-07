@@ -1,21 +1,7 @@
 /**
- * Audit capture for oRPC procedures.
- *
- * - `auditCapture` (in `publicProcedure`, so on every procedure): puts the
- *   authenticated caller on the request's audit context and records
- *   `api.<procedure path>` for every mutation that did not actually record
- *   an event of its own during the call — the safety net. Markers never
- *   switch it off; only a recorded (or config-disabled) event does. A
- *   mutation refused as UNAUTHORIZED/FORBIDDEN for a known caller is
- *   recorded with `outcome: "denied"`, throttled per caller.
- * - `audited(id, …)`: the procedure's own catalog event, recorded after the
- *   handler succeeded.
- * - `audited.delegated(id, where)`: the event is recorded elsewhere (a
- *   Better Auth hook, the handler) — tells the router policy test the
- *   procedure is covered. If nothing is recorded, the net still writes.
- *
- * Recording only enqueues (`@fuutu/logs` writer) — no request waits for
- * the database.
+ * Audit capture for oRPC procedures: `auditCapture` records `api.<path>` for mutations that recorded
+ * nothing themselves, `audited()` records a procedure's own event, `audited.delegated()` marks one recorded elsewhere.
+ * Docs: observability/logging/audit-events
  */
 import {
 	type AuditChange,
@@ -30,14 +16,13 @@ import { defaultRateLimitStore } from "@fuutu/utils/rate-limit";
 import { ORPCError, os } from "@orpc/server";
 import { markPolicy } from "../policy-markers";
 
-/** What the capture reads from the oRPC context. */
 type CallerContext = {
 	session?: {
 		user?: { id: string } | null;
 		session?: unknown;
 	} | null;
 	apiKey?: { id: string } | null;
-	/** evlog's request logger — its request id ties audit rows to the API log. */
+	/** Its request id ties audit rows to the API log. */
 	log?: { getContext?: () => unknown };
 };
 
@@ -47,9 +32,8 @@ type Caller = Pick<
 >;
 
 /**
- * The authenticated caller as audit actor, or `null` for anonymous calls.
- * During impersonation the user is the actor, the admin the impersonator,
- * and the request's IP and user agent (support staff's) are left out.
+ * The caller as audit actor (`null` if anonymous). During impersonation the admin is the
+ * impersonator and the support staff's IP and user agent are left out.
  */
 export function auditCaller(context: CallerContext): Caller | null {
 	const user = context.session?.user;
@@ -79,10 +63,9 @@ export function auditCaller(context: CallerContext): Caller | null {
 
 const log = createLogger({ scope: "audit" });
 
-/** Denied rows per caller — beyond it refusals are not recorded (log flood). */
+/** Beyond this, refusals are not recorded (log flood). */
 const DENIED_ROWS_PER_CALLER = { maxRequests: 10, windowMs: 60_000 };
 
-/** Whether this refusal may still be recorded for `caller` (per-caller throttle). */
 async function deniedRowAllowed(caller: Caller): Promise<boolean> {
 	try {
 		const { allowed } = await defaultRateLimitStore.check(
@@ -130,9 +113,7 @@ export const auditCapture = markPolicy(
 			return trackAuditEvents(async (tracker) => {
 				try {
 					const result = await next();
-					// Markers (`audited.delegated`, systemAdminProcedure's
-					// `admin.*`) are not enough — only an event actually
-					// recorded during this call replaces the generic row.
+					// Only an event actually recorded in this call replaces the generic row, not a marker.
 					if (config.capture.genericMutations && tracker.recorded === 0) {
 						await audit.record(eventId, {
 							...caller,
@@ -142,16 +123,14 @@ export const auditCapture = markPolicy(
 					}
 					return result;
 				} catch (error) {
-					// Anonymous refusals are scanner noise — only known callers,
-					// throttled per caller so nobody can flood the log.
+					// Anonymous refusals are scanner noise; known callers are throttled.
 					if (
 						config.capture.deniedRequests &&
 						caller &&
 						isDenied(error) &&
 						(await deniedRowAllowed(caller))
 					) {
-						// No organization: a refused caller is not proven to belong
-						// to the one they named, and must not write into its log.
+						// A refused caller is not proven to belong to the org they named.
 						await audit.record(eventId, {
 							...caller,
 							organizationId: null,
@@ -173,7 +152,6 @@ export type AuditTarget =
 	| null
 	| undefined;
 
-/** What every mapper gets: the validated input, the handler's result, the context. */
 export type AuditMapperArgs<TInput, TOutput, TContext = unknown> = {
 	input: TInput;
 	result: TOutput;
@@ -181,16 +159,12 @@ export type AuditMapperArgs<TInput, TOutput, TContext = unknown> = {
 };
 
 export type AuditedOptions<TInput, TOutput, TContext = unknown> = {
-	/**
-	 * What the event acts on — the type defaults to the catalog's; give a
-	 * `label` (a name, the key's prefix, a host) so the log can say which.
-	 */
+	/** What the event acts on; give a `label` (name, key prefix, host) so the log can say which. */
 	target?: (args: AuditMapperArgs<TInput, TOutput, TContext>) => AuditTarget;
 	/** What happened — fields outside the event's `details` schema are dropped. */
 	details?: (
 		args: AuditMapperArgs<TInput, TOutput, TContext>,
 	) => Record<string, unknown> | undefined;
-	/** `{ field: { from, to } }` for the event's `changes` fields. */
 	changes?: (
 		args: AuditMapperArgs<TInput, TOutput, TContext>,
 	) => Record<string, AuditChange> | undefined;
@@ -200,7 +174,6 @@ export type AuditedOptions<TInput, TOutput, TContext = unknown> = {
 	) => string | null;
 };
 
-/** `AuditTarget` as record fields. */
 export function auditTargetFields(
 	target: AuditTarget,
 ): Pick<AuditRecordInput, "targetType" | "targetId" | "targetLabel"> {
@@ -214,18 +187,8 @@ export function auditTargetFields(
 }
 
 /**
- * Records the catalog event `id` after the handler succeeded, with the
- * caller as actor and what the mappers derive from input and result —
- * no extra database read. Place it after `.input()` for a typed `input`.
- * Without mappers the event is still recorded (actor, organization).
- *
- * ```ts
- * .input(createWebhookInput)
- * .use(audited("webhook.endpoint.created", {
- *   target: ({ result }) => ({ id: result.id, label: new URL(result.url).host }),
- *   details: ({ input }) => ({ events: input.events }),
- * }))
- * ```
+ * Records the catalog event `id` after the handler succeeded. Place it after `.input()` for a typed `input`.
+ * Docs: observability/logging/audit-events
  */
 export function audited<
 	TInput = unknown,
@@ -245,8 +208,7 @@ export function audited<
 					result: result.output as TOutput,
 					context: context as TContext,
 				};
-				// The mutation already succeeded: a failing mapper costs a
-				// field of the audit row, never the response.
+				// The mutation already succeeded: a failing mapper costs a field, never the response.
 				const safely = <T>(field: string, fn: () => T): T | undefined => {
 					try {
 						return fn();
@@ -276,23 +238,14 @@ export function audited<
 	);
 }
 
-/**
- * Marks a procedure whose event `id` is recorded elsewhere — `where` names
- * the place (kept for readers; the marker carries the id only). The marker
- * alone never disables the generic net: if nothing is recorded during the
- * call, `api.<path>` is written anyway.
- */
+/** Marks a procedure whose event is recorded elsewhere (`where`, for readers); the generic net stays on. */
 audited.delegated = (id: string, _where: string) =>
 	markPolicy(
 		os.middleware(({ next }) => next()),
 		{ audit: id, auditDelegated: true },
 	);
 
-/**
- * Records `id` from inside a handler, with the caller as actor — for
- * events whose organization or target is only known there. Mark the
- * procedure with `audited.delegated(id, "handler")`.
- */
+/** Records `id` from inside a handler; mark the procedure with `audited.delegated(id, "handler")`. */
 export function recordAudit(
 	context: CallerContext,
 	id: AuditEventIdInput,

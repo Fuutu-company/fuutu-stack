@@ -3,13 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Regression (security): with a plan support assigned by hand as the
- * newest subscription, `payments.subscription.status` returned that raw
- * row — `metadata.manual` with admin ids and the internal reason — to any
- * member with PAYMENT.VIEW, and the billing portal answered NOT_FOUND
- * although a provider subscription existed.
- */
+// A newer manual plan must neither leak its metadata nor hide the provider subscription.
 
 const mocks = vi.hoisted(() => ({
 	newest: vi.fn(),

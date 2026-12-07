@@ -3,13 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { pinOrganizationsMode } from "./organizations-mode";
 
-/**
- * `chat.messages.send` through the real RPC handler with the real AI SDK
- * glue (`@fuutu/ai/chat`) and the scripted mock model — only the DB, the
- * provider resolver and auth are faked. Covers the wire format, history,
- * edit / regenerate / approve, attachments and credits (owner + reported
- * usage).
- */
+// `chat.messages.send` through the real RPC handler and AI SDK glue; only DB, provider resolver and auth are faked.
 
 const mocks = vi.hoisted(() => ({
 	getConversation: vi.fn(),
@@ -32,7 +26,6 @@ const mocks = vi.hoisted(() => ({
 	getOrganizationOwnerUserId: vi.fn(),
 	grantRecurringCreditsTx: vi.fn(),
 	getMemberLimits: vi.fn(),
-	/** Overrides the resolved capability surcharges when set. */
 	surcharge: undefined as
 		| { searchPerRequest: number; imagePerImage: number }
 		| undefined,
@@ -79,9 +72,7 @@ vi.mock("@fuutu/db", () => ({
 	getActiveSubscriptionForOrganization:
 		mocks.getActiveSubscriptionForOrganization,
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
-	// Lazy plan credits (`ensureCreditsBeforeConsume`) run before every
-	// consume: the credit sync sees the same subscription mocks, and the
-	// free plan's period is already granted.
+	// The credit sync sees the same subscription mocks; the free period is already granted.
 	getCreditManagingSubscriptionsForOwner: async (
 		owner: { userId: string } | { organizationId: string },
 	) => {
@@ -122,8 +113,7 @@ vi.mock("@fuutu/auth", () => ({
 		},
 	},
 }));
-// The `aiChat` limit is per user and has its own tests (rate-limit.test.ts);
-// here it would cut the many requests of one user short.
+// The per-user `aiChat` limit would cut this file's many requests short; it has its own tests.
 vi.mock("../orpc/middleware/rate-limit", async () => {
 	const { os } = await import("@orpc/server");
 	return {
@@ -149,7 +139,6 @@ const { aiConfig } = await import("@fuutu/ai/config");
 
 let requestCount = 0;
 
-/** One RPC call of `chat.messages.send` as `userId`. */
 async function send(json: unknown, userId = "user-1") {
 	requestCount += 1;
 	const context = makeSession<Context>(makeUser({ id: userId }));
@@ -168,7 +157,6 @@ async function send(json: unknown, userId = "user-1") {
 	return response;
 }
 
-/** The UI message chunks of an oRPC event stream body. */
 function chunks(body: string): Array<{ type: string; [k: string]: unknown }> {
 	return body
 		.split("\n\n")
@@ -233,7 +221,6 @@ beforeEach(() => {
 	mocks.getActiveSubscriptionsForOwner.mockResolvedValue([]);
 	mocks.ensurePlanRecurringCreditsTx.mockResolvedValue("current");
 	mocks.getOrganizationOwnerUserId.mockResolvedValue("u-owner");
-	// An org member without a cap: no member limit.
 	mocks.getMemberLimits.mockResolvedValue({
 		consumed: 0,
 		included: 0,
@@ -253,7 +240,7 @@ afterEach(() => {
 	mocks.surcharge = undefined;
 });
 
-/** The last saved assistant message (an approval is claimed, then continued). */
+/** The last saved assistant message. */
 const savedAssistant = () =>
 	mocks.saveChatMessage.mock.calls
 		.map((call) => call[2])
@@ -317,7 +304,6 @@ describe("chat.messages.send", () => {
 			organizationId: undefined,
 			meterKey: "ai_tokens",
 			reason: "chat.messages.send",
-			// The sender, for the per-member usage (`CreditEvent.actorUserId`).
 			actorUserId: "user-1",
 		});
 		expect(call.idempotencyKey).toMatch(/^chat-turn:/);
@@ -720,7 +706,7 @@ describe("chat.messages.send", () => {
 	});
 });
 
-/** A conversation backed by an in-memory message list (saves are visible to the next request). */
+/** In-memory conversation: saves are visible to the next request. */
 function useStoredConversation(
 	initial: Array<{ id: string; role: string; parts: unknown[] }>,
 ) {
@@ -736,7 +722,7 @@ function useStoredConversation(
 	return rows;
 }
 
-/** Runs a first turn that stops at the rename approval; returns its approval id. */
+/** A first turn that stops at the rename approval; returns its id. */
 async function pendingRename(title: string) {
 	const rows = useStoredConversation([]);
 	const first = await send({

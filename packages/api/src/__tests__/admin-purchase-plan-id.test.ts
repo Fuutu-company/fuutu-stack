@@ -6,7 +6,6 @@ vi.mock("@fuutu/webhooks", () => ({ dispatchEvent: vi.fn() }));
 const { withPlanId } = await import("../modules/admin/organizations/shared");
 
 describe("admin withPlanId", () => {
-	// Regression: the admin detail pages showed a manual plan as "Other".
 	it("resolves a plan support assigned by hand from its price id", () => {
 		expect(
 			withPlanId({ provider: "manual", priceId: "manual:pro", productId: null })

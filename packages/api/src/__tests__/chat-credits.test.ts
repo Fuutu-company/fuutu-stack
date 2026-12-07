@@ -5,10 +5,8 @@ import type { Context } from "../context";
 import { pinOrganizationsMode } from "./organizations-mode";
 
 /**
- * AI chat metering on the `ai_tokens` meter, through the real RPC handler
- * and the real `@fuutu/credits` (only the DB is faked): check before the
- * provider is called, consume after the reply — one idempotent consume per
- * reply. Tokens are estimated as ceil(characters / 4) of prompt + reply.
+ * AI chat metering through the real RPC handler and `@fuutu/credits` (only the DB is faked).
+ * Tokens are estimated as ceil(characters / 4) of prompt + reply.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -57,8 +55,7 @@ vi.mock("@fuutu/db", () => ({
 		mocks.getActiveSubscriptionForOrganization,
 	getActiveSubscriptionsForOwner: mocks.getActiveSubscriptionsForOwner,
 	ensurePlanRecurringCreditsTx: mocks.ensurePlanRecurringCreditsTx,
-	// The credit sync's view of the same subscription mocks: a live one
-	// manages the credits (no lazy plan grant).
+	// A live subscription manages the credits (no lazy plan grant).
 	getCreditManagingSubscriptionsForOwner: async (
 		owner: { userId: string } | { organizationId: string },
 	) => {
@@ -104,9 +101,8 @@ const { CREDITS, LIMITS, paymentsConfig } = await import(
 	"@fuutu/payments/config"
 );
 
-/** 40 characters → 10 prompt tokens. */
+// 40 characters → 10 prompt tokens; "Hello, world" → 3 reply tokens.
 const PROMPT = "x".repeat(40);
-/** "Hello" + ", world" = 12 characters → 3 reply tokens. */
 const REPLY_TOKENS = 3;
 const PROMPT_TOKENS = 10;
 
@@ -123,7 +119,6 @@ function textStream(...chunks: string[]): ReadableStream<Uint8Array> {
 
 let requestCount = 0;
 
-/** A fresh user per request keeps the per-user `aiChat` rate limit out of the way. */
 async function post(path: string, json: unknown, userId = "user-1") {
 	requestCount += 1;
 	const context = makeSession<Context>(makeUser({ id: userId }));
@@ -145,7 +140,6 @@ async function post(path: string, json: unknown, userId = "user-1") {
 const sendChat = () =>
 	post("chat/messages/stream", { conversationId: "c-1", content: PROMPT });
 
-/** A distinct caller per request — keeps the per-user rate limit out of the way. */
 let freshCaller = 0;
 const sendChatFresh = () =>
 	post(
@@ -154,7 +148,6 @@ const sendChatFresh = () =>
 		`user-fresh-${++freshCaller}`,
 	);
 
-/** An access-gating plan subscription row (only the fields the policy reads). */
 const subscription = (status: string) => ({
 	id: "sub-1",
 	type: "SUBSCRIPTION",
@@ -196,7 +189,6 @@ beforeEach(() => {
 	mocks.getActiveSubscriptionForUser.mockResolvedValue(null);
 	mocks.getActiveSubscriptionForOrganization.mockResolvedValue(null);
 	mocks.getActiveSubscriptionsForOwner.mockResolvedValue([]);
-	// An org member without a cap: no member limit.
 	mocks.getMemberLimits.mockResolvedValue({
 		consumed: 0,
 		included: 0,
@@ -267,7 +259,7 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("applies the member allocation to an org consume: the acting member is checked and counted", async () => {
-		// Member caps are opt-in per meter (review D2).
+		// Member caps are opt-in per meter.
 		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
@@ -305,7 +297,7 @@ describe("chat.messages.stream — credits", () => {
 	});
 
 	it("answers 402 with memberLimit when the member's cap is used up while the org still has credits", async () => {
-		// Member caps are opt-in per meter (review D2).
+		// Member caps are opt-in per meter.
 		if (aiMeter) aiMeter.organization = { memberCaps: true };
 		mocks.getConversation.mockResolvedValue({
 			id: "c-1",
@@ -359,9 +351,6 @@ describe("chat.messages.stream — credits", () => {
 		expect(mocks.consumeCreditsTx).not.toHaveBeenCalled();
 	});
 
-	// QA B09: "used up" while 1,243 credits were left — the request needed
-	// more (history estimate + search and image reservation). The 402 says
-	// how much the request needs and how much is left.
 	it("a 402 for a request that needs more than is left carries both amounts", async () => {
 		if (aiMeter) aiMeter.allowOverage = false;
 		mocks.getCreditBalance.mockResolvedValue({
@@ -587,23 +576,17 @@ describe("ai.chat — credits", () => {
 	});
 });
 
-/**
- * Regression: free-plan credits were never granted — only subscription
- * webhooks granted recurring credits, so a free owner's first AI call
- * created an empty balance and answered 402 while the dashboard said
- * "included 10,000". `assertAiCredits` now runs `ensurePlanCredits` first.
- */
+// Free plans have no webhook that grants credits, so `assertAiCredits` grants a due period first.
 describe("AI metering — plan credits without a subscription", () => {
 	const appFreeAiTokens = CREDITS.free.ai_tokens;
 	const appProAiTokens = CREDITS.pro.ai_tokens;
-	// The plan grants these tests spend, independent of the app's CREDITS
-	// (an app may meter nothing).
+	// Independent of the app's CREDITS (an app may meter nothing).
 	beforeEach(() => {
 		CREDITS.free.ai_tokens = 10_000;
 		CREDITS.pro.ai_tokens = 500_000;
 	});
 
-	/** The DB fake: no balance until the plan grant wrote one. */
+	// No balance until the plan grant wrote one.
 	function grantOnEnsure() {
 		let row: Record<string, unknown> | null = null;
 		mocks.getCreditBalance.mockImplementation(async () => row);
@@ -641,11 +624,9 @@ describe("AI metering — plan credits without a subscription", () => {
 			amount: 10_000,
 		});
 		expect(grant).not.toHaveProperty("organizationId");
-		// Rolling one-month period from now.
 		const days = (grant.periodEnd.getTime() - grant.now.getTime()) / 86_400_000;
 		expect(days).toBeGreaterThanOrEqual(28);
 		expect(days).toBeLessThanOrEqual(31);
-		// Granted before the balance check.
 		expect(
 			mocks.ensurePlanRecurringCreditsTx.mock.invocationCallOrder[0],
 		).toBeLessThan(mocks.getCreditBalance.mock.invocationCallOrder[0] ?? 0);
@@ -826,8 +807,7 @@ describe("AI metering — plan credits without a subscription", () => {
 		if (aiMeter) aiMeter.allowOverage = false;
 		const { env } = await import("@fuutu/env/saas");
 		const writableEnv = env as Record<string, unknown>;
-		// The env var the app's Pro plan reads its price id from (monthly,
-		// else yearly — an app may sell Pro yearly only).
+		// Monthly price env var, else yearly: an app may sell Pro yearly only.
 		const { PLANS } = await import("@fuutu/payments/config");
 		const vars = (
 			PLANS.pro as { priceIdEnvVars?: { month?: string; year?: string } }

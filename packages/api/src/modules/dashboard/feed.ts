@@ -1,10 +1,5 @@
-/**
- * "Happening now" feed — merges real records from several sources into one
- * list. Each mapper copies only display-safe fields: never ip, userAgent,
- * raw metadata, emails, invoice URLs or API-key hashes/prefixes. Audit
- * rows carry what their audit-log sentence needs, as far as the catalog
- * calls it non-personal.
- */
+// Dashboard feed. Mappers copy display-safe fields only: never ip, userAgent, raw metadata, emails,
+// invoice URLs or API-key hashes/prefixes.
 
 import {
 	canonicalAuditEventId,
@@ -15,10 +10,7 @@ import type { AuditLogView } from "../audit-logs/shared";
 
 export type DashboardArea = "users" | "billing" | "ai" | "api";
 
-/**
- * Feed kinds for audit rows (stable keys of the dashboard's i18n labels);
- * anything else is `audit.other`. Catalog ids map onto them below.
- */
+// Stable i18n keys; anything else is `audit.other`.
 const KNOWN_AUDIT_KINDS = [
 	"auth.sign_up",
 	"auth.session_created",
@@ -38,19 +30,11 @@ export type FeedKind =
 
 type SentenceValue = string | number | boolean | (string | number | boolean)[];
 
-/**
- * An audit row's sentence data (`audit.sentences.<id>` in the log views):
- * the event, its actor type, the target's name and the details and
- * changes the catalog declares and does not mark personal.
- */
+/** An audit row's sentence data: only details and changes the catalog does not mark personal. */
 export type FeedAuditEvent = {
 	eventId: string;
 	actorType: string | null;
-	/**
-	 * A member's current name or a non-personal label (an organization's,
-	 * an API key's); `former` = a user no longer in the organization.
-	 * Never an email or an id.
-	 */
+	/** Never an email or an id; `former` = a user no longer in the organization. */
 	target: { label: string | null; former?: true } | null;
 	details: Record<string, SentenceValue>;
 	changes: Record<
@@ -64,12 +48,10 @@ export type FeedItem = {
 	area: DashboardArea;
 	kind: FeedKind;
 	actor: string | null;
-	/** ISO timestamp. */
 	at: string;
 	amount?: number;
 	currency?: string;
 	label?: string;
-	/** Audit rows: what the audit log's sentence of the event needs. */
 	audit?: FeedAuditEvent;
 };
 
@@ -90,7 +72,6 @@ export function areaForAuditAction(action: string): DashboardArea {
 	return "users";
 }
 
-/** Audit catalog ids (`@fuutu/logs` KIT_AUDIT_EVENTS) → their feed kind. */
 const CATALOG_KINDS: Record<string, AuditFeedKind> = {
 	"auth.session.created": "auth.session_created",
 	"org.created": "org.create",
@@ -106,7 +87,6 @@ function auditKind(action: string): AuditFeedKind {
 	);
 }
 
-/** An audit row as the log views map it (`toAuditLogView`, `toOrgAuditLogViews`). */
 type AuditFeedRow = Pick<
 	AuditLogView,
 	| "id"
@@ -157,7 +137,6 @@ function auditEventOf(row: AuditFeedRow): FeedAuditEvent {
 	};
 }
 
-/** The target as the feed may name it — see `FeedAuditEvent.target`. */
 function auditTargetName(
 	row: AuditFeedRow,
 	personalLabel: boolean,
@@ -166,7 +145,7 @@ function auditTargetName(
 	if (!target) return null;
 	if (target.former) return { label: null, former: true };
 	if (target.type === "user") {
-		// A member's name — a nameless account's label is its email.
+		// A nameless account's label is its email.
 		const named = target.label && target.label !== row.targetEmail;
 		return { label: named ? target.label : null };
 	}
@@ -193,7 +172,7 @@ type InvoiceRow = {
 	paidAt: Date | null;
 };
 
-/** Paid and open invoices only — void/uncollectible are not "activity". */
+/** Paid and open invoices only. */
 export function invoiceEventAt(invoice: InvoiceRow): Date | null {
 	if (invoice.status === "paid") return invoice.paidAt ?? invoice.issuedAt;
 	if (invoice.status === "open") return invoice.issuedAt;
@@ -236,7 +215,7 @@ const CONSUMPTION_SOURCES = new Set([
 	"unlimited",
 ]);
 
-/** Consumption events only — grants, resets and refunds are not usage. */
+/** Consumption events only. */
 export function isCreditConsumption(event: {
 	amount: number;
 	source: string;
@@ -259,7 +238,6 @@ export function creditFeedItem(event: {
 	};
 }
 
-/** All sources merged, newest first, capped at `FEED_MAX`. */
 export function mergeFeed(sources: FeedItem[][]): FeedItem[] {
 	return sources
 		.flat()

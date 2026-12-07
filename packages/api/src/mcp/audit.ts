@@ -3,12 +3,7 @@ import type { McpEndpointOptions, McpToolCall } from "@fuutu/mcp";
 
 type WrapTool = NonNullable<McpEndpointOptions["wrapTool"]>;
 
-/**
- * `wrapTool` that records `mcp.tool.called` around the app's own wrapper
- * (`mcpServer.wrapTool`): every call of a tool not annotated
- * `readOnlyHint: true`, and every failed call. The credential is the actor
- * (`actorType` `api_key` / `mcp_token`), its organization the log.
- */
+/** Records `mcp.tool.called` for every non-read-only or failed call, around the app's own `wrapTool`. */
 export function auditToolCalls(appWrap?: WrapTool): WrapTool {
 	return async (call, next) => {
 		const run = () => (appWrap ? appWrap(call, next) : next());

@@ -3,11 +3,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { authProcedure } from "../../../orpc/procedures";
 
-/**
- * The caller's organization-creation cap: owned orgs vs the personal
- * plan's `LIMITS.organizations` — the same numbers `organizations.create`
- * enforces, read ahead so the UI can show the cap before submit.
- */
+/** The same numbers `organizations.create` enforces, so the UI can show the cap before submit. */
 export const getOrganizationCreationQuota = authProcedure({
 	systemPermission: PERMISSIONS.ORGANIZATION.CREATE,
 })

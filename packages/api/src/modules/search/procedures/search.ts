@@ -8,8 +8,7 @@ import { protectedProcedure } from "../../../orpc/procedures";
 const searchSchema = z.object({
 	text: z.string().min(1).max(200),
 	collection: z.enum(["notifications", "audit-logs"]).optional(),
-	// Org ids are provider-generated (Better Auth ids are not UUIDs), so
-	// accept any non-empty string — the org access check enforces validity.
+	// Better Auth ids are not UUIDs; the org access check enforces validity.
 	organizationId: z.string().min(1).optional(),
 	limit: z
 		.number()
@@ -25,15 +24,7 @@ const searchSchema = z.object({
 		.optional(),
 });
 
-/**
- * Full-text search across the collections the active provider indexes.
- *
- * Tenant scope is derived server-side — callers can never widen it:
- *   - no `organizationId` → user scope (own notifications + audit logs)
- *   - `organizationId` set → requires AUDIT_LOG.VIEW on that org and the
- *     search is pinned to the org's audit logs (notifications are
- *     user-owned, never org-readable).
- */
+/** Full-text search; tenant scope is derived server-side, so callers can never widen it. */
 export const searchProcedure = protectedProcedure
 	.use(createRateLimitMiddleware({ endpoint: "search" }))
 	.route({

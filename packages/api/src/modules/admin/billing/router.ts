@@ -9,10 +9,7 @@ import { listCreditGrantsProcedure } from "./procedures/list-credit-grants";
 import { removeManualPlanProcedure } from "./procedures/remove";
 import { updateManualPlanProcedure } from "./procedures/update";
 
-/**
- * Manual billing (`paymentsConfig.manualBilling`, off by default): every
- * route answers NOT_FOUND while the module is off — checked before auth.
- */
+/** Off with `paymentsConfig.manualBilling` (NOT_FOUND, before auth). */
 export const adminBillingRouter = featureRouter("manualBilling", {
 	manualPlans: {
 		list: listManualPlansProcedure,

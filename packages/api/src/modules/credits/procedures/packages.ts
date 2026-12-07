@@ -12,7 +12,7 @@ type CreditPackageRow = Awaited<
 	ReturnType<typeof getCreditPackagesForUser>
 >[number];
 
-/** What a customer sees of a top-up package — never owner or purchase ids. */
+/** Never owner or purchase ids. */
 const toPackageView = (pkg: CreditPackageRow) => ({
 	id: pkg.id,
 	meterKey: pkg.meterKey,

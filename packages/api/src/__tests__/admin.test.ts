@@ -109,7 +109,6 @@ describe("admin.auditLogs.list", () => {
 	it("accepts Better Auth user ids (not UUIDs) as the userId filter", async () => {
 		vi.mocked(listFilteredAuditLogs).mockResolvedValue([] as never);
 		vi.mocked(countFilteredAuditLogs).mockResolvedValue(0);
-		// Better Auth generates 32-char alphanumeric ids for signed-up users.
 		const userId = "Xq3k9TzP0aLmB7nVwR2sYcD5eF8gH1jK";
 		await call(listAuditLogsProcedure, { userId }, { context: adminContext });
 		expect(countFilteredAuditLogs).toHaveBeenCalledWith({ userId });

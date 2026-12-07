@@ -14,12 +14,7 @@ import type { ChatToolContext } from "./define-chat-tool";
 
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 
-/**
- * The `can` of a chat tool context — the same checks an API call makes:
- * org membership, org role and API-key org pinning in an org chat
- * (`requireOrgPermissionAccess`, re-read per check so a role change counts
- * mid-reply), the system role in a personal chat.
- */
+/** The same checks as an API call, re-read per check so a role change counts mid-reply. */
 export function createChatPermissionChecker(options: {
 	userId: string;
 	organizationId: string | null;

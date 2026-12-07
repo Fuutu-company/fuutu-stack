@@ -334,10 +334,6 @@ describe("audited", () => {
 		expect(written[0]).toMatchObject({ targetId: "key_1", userId: "u1" });
 	});
 
-	/**
-	 * Regression (#8): a throwing target/metadata callback turned a
-	 * mutation that had already succeeded into a 500.
-	 */
 	it("never fails a successful mutation when a callback throws", async () => {
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 		const create = base
@@ -364,11 +360,7 @@ describe("audited", () => {
 	});
 });
 
-/**
- * Regression (#3): `audited.delegated` and systemAdminProcedure's blanket
- * `audit: "admin.*"` marker switched the generic net off — a procedure
- * that forgot its own event left no row at all.
- */
+// A marker alone must not switch the generic net off, or a forgotten event leaves no row.
 describe("auditCapture (net behind markers)", () => {
 	it("still writes api.<path> when a delegated event was never recorded", async () => {
 		const forgot = base
@@ -451,10 +443,7 @@ describe("auditCapture (net behind markers)", () => {
 	});
 });
 
-/**
- * Regression (#2): every refused call wrote a row before any rate limit —
- * one caller could flood the log (and the write queue).
- */
+// One caller must not flood the log with refused calls.
 describe("auditCapture (denied flood)", () => {
 	const forbidden = base.route({ method: "POST" }).handler(() => {
 		throw new ORPCError("FORBIDDEN");

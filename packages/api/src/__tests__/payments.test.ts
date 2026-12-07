@@ -38,14 +38,12 @@ vi.mock("@fuutu/env/saas", async (importOriginal) => {
 	};
 });
 
-// Per-test overrides on PLANS.pro (e.g. billingType) — the kit catalog
-// ships no one-time plan to exercise.
+// Per-test overrides on PLANS.pro: the kit catalog ships no one-time plan.
 const proPlanOverrides = vi.hoisted(
 	(): { current: Record<string, unknown> } => ({ current: {} }),
 );
 
 vi.mock("@fuutu/payments/config", async (importOriginal) => {
-	// Fixed kit plan catalog (@fuutu/test-utils), not the app's PLANS.
 	const actual = {
 		...(await importOriginal<typeof import("@fuutu/payments/config")>()),
 		...(await import("@fuutu/test-utils")).planCatalogFixture,
@@ -54,9 +52,7 @@ vi.mock("@fuutu/payments/config", async (importOriginal) => {
 		...actual,
 		PLANS: {
 			...actual.PLANS,
-			// Open to both owner kinds: these tests exercise checkout
-			// mechanics for personal and org checkouts alike — the audience
-			// rule itself is covered in checkout-audience.test.ts.
+			// Open to both owner kinds; the audience rule is covered in checkout-audience.test.ts.
 			pro: new Proxy(
 				{
 					...actual.PLANS.pro,
@@ -79,21 +75,18 @@ vi.mock("@fuutu/payments", async () => {
 	const db = await import("@fuutu/db");
 	return {
 		planIdOfPurchase: () => null,
-		// Same lookup the kit does for a catalog without add-ons.
 		getPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },
 		) =>
 			"organizationId" in owner
 				? db.getActiveSubscriptionForOrganization(owner.organizationId)
 				: db.getActiveSubscriptionForUser(owner.userId),
-		// No manual plans in these fixtures: the same lookup.
 		getProviderPlanSubscription: (
 			owner: { userId: string } | { organizationId: string },
 		) =>
 			"organizationId" in owner
 				? db.getActiveSubscriptionForOrganization(owner.organizationId)
 				: db.getActiveSubscriptionForUser(owner.userId),
-		// The kit default for a plan with a trial.
 		assertCheckoutAllowed: vi.fn().mockResolvedValue({ trial: true }),
 		CheckoutRejectedError: class CheckoutRejectedError extends Error {},
 		resolvePaymentProvider: vi.fn(),
@@ -185,8 +178,7 @@ paymentsConfig.seatSync = "members";
 
 const authenticatedContext = makeSession<Context>(makeUser());
 const unauthenticatedContext = makeSession<Context>(null);
-// Own user so these cases do not eat the shared paymentsMutation
-// rate-limit budget of `authenticatedContext`.
+// Own user: these cases do not eat the shared paymentsMutation budget.
 const configErrorContext = makeSession<Context>(
 	makeUser({ id: "user-config-error" }),
 );
@@ -557,8 +549,7 @@ describe("payments.checkout.create", () => {
 });
 
 describe("payments.checkout.create — seats", () => {
-	// Own user so these cases do not eat the shared paymentsMutation
-	// rate-limit budget of `authenticatedContext`.
+	// Own user: these cases do not eat the shared paymentsMutation budget.
 	const seatsContext = makeSession<Context>(makeUser({ id: "user-seats" }));
 
 	beforeEach(() => {
@@ -1067,8 +1058,7 @@ describe("payments.subscription.cancel", () => {
 	});
 
 	it("throws NOT_IMPLEMENTED when payments are disabled", async () => {
-		// Disabled installs must short-circuit to 501 — the noop provider id
-		// would otherwise miss the purchase lookup and surface NOT_FOUND.
+		// Otherwise the noop provider would surface NOT_FOUND.
 		vi.mocked(isPaymentsEnabled).mockReturnValue(false);
 
 		await expect(

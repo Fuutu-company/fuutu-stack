@@ -38,7 +38,6 @@ const validitySchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("untilPeriodEnd") }),
 ]);
 
-/** The expiry a validity resolves to now. */
 async function expiryOf(
 	owner: PurchaseOwner,
 	meterKey: string,
@@ -194,7 +193,6 @@ export const revokeCreditsProcedure = systemAdminProcedure(
 				}),
 		);
 		if (!result) {
-			// Spent or revoked in the meantime.
 			throw new ORPCError("CONFLICT", { message: "Nothing left to revoke" });
 		}
 		if (result.revoked > 0) {

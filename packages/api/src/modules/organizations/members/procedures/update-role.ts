@@ -47,9 +47,7 @@ export const updateMemberRole = authProcedure({
 				message: "Cannot change your own role — use a transfer ownership flow",
 			});
 		}
-		// Never above the actor's own role; only owners may touch a member at
-		// or above their level — otherwise an admin could demote an owner and
-		// then remove them (remove.ts's owner guard no longer applies).
+		// Only owners touch members at or above their level, or an admin could demote then remove an owner.
 		if (
 			!canChangeMemberRole(actorRole, toOrgRole(targetMember.role), targetRole)
 		) {

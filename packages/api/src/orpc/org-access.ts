@@ -16,20 +16,15 @@ import {
 
 export { type FullOrganization, getOrgOrNull, type OrgMember };
 
-// Org AC — checks the user's ORG role (Better-Auth organization plugin: "owner"/"admin"/"member")
 const orgAC = new OrgAccessControl(ORG_POLICY);
 
-/**
- * Org-access context — pass `context` (or `{ headers, apiKey }`) so the
- * helpers can resolve orgs via DB for API-key requests and enforce
- * org-scoped key pinning.
- */
+/** Pass `context` so API-key requests resolve orgs via the DB and keep their org pinning. */
 export type OrgAccessContext = {
 	headers?: Headers;
 	apiKey?: { organizationId: string | null } | null;
 };
 
-/** Whether the member's org role grants `permission` (no throw). */
+/** Whether the member's org role grants `permission`, without throwing. */
 export function memberHasOrgPermission(
 	member: { role: string | null | undefined },
 	permission: KnownPermission,

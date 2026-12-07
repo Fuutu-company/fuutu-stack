@@ -3,13 +3,7 @@ import { call, ORPCError } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * payments.subscription.plan — the plan the billing page shows as current.
- * Regression (QA B06): a plan support assigned by hand (manual billing)
- * showed as "No active subscription · Free" with "Upgrade to Pro", because
- * the page read only the provider subscription. The current plan comes from
- * the entitlement — every plan the owner holds, merged.
- */
+// The current plan comes from the entitlement, so a manual plan counts too.
 
 const mocks = vi.hoisted(() => ({
 	getOrgEntitlement: vi.fn(),

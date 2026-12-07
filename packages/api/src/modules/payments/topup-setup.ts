@@ -5,13 +5,7 @@ import { getCreditTopupPriceId } from "@fuutu/payments/config.server";
 
 const log = createLogger({ scope: "api:payments:topups" });
 
-/**
- * Credit meters with no purchasable top-up package (none in
- * `CREDIT_TOPUPS`, or none with a price ID). Their cards show no "Buy more
- * credits" button. Operator information: only the system admin status
- * (`admin.system.status`) and the server log carry it — never a response
- * an end user receives.
- */
+/** Meters without a purchasable top-up; operator information, never sent to end users. */
 export function getMetersWithoutTopup(): string[] {
 	const purchasable = new Set(
 		CREDIT_TOPUPS.filter(
@@ -25,7 +19,7 @@ export function getMetersWithoutTopup(): string[] {
 
 let warned = false;
 
-/** Log the meters without a purchasable top-up once per server process. */
+/** Logs them once per process. */
 export function warnMetersWithoutTopupOnce(): void {
 	if (warned) return;
 	warned = true;

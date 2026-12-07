@@ -39,8 +39,6 @@ export const deleteObject = authProcedure({
 		const prefix = context.org?.id ?? context.user.id;
 		const scopedKey = `${prefix}/${input.key}`;
 		const provider = resolveStorageProvider();
-		// The guarded provider re-validates bucket/key — violations
-		// surface as BAD_REQUEST via callStorageOrThrow.
 		await callStorageOrThrow(() => provider.deleteObject(bucket, scopedKey));
 		return { success: true };
 	});

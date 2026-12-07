@@ -16,20 +16,16 @@ const updateMemberSchema = z
 		organizationId: z.string().min(1),
 		userId: z.string().min(1),
 		meterKey: z.string().min(1).max(100),
-		/** A member cap on the meter per period; null removes it. */
+		/** Per period; null removes it. */
 		cap: z.number().int().nonnegative().max(MAX_CREDITS).nullable().optional(),
-		/** "Give more": the member's share this period (perMember; raises only). */
+		/** The member's share this period (perMember; raises only). */
 		included: z.number().int().nonnegative().max(MAX_CREDITS).optional(),
 	})
 	.refine((v) => v.cap !== undefined || v.included !== undefined, {
 		message: "Set cap or included",
 	});
 
-/**
- * Org admins: cap a member on a meter (kept across periods) or give a
- * member more of a "perMember" meter for the current period. The org's
- * credits still bound the total spend.
- */
+/** Caps a member on a meter or raises their share; the org's credits still bound the total. */
 export const updateMemberAllowance = authProcedure({
 	org: { permission: PERMISSIONS.CREDIT.UPDATE },
 	denyImpersonation: true,
@@ -99,8 +95,7 @@ export const updateMemberAllowance = authProcedure({
 				message: "The meter has no credit period",
 			});
 		}
-		// A share can only go up until the period ends — bound it by the
-		// org's whole grant this period, so a typo cannot stick.
+		// A share only goes up this period, so bound it by the org's grant: a typo cannot stick.
 		const maxIncluded = allocation.pool?.granted ?? 0;
 		if (input.included !== undefined && input.included > maxIncluded) {
 			throw new ORPCError("BAD_REQUEST", {
@@ -121,7 +116,6 @@ export const updateMemberAllowance = authProcedure({
 			userId: row.userId,
 			meterKey: row.meterKey,
 			consumed: row.consumed,
-			// The member's share: the live default plus the admin's extra.
 			included:
 				allocation.config.allocation === "perMember"
 					? allocation.defaultIncluded + row.extra

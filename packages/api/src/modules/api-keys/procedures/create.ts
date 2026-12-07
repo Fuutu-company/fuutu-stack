@@ -23,10 +23,6 @@ const createApiKeySchema = z.object({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * `expiresAt` in the future and within `apiConfig.apiKeyMaxLifetimeDays`
- * (defaulted to it when unset).
- */
 function resolveExpiresAt(requested: Date | undefined): Date | null {
 	if (requested && requested.getTime() <= Date.now()) {
 		throw new ORPCError("BAD_REQUEST", {
@@ -55,8 +51,7 @@ export const createApiKeyProcedure = authProcedure({
 	},
 	limit: {
 		key: "apiKeys",
-		// Expired keys keep no slot, nor do org keys the user created on the
-		// personal limit — like createApiKeyWithinLimit below.
+		// Expired keys and org keys take no slot of the personal limit.
 		count: async (ctx) =>
 			ctx.org
 				? countOrgApiKeys(ctx.org.id, { live: true })
@@ -77,7 +72,7 @@ export const createApiKeyProcedure = authProcedure({
 		audited<z.infer<typeof createApiKeySchema>, { id: string; prefix: string }>(
 			"api_key.created",
 			{
-				// Name and visible prefix — never the key itself.
+				// Never the key itself.
 				target: ({ input, result }) => ({ id: result.id, label: input.name }),
 				details: ({ input, result }) => ({
 					name: input.name,
@@ -92,9 +87,7 @@ export const createApiKeyProcedure = authProcedure({
 		assertVerifiedEmail(context.user);
 		assertFreshSession(context.session?.session);
 		if (input.scopes?.length) {
-			// Scopes are an org-key concept: requireApiKey only admits keys
-			// with an organizationId, so a scoped personal key could never
-			// satisfy the guard — reject instead of silently storing them.
+			// requireApiKey admits org keys only, so a scoped personal key would never work.
 			if (!input.organizationId) {
 				throw new ORPCError("BAD_REQUEST", {
 					message: "Scopes are only supported on organization API keys",
@@ -111,12 +104,9 @@ export const createApiKeyProcedure = authProcedure({
 		}
 		const expiresAt = resolveExpiresAt(input.expiresAt);
 		const scopes = input.scopes ? [...new Set(input.scopes)] : undefined;
-		// Race-safe re-check: the `limit` option above is a friendly
-		// pre-flight — the count+insert inside createApiKeyWithinLimit runs
-		// in a Serializable transaction so concurrent creates cannot both pass.
+		// Race-safe re-check: the `limit` option is only a pre-flight.
 		const limitValue = entitledLimit(context, "apiKeys");
-		// `false` (feature not available on plan) must not collapse to
-		// unlimited — map it to a zero cap so the create always refuses.
+		// `false` (not on the plan) must not collapse to unlimited.
 		const max =
 			limitValue === false ? 0 : limitValue === "unlimited" ? null : limitValue;
 		const result = await createApiKeyWithinLimit({

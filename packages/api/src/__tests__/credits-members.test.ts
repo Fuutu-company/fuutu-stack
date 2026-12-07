@@ -3,12 +3,6 @@ import { call } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Member credit usage (`credits.members`) and org-admin allowance changes
- * (`credits.updateMember`): who may see whom, who may cap or give more,
- * and what each meter mode allows.
- */
-
 const mocks = vi.hoisted(() => ({
 	getFullOrganization: vi.fn(),
 	getOrganizationWithMembers: vi.fn(),
@@ -124,7 +118,7 @@ beforeEach(() => {
 });
 
 beforeEach(() => {
-	// Member caps are opt-in per meter (review D2); these tests cap members.
+	// Member caps are opt-in per meter; these tests cap members.
 	if (aiMeter) aiMeter.organization = { memberCaps: true };
 });
 
@@ -291,8 +285,7 @@ describe("credits.updateMember", () => {
 		expect(mocks.updateCreditMemberAllowance).not.toHaveBeenCalled();
 	});
 
-	// Regression (review S2): an org admin could lift their own cap or cap
-	// the owner. Same rank rule as members.updateRole.
+	// Same rank rule as members.updateRole.
 	it("nobody changes their own allowance", async () => {
 		orgWithRole("owner");
 		await expect(
@@ -355,8 +348,7 @@ describe("credits.updateMember", () => {
 		);
 	});
 
-	// QA B16: "Give more" took 99,999,999 — a share above the org's whole
-	// grant, and it can only go up until the period ends, so a typo stuck.
+	// A share only goes up this period, so a typo would stick.
 	it("a share above the organization's grant this period is refused with the maximum", async () => {
 		if (aiMeter) aiMeter.organization = { allocation: "perMember" };
 		orgWithRole("owner");

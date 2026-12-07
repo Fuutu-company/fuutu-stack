@@ -17,11 +17,7 @@ const httpError = (
 
 const BEARER_PREFIX = "bearer ";
 
-/**
- * Extract the API-key credential from request headers.
- * `authorization: Bearer <key>` wins; the kit's `x-api-key` header
- * (see context.ts) is the fallback.
- */
+// `Authorization: Bearer <key>` wins over `x-api-key`.
 const extractApiKey = (headers: Headers): string | null => {
 	const authorization = headers.get("authorization");
 	if (authorization?.toLowerCase().startsWith(BEARER_PREFIX)) {
@@ -32,23 +28,9 @@ const extractApiKey = (headers: Headers): string | null => {
 };
 
 /**
- * Guard for scope-protected API endpoints outside the oRPC session
- * context. Verifies the presented API key, requires it to be an
- * organization key carrying the requested scope, and enforces the
- * per-scope feature gate from `apiConfig.apiKeyScopeFeatures`.
- *
- * Throws HTTPException:
- *  - 401 { error: "missing_api_key" }   — no credential presented
- *  - 401 { error: "invalid_api_key" }   — unknown/revoked/expired key,
- *    user-scoped key, banned owner, owner no longer a member of the key's
- *    org, admin-scoped key of a former system admin, or key lacking the
- *    scope (see verifyApiKeyCredential)
- *  - 402 { error: "upgrade_required" }  — scope is feature-gated and the
- *    org's entitlement lacks the mapped feature
- *
- * Every call with a credential costs a DB lookup, valid or not — run it
- * through `throttlePreAuth(headers, "<route>")` (`../../pre-auth-throttle`)
- * so random-key floods get 429 before reaching it.
+ * Guard for routes outside oRPC: an org API key carrying `scope`, plus its feature gate.
+ * Throws 401 or 402. Each call costs a DB lookup, so run it through `throttlePreAuth`.
+ * Docs: api/api-keys
  */
 export const requireApiKey = async (
 	headers: Headers,

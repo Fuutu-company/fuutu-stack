@@ -6,9 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { apiKeysRouter } from "../modules/api-keys/router";
 
-// An app-defined vocabulary with one scope reserved for system admins
-// (the kit default reserves none). The procedure's input type is the kit
-// vocabulary, so app-only scopes are cast in the calls below.
+// An app vocabulary with one admin-only scope; app-only scopes are cast below.
 vi.mock("../api-key-scopes", () => ({
 	API_KEY_SCOPES: ["mcp", "versioning", "api", "internal"],
 	API_KEY_ADMIN_SCOPES: ["internal"],

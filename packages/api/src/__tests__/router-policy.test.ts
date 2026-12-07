@@ -1,20 +1,6 @@
 /**
- * Router policy — walks the built `appRouter` (no source parsing) and
- * checks every procedure's guards against `api-policy.ts`:
- *
- *  - every mutation (any method but GET) is rate-limited;
- *  - mutations under a sensitive prefix (money, credentials, org
- *    structure) reject impersonation sessions and API keys;
- *  - every procedure under a system-admin prefix — reads included — is a
- *    `systemAdminProcedure`;
- *  - every procedure runs the audit capture (`publicProcedure`), and
- *    mutations under a sensitive prefix name their own audit event
- *    (`audited` / `audited.delegated`) — an id the catalog knows;
- *  - every exception names a real procedure and a guard it really lacks.
- *
- * Guards are read from the markers their middlewares carry
- * (`orpc/policy-markers.ts`), so a check inside a handler does not count —
- * use the middleware/option, or list an exception with its reason.
+ * Walks the built `appRouter` and checks every procedure's guards against `api-policy.ts`.
+ * Guards are read from middleware markers, so a check inside a handler does not count.
  */
 
 import {
@@ -46,7 +32,6 @@ function collectLeaves(node: unknown, path: string[] = []): Leaf[] {
 		return [
 			{
 				path: path.join("."),
-				// oRPC's default method is POST.
 				method: def.route.method ?? "POST",
 				policy: readPolicy(def.middlewares),
 			},
@@ -141,8 +126,7 @@ describe("router policy (appRouter)", () => {
 	});
 
 	it("maps the target of every audited() event whose catalog entry has one", () => {
-		// `audited(id)` is the only place that can fill it; a delegated
-		// event is filled where it is recorded (hooks, handler — unit tests).
+		// Only `audited(id)` can fill it; a delegated event is filled where it is recorded.
 		const missing = leaves
 			.filter(
 				(leaf) =>

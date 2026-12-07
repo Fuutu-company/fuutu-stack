@@ -4,11 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { creditsRouter } from "../modules/credits/router";
 
-/**
- * credits.history — credits support granted or took back by hand show
- * their category and the note for the customer, never the admin's id.
- */
-
 vi.mock("@fuutu/db", () => ({
 	getCreditEventsForMeter: vi.fn(),
 	getCreditEventsForOrganization: vi.fn(),
@@ -84,8 +79,7 @@ describe("credits.history — manual grants", () => {
 	});
 });
 
-// QA B08: usage showed as "+2921 · Monthly" like a grant — every stored
-// amount is positive and the consume source (`recurring`) read as a label.
+// Stored amounts are positive, so usage must not read like a grant.
 describe("credits.history — usage vs. grants", () => {
 	it("usage is negative and of kind usage; grants stay positive with their kind", async () => {
 		vi.mocked(db.getCreditEventsForUser).mockResolvedValue([

@@ -28,11 +28,8 @@ export type OrgAuditScope = {
 };
 
 /**
- * What an organization's admins may read of its audit log: its rows only,
- * within the plan's window (`LIMITS[plan].auditLogDays`), without member
- * sign-ins or what support did while impersonating when
- * `auditConfig.privacy.org` says so. A plan without audit logs answers
- * PAYMENT_REQUIRED.
+ * What an org's admins may read of its audit log: its rows within the plan's window, minus what
+ * `auditConfig.privacy.org` hides. PAYMENT_REQUIRED without audit logs.
  */
 export async function orgAuditScope(
 	organizationId: string,
@@ -52,10 +49,7 @@ export async function orgAuditScope(
 	return scope;
 }
 
-/**
- * `orgAuditScope` for a plan's `auditLogDays` the caller already holds
- * (the dashboard feed) — `null` when the plan has no audit log.
- */
+/** `orgAuditScope` for known `auditLogDays`; `null` when the plan has no audit log. */
 export function orgAuditScopeForPlan(
 	organizationId: string,
 	auditLogDays: AuditLogDaysLimit,
@@ -88,13 +82,8 @@ export function orgAuditScopeForPlan(
 }
 
 /**
- * Rows as an organization's admins see them: `privacy.org` applies, and IP
- * and user agent only on rows whose acting user is a member right now —
- * never an outsider's (an invitee who rejected, a removed member, support
- * staff on a generic row). A user target shows its current name and email
- * only while that person is a member; anyone else (a removed member, any
- * id a mapper named) is a "former member" — the org log is no lookup of
- * accounts by id.
+ * Rows as an org's admins see them: IP, user agent and a target's name only for current members,
+ * so the org log is never a lookup of outsiders' accounts.
  */
 export async function toOrgAuditLogViews(
 	organizationId: string,
@@ -107,7 +96,6 @@ export async function toOrgAuditLogViews(
 		if (wantsClientData && row.userId) ids.add(row.userId);
 		if (row.targetUser) ids.add(row.targetUser.id);
 	}
-	// One query for actors and targets of the page.
 	const members =
 		ids.size > 0
 			? await listOrganizationMemberUserIds(organizationId, [...ids])

@@ -57,8 +57,7 @@ export const createWebhookProcedure = authProcedure({
 		if (!validation.valid) {
 			throw new ORPCError("BAD_REQUEST", { message: "Invalid webhook URL" });
 		}
-		// Race-safe re-check: the `limit` option above is a friendly
-		// pre-flight — count+insert run in a Serializable transaction.
+		// Race-safe re-check: the `limit` option is only a pre-flight.
 		const limitValue = entitledLimit(context, "webhooks");
 		const max =
 			limitValue === false ? 0 : limitValue === "unlimited" ? null : limitValue;

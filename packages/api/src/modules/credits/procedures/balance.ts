@@ -27,8 +27,7 @@ export const getBalance = permissionProcedure(PERMISSIONS.CREDIT.VIEW)
 				context,
 			);
 		}
-		// Grants a due free/lifetime plan period first, so the balance
-		// matches the plan's included credits.
+		// Grants a due plan period first, so the balance matches the plan.
 		const summary = await getPlanCreditBalanceSummary(
 			input.organizationId
 				? { organizationId: input.organizationId }

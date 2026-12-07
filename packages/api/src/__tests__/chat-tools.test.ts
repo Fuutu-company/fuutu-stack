@@ -2,12 +2,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-/**
- * Chat tools act for the caller and never with more rights: approval is the
- * default (auto-run is opt-in), and a tool checks the caller's permission
- * where the chat lives — the org role (incl. API-key org pinning) in an org
- * chat, the system role in a personal one.
- */
+// Chat tools never act with more rights than the caller.
 
 const mocks = vi.hoisted(() => ({
 	getFullOrganization: vi.fn(),

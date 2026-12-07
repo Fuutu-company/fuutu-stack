@@ -1,42 +1,8 @@
 /**
- * Unified authorization middleware — the single entry point for all
- * permission, plan, and limit checks in the API.
- *
- * Instead of chaining multiple middlewares, a developer declares everything
- * in one config object. The middleware determines the **scope** of the action
- * from the input and runs the appropriate permission check:
- *
- *   - If `organizationId` is present in the input → **org-scoped action**
- *     → org membership + org permission is checked (system permission skipped)
- *   - If `organizationId` is absent → **user-scoped action**
- *     → system permission is checked (org check skipped if optional)
- *
- * This means: for dual-scoped resources (api-keys, crm, storage), the same
- * procedure handles both personal and org actions. The presence of
- * `organizationId` in the request determines which permission is authoritative.
- * A user with org permission but no system permission can still act in the org
- * context — and vice versa.
- *
- * Check order:
- *   1. Auth (user must be authenticated)
- *   2. Scope detection (orgId in input? → org-scoped : user-scoped)
- *   3. Permission check (org OR system, depending on scope)
- *   4. Plan tier (resolves the entitlement, checks tier >= required)
- *   5. Active subscription (if requireActiveSubscription is set)
- *   6. Limit (counts current resources, checks against plan limit)
- *
- * Resolved data is attached to the oRPC context:
- *   - systemRole: SystemRole
- *   - org?: FullOrganization (when org-scoped)
- *   - orgRole?: OrgRole (when org-scoped)
- *   - membership?: OrgMember (when org-scoped)
- *   - entitlement?: Entitlement (when plan/limit options set)
- *   - planId?: PlanId (when plan/limit options set)
- *   - planTier?: PlanTier (when plan/limit options set)
- *
- * Plan, subscription and limit gates read the owner's entitlement
- * (`getUserEntitlement`, org-first) — so a resolver registered with
- * `registerEntitlementResolver` governs them too.
+ * Unified authorization: auth, permission, plan, subscription and limit checks in one config.
+ * `organizationId` in the input makes the action org-scoped (org permission is the gate),
+ * otherwise user-scoped (system permission is the gate).
+ * Docs: api/protect-procedures
  */
 
 import { auth } from "@fuutu/auth";
@@ -71,11 +37,8 @@ import {
 import { ORPCError } from "@orpc/server";
 import type { ApiKeyAuth, Context } from "../../context";
 
-// ─── Access Control instances (module-level singletons) ─────────────────────
 const systemAC = new SystemAccessControl(SYSTEM_POLICY);
 const orgAC = new OrgAccessControl(ORG_POLICY);
-
-// ─── Types ───────────────────────────────────────────────────────────────────
 
 export type OrgMember = {
 	id?: string;
@@ -89,13 +52,7 @@ export type FullOrganization = NonNullable<
 >;
 
 /**
- * Safely fetch an organization, returning `null` when it doesn't exist.
- *
- * Better-Auth's `getFullOrganization` throws an `APIError` with
- * `code: "ORGANIZATION_NOT_FOUND"` (HTTP 400) instead of returning null.
- * This helper normalizes that to `null` so callers can use a simple
- * null-check and throw a clean `ORPCError("NOT_FOUND")`. A signed-in
- * non-member (HTTP 403) throws `ORPCError("FORBIDDEN")`.
+ * Fetches an organization: `null` when missing (Better Auth throws a 400), FORBIDDEN for a non-member.
  */
 export async function getOrgOrNull(
 	organizationId: string,
@@ -107,7 +64,6 @@ export async function getOrgOrNull(
 			headers: headers ?? new Headers(),
 		});
 	} catch (e) {
-		// Better-Auth APIError: { name: "APIError", statusCode: 400, body.code: "ORGANIZATION_NOT_FOUND" }
 		if (
 			e instanceof Error &&
 			e.name === "APIError" &&
@@ -116,7 +72,6 @@ export async function getOrgOrNull(
 		) {
 			return null;
 		}
-		// Better-Auth answers a signed-in non-member with 403 (USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION).
 		if (
 			e instanceof Error &&
 			e.name === "APIError" &&
@@ -130,12 +85,8 @@ export async function getOrgOrNull(
 }
 
 /**
- * Resolve an organization for org-access checks.
- *
- * API-key contexts can't go through Better Auth endpoints (no cookie
- * session), so org + membership come straight from the DB — flattened
- * into the same shape `getFullOrganization` returns for the fields the
- * access checks rely on (members[].userId / role / email).
+ * Resolves an organization for access checks. API-key callers have no cookie session,
+ * so org and members come from the DB in the `getFullOrganization` shape.
  */
 export async function resolveOrgForAccess(
 	organizationId: string,
@@ -149,17 +100,13 @@ export async function resolveOrgForAccess(
 			...member,
 			email: user.email,
 		}));
-		// getOrganizationWithMembers returns DB member rows; we flatten them
-		// into the getFullOrganization shape, so the cast is structural, not a lie.
+		// Flattened into the getFullOrganization shape, so the cast is structural.
 		return { ...org, members } as unknown as FullOrganization;
 	}
 	return getOrgOrNull(organizationId, headers);
 }
 
-/**
- * Org-scoped API keys may only act on the org they were created for —
- * anything else is a scope violation and fails closed.
- */
+/** Org-scoped API keys may act only on their own org; anything else fails closed. */
 export function assertApiKeyOrgScope(
 	apiKey: Pick<ApiKeyAuth, "organizationId"> | null,
 	organizationId: string | undefined,
@@ -183,10 +130,7 @@ export type AuthorizeContext = {
 	planTier?: PlanTier;
 };
 
-/**
- * The resolved entitlement's limit for `key` — what race-safe creates
- * must re-check against. Free plan when no entitlement was resolved.
- */
+/** The resolved entitlement's limit for `key` (free plan if none); race-safe creates re-check against it. */
 export function entitledLimit(
 	ctx: Pick<AuthorizeContext, "entitlement">,
 	key: LimitKey,
@@ -199,66 +143,36 @@ export function entitledLimit(
 export type AuthorizeOptions = {
 	/** Require a specific system-level permission (checked against SYSTEM_POLICY). */
 	systemPermission?: KnownPermission;
-	/**
-	 * Reject impersonation sessions (`session.impersonatedBy` set) — for
-	 * actions support must never take as the user: money, credentials,
-	 * deleting or leaving organizations.
-	 */
+	/** Reject impersonation sessions: support must never move money, mint credentials or delete/leave orgs as the user. */
 	denyImpersonation?: boolean;
-	/**
-	 * Reject API-key callers — a signed-in session only. A key authenticates
-	 * as its owner, so money, credentials and org structure stay out of its
-	 * reach (a leaked key must not open a portal, cancel a plan or mint keys).
-	 */
+	/** Reject API-key callers: a leaked key must not open a portal, cancel a plan or mint keys. */
 	sessionOnly?: boolean;
 	/** Resolve org from input, verify membership, check org-level permission. */
 	org?: {
 		/** Permission to check against ORG_POLICY. Mutually exclusive with minRole. */
 		permission?: KnownPermission;
-		/**
-		 * Minimum org role required (role-based check).
-		 * Mutually exclusive with permission. Use this when you want a
-		 * simple role-threshold gate instead of a fine-grained permission.
-		 * Framework users can choose this for their own business logic.
-		 */
+		/** Minimum org role. Mutually exclusive with permission. */
 		minRole?: OrgRole;
 		/** Which input field contains the organizationId. Default: "organizationId". */
 		idField?: string;
 		/** If true, skip org check when the field is absent/undefined. */
 		optional?: boolean;
 	};
-	/**
-	 * Require a minimum plan tier (see TIER_ORDER). Prefer the tier of the
-	 * gated FEATURE_CATALOG entry over a tier literal, e.g.
-	 * `plan: FEATURE_CATALOG.api.webhooks.tier`.
-	 */
+	/** Minimum plan tier; prefer the gated entry's tier, e.g. `FEATURE_CATALOG.api.webhooks.tier`. */
 	plan?: PlanTier;
 	/** Require an active paid subscription (not just free tier). */
 	requireActiveSubscription?: boolean;
 	/**
-	 * Enforce a plan limit — counts current resources, checks against LIMITS.
-	 * Pre-flight guard only: the count and the subsequent create race under
-	 * concurrency. Race-safe enforcement additionally needs the create inside
-	 * a Serializable transaction — db helpers exist for api-keys
-	 * (`createApiKeyWithinLimit`) and webhooks (`createWebhookWithinLimit`).
-	 * Better-Auth-mediated creates (organizations, member invites) are
-	 * inherently best-effort — they cannot be made atomic from our side.
+	 * Plan limit pre-flight check. Count and create race: race-safe creates re-check in a
+	 * Serializable transaction (`createApiKeyWithinLimit`); Better Auth creates stay best-effort.
 	 */
 	limit?: {
 		key: LimitKey;
-		/** Async function that returns the current count. Receives the resolved context. */
 		count: (ctx: AuthorizeContext) => Promise<number>;
 	};
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-/**
- * Throws FORBIDDEN for an impersonation session (Better Auth admin plugin
- * sets `session.impersonatedBy` to the impersonating admin's id). `data.code`
- * matches Better Auth's guard (`IMPERSONATION_FORBIDDEN`) so the UI can
- * say why.
- */
+/** Throws FORBIDDEN for an impersonation session; `data.code` matches Better Auth's guard. */
 export function assertNotImpersonating(
 	context: Pick<Context, "session">,
 ): void {
@@ -273,11 +187,7 @@ export function assertNotImpersonating(
 	}
 }
 
-/**
- * Throws FORBIDDEN for an API-key caller (`context.apiKey` set) — the
- * session-only guard behind `authProcedure({ sessionOnly: true })` and
- * the `sessionOnly` middleware.
- */
+/** Throws FORBIDDEN for an API-key caller (the `sessionOnly` guard). */
 export function assertSessionCaller(
 	context: { apiKey: Pick<ApiKeyAuth, "id"> | null },
 	message = "API keys cannot perform this action",
@@ -287,36 +197,23 @@ export function assertSessionCaller(
 	}
 }
 
-/**
- * Safely extract a string field from raw (possibly unparsed) input.
- * Returns undefined when input is null/undefined or the field is absent.
- */
 function getInputField(input: unknown, field: string): string | undefined {
 	if (!input || typeof input !== "object") return undefined;
 	const val = (input as Record<string, unknown>)[field];
 	return typeof val === "string" && val.length > 0 ? val : undefined;
 }
 
-/**
- * Core authorization logic — runs all checks and returns the resolved context.
- * Used by `authProcedure` in `procedures.ts`.
- *
- * Throws ORPCError on any check failure.
- */
+/** Runs every check and returns the resolved context; used by `authProcedure`. */
 export async function runAuthorize(
 	options: AuthorizeOptions,
 	context: Context,
 	input: unknown,
 ): Promise<AuthorizeContext> {
-	// 1. Auth — user must be authenticated
 	if (!context.session?.user) {
 		throw new ORPCError("UNAUTHORIZED");
 	}
 	const user = context.session.user as UserWithRole;
-	// Banned users are rejected even if a session is still valid —
-	// banUser() revokes sessions, but a ban applied directly in the DB
-	// (or a stale session cache) must not grant API access. An expired
-	// temporary ban (`banExpires` passed) no longer counts.
+	// A ban set directly in the DB or a stale session cache must not grant access.
 	if (isBanActive(user)) {
 		throw new ORPCError("FORBIDDEN", { message: "Account is banned" });
 	}
@@ -330,17 +227,11 @@ export async function runAuthorize(
 
 	const ctx: AuthorizeContext = { user, systemRole };
 
-	// 2. Determine scope: is this an org-scoped or user-scoped action?
-	// The presence of organizationId in the input determines which permission
-	// check is authoritative:
-	//   - orgId present  → org-scoped  → org permission is the gate (system skipped)
-	//   - orgId absent   → user-scoped → system permission is the gate (org skipped if optional)
 	const orgIdField = options.org?.idField ?? "organizationId";
 	const orgId = options.org ? getInputField(input, orgIdField) : undefined;
 	const isOrgScoped = orgId !== undefined;
 
-	// Org-scoped API keys are pinned to their org — they can never reach
-	// user-scoped paths or a different org's resources.
+	// Org-scoped API keys never reach user-scoped paths or another org.
 	if (
 		context.apiKey?.organizationId &&
 		context.apiKey.organizationId !== orgId
@@ -350,7 +241,6 @@ export async function runAuthorize(
 		});
 	}
 
-	// 3. Org-scoped: check org membership + org permission (the authority for org actions)
 	if (isOrgScoped) {
 		const org = await resolveOrgForAccess(
 			orgId,
@@ -365,7 +255,6 @@ export async function runAuthorize(
 			throw new ORPCError("FORBIDDEN", { message: "Not a member" });
 		}
 		const orgRole = toOrgRole(member.role);
-		// Check org authorization: either permission-based OR role-based (minRole)
 		if (options.org) {
 			if (options.org.permission) {
 				if (!hasOrgPermission(orgAC, orgRole, options.org.permission)) {
@@ -385,8 +274,6 @@ export async function runAuthorize(
 		ctx.orgRole = orgRole;
 		ctx.membership = member;
 	} else {
-		// 4. User-scoped: check system permission (the authority for user actions)
-		// If org was required (not optional) but no orgId provided → error
 		if (options.org && !options.org.optional) {
 			throw new ORPCError("BAD_REQUEST", {
 				message: "Organization ID is required",
@@ -400,7 +287,6 @@ export async function runAuthorize(
 		}
 	}
 
-	// 5. Plan tier
 	if (options.plan || options.requireActiveSubscription || options.limit) {
 		const entitlement = await getUserEntitlement(user.id, {
 			activeOrganizationId: ctx.org?.id,
@@ -415,7 +301,6 @@ export async function runAuthorize(
 			});
 		}
 
-		// 6. Active subscription
 		if (
 			options.requireActiveSubscription &&
 			paymentsConfig.requireActiveSubscription &&
@@ -427,7 +312,6 @@ export async function runAuthorize(
 		}
 	}
 
-	// 7. Limit enforcement
 	if (options.limit) {
 		const limitValue = entitledLimit(ctx, options.limit.key);
 		const currentCount = await options.limit.count(ctx);
@@ -447,5 +331,4 @@ export async function runAuthorize(
 	return ctx;
 }
 
-// Re-export PERMISSIONS for convenience
 export { PERMISSIONS };

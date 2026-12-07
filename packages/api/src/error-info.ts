@@ -1,9 +1,6 @@
 import { env } from "@fuutu/env/saas";
 
-/**
- * Log-safe shape of a thrown value. An `Error` passed to the logger as-is
- * serializes to `{}`; this keeps name and message (stack outside production).
- */
+/** Log-safe shape of a thrown value; a raw `Error` serializes to `{}`. */
 export function errorInfo(err: unknown): {
 	name?: string;
 	message: string;

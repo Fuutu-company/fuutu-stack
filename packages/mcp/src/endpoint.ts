@@ -14,44 +14,28 @@ import type {
 } from "./types";
 
 export type McpEndpointOptions = {
-	/** Server name reported to clients. */
 	name: string;
-	/** Server version reported to clients (use your APP_VERSION). */
+	/** Use your APP_VERSION. */
 	version: string;
-	/**
-	 * `optional`: anonymous callers get the public surface; credentials
-	 * unlock more. `required`: anonymous callers get 401 (triggers the
-	 * client's auth flow).
-	 */
+	/** `required`: anonymous callers get 401, which starts the client's auth flow. */
 	auth: "optional" | "required";
-	/**
-	 * `WWW-Authenticate` value of the 401 sent to anonymous callers when
-	 * `auth` is `required`, e.g. an RFC 9728
-	 * `Bearer resource_metadata="…"` pointer that starts the client's OAuth
-	 * flow. Defaults to `Bearer realm="mcp"`.
-	 */
+	/** `WWW-Authenticate` of that 401, e.g. an RFC 9728 `Bearer resource_metadata="…"` pointer. */
 	challenge?: string;
 	tools: readonly AnyMcpTool[];
 	prompts?: readonly AnyMcpPrompt[];
 	/** Always-loaded server instructions (keep < 4 KB). */
 	instructions?: string | ((principal: McpPrincipal) => string | undefined);
-	/**
-	 * Verifies the request credential. Return a principal, or a `Response`
-	 * (401/402/429 …) to stop the request — e.g. for an invalid key.
-	 */
+	/** Verifies the credential; return a principal, or a `Response` (401/402/429) to stop. */
 	resolvePrincipal: (request: Request) => Promise<McpPrincipal | Response>;
 	/**
-	 * Optional middleware around every tool call — quotas, auditing, metering
-	 * without forking the endpoint. Runs after access checks and input
-	 * validation; call `next()` to run the tool and return (or transform)
-	 * its result. Throw `McpToolError` to deny with a caller-safe message;
-	 * any other error is reported via `onError` as "Internal error".
+	 * Middleware around every tool call (quotas, auditing, metering), after access checks and validation.
+	 * Throw `McpToolError` for a caller-safe message; other errors become "Internal error".
 	 */
 	wrapTool?: (
 		call: McpToolCall,
 		next: () => Promise<unknown>,
 	) => Promise<unknown>;
-	/** Receives unexpected errors (internal details never reach the client). */
+	/** Unexpected errors; details never reach the client. */
 	onError?: (error: unknown, meta: { tool?: string; prompt?: string }) => void;
 };
 
@@ -103,12 +87,8 @@ function principalFrom(authInfo: AuthInfo | undefined): McpPrincipal {
 }
 
 /**
- * Builds a stateless MCP endpoint (`(Request) => Promise<Response>`) that
- * mounts in any fetch-based router (Hono, Next route handler, …).
- *
- * Every request gets a fresh server that only registers what the
- * resolved principal may access — hidden tools are neither listed nor
- * callable.
+ * Stateless MCP endpoint for any fetch-based router. Each request gets a fresh server that registers
+ * only what the principal may access, so hidden tools are neither listed nor callable.
  */
 export function createMcpEndpoint(options: McpEndpointOptions) {
 	const handler = createMcpHandler(

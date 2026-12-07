@@ -3,12 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Org conversations: owning the conversation is not enough — the caller
- * must still be a member of its organization with the chat permission.
- * An ex-member who still owns an org conversation cannot read, stream
- * into (and bill the org for) or delete it.
- */
+// An ex-member who still owns an org conversation cannot read, stream into (and bill) or delete it.
 
 const mocks = vi.hoisted(() => ({
 	getConversation: vi.fn(),

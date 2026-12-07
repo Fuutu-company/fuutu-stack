@@ -89,7 +89,6 @@ beforeEach(() => {
 	setAuditConfigForTesting(null);
 });
 
-/** The app opts into showing IP and user agent to org admins. */
 function showClientData() {
 	setAuditConfigForTesting({
 		...auditConfig,
@@ -101,7 +100,6 @@ function showClientData() {
 }
 
 describe("organizations.auditLogs.list", () => {
-	// Review D4: IP and user agent are opt-in for org admins.
 	it("hides IP and user agent from org admins unless the app opts in", async () => {
 		setAuditConfigForTesting({
 			...auditConfig,
@@ -139,8 +137,7 @@ describe("organizations.auditLogs.list", () => {
 		expect(query).toMatchObject({
 			organizationId: "org-1",
 			categories: ["members"],
-			// Regression (security review #5): a system-scope row naming the
-			// organization stayed visible in its log.
+			// A system-scope row naming the org must not show in its log.
 			scopes: ["org", null],
 			withoutImpersonation: true,
 			take: 25,
@@ -193,11 +190,7 @@ describe("organizations.auditLogs.list", () => {
 	});
 });
 
-/**
- * Regression (#1): org admins saw the IP and user agent of people who are
- * not (or no longer) members — an invitee who rejected, a removed member,
- * support staff on a generic row.
- */
+// IP and user agent only for current members: not invitees, removed members or support staff.
 describe("organizations.auditLogs IP visibility", () => {
 	beforeEach(showClientData);
 
@@ -244,11 +237,7 @@ describe("organizations.auditLogs IP visibility", () => {
 	});
 });
 
-/**
- * Regression (security review #1): user-target labels were resolved over
- * all accounts — org admins saw the current name and email of people who
- * had left, and a mapper could turn any user id into a lookup.
- */
+// User-target labels only for current members, so no user id becomes an account lookup.
 describe("organizations.auditLogs user-target labels", () => {
 	const anna = { id: "anna", email: "anna@example.com", name: "Anna" };
 	const gone = { id: "gone", email: "gone@example.com", name: "Gone" };
@@ -322,10 +311,6 @@ describe("organizations.auditLogs user-target labels", () => {
 	});
 });
 
-/**
- * Regression (#6): the org list had no rate limit, admitted every API key
- * and support staff while impersonating.
- */
 describe("organizations.auditLogs.list access", () => {
 	const keyContext = (scopes: string[]) =>
 		({

@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const record = vi.hoisted(() => vi.fn());
 const recordStrict = vi.hoisted(() => vi.fn());
 
-// Admin rows as `{ action, ...input }` objects (`audit.record(id, input)`);
-// the generic `api.*` capture rows are not what these tests are about.
+// Admin rows as `{ action, ...input }`; generic `api.*` capture rows are out of scope here.
 vi.mock("@fuutu/logs", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@fuutu/logs")>();
 	const asRow = (id: string, input: object = {}) => ({ action: id, ...input });
@@ -110,10 +109,7 @@ describe("recordAdminAction", () => {
 	});
 });
 
-/**
- * No impersonation or irreversible support action without a persisted row:
- * these rows go through `recordStrict`, which rejects when the sink fails.
- */
+// No irreversible support action without a persisted row.
 describe("recordAdminActionStrict", () => {
 	it("writes the same row strictly", async () => {
 		await recordAdminActionStrict(context, {

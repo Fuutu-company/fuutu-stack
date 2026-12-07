@@ -3,10 +3,7 @@ import { ORPCError } from "@orpc/server";
 
 const log = createLogger({ scope: "api:organizations" });
 
-/**
- * Why an invitation was refused — sent as `data.reason` so the client can
- * show a localized message without parsing server strings.
- */
+/** Sent as `data.reason` so the client can show a localized message. */
 export const INVITATION_REFUSAL_REASONS = [
 	"already_invited",
 	"already_member",
@@ -27,7 +24,6 @@ type Refusal = {
 	message: string;
 };
 
-/** Better Auth organization-plugin error codes `createInvitation` throws. */
 const REFUSALS: Record<string, Refusal> = {
 	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: {
 		code: "CONFLICT",
@@ -73,7 +69,6 @@ const REFUSALS: Record<string, Refusal> = {
 	},
 };
 
-/** Generic answer for any other Better Auth client error, by status. */
 const FALLBACK = {
 	400: "BAD_REQUEST",
 	403: "FORBIDDEN",
@@ -96,10 +91,7 @@ function isBetterAuthApiError(err: unknown): err is BetterAuthApiError {
 	);
 }
 
-/**
- * Better Auth's error code: `body.code`, or — for `ROLE_NOT_FOUND`, which
- * it throws without one — the `CODE:` prefix of the message.
- */
+// Better Auth throws `ROLE_NOT_FOUND` without `body.code`, only as a message prefix.
 function errorCode(err: BetterAuthApiError): string | undefined {
 	const body = err.body;
 	if (typeof body === "object" && body !== null && "code" in body) {
@@ -109,13 +101,7 @@ function errorCode(err: BetterAuthApiError): string | undefined {
 	return /^([A-Z_]+):/.exec(err.message)?.[1];
 }
 
-/**
- * Map a Better Auth `createInvitation` refusal (already invited, already a
- * member, unknown role, …) to a typed oRPC 4xx with a generic message and
- * `data.reason` — a raw APIError would flatten to a 500. Details go to the
- * server log. Returns null for anything else (the 402 seat-limit error has
- * its own mapper, `toSeatLimitError`).
- */
+/** Maps a `createInvitation` refusal to a typed 4xx with `data.reason` instead of a 500; null otherwise. */
 export function toInvitationError(
 	err: unknown,
 ): ORPCError<string, { reason: InvitationRefusalReason } | undefined> | null {

@@ -63,9 +63,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		);
 		requireOrganizationWhenForced(conversation.organizationId);
 
-		// getConversation returned the newest 50 messages descending. Keep
-		// the newest ones that fit the prompt cap next to the new message,
-		// then reverse back to chronological order for the provider.
+		// Newest messages that fit the prompt cap, back in chronological order.
 		let historyBudget = aiConfig.maxPromptChars - input.content.length;
 		const newestFirst = [];
 		for (const m of conversation.messages) {
@@ -121,9 +119,7 @@ export const streamMessageProcedure = permissionProcedure(PERMISSIONS.USE_AI)
 		const userId = context.user.id;
 		const userMessageId = userMessage.id;
 
-		// An async generator: oRPC sends it as an event stream (one text
-		// chunk per event). The reply is saved and billed once the stream
-		// ends — also partially when it fails or the client disconnects.
+		// Saved and billed once the stream ends, also partially on failure or disconnect.
 		async function* reply(): AsyncGenerator<string, void, undefined> {
 			let fullResponse = "";
 			try {

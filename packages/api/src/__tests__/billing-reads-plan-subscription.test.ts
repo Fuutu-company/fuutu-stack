@@ -3,11 +3,7 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Billing reads show the PLAN subscription, never a newer add-on
- * (`Plan.addonOf`): the billing UI would otherwise present the add-on as
- * the current plan (and offer to cancel the wrong subscription).
- */
+// Never a newer add-on, or the UI would offer to cancel the wrong subscription.
 
 vi.mock("@fuutu/payments/config", async (importOriginal) => {
 	const actual = {

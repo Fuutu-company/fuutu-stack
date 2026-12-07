@@ -20,9 +20,7 @@ const updateUserInput = z
 		userId: adminIdSchema,
 		name: z.string().trim().min(1).max(100).optional(),
 		email: z.email().max(254).optional(),
-		// Only ever unverify: "verified" needs proof of the mailbox
-		// (`sendVerificationEmail`) — an admin's word would let a
-		// pre-registered account absorb the owner's social sign-in.
+		// Only ever unverify: without mailbox proof a pre-registered account could absorb the owner's social sign-in.
 		emailVerified: z.literal(false).optional(),
 		reason: reasonSchema.optional(),
 	})
@@ -94,7 +92,7 @@ export const updateUserProcedure = systemAdminProcedure(PERMISSIONS.USER.UPDATE)
 				}),
 			);
 		if (emailChanged) {
-			// An email change is a takeover step — audited before it happens.
+			// An email change is a takeover step, audited before it happens.
 			await runAuditedAdminAction(context, entry, async () => {
 				await update();
 				await withAuthErrors(() =>

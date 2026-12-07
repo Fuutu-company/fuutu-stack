@@ -1,12 +1,8 @@
-// The repeated `as unknown as Context` casts below are intentional
-// test-mock shims — they adapt partial fixtures to the full Context shape.
 import { checkLimit, meetsTier } from "@fuutu/payments/plan-resolver";
 import { fixtureTier } from "@fuutu/test-utils";
 import { ORPCError } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
-
-// ─── Unit tests for plan-resolver helpers ────────────────────────────────────
 
 describe("meetsTier", () => {
 	it("free meets free", () => {
@@ -64,8 +60,6 @@ describe("checkLimit", () => {
 		}
 	});
 });
-
-// ─── Integration tests for runAuthorize ──────────────────────────────────────
 
 vi.mock("@fuutu/auth", () => ({
 	auth: {
@@ -183,16 +177,13 @@ describe("runAuthorize", () => {
 	});
 
 	it("org-scoped: passes with org permission even when system permission would fail", async () => {
-		// User has system role "user" — does NOT have VIEW_ADMIN
-		// But if org-scoped, the org permission is the authority, not system
+		// Org-scoped: the org permission is the authority, not the system role.
 		const { auth } = await import("@fuutu/auth");
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue({
 			id: "org-1",
 			members: [{ userId: "user-1", role: "member", id: "m-1" }],
 		} as never);
 
-		// systemPermission would fail for "user" (no VIEW_ADMIN),
-		// but orgId is present → org-scoped → system check is skipped
 		const ctx = await runAuthorize(
 			{
 				systemPermission: PERMISSIONS.VIEW_ADMIN,
@@ -206,8 +197,7 @@ describe("runAuthorize", () => {
 	});
 
 	it("user-scoped: fails when system permission missing and no orgId", async () => {
-		// No orgId → user-scoped → system check runs
-		// "user" does not have VIEW_ADMIN → FORBIDDEN
+		// No orgId: the system check runs.
 		await expect(
 			runAuthorize(
 				{
@@ -219,8 +209,6 @@ describe("runAuthorize", () => {
 			),
 		).rejects.toThrow(ORPCError);
 	});
-
-	// ─── API-key contexts (x-api-key) ──────────────────────────────────────────
 
 	it("api-key context: resolves org via DB, not the Better Auth endpoint", async () => {
 		const { getOrganizationWithMembers } = await import("@fuutu/db");
@@ -248,8 +236,7 @@ describe("runAuthorize", () => {
 		expect(ctx.org?.id).toBe("org-1");
 		expect(ctx.orgRole).toBe("admin");
 		expect(getOrganizationWithMembers).toHaveBeenCalledWith("org-1");
-		// The BA endpoint cannot resolve a session from x-api-key — it must
-		// not be consulted for key-authenticated requests.
+		// Better Auth cannot resolve a session from x-api-key.
 		expect(auth.api.getFullOrganization).not.toHaveBeenCalled();
 	});
 

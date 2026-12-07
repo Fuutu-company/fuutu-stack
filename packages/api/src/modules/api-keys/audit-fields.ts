@@ -1,4 +1,4 @@
-/** Target and details of an API-key audit event: name and visible prefix — never key material. */
+/** Name and visible prefix, never key material. */
 export function apiKeyAuditFields(key: {
 	id: string;
 	name: string;

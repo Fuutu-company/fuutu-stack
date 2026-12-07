@@ -6,19 +6,9 @@ import { getMcpChallenge, resolveMcpPrincipal } from "./principal";
 import { appInfoTool, whoamiTool } from "./tools";
 
 /**
- * Your MCP server — the one file to edit for `/api/mcp`.
- *
- * - `tools` / `prompts`: register your `defineMcpTool` / `defineMcpPrompt`
- *   definitions here.
- * - `resolvePrincipal`: who the caller is (kit default: org API key with the
- *   `mcp` scope, or an MCP OAuth token). Swap it for your own credential
- *   scheme; return a `Response` (401/402 …) to stop a request.
- * - `wrapTool`: optional middleware around every tool call — quotas,
- *   auditing, metering. Throw `McpToolError` to deny with a message.
- *
- * Kit plumbing — rate limiting, `apiConfig.mcp.auth`, error logging — is
- * applied in `./index.ts` on top of this definition; you don't need to
- * touch it.
+ * Your MCP server for `/api/mcp`: register `tools` / `prompts`, swap `resolvePrincipal` for your own
+ * credential scheme, and use `wrapTool` for quotas or metering. Rate limits are applied in `./index.ts`.
+ * Docs: ai/mcp-server
  */
 export const mcpServer = {
 	name: config.app.name,

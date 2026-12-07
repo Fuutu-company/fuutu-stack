@@ -3,7 +3,6 @@ import { AUDIT_CATEGORIES } from "@fuutu/logs";
 import { z } from "zod";
 import { recordIdSchema } from "../../record-id";
 
-/** Filters and cursor every audit-log view accepts. */
 export const auditLogQueryInput = z.object({
 	categories: z
 		.array(z.enum(AUDIT_CATEGORIES))
@@ -20,7 +19,6 @@ export const auditLogQueryInput = z.object({
 });
 export type AuditLogQueryInput = z.infer<typeof auditLogQueryInput>;
 
-/** What a viewer may see of identifying request data. */
 export type AuditLogPrivacy = { showIp: boolean; showUserAgent: boolean };
 
 type Row = Awaited<ReturnType<typeof listAuditLogsPage>>["items"][number];
@@ -30,10 +28,7 @@ type Change = { from: unknown; to: unknown };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	!!value && typeof value === "object" && !Array.isArray(value);
 
-/**
- * A row's stored `metadata` split into what it holds: the event's
- * details, the before/after of changed fields and the target's label.
- */
+/** Splits stored `metadata` into details, changes and the target's label. */
 export function splitAuditMetadata(metadata: unknown): {
 	details: Record<string, unknown>;
 	changes: Record<string, Change> | null;
@@ -49,11 +44,6 @@ export function splitAuditMetadata(metadata: unknown): {
 	};
 }
 
-/**
- * What the event acted on: type, id and a label — the stored label, or a
- * user target's current name (else email), or `null` when none is known
- * (deleted account, pseudonym, old row).
- */
 function auditTargetView(
 	row: Row,
 	targetLabel: string | null,
@@ -62,13 +52,12 @@ function auditTargetView(
 	type: string;
 	id: string | null;
 	label: string | null;
-	/** A user target who is not a member of the reading organization (any more). */
+	/** A user target no longer in the reading organization. */
 	former?: true;
 } | null {
 	if (!row.targetType) return null;
 	const user = row.targetUser;
-	// A user target is labelled only from the account, never from a
-	// stored label (a mapper must not put a name on someone's id).
+	// Labelled only from the account: a mapper must not put a name on someone's id.
 	return {
 		type: row.targetType,
 		id: row.targetId,
@@ -81,7 +70,7 @@ function auditTargetView(
 	};
 }
 
-/** One row as the log views show it — IP and user agent only when allowed. */
+/** One row as the log views show it; IP and user agent only when allowed. */
 export function toAuditLogView(
 	row: Row,
 	privacy: AuditLogPrivacy,
@@ -107,7 +96,6 @@ export function toAuditLogView(
 			targetLabel,
 			options.formerTargetUser ?? false,
 		),
-		/** For user targets: the email next to the name (`target.label`). */
 		targetEmail: row.targetUser?.email ?? null,
 		source: row.source,
 		details,
@@ -118,7 +106,6 @@ export function toAuditLogView(
 }
 export type AuditLogView = ReturnType<typeof toAuditLogView>;
 
-/** The query filters of `input` (cursor and page size aside). */
 export function auditLogFilters(input: AuditLogQueryInput): AuditLogFilters {
 	return {
 		categories: input.categories,
@@ -130,13 +117,10 @@ export function auditLogFilters(input: AuditLogQueryInput): AuditLogFilters {
 	};
 }
 
-/** Rows one export may hold — beyond it the file says it is truncated. */
+/** Beyond it the file says it is truncated. */
 export const AUDIT_EXPORT_MAX_ROWS = 10_000;
 
-/**
- * Every row matching `filters`, newest first, up to `max` — read page by
- * page over the cursor so no single query grows with the export.
- */
+/** Matching rows, newest first, read page by page so no single query grows with the export. */
 export async function collectAuditLogs(
 	filters: AuditLogFilters,
 	max: number = AUDIT_EXPORT_MAX_ROWS,
@@ -175,7 +159,6 @@ const CSV_COLUMNS = [
 	"changes",
 ] as const;
 
-/** A CSV cell: quoted, quotes doubled, formula-leading characters defused. */
 function csvCell(value: unknown): string {
 	if (value === null || value === undefined) return "";
 	let text =
@@ -189,7 +172,7 @@ function csvCell(value: unknown): string {
 	return `"${text.replaceAll('"', '""')}"`;
 }
 
-/** The rows as CSV (RFC 4180, header line first). */
+/** RFC 4180 CSV, header line first. */
 export function auditLogsToCsv(rows: readonly AuditLogView[]): string {
 	const lines = rows.map((row) =>
 		[

@@ -3,15 +3,7 @@ import { call } from "@orpc/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * Forced organizations mode bills orgs only (QA N4): no personal credits.
- * The AI spend gate (`assertAiCredits` — every chat path, image
- * generation included, and any app AI feature built on it) refuses a
- * personal owner, and a personal top-up (credits nobody could spend) is
- * not sold. FORBIDDEN, `data.reason: "organization_required"`, before any
- * balance lookup or provider call. Org owners and the "on" mode are
- * unchanged.
- */
+// Forced organizations mode: no personal spending and no personal top-ups.
 
 const mocks = vi.hoisted(() => ({
 	organizationsMode: "forced" as "off" | "on" | "forced",

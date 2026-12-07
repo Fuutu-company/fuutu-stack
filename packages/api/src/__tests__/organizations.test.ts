@@ -274,8 +274,7 @@ describe("organizations.create", () => {
 			code: "FORBIDDEN",
 			status: 403,
 			message: "Organization limit reached",
-			// Review P2: Better Auth counts every membership, LIMITS only owned
-			// orgs — the form tells the two apart by this reason.
+			// Better Auth counts every membership, LIMITS only owned orgs.
 			data: { reason: "membership_limit" },
 		});
 	});
@@ -302,14 +301,13 @@ describe("organizations.create", () => {
 				code: "CONFLICT",
 				status: 409,
 				message: "Organization slug is taken",
-				// QA B4-1: the create form puts the message on the slug field.
+				// The create form puts the message on the slug field.
 				data: { reason: "slug_taken" },
 			});
 		},
 	);
 
-	// QA B4-1: two creates with one slug both pass Better Auth's slug check;
-	// the loser's insert hits the unique index and answered 500.
+	// Two creates with one slug both pass Better Auth's slug check; the loser hits the unique index.
 	it("surfaces the slug index's unique violation (a create race) as CONFLICT, not a 500", async () => {
 		vi.mocked(auth.api.createOrganization).mockRejectedValue(
 			Object.assign(
@@ -412,13 +410,7 @@ describe("organizations.create", () => {
 	});
 });
 
-// Regression: a member of a Pro org who owns one free org got "Limit
-// exceeded (1/1)" — the cap counted joined orgs against the personal
-// free plan's 1. Now it counts owned orgs only, against LIMITS.free = 5.
-/**
- * The free plan's owned-org cap these tests count against (5), set here so
- * an app with other plan values runs them unchanged.
- */
+// The cap counts owned orgs only. Set here so an app with other plan values runs these unchanged.
 const freeLimits = LIMITS.free as { organizations: unknown };
 const appFreeOrganizations = freeLimits.organizations;
 function useFreeOrgCap() {
@@ -438,7 +430,7 @@ describe("organizations.create — per-user organization cap", () => {
 	});
 	afterEach(restoreFreeOrgCap);
 
-	/** Owns `owned` orgs, belongs to `joined` more (one of them on Pro). */
+	/** Owns `owned` orgs and belongs to `joined` more (one on Pro). */
 	function given({ owned, joined }: { owned: number; joined: number }) {
 		vi.mocked(countOwnedOrganizationsForUser).mockResolvedValueOnce(owned);
 		vi.mocked(countOrganizationsForUser).mockResolvedValue(owned + joined);
@@ -818,9 +810,7 @@ describe("organizations.members.invite", () => {
 		});
 	});
 
-	// Better Auth refuses these invitations with an APIError (4xx) — each
-	// must reach the client as a typed 4xx with a stable `data.reason`,
-	// not flatten into a 500. Messages are generic; the UI localizes by reason.
+	// Each Better Auth refusal must reach the client as a typed 4xx with `data.reason`, not a 500.
 	it.each([
 		{
 			baCode: "USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION",
@@ -1264,8 +1254,7 @@ describe("organizations.invitations.list", () => {
 		});
 	});
 
-	// Pending invitations carry invitee emails — only members who may
-	// invite see them.
+	// Pending invitations carry invitee emails.
 	it("rejects a plain member (needs INVITE_MEMBER)", async () => {
 		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
 			orgFixture as never,

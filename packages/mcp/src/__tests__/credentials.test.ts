@@ -24,8 +24,7 @@ describe("extractBearerToken", () => {
 	});
 
 	it("treats an unexpanded env placeholder as no credential", () => {
-		// Clients such as Claude Code send `${VAR}` literally when the env
-		// var behind a committed .mcp.json header is unset.
+		// Clients send `${VAR}` literally when the env var is unset.
 		expect(
 			extractBearerToken(
 				// biome-ignore lint/suspicious/noTemplateCurlyInString: the literal placeholder is the input under test

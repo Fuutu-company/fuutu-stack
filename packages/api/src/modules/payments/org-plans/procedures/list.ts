@@ -4,12 +4,7 @@ import { PERMISSIONS } from "@fuutu/rbac";
 import { z } from "zod";
 import { permissionProcedure } from "../../../../orpc/procedures";
 
-/**
- * Plan of every organization the caller belongs to, resolved through the
- * same entitlement path the API gates use (`getOrgEntitlement`, honoring a
- * registered resolver) — one request for the org switcher instead of one
- * per org.
- */
+/** Plan of every org the caller belongs to, resolved like the API gates; one request for the org switcher. */
 export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 	.route({
 		method: "GET",
@@ -30,7 +25,6 @@ export const listOrgPlans = permissionProcedure(PERMISSIONS.ORGANIZATION.VIEW)
 				return {
 					organizationId: org.id,
 					planId: entitlement.planId,
-					// A plan support assigned by hand is among the org's plans.
 					hasManual: entitlement.hasManual === true,
 				};
 			}),

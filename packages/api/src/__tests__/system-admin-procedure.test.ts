@@ -31,7 +31,7 @@ function impersonatedContext(user = admin): Context {
 	return ctx;
 }
 
-/** API-key requests carry `{ user }` only (createContext) plus `apiKey`. */
+/** API-key requests carry `{ user }` only, plus `apiKey`. */
 function apiKeyContext(user = admin): Context {
 	return {
 		session: { user },
@@ -255,11 +255,7 @@ describe("AuthorizeOptions.denyImpersonation", () => {
 	});
 });
 
-/**
- * Regression (#3): systemAdminProcedure's blanket `audit: "admin.*"`
- * marker switched the generic net off — an admin mutation that forgot
- * recordAdminAction left no audit row at all.
- */
+// The `admin.*` marker must not switch the generic net off.
 describe("systemAdminProcedure audit net", () => {
 	it("writes api.<path> for an admin mutation without recordAdminAction", async () => {
 		const logs = await import("@fuutu/logs");

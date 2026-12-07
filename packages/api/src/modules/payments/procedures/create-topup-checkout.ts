@@ -43,7 +43,6 @@ export const createTopupCheckout = protectedProcedure
 		}),
 	)
 	.handler(async ({ input, context }) => {
-		// Forced organizations mode: personal credits could never be spent.
 		requireOrganizationWhenForced(input.organizationId);
 		if (input.organizationId) {
 			await requireOrgPermissionAccess(
@@ -68,13 +67,9 @@ export const createTopupCheckout = protectedProcedure
 				organizationId: input.organizationId,
 				successUrl: sanitizePaymentUrl(input.successUrl),
 				cancelUrl: sanitizePaymentUrl(input.cancelUrl),
-				// Session email — providers pre-fill the checkout form with it.
 				customerEmail: context.user.email,
 				metadata: {
-					// One-time purchase — providers like Stripe need this to pick
-					// mode "payment" instead of "subscription". Only topup_id is
-					// echoed — webhook sync re-derives meter/amount from
-					// CREDIT_TOPUPS, so echoed values would be forgeable.
+					// Only topup_id is echoed: the webhook re-derives meter and amount, echoed values would be forgeable.
 					mode: "payment",
 					topup_id: input.topupId,
 				},

@@ -47,8 +47,7 @@ export const resumeSubscription = protectedProcedure
 				context.user.id,
 				context,
 			);
-			// Only a cancel scheduled for the period end is resumable here —
-			// never a pause or a dunning state the merchant controls.
+			// Never a pause or a dunning state the merchant controls.
 			if (purchase.status !== "SCHEDULED_CANCEL") {
 				throw new ORPCError("PRECONDITION_FAILED", {
 					message: "Only a scheduled cancellation can be resumed",

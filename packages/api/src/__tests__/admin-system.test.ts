@@ -3,8 +3,6 @@ import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-// ─── Mocks ───────────────────────────────────────────────────────────────────
-
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 
 vi.mock("@fuutu/auth", () => ({
@@ -64,8 +62,6 @@ vi.mock("@fuutu/utils/rate-limit", async (importOriginal) => {
 const db = await import("@fuutu/db");
 const { adminRouter } = await import("../modules/admin/router");
 
-// ─── Fixtures ────────────────────────────────────────────────────────────────
-
 const ADMIN_ID = "admin-1";
 const RUN_AT = new Date("2026-06-01T12:00:00Z");
 const admin = makeUser({ id: ADMIN_ID, role: "admin" });
@@ -120,8 +116,6 @@ beforeEach(() => {
 		)) as never);
 });
 
-// ─── Access matrix ──────────────────────────────────────────────────────────
-
 describe("admin.system.status access", () => {
 	it("rejects unauthenticated callers with 401", async () => {
 		await expect(status(makeSession<Context>(null))).rejects.toMatchObject({
@@ -152,8 +146,6 @@ describe("admin.system.status access", () => {
 		expect(rateLimit.keys).toContain(`adminRead:${ADMIN_ID}`);
 	});
 });
-
-// ─── Payload ────────────────────────────────────────────────────────────────
 
 describe("admin.system.status payload", () => {
 	it("reports the database ping", async () => {
@@ -220,7 +212,7 @@ describe("admin.system.status payload", () => {
 		});
 	});
 
-	it("marks the console mail and mock AI providers as development, not just unconfigured (QA B31)", async () => {
+	it("marks the console mail and mock AI providers as development, not just unconfigured", async () => {
 		envOverrides.values = { EMAIL_PROVIDER: "console", AI_PROVIDER: "mock" };
 		const { providers } = await status();
 		expect(providers.find((p) => p.domain === "mail")).toMatchObject({

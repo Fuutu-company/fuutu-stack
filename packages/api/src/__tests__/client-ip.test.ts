@@ -11,8 +11,7 @@ vi.mock("../config", () => ({ apiConfig: config }));
 
 const headers = new Headers({
 	"cf-connecting-ip": " 198.51.100.4 ",
-	// The CDN edge appends itself: the right-most entry is the edge, not
-	// the client.
+	// The right-most entry is the CDN edge, not the client.
 	"x-forwarded-for": "198.51.100.4, 172.68.1.1",
 });
 
@@ -49,9 +48,7 @@ describe("getClientIp with a trusted client-IP header", () => {
 	])(
 		"ignores a value that is not one IP (%s) and falls back to X-Forwarded-For",
 		(value) => {
-			// A client-chosen string would get a rate-limit bucket of its own
-			// (bypass, unbounded growth) when the origin is reachable without
-			// the CDN.
+			// A client-chosen string would get its own bucket when the origin is reachable without the CDN.
 			const forged = new Headers({
 				"cf-connecting-ip": value,
 				"x-forwarded-for": "6.6.6.6, 2.2.2.2",

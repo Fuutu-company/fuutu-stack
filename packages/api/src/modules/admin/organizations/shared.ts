@@ -16,10 +16,9 @@ const log = createLogger({ scope: "api:admin" });
 
 export const organizationIdSchema = adminIdSchema;
 
-/** Org member roles support may assign. */
 export const orgRoleSchema = z.enum(["owner", "admin", "member"]);
 
-/** The organization an admin acts on (404 when unknown). */
+/** 404 when unknown. */
 export async function loadTargetOrganization(organizationId: string) {
 	const org = await getOrganizationById(organizationId);
 	if (!org) {
@@ -28,11 +27,7 @@ export async function loadTargetOrganization(organizationId: string) {
 	return { id: org.id, name: org.name, slug: org.slug };
 }
 
-/**
- * The plan a purchase's product maps to — `null` for top-ups and unknown
- * products. A plan support assigned by hand (`provider: "manual"`) has no
- * product; its price id names the plan.
- */
+/** The purchase's plan (`null` for top-ups); a manual plan's price id names the plan. */
 export function withPlanId<
 	T extends { priceId: string; productId: string | null; provider?: string },
 >(purchase: T): T & { planId: PlanId | null } {
@@ -46,11 +41,7 @@ export function withPlanId<
 	};
 }
 
-/**
- * A purchase as support sees it: its plan, and a timed subscription whose
- * end has passed as `EXPIRED` — nothing renews it (a manual plan has no
- * cron, a provider one no grace), but the row keeps `SCHEDULED_CANCEL`.
- */
+/** A purchase as support sees it: a timed subscription past its end shows as `EXPIRED`. */
 export function toAdminPurchase<
 	T extends {
 		priceId: string;
@@ -68,14 +59,8 @@ export function toAdminPurchase<
 }
 
 /**
- * The credit balances support sees for an owner (organization or user),
- * as the customer's own balance read: plan credits are granted lazily
- * (manual, lifetime and free plans have no webhook), so a due period is
- * granted before `read` runs — else the table shows the plan held before.
- * Each balance carries `unlimited` when a held plan grants that meter
- * without a cap: a row granted earlier (the free plan's documents) is no
- * cap once a plan lifts it (QA N2). A failed grant never fails the admin
- * read; no meter is marked then.
+ * An owner's credit balances as the customer sees them: a due plan period is granted first (no webhook
+ * does it for manual, lifetime and free plans). A failed grant never fails the read.
  */
 export async function readAdminCreditBalances<
 	T extends { creditBalances: { meterKey: string }[] },
@@ -105,12 +90,7 @@ export async function readAdminCreditBalances<
 	};
 }
 
-/**
- * The outgoing webhook the regular organization procedure sends for the
- * same change. Best effort, as there: a failed dispatch never fails the
- * support action. No `userId` — customers' endpoints are not told which
- * support admin acted.
- */
+/** Best-effort org webhook; no `userId`, so customers' endpoints never learn which admin acted. */
 export async function dispatchOrganizationEvent(
 	input: Pick<DispatchEventInput, "event" | "organizationId" | "payload">,
 ): Promise<void> {

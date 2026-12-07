@@ -3,12 +3,6 @@ import { call } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 
-/**
- * payments.subscription.manual / .active — a plan support assigned by
- * hand has its own read route; `active` stays the provider subscription
- * the customer manages (portal, cancel, plan change).
- */
-
 const mocks = vi.hoisted(() => ({
 	listManualPlans: vi.fn(),
 	getProviderPlanSubscription: vi.fn(),
@@ -90,8 +84,6 @@ describe("payments.subscription.manual", () => {
 });
 
 describe("payments.subscription.active", () => {
-	// Regression: a manual plan showed up as the provider subscription with
-	// cancel and change buttons on the customer's billing page.
 	it("reads the provider plan subscription, never a manual one", async () => {
 		mocks.getProviderPlanSubscription.mockResolvedValue(null);
 		expect(await call(subscriptionsRouter.active, {}, { context })).toBeNull();

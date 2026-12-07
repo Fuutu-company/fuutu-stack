@@ -17,12 +17,7 @@ const createOrgSchema = z.object({
 	slug: slugSchema,
 });
 
-/**
- * Better Auth's per-user cap (`authConfig.organizations.organizationLimit`,
- * off by default; counts joined orgs too) as a typed FORBIDDEN — a raw
- * APIError would flatten to a 500. `data.reason: "membership_limit"` tells
- * it apart from the plan's owned-org limit (`LIMITS[plan].organizations`).
- */
+// Better Auth's `organizationLimit` as a typed FORBIDDEN (`membership_limit`); a raw APIError would be a 500.
 function toOrganizationLimitError(
 	err: unknown,
 ): ORPCError<"FORBIDDEN", unknown> | null {
@@ -44,13 +39,11 @@ function toOrganizationLimitError(
 	});
 }
 
-/** Better Auth codes for a slug that already belongs to an organization. */
 const SLUG_TAKEN_CODES = new Set([
 	"ORGANIZATION_ALREADY_EXISTS",
 	"ORGANIZATION_SLUG_ALREADY_TAKEN",
 ]);
 
-/** Better Auth's refusal of a slug that already belongs to an organization. */
 function isSlugTakenApiError(err: unknown): boolean {
 	return (
 		err instanceof Error &&
@@ -64,10 +57,7 @@ function isSlugTakenApiError(err: unknown): boolean {
 	);
 }
 
-/**
- * The slug's unique index refused the insert (Prisma P2002): two creates
- * with one slug both passed Better Auth's slug check, this one lost.
- */
+// P2002: two creates with one slug both passed Better Auth's slug check.
 function isSlugIndexViolation(err: unknown): boolean {
 	if (!(err instanceof Error) || !("code" in err) || err.code !== "P2002") {
 		return false;
@@ -76,12 +66,7 @@ function isSlugIndexViolation(err: unknown): boolean {
 	return `${meta} ${err.message}`.includes("organization_slug_key");
 }
 
-/**
- * A taken slug (a race past the UI's `checkSlug`, or an API client) as a
- * typed CONFLICT with `data.reason: "slug_taken"` — the create form shows
- * it on the slug field. Better Auth's APIError or Prisma's unique
- * violation would flatten to a 500.
- */
+// A taken slug as a typed CONFLICT (`slug_taken`) instead of a 500.
 function toSlugTakenError(err: unknown): ORPCError<"CONFLICT", unknown> | null {
 	if (!isSlugTakenApiError(err) && !isSlugIndexViolation(err)) return null;
 	return new ORPCError("CONFLICT", {
@@ -94,10 +79,7 @@ function toSlugTakenError(err: unknown): ORPCError<"CONFLICT", unknown> | null {
 export const createOrganization = authProcedure({
 	systemPermission: PERMISSIONS.ORGANIZATION.CREATE,
 	sessionOnly: true,
-	// Per-user abuse cap: orgs the user OWNS (joined orgs never count)
-	// against the personal plan's LIMITS.organizations — no org context, so
-	// the user entitlement applies. Each new org has its own billing and
-	// starts on free. `organizations.quota` reads the same numbers.
+	// Owned orgs only, against the personal plan's limit; `organizations.quota` reads the same numbers.
 	limit: {
 		key: "organizations",
 		count: async (ctx) => countOwnedOrganizationsForUser(ctx.user.id),
