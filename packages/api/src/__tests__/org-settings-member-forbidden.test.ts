@@ -229,17 +229,31 @@ async function outcome(runCase: () => Promise<unknown>): Promise<string> {
 		) {
 			return "DENIED";
 		}
+		// The feature gate (requireFeature): the app switched the module off.
+		if (code === "NOT_FOUND" && message === "Not found") return "OFF";
 		return code ?? "error";
 	}
 }
 
 describe("org settings procedures — a member never configures the org", () => {
-	it.each(CASES)("%s: member → FORBIDDEN", async (_name, runCase) => {
-		vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
-			orgAs("member") as never,
-		);
-		expect(await outcome(runCase)).toBe("DENIED");
-	});
+	it.each(CASES)(
+		"%s: member → FORBIDDEN",
+		async (_name, runCase, adminRole = "admin") => {
+			vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+				orgAs("member") as never,
+			);
+			const result = await outcome(runCase);
+			// A module the app ships off answers everyone alike, admins included.
+			if (result === "OFF") {
+				vi.mocked(auth.api.getFullOrganization).mockResolvedValue(
+					orgAs(adminRole) as never,
+				);
+				expect(await outcome(runCase)).toBe("OFF");
+				return;
+			}
+			expect(result).toBe("DENIED");
+		},
+	);
 
 	it.each(CASES)(
 		"%s: admin/owner passes the permission check",
