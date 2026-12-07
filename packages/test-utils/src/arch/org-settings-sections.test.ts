@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -183,16 +183,22 @@ describe("org settings — nav and guard agree", () => {
 });
 
 describe("org settings — every kit settings route is in the registry", () => {
-	it("each directory under organizations/[slug]/settings has a section", () => {
+	// App pages outside the registry guard the role themselves (`requireOrgSettingsSection`).
+	it("each directory under organizations/[slug]/settings has a section or a page guard", () => {
 		const dir = join(SAAS, "app/(app)/organizations/[slug]/settings");
 		const segments = readdirSync(dir, { withFileTypes: true })
 			.filter((entry) => entry.isDirectory())
 			.map((entry) => entry.name);
 		const known = new Set(sections.ORG_SETTINGS_SECTIONS.map((s) => s.segment));
 		for (const segment of segments) {
-			expect(known.has(segment), `settings/${segment} has no section`).toBe(
-				true,
-			);
+			const page = join(dir, segment, "page.tsx");
+			const guarded =
+				existsSync(page) &&
+				/\brequireOrgSettingsSection\(/.test(readFileSync(page, "utf8"));
+			expect(
+				known.has(segment) || guarded,
+				`settings/${segment} has no section and no page guard`,
+			).toBe(true);
 		}
 	});
 });

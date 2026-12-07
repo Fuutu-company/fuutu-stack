@@ -101,8 +101,8 @@ export interface AppOrgSettingsNavItem
 	permission?: KnownPermission;
 	/**
 	 * Take this kit item's place (wins over `after`); the kit route keeps working.
-	 * The replacement shows by its own `enabled`/`permission` only — gate it
-	 * yourself when the kit item was role-gated. Docs: concepts/extend-without-forking
+	 * Without its own `permission` it inherits the kit section's role gate (nav and
+	 * route); with one, gate the page yourself. Docs: concepts/extend-without-forking
 	 */
 	replaces?: OrgSettingsNavKey;
 }

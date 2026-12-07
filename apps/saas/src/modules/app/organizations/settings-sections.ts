@@ -1,6 +1,7 @@
 import { config } from "@fuutu/config";
 import { paymentsConfig } from "@fuutu/payments/config";
 import { type KnownPermission, PERMISSIONS } from "@fuutu/rbac";
+import { appOrgSettingsNavItems } from "../../../app-navigation";
 
 /**
  * Org settings sections: the one list the settings nav and the route guard both read.
@@ -153,6 +154,14 @@ const SECTION_PAGES: Readonly<Record<string, OrgSettingsSectionKey>> = {
 const ORG_PATH =
 	/^\/organizations\/([^/?#]+)\/(settings|[^/?#]+)(?:\/([^/?#]+))?/;
 
+// An app page that replaces a kit section without its own permission takes that section's gate, as in the nav.
+function appReplacementSection(segment: string): OrgSettingsSection | null {
+	const item = appOrgSettingsNavItems.find(
+		(i) => i.segment === segment && i.enabled !== false && !i.permission,
+	);
+	return item?.replaces ? orgSettingsSection(item.replaces) : null;
+}
+
 /** The settings gate a pathname falls under: slug and section (`null` = settings index); null outside settings. */
 export function orgSettingsGateForPath(
 	pathname: string,
@@ -164,7 +173,9 @@ export function orgSettingsGateForPath(
 	const segment = match?.[3];
 	if (area === "settings") {
 		if (!segment) return { slug, section: null };
-		const section = ORG_SETTINGS_SECTIONS.find((s) => s.segment === segment);
+		const section =
+			ORG_SETTINGS_SECTIONS.find((s) => s.segment === segment) ??
+			appReplacementSection(segment);
 		return section ? { slug, section } : null;
 	}
 	const key = SECTION_PAGES[area];
