@@ -29,6 +29,7 @@ const PLANS = {
 		seatBased: true,
 		displayPrice: "$19",
 		yearlyDisplayPrice: "$190",
+		yearlyAmount: 19000,
 		showPriceSuffix: true,
 		yearlyShowPriceSuffix: true,
 		highlight: true,

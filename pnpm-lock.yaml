@@ -914,6 +914,9 @@ importers:
       '@fuutu/env':
         specifier: workspace:*
         version: link:../env
+      '@fuutu/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@fuutu/license':
         specifier: workspace:*
         version: link:../license
