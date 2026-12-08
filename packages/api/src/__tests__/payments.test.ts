@@ -216,9 +216,16 @@ describe("payments.plans.list", () => {
 	});
 
 	it("returns pricing tiers (public, no auth needed)", async () => {
-		vi.mocked(buildPricingTiers).mockReturnValue([
-			{ id: "pro", name: "Pro", price: "$19", features: [], featureIds: [] },
-		] as never);
+		const tier = {
+			id: "pro",
+			name: "Pro",
+			description: "For teams",
+			price: "$19",
+			features: [],
+			featureIds: [],
+			ctaLabel: "Upgrade",
+		};
+		vi.mocked(buildPricingTiers).mockReturnValue([tier] as never);
 
 		const result = await call(paymentsRouter.plans.list, undefined, {
 			context: unauthenticatedContext,
@@ -226,8 +233,18 @@ describe("payments.plans.list", () => {
 
 		expect(buildPricingTiers).toHaveBeenCalledOnce();
 		expect(result).toEqual({
+			locale: "en",
 			items: [
-				{ id: "pro", name: "Pro", price: "$19", features: [], featureIds: [] },
+				{
+					...tier,
+					billingType: "subscription",
+					currency: "USD",
+					amount: 1900,
+					yearlyAmount: 19000,
+					interval: "month",
+					trialDays: 14,
+					seatBased: true,
+				},
 			],
 		});
 	});

@@ -204,6 +204,8 @@ export interface Plan {
 	displayPrice: string;
 	/** Shown when the billing toggle is yearly. */
 	yearlyDisplayPrice?: string;
+	/** Cents of the yearly price; set with `yearlyDisplayPrice`. */
+	yearlyAmount?: number;
 	showPriceSuffix?: boolean;
 	yearlyShowPriceSuffix?: boolean;
 	/** Pick one. */
@@ -259,6 +261,7 @@ export const PLANS = {
 		seatBased: true,
 		displayPrice: "$19",
 		yearlyDisplayPrice: "$190",
+		yearlyAmount: 19000,
 		showPriceSuffix: true,
 		yearlyShowPriceSuffix: true,
 		highlight: true,
