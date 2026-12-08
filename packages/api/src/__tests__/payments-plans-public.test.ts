@@ -1,4 +1,4 @@
-import { PLAN_IDS, PLANS, type Plan } from "@fuutu/payments/config";
+import { LIMITS, PLAN_IDS, PLANS, type Plan } from "@fuutu/payments/config";
 import { makeSession } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,15 @@ import { plansRouter } from "../modules/payments/plans/router";
 // External sites and agents read prices from this public route instead of copying them.
 
 const context = makeSession<Context>(null);
+
+function collectKeys(value: unknown): string[] {
+	if (Array.isArray(value)) return value.flatMap(collectKeys);
+	if (typeof value !== "object" || value === null) return [];
+	return Object.entries(value).flatMap(([key, child]) => [
+		key,
+		...collectKeys(child),
+	]);
+}
 
 async function listPlans(input?: { locale?: string }) {
 	return call(plansRouter.list, input, { context });
@@ -80,7 +89,8 @@ describe("GET /payments/plans (public pricing source)", () => {
 	});
 
 	it("exposes no provider ids, env var names or limits", async () => {
-		const body = JSON.stringify(await listPlans());
+		const result = await listPlans();
+		const body = JSON.stringify(result);
 
 		for (const id of PLAN_IDS) {
 			const plan = PLANS[id] as Plan;
@@ -88,6 +98,18 @@ describe("GET /payments/plans (public pricing source)", () => {
 				expect(body).not.toContain(envVar);
 			}
 		}
-		expect(body).not.toMatch(/productId|priceId|PRICE_ID|limits/i);
+		const forbidden = new Set([
+			"limits",
+			"productId",
+			"priceId",
+			"priceIdEnvVars",
+			"noTrialPriceIdEnvVars",
+			...Object.keys(LIMITS.free),
+		]);
+		expect(collectKeys(result).filter((key) => forbidden.has(key))).toEqual([]);
+	});
+
+	it("rejects a locale longer than 35 characters", async () => {
+		await expect(listPlans({ locale: "x".repeat(36) })).rejects.toThrow();
 	});
 });

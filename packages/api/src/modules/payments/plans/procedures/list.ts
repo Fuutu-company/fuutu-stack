@@ -5,15 +5,27 @@ import {
 } from "@fuutu/i18n";
 import { i18nConfig } from "@fuutu/i18n/config";
 import { PLANS, type Plan, type PlanId } from "@fuutu/payments/config";
-import {
-	buildPricingTiers,
-	type PlanTranslations,
-} from "@fuutu/payments/plans";
+import { buildPricingTiers } from "@fuutu/payments/plans";
 import { z } from "zod";
 import { publicProcedure } from "../../../../orpc/procedures";
 import { listPlansOutputSchema } from "../schema";
 
-type PlanMessages = Partial<Record<string, Partial<PlanTranslations>>>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
+}
+
+function textRecord(value: unknown): Record<string, string> {
+	if (!isRecord(value)) return {};
+	return Object.fromEntries(
+		Object.entries(value).filter(
+			(entry): entry is [string, string] => typeof entry[1] === "string",
+		),
+	);
+}
 
 /** First routable locale of the requested one's fallback chain ("de-AT" → "de"). */
 function resolveLocale(requested: string | undefined): string {
@@ -50,23 +62,25 @@ export const listPlans = publicProcedure
 	.output(listPlansOutputSchema)
 	.handler(async ({ input }) => {
 		const locale = resolveLocale(input?.locale);
-		const messages = (await getMessagesForLocale(
-			locale,
-			"saas",
-		)) as unknown as {
-			payments?: { plans?: PlanMessages };
-		};
-		const plans = messages.payments?.plans ?? {};
+		const messages: unknown = await getMessagesForLocale(locale, "saas");
+		const plans =
+			isRecord(messages) && isRecord(messages.payments)
+				? messages.payments.plans
+				: undefined;
 		const tiers = buildPricingTiers({
 			audience: "saas",
-			t: (id) => ({
-				name: plans[id]?.name ?? id,
-				description: plans[id]?.description ?? "",
-				priceSuffix: plans[id]?.priceSuffix,
-				yearlyPriceSuffix: plans[id]?.yearlyPriceSuffix,
-				featureLabels: plans[id]?.featureLabels ?? {},
-				ctaLabel: plans[id]?.ctaLabel ?? "",
-			}),
+			t: (id) => {
+				const entry = isRecord(plans) ? plans[id] : undefined;
+				const copy = isRecord(entry) ? entry : {};
+				return {
+					name: text(copy.name) ?? id,
+					description: text(copy.description) ?? "",
+					priceSuffix: text(copy.priceSuffix),
+					yearlyPriceSuffix: text(copy.yearlyPriceSuffix),
+					featureLabels: textRecord(copy.featureLabels),
+					ctaLabel: text(copy.ctaLabel) ?? "",
+				};
+			},
 		});
 
 		const items = tiers.map((tier) => {
