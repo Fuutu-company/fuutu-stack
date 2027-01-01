@@ -4,7 +4,7 @@
 			"type": "http",
 			"url": "https://app.fuutustack.com/api/mcp",
 			"headers": {
-				"X-Fuutu-Kit-Version": "1.5.0"
+				"X-Fuutu-Kit-Version": "1.5.1"
 			}
 		},
 		"better-auth": {
