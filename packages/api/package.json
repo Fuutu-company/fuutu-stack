@@ -30,6 +30,7 @@
 		"@fuutu/cron": "workspace:*",
 		"@fuutu/db": "workspace:*",
 		"@fuutu/env": "workspace:*",
+		"@fuutu/i18n": "workspace:*",
 		"@fuutu/license": "workspace:*",
 		"@fuutu/logs": "workspace:*",
 		"@fuutu/mcp": "workspace:*",

@@ -314,4 +314,23 @@ describe("billing currency", () => {
 			expect(plan.displayPrice, id).toBe(format(plan.amount));
 		}
 	});
+
+	it("a yearly display price has a matching numeric yearlyAmount", () => {
+		const format = (cents: number) =>
+			new Intl.NumberFormat("en", {
+				style: "currency",
+				currency: BILLING_CURRENCY,
+				minimumFractionDigits: 0,
+				maximumFractionDigits: 2,
+			}).format(cents / 100);
+		for (const id of PLAN_IDS) {
+			const plan: Plan = PLANS[id];
+			if (plan.yearlyDisplayPrice === undefined) {
+				expect(plan.yearlyAmount, id).toBeUndefined();
+				continue;
+			}
+			expect(plan.yearlyAmount, id).toBeTypeOf("number");
+			expect(plan.yearlyDisplayPrice, id).toBe(format(plan.yearlyAmount ?? 0));
+		}
+	});
 });

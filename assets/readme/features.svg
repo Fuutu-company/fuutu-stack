@@ -1,5 +1,5 @@
-<svg viewBox="0 0 880 1540" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fuutu Stack — 53 enterprise features, AI-ready agent setup, tech stack">
-  <title>Fuutu Stack — 53 enterprise features across 8 categories, AI-ready agent setup, and tech stack</title>
+<svg viewBox="0 0 880 1540" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fuutu Stack — enterprise features, AI-ready agent setup, tech stack">
+  <title>Fuutu Stack — enterprise features, AI-ready agent setup, and tech stack</title>
 
   <!-- Background: near-black -->
   <rect width="880" height="1540" rx="12" fill="#08090A"/>
@@ -8,7 +8,7 @@
 
   <!-- ===== TITLE ===== -->
   <text x="40" y="40" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#6B6F76" letter-spacing="2">
-    ENTERPRISE FEATURES — 53 ACROSS 8 CATEGORIES
+    ENTERPRISE FEATURES
   </text>
   <text x="40" y="68" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#F7F8F8">
     Everything a production SaaS needs. No glue code, no config hell.
@@ -18,13 +18,13 @@
   <!-- COLUMN 1: x=40, width=390                                         -->
   <!-- ================================================================ -->
 
-  <!-- ===== 1. AUTHENTICATION & SECURITY (11 items) ===== -->
+  <!-- ===== 1. AUTHENTICATION & SECURITY ===== -->
   <rect x="40" y="95" width="390" height="331" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="56" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     Authentication &amp; Security
   </text>
   <text x="56" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    11 features
+    sign-in, roles and protection
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="56" y="164">· Email/Password + policy</text>
@@ -40,30 +40,30 @@
     <text x="56" y="404">· Audit logs (append-only, org-scoped)</text>
   </g>
 
-  <!-- ===== 2. API & BACKEND (6 items) ===== -->
+  <!-- ===== 2. API & BACKEND ===== -->
   <rect x="40" y="438" width="390" height="211" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="56" y="463" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     API &amp; Backend
   </text>
   <text x="56" y="481" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    6 features
+    typed from input to response
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="56" y="507">· Hono 4 server</text>
-    <text x="56" y="531">· oRPC 1.15 (type-safe, OpenAPI)</text>
+    <text x="56" y="531">· oRPC (type-safe, OpenAPI)</text>
     <text x="56" y="555">· Zod validation on every input</text>
     <text x="56" y="579">· API keys (generate, revoke)</text>
     <text x="56" y="603">· Webhooks (signed, retry, dedupe key)</text>
-    <text x="56" y="627">· Cron jobs (4 scheduled tasks)</text>
+    <text x="56" y="627">· Cron jobs (scheduled tasks)</text>
   </g>
 
-  <!-- ===== 3. DATABASE & ORM (4 items) ===== -->
+  <!-- ===== 3. DATABASE & ORM ===== -->
   <rect x="40" y="661" width="390" height="163" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="56" y="686" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     Database &amp; ORM
   </text>
   <text x="56" y="704" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    4 features
+    one schema, generated types
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="56" y="730">· Prisma 7 on PostgreSQL 16</text>
@@ -72,13 +72,13 @@
     <text x="56" y="802">· ORM-agnostic queries (@fuutu/db)</text>
   </g>
 
-  <!-- ===== 4. FRONTEND & UI (5 items) ===== -->
+  <!-- ===== 4. FRONTEND & UI ===== -->
   <rect x="40" y="836" width="390" height="187" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="56" y="861" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     Frontend &amp; UI
   </text>
   <text x="56" y="879" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    5 features
+    server-first, themed by tokens
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="56" y="905">· Next.js 16 (App Router, React 19)</text>
@@ -92,7 +92,7 @@
   <!-- COLUMN 2: x=450, width=390                                        -->
   <!-- ================================================================ -->
 
-  <!-- ===== 5. PROVIDER-SWAPPABLE (6 items) ===== -->
+  <!-- ===== 5. PROVIDER-SWAPPABLE ===== -->
   <rect x="450" y="95" width="390" height="235" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="466" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     Provider-Swappable
@@ -109,13 +109,13 @@
     <text x="466" y="284" fill="#F7F8F8">· Search <tspan fill="#6B6F76">→</tspan> <tspan fill="#F7F8F8">Postgres</tspan> <tspan fill="#6B6F76">(MeiliSearch, Typesense…)</tspan></text>
   </g>
 
-  <!-- ===== 6. AI-NATIVE (4 items) ===== -->
+  <!-- ===== 6. AI-NATIVE ===== -->
   <rect x="450" y="342" width="390" height="163" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="466" y="367" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     AI-Native
   </text>
   <text x="466" y="385" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    4 features
+    for your users and your coding agent
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="466" y="411">· AI provider-swappable</text>
@@ -124,13 +124,13 @@
     <text x="466" y="483">· AI agent setup — AGENTS.md + skills</text>
   </g>
 
-  <!-- ===== 7. APP MODULES (9 items) ===== -->
+  <!-- ===== 7. APP MODULES ===== -->
   <rect x="450" y="517" width="390" height="283" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="466" y="542" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     App Modules (SaaS)
   </text>
   <text x="466" y="560" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    9 production routes
+    ready-made product pages
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="466" y="586">· Dashboard (overview, activity)</text>
@@ -144,21 +144,21 @@
     <text x="466" y="778">· Billing (plans, subscriptions, invoices)</text>
   </g>
 
-  <!-- ===== 8. INFRASTRUCTURE (7 items) ===== -->
+  <!-- ===== 8. INFRASTRUCTURE ===== -->
   <rect x="450" y="812" width="390" height="235" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
   <text x="466" y="837" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#F7F8F8">
     Infrastructure
   </text>
   <text x="466" y="855" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500" fill="#6B6F76">
-    7 features
+    build, test and operate
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="466" y="881">· Turborepo + pnpm workspaces</text>
     <text x="466" y="905">· Biome (format + lint)</text>
-    <text x="466" y="929">· Vitest (1,900+ unit tests)</text>
+    <text x="466" y="929">· Vitest (unit tests)</text>
     <text x="466" y="953">· Playwright (E2E)</text>
     <text x="466" y="977">· Telemetry (build + runtime)</text>
-    <text x="466" y="1001">· License compliance (5 fingerprints)</text>
+    <text x="466" y="1001">· License compliance (kit fingerprint)</text>
     <text x="466" y="1025">· Logging (createLogger, provider iface)</text>
   </g>
 
@@ -195,8 +195,8 @@
   </text>
   <g font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#F7F8F8">
     <text x="56" y="1330">· AGENTS.md + CLAUDE.md — any agent</text>
-    <text x="56" y="1354">· 10 workflow skills — TDD, debugging…</text>
-    <text x="56" y="1378">· 5 kit skills — entity, API, payments…</text>
+    <text x="56" y="1354">· Workflow skills — TDD, debugging…</text>
+    <text x="56" y="1378">· Kit skills — entity, API, payments…</text>
     <text x="56" y="1402">· .mcp.json — Claude Code ready</text>
     <text x="56" y="1426">· MCP server for your own app</text>
   </g>
@@ -220,7 +220,7 @@
     <text x="466" y="1426">· Pro: versioning API — app releases</text>
   </g>
   <text x="466" y="1455" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="500" fill="#3B82F6">
-    → any MCP client · Pro via API key
+    → any MCP client · sign in with Fuutu
   </text>
 
   <!-- ===== TECH STACK BADGES ===== -->
@@ -235,10 +235,10 @@
     <text x="187" y="1525" text-anchor="middle" fill="#F7F8F8">Hono 4</text>
 
     <rect x="235" y="1505" width="95" height="30" rx="6" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="282" y="1525" text-anchor="middle" fill="#F7F8F8">oRPC 1.15</text>
+    <text x="282" y="1525" text-anchor="middle" fill="#F7F8F8">oRPC</text>
 
     <rect x="340" y="1505" width="125" height="30" rx="6" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="402" y="1525" text-anchor="middle" fill="#F7F8F8">Better Auth 1.7</text>
+    <text x="402" y="1525" text-anchor="middle" fill="#F7F8F8">Better Auth</text>
 
     <rect x="475" y="1505" width="85" height="30" rx="6" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
     <text x="517" y="1525" text-anchor="middle" fill="#F7F8F8">Prisma 7</text>
