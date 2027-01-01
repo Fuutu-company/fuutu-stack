@@ -3,9 +3,18 @@ import { createLogger } from "@fuutu/logs";
 import type { EmailProvider } from "../types";
 
 // SDK-free on purpose: one POST to `/v1/send` keeps the package light and edge-friendly.
-const PLUNK_ENDPOINT = "https://api.useplunk.com/v1/send";
+const PLUNK_ENDPOINT = "https://next-api.useplunk.com/v1/send";
 
 const log = createLogger({ scope: "mail:plunk" });
+
+/** Plunk takes a bare address or `{ name, email }`, not `Name <address>`. */
+function plunkSender(from: string): string | { name: string; email: string } {
+	const match = /^\s*(.*?)\s*<([^<>]+)>\s*$/.exec(from);
+	if (!match) return from;
+	const name = (match[1] ?? "").replace(/^"(.*)"$/, "$1").trim();
+	const email = (match[2] ?? "").trim();
+	return name ? { name, email } : email;
+}
 
 export const plunkProvider: EmailProvider = {
 	name: "plunk",
@@ -22,7 +31,7 @@ export const plunkProvider: EmailProvider = {
 			to: message.to,
 			subject: message.subject,
 			body: message.html,
-			from: message.from,
+			from: plunkSender(message.from),
 			reply: message.replyTo,
 		};
 

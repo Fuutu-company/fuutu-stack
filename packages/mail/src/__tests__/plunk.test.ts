@@ -43,7 +43,7 @@ describe("plunk provider — fetch integration", () => {
 		await expect(plunkProvider.send(message)).resolves.toBeUndefined();
 		expect(fetchMock).toHaveBeenCalledOnce();
 		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-		expect(url).toBe("https://api.useplunk.com/v1/send");
+		expect(url).toBe("https://next-api.useplunk.com/v1/send");
 		expect(init.method).toBe("POST");
 		const headers = init.headers as Record<string, string>;
 		expect(headers.authorization).toBe("Bearer test-plunk-key");
@@ -70,6 +70,33 @@ describe("plunk provider — fetch integration", () => {
 		});
 		expect(init.signal).toBeInstanceOf(AbortSignal);
 	});
+
+	it.each([
+		[
+			"Fuutu <noreply@fuutu.test>",
+			{ name: "Fuutu", email: "noreply@fuutu.test" },
+		],
+		[
+			'"Fuutu, Inc." <noreply@fuutu.test>',
+			{ name: "Fuutu, Inc.", email: "noreply@fuutu.test" },
+		],
+		["<noreply@fuutu.test>", "noreply@fuutu.test"],
+	])(
+		"splits the sender %s: Plunk rejects the combined form",
+		async (from, expected) => {
+			await plunkProvider.send(
+				createMock<EmailMessage>({
+					from,
+					to: "user@fuutu.test",
+					subject: "Sender",
+					html: "<p>x</p>",
+					text: "x",
+				}),
+			);
+			const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+			expect(JSON.parse(init.body as string).from).toEqual(expected);
+		},
+	);
 
 	it("throws when Plunk returns a non-2xx status", async () => {
 		fetchMock.mockResolvedValueOnce(
