@@ -53,6 +53,22 @@ test.describe("auth guards", () => {
 		await page.goto("/admin");
 		await expect(page).toHaveURL(/\/auth\/sign-in/);
 	});
+
+	test("/api/payments/plans answers without a session, other payments routes do not", async ({
+		request,
+	}) => {
+		const plans = await request.get("/api/payments/plans?locale=en", {
+			maxRedirects: 0,
+		});
+		expect(plans.status()).toBe(200);
+		const body = (await plans.json()) as { items?: unknown[] };
+		expect(body.items?.length).toBeGreaterThan(0);
+
+		const other = await request.get("/api/payments/plans/other", {
+			maxRedirects: 0,
+		});
+		expect(other.status()).toBe(307);
+	});
 });
 
 test.describe("webhook bypass (security rule)", () => {

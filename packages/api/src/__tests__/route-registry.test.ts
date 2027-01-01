@@ -5,12 +5,16 @@ import {
 	matchesPublicPath,
 	type PublicPathEntry,
 } from "@fuutu/utils/public-path";
+import { isProcedure } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 import { ROUTE_POLICIES, type RoutePolicy } from "../api-policy";
 import { apiConfig } from "../config";
 
 vi.mock("@fuutu/auth", () => ({
-	auth: { api: {}, handler: vi.fn(async () => new Response("auth")) },
+	auth: {
+		api: { getSession: vi.fn(async () => null) },
+		handler: vi.fn(async () => new Response("auth")),
+	},
 }));
 vi.mock("@fuutu/ai", () => ({ resolveAIProvider: vi.fn() }));
 vi.mock("@fuutu/cron", () => ({ runAllJobs: vi.fn(), runJob: vi.fn() }));
@@ -28,6 +32,7 @@ vi.mock("../mcp", () => ({
 }));
 
 const { app } = await import("../app");
+const { appRouter } = await import("../orpc/router");
 
 const POLICY_FILE = "packages/api/src/app-api-policy.ts";
 const SAAS_SRC = join(import.meta.dirname, "../../../../apps/saas/src");
@@ -87,6 +92,25 @@ async function proxyPublicPaths(): Promise<PublicPathEntry[]> {
 
 const entryPath = (entry: PublicPathEntry) =>
 	typeof entry === "string" ? entry : entry.exact;
+
+/** REST paths of the oRPC GET procedures; the dispatch is middleware, so they are no Hono routes. */
+function procedureGetPaths(node: unknown): string[] {
+	if (isProcedure(node)) {
+		const { method, path } = node["~orpc"].route;
+		return method === "GET" && path ? [`/api${path}`] : [];
+	}
+	if (!node || typeof node !== "object") return [];
+	return Object.values(node).flatMap(procedureGetPaths);
+}
+
+/** Public prefixes that open exactly one oRPC GET procedure. */
+function publicProcedurePaths(entries: readonly PublicPathEntry[]): string[] {
+	const paths = procedureGetPaths(appRouter);
+	return entries
+		.filter((entry) => typeof entry !== "string")
+		.map(entryPath)
+		.filter((path) => paths.includes(path));
+}
 
 describe("Hono route registry (api-policy.ts)", () => {
 	const routes = registeredRoutes();
@@ -194,6 +218,7 @@ describe("Hono route registry (api-policy.ts)", () => {
 
 	it("matches the saas proxy's public prefixes in both directions", async () => {
 		const publicPaths = await proxyPublicPaths();
+		const procedurePaths = publicProcedurePaths(publicPaths);
 		const problems: string[] = [];
 		for (const policy of ROUTE_POLICIES) {
 			const isPublic = matchesPublicPath(samplePath(policy.path), publicPaths);
@@ -210,7 +235,7 @@ describe("Hono route registry (api-policy.ts)", () => {
 		}
 		for (const entry of publicPaths) {
 			const path = entryPath(entry);
-			if (!path.startsWith("/api")) continue;
+			if (!path.startsWith("/api") || procedurePaths.includes(path)) continue;
 			const covers = ROUTE_POLICIES.some((policy) =>
 				matchesPublicPath(samplePath(policy.path), [entry]),
 			);
@@ -221,5 +246,13 @@ describe("Hono route registry (api-policy.ts)", () => {
 			}
 		}
 		expect(problems).toEqual([]);
+	});
+
+	it("opens only oRPC procedures that answer without a session", async () => {
+		const paths = publicProcedurePaths(await proxyPublicPaths());
+		expect(paths).toContain("/api/payments/plans");
+		for (const path of paths) {
+			expect((await app.request(path)).status, path).toBe(200);
+		}
 	});
 });
