@@ -35,6 +35,9 @@ const PUBLIC_PREFIXES = [
 	"/api/auth",
 	"/api/health",
 	"/api/version",
+	// reason: public pricing for other sites and agents (publicProcedure, no
+	// provider ids or limits); only this exact path, not the other payments routes.
+	{ exact: "/api/payments/plans" },
 	// reason: signed webhooks — every payments provider is verified by its HMAC
 	// header in handlePaymentsWebhook. Never add a bypass without a signature check.
 	"/api/webhooks",
