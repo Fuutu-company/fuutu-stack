@@ -26,16 +26,16 @@
   <g font-family="system-ui, -apple-system, sans-serif">
     <!-- Row 1 -->
     <rect x="40" y="150" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="170" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">20+</text>
-    <text x="170" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">packages</text>
+    <text x="170" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">Monorepo</text>
+    <text x="170" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">pnpm + Turborepo</text>
 
     <rect x="310" y="150" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="440" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">6</text>
-    <text x="440" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">swappable provider domains</text>
+    <text x="440" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">Swappable</text>
+    <text x="440" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">providers behind typed interfaces</text>
 
     <rect x="580" y="150" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="710" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">1,900+</text>
-    <text x="710" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">tests passing</text>
+    <text x="710" y="180" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">Tested</text>
+    <text x="710" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">unit, E2E and visual regression</text>
 
     <!-- Row 2 -->
     <rect x="40" y="225" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
@@ -43,8 +43,8 @@
     <text x="170" y="275" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">server built in</text>
 
     <rect x="310" y="225" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
-    <text x="440" y="255" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">3</text>
-    <text x="440" y="275" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">deployable apps</text>
+    <text x="440" y="255" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">App · Site · Docs</text>
+    <text x="440" y="275" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6F76">each deployable on its own</text>
 
     <rect x="580" y="225" width="260" height="60" rx="8" fill="#0E0E11" stroke="#1F1F23" stroke-width="1"/>
     <text x="710" y="255" text-anchor="middle" font-size="26" font-weight="700" fill="#F7F8F8">0</text>
