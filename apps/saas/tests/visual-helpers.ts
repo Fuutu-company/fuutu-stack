@@ -55,6 +55,30 @@ export async function markVolatile(locator: Locator) {
 	});
 }
 
+/**
+ * For text known before navigation (a random test email): marks its elements on every render.
+ * A one-off `markVolatile` is lost when hydration replaces the element.
+ */
+export async function markVolatileText(page: Page, text: string) {
+	await page.addInitScript((value) => {
+		const mark = () => {
+			for (const el of document.querySelectorAll("body *")) {
+				if (el.childElementCount === 0 && el.textContent?.includes(value)) {
+					el.setAttribute("data-volatile", "");
+				}
+			}
+		};
+		window.addEventListener("load", () => {
+			mark();
+			new MutationObserver(mark).observe(document.documentElement, {
+				subtree: true,
+				childList: true,
+				characterData: true,
+			});
+		});
+	}, text);
+}
+
 /** The one way to take a screenshot in visual specs. */
 export async function expectVisual(
 	target: Page | Locator,

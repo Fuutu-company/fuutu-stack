@@ -7,6 +7,7 @@ import {
 	expect,
 	expectVisual,
 	markVolatile,
+	markVolatileText,
 	test,
 	VOLATILE_SELECTOR,
 } from "./visual-helpers";
@@ -125,11 +126,10 @@ test.describe("visual regression — app pages", () => {
 		try {
 			await page.context().clearCookies();
 			await page.context().addCookies(await user.context.cookies());
+			await markVolatileText(page, user.email);
 			await page.goto("/onboarding");
 			await page.waitForLoadState("load");
-			const email = page.getByText(user.email);
-			await expect(email.first()).toBeVisible();
-			await markVolatile(email);
+			await expect(page.locator(VOLATILE_SELECTOR).first()).toBeVisible();
 			await expectVisual(page, "core--onboarding.png", {
 				fullPage: true,
 			});
