@@ -1,9 +1,15 @@
+import { getMessagesForLocale, getRoutableLocales } from "@fuutu/i18n";
 import { LIMITS, PLAN_IDS, PLANS, type Plan } from "@fuutu/payments/config";
 import { makeSession } from "@fuutu/test-utils";
 import { call } from "@orpc/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Context } from "../context";
 import { plansRouter } from "../modules/payments/plans/router";
+
+vi.mock("@fuutu/payments/config", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@fuutu/payments/config")>()),
+	...(await import("@fuutu/test-utils")).planCatalogFixture,
+}));
 
 // External sites and agents read prices from this public route instead of copying them.
 
@@ -35,13 +41,22 @@ describe("GET /payments/plans (public pricing source)", () => {
 		expect(items.find((i) => i.id === "pro")?.name).toBe("Pro");
 	});
 
-	it("localizes copy for a requested locale", async () => {
-		const { items, locale } = await listPlans({ locale: "de" });
+	it("localizes copy for every locale the app routes", async () => {
+		for (const requested of getRoutableLocales()) {
+			const { items, locale } = await listPlans({ locale: requested });
+			const messages = await getMessagesForLocale(requested, "saas");
 
-		expect(locale).toBe("de");
-		expect(items.find((i) => i.id === "pro")?.description).toBe(
-			"Für Teams, die mehr Leistung und Skalierung brauchen.",
-		);
+			expect(locale).toBe(requested);
+			expect(messages).toMatchObject({
+				payments: {
+					plans: {
+						pro: {
+							description: items.find((i) => i.id === "pro")?.description,
+						},
+					},
+				},
+			});
+		}
 	});
 
 	it("falls back to the default locale for an unknown one", async () => {
